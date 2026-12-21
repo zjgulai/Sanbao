@@ -30,14 +30,16 @@ import {
 import { dirname, isAbsolute, join } from 'node:path'
 
 import type {
-  ExcelCellChange, ExcelCellChangeType, ExcelDiffDiscardOutcome, ExcelDiffOpenOutcome, ExcelDiffReadOutcome,
+  ExcelCanonicalResult, ExcelCellChange, ExcelCellChangeType, ExcelDiffDiscardOutcome, ExcelDiffOpenOutcome, ExcelDiffReadOutcome,
   ExcelDiffReviewView, ExcelDiffSnapshotDiffOutcome, ExcelDiffSnapshotsOutcome, ExcelDiffWriteOutcome,
   ExcelRedlineRow, ExcelRedlineState, ExcelRollbackOutcome, ExcelSnapshotRowDiff, ExcelWorkbookPreviewCell,
   ExcelWorkbookPreviewOutcome, ExcelWorkbookPreviewRow, ExcelWorkbookPreviewSheet, ExcelWritebackSnapshotSummary,
 } from '../../appservice/contracts.js'
 import { isRecord } from '../../base/record.js'
 import { DATA_FILES } from '../../persistence/data-files.js'
-import { loadPersistedArray, savePersistedArray, writeAtomicBytes0600 } from '../../persistence/atomic-json-store.js'
+import { writeAtomicBytes0600 } from '../../persistence/atomic-json-store.js'
+import type { MatterLifecycleEvents } from '../matter/matter-lifecycle-events.js'
+import { createExcelLifecycleLedger, type ExcelLifecycleOperation } from './excel-diff-lifecycle.js'
 import { assertSafePath, checkSafePath, PathJailError } from '../security/path-jail.js'
 import { patchSpreadsheetBytes, type SpreadsheetPatchOp } from './formula-preserving-patcher.js'
 import { colRefToIndex, indexToColRef, readXlsxWorkbook, type XlsxCell, type XlsxSheet } from './ooxml.js'
@@ -46,7 +48,6 @@ export type { ExcelRollbackOutcome }
 
 const MAX_SOURCE_BYTES = 32 * 1024 * 1024
 const MAX_CHANGES = 2000
-const MAX_LEDGER_RECORDS = 512
 const MAX_REDLINE_ROWS = 12
 const REVIEW_TTL_MS = 30 * 60 * 1000
 /** Review floors for the red-line bar; the bar reports the number it used, so the UI never
@@ -112,6 +113,7 @@ export interface ExcelDiffEngine {
   readonly previewWorkbook: (input: { readonly workspaceRoot: string; readonly path: string }) => ExcelWorkbookPreviewOutcome
   readonly rollbackWritebackSnapshot: (snapshotId: string, options?: ExcelRollbackOptions) => ExcelRollbackOutcome
   readonly rollback: (reviewId: string, admittedMatterRef?: string) => ExcelRollbackOutcome
+  readonly retryLifecycle: (reviewId: string, operation: ExcelLifecycleOperation, admittedMatterRef: string) => ExcelCanonicalResult
   readonly isKnownWorkspaceRoot: (canonicalWorkspaceRoot: string) => boolean
 }
 
@@ -119,6 +121,7 @@ export interface ExcelDiffEngineOptions {
   readonly dataRoot: string
   readonly now?: () => string
   readonly ledgerPath?: string
+  readonly lifecycle?: MatterLifecycleEvents
   readonly onWritebackSnapshot?: (snapshot: ExcelWritebackSnapshot) => void
 }
 
@@ -425,30 +428,8 @@ export function createExcelDiffEngine(options: ExcelDiffEngineOptions): ExcelDif
   const backupDir = join(dirname(ledgerPath), 'excel-writeback-backups')
   const originalTargets = new Map<string, { readonly workspaceRoot: string; readonly originalPath: string }>()
 
-  const readLedgerRecords = (): Record<string, unknown>[] => {
-    try {
-      const safe = assertSafePath(ledgerPath, { allowedRoots: [options.dataRoot] })
-      return loadPersistedArray<Record<string, unknown>>(safe, 'records')
-    } catch {
-      return []
-    }
-  }
-
-  const writeLedgerRecords = (records: readonly Record<string, unknown>[]): 'recorded' | 'unavailable' => {
-    try {
-      mkdirSync(dirname(ledgerPath), { recursive: true, mode: 0o700 })
-      const safe = assertSafePath(ledgerPath, { allowedRoots: [options.dataRoot] })
-      return savePersistedArray(safe, 'records', records.slice(-MAX_LEDGER_RECORDS)).ok ? 'recorded' : 'unavailable'
-    } catch {
-      return 'unavailable'
-    }
-  }
-
-  const appendLedger = (record: Readonly<Record<string, unknown>>): 'recorded' | 'unavailable' => {
-    const records = readLedgerRecords()
-    records.push({ ...record })
-    return writeLedgerRecords(records)
-  }
+  const { readLedgerRecords, writeLedgerRecords, appendLedger, readLifecycleRevision, bindLifecycle, retryLifecycle } =
+    createExcelLifecycleLedger(ledgerPath, options.dataRoot, options.lifecycle)
 
   const formatDiffLines = (changes: readonly ExcelCellChange[]): readonly string[] => (
     changes.slice(0, 24).map((change) => {
@@ -643,6 +624,7 @@ export function createExcelDiffEngine(options: ExcelDiffEngineOptions): ExcelDif
       return { state: 'refused', code: 'excel-backup-failed' }
     }
 
+    const lifecycleRevisionId = readLifecycleRevision(review.matterRef)
     if (!atomicReplace0600(originalPath, review.workspaceRoot, draftBytes)) {
       return { state: 'refused', code: 'excel-write-failed' }
     }
@@ -652,6 +634,7 @@ export function createExcelDiffEngine(options: ExcelDiffEngineOptions): ExcelDif
 
     const writtenAt = now()
     const diffLines = formatDiffLines(review.view.changes)
+    const binding = bindLifecycle(reviewId, 'write', writtenAt, lifecycleRevisionId)
     const ledger = appendLedger({
       at: writtenAt, reviewId, matterRef: review.matterRef, workspaceRoot: review.workspaceRoot,
       path: review.view.path, originalSha256: review.originalSha256, draftSha256: review.draftSha256,
@@ -661,6 +644,7 @@ export function createExcelDiffEngine(options: ExcelDiffEngineOptions): ExcelDif
       recalculatedFormulas: formulaGuard === null ? 0 : formulaGuard.recalculatedFormulas.length,
       mode, backupFileName, backupSha256: review.originalSha256, undoState: 'available', restoredAt: null,
       diffLines, cellChanges: review.view.changes, truncated: review.view.truncated,
+      ...(binding === undefined ? {} : { lifecycle: { write: binding } }),
     })
     originalTargets.set(reviewId, { workspaceRoot: review.workspaceRoot, originalPath })
     if (ledger === 'recorded') {
@@ -675,6 +659,8 @@ export function createExcelDiffEngine(options: ExcelDiffEngineOptions): ExcelDif
       state: 'written', receiptRef: `xlsx-${randomUUID()}`,
       revisionId: ledger === 'recorded' ? `rev-${review.draftSha256.replace(/^sha256:/u, '').slice(0, 12)}` : null,
       draftSha256: review.draftSha256, writtenAt, ledger,
+      ...(options.lifecycle === undefined ? {} : { canonical: ledger === 'recorded' && binding?.revisionId !== undefined
+        ? retryLifecycle(reviewId, 'write', review.matterRef) : { kind: 'pending' as const } }),
     }
   }
 
@@ -954,6 +940,7 @@ export function createExcelDiffEngine(options: ExcelDiffEngineOptions): ExcelDif
       }
     }
 
+    const lifecycleRevisionId = readLifecycleRevision(snapshot.matterRef)
     if (!atomicReplace0600(targetPath, canonicalRoot, backupBytes)) {
       return { state: 'refused', code: 'excel-rollback-failed' }
     }
@@ -964,15 +951,20 @@ export function createExcelDiffEngine(options: ExcelDiffEngineOptions): ExcelDif
     }
 
     const restoredAt = now()
+    const binding = bindLifecycle(snapshot.reviewId, 'rollback', restoredAt, lifecycleRevisionId)
     records[index] = {
       ...record, undoState: 'restored', restoredAt,
+      ...(binding === undefined ? {} : { lifecycle: { ...(isRecord(record.lifecycle) ? record.lifecycle : {}), rollback: binding } }),
       ...(conflictBackupFileName === null ? {} : { conflictBackupFileName, overwrittenDiskSha256: currentDiskSha256 }),
     }
-    writeLedgerRecords(records)
+    const ledger = writeLedgerRecords(records)
     return {
       state: 'undone', reviewId: snapshot.reviewId, snapshotId: snapshot.reviewId, path: snapshot.path,
       restoredSha256: snapshot.originalSha256, receiptRef: `xlsx-undo-${randomUUID()}`, restoredAt,
       ...(conflictBackupFileName === null ? {} : { conflictBackupFileName }),
+      ...(ledger === 'unavailable' || options.lifecycle !== undefined ? { ledger } : {}),
+      ...(options.lifecycle === undefined ? {} : { canonical: ledger === 'recorded' && binding?.revisionId !== undefined
+        ? retryLifecycle(snapshot.reviewId, 'rollback', snapshot.matterRef) : { kind: 'pending' as const } }),
     }
   }
 
@@ -982,7 +974,7 @@ export function createExcelDiffEngine(options: ExcelDiffEngineOptions): ExcelDif
 
   return {
     prepare, read, confirm, discard, listSnapshots, listWorkspaceSnapshots,
-    readSnapshotDiff, previewWorkbook, rollbackWritebackSnapshot, rollback, isKnownWorkspaceRoot,
+    readSnapshotDiff, previewWorkbook, rollbackWritebackSnapshot, rollback, retryLifecycle, isKnownWorkspaceRoot,
   }
 }
 

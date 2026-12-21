@@ -598,6 +598,8 @@ export type ExcelWorkbookPreviewOutcome =
   | { readonly state: 'unsupported', readonly code: string, readonly side: 'original' }
   | { readonly state: 'refused', readonly code: string }
 
+export type ExcelCanonicalResult = { readonly kind: 'appended' | 'replayed' | 'pending' | 'blocked' }
+
 export type ExcelDiffWriteOutcome =
   | {
     readonly state: 'written'
@@ -606,6 +608,7 @@ export type ExcelDiffWriteOutcome =
     readonly draftSha256: string
     readonly writtenAt: string
     readonly ledger: 'recorded' | 'unavailable'
+    readonly canonical?: ExcelCanonicalResult
   }
   | { readonly state: 'refused', readonly code: string }
 
@@ -618,6 +621,8 @@ export type ExcelRollbackOutcome =
     readonly restoredSha256: string
     readonly receiptRef: string
     readonly restoredAt: string
+    readonly ledger?: 'recorded' | 'unavailable'
+    readonly canonical?: ExcelCanonicalResult
     readonly conflictBackupFileName?: string
   }
   | {

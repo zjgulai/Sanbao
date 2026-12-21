@@ -558,7 +558,7 @@ async function main(paths: SagePaths, trialScope: TrialScope, startup: ElectronS
     getDrainForUpdate: () => drainForUpdateImpl,
   })
   startup.registerOwner('companion-browser', () => companionBrowser.dispose())
-  const excelDiffWiring = createExcelDiffWiring({ dataRoot: paths.root, parentWindow: () => sageWindow, trustedWorkspaceRoot: trustedDefaultWorkspaceRoot, artifactOf: (artifactId) => artifacts.recordFor(artifactId) })
+  const excelDiffWiring = createExcelDiffWiring({ dataRoot: paths.root, lifecycle: matterRehydrate.lifecycle, parentWindow: () => sageWindow, trustedWorkspaceRoot: trustedDefaultWorkspaceRoot, artifactOf: (artifactId) => artifacts.recordFor(artifactId) })
   // R12 / NA-06: the bundle is built per request and paths stay scrubbed; opening crash-dumps dir delegates to shell.openPath.
   const diagnosticsWiring = createDiagnosticsWiring({ appVersion: () => app.getVersion(), platform: process.platform, readSnapshot: () => host.readSnapshot(), paths, openPath: (dir) => shell.openPath(dir) })
   const toolResults = createToolResults({

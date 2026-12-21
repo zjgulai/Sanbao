@@ -4,6 +4,7 @@
  * + workspace-relative path (or an artifact id) and main answers with the engine's exact facts.
  */
 import type {
+  ExcelCanonicalResult,
   ExcelDiffDiscardOutcome,
   ExcelDiffOpenOutcome,
   ExcelDiffReadOutcome,
@@ -113,6 +114,12 @@ export async function discardDesktopExcelDiff(reviewId: string): Promise<ExcelDi
   return refused('excel-diff-request-failed')
 }
 
+function parseCanonical(value: unknown): { readonly canonical?: ExcelCanonicalResult } {
+  const kind = isRecord(value) ? value.kind : undefined
+  return kind === 'appended' || kind === 'replayed' || kind === 'pending' || kind === 'blocked'
+    ? { canonical: { kind } } : {}
+}
+
 export async function confirmDesktopExcelDiff(reviewId: string): Promise<ExcelDiffWriteOutcome> {
   const value = await postJson(EXCEL_DIFF_CONFIRM_PATH, { reviewId })
   if (isRecord(value) && value.state === 'written'
@@ -127,6 +134,7 @@ export async function confirmDesktopExcelDiff(reviewId: string): Promise<ExcelDi
       draftSha256: value.draftSha256,
       writtenAt: value.writtenAt,
       ledger: value.ledger,
+      ...parseCanonical(value.canonical),
     }
   }
   if (isRecord(value) && value.state === 'refused' && typeof value.code === 'string') return refused(value.code)
@@ -314,6 +322,8 @@ export async function rollbackDesktopExcelSnapshot(request: {
       restoredSha256: typeof value.restoredSha256 === 'string' ? value.restoredSha256 : '',
       receiptRef: value.receiptRef,
       restoredAt: value.restoredAt,
+      ...(value.ledger === 'recorded' || value.ledger === 'unavailable' ? { ledger: value.ledger } : {}),
+      ...parseCanonical(value.canonical),
       ...(typeof value.conflictBackupFileName === 'string' ? { conflictBackupFileName: value.conflictBackupFileName } : {}),
     }
   }

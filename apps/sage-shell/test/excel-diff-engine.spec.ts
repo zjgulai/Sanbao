@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
-import { mkdtemp, mkdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises'
-import { existsSync } from 'node:fs'
+import { chmod, mkdtemp, mkdir, readFile, realpath, rm, stat, symlink, writeFile } from 'node:fs/promises'
+import { existsSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -8,7 +8,22 @@ import { strToU8, zipSync } from 'fflate'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { createExcelDiffEngine, diffWorkbooks, draftPathOf, md5OfBytes } from '../src/main/files/excel-diff-engine.js'
+import { createUnavailableFirstService } from '../src/appservice/composition.js'
+import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
+import { createExcelDiffWiring } from '../src/main/files/excel-diff-wiring.js'
+import { createExcelDiffReviewRunner } from '../src/main/local-system-runners.js'
+import { confirmDesktopExcelDiff, openDesktopExcelDiff, rollbackDesktopExcelSnapshot } from '../src/product/app/desktop/composer/excel-diff.js'
 import { readXlsxWorkbook } from '../src/main/files/ooxml.js'
+import { createMatterLifecycleEvents, type MatterLifecycleEvents } from '../src/main/matter/matter-lifecycle-events.js'
+import { createBusinessMatter, enterEvidence, projectBusinessMatter, startAttempt } from '../src/domain/business-matter.js'
+import { encodeBusinessMatterEvents } from '../src/domain/business-matter-codec.js'
+import { openBusinessMatterEventStore } from '../src/persistence/business-matter-event-store.js'
+import { resolveSagePaths } from '../src/profile/paths.js'
+import * as atomicStore from '../src/persistence/atomic-json-store.js'
+
+vi.mock('../src/main/files/excel-diff-window.js', () => ({
+  createExcelDiffWindow: () => ({ open: () => true, current: () => null, close: () => undefined }),
+}))
 
 /** A real OOXML workbook, assembled in memory. No fixture is read from disk. */
 function workbook(sheetXml: string, shared: readonly string[]): Buffer {
@@ -381,3 +396,241 @@ describe('the isolated review and its atomic writeback', () => {
 function digestOf(bytes: Buffer): string {
   return `sha256:${createHash('sha256').update(bytes).digest('hex')}`
 }
+
+describe('Excel writeback lifecycle', () => {
+  const at = '2026-12-21T08:00:00.000Z'
+  const matter = enterEvidence(createBusinessMatter({
+    matterId: 'matter:1', eventId: 'matter:1:created', occurredAt: '2026-12-20T00:00:00.000Z',
+    goal: 'Test the Excel delivery boundary.', responsibleParty: { kind: 'human', roleRef: 'role:owner' },
+  }), {
+    eventId: 'matter:1:revision', occurredAt: '2026-12-20T00:01:00.000Z', revisionId: 'revision:1',
+    changeReason: 'Seed the test revision.', scope: 'Local Excel.', permissionBoundary: 'No publication.',
+    dataDestination: 'Temporary test database.',
+    evidence: [{ evidenceId: 'evidence:brief', source: 'fixture:brief', observedAt: '2026-12-20T00:00:30.000Z', status: 'supported' }],
+    unknowns: [], options: [], dependencies: [], experienceRefs: [],
+    actionPolicies: [{ actionScope: 'excel.write', effectClass: 'local-write', requiresDecision: false }],
+  })
+  const projection = projectBusinessMatter(startAttempt(matter, {
+    eventId: 'matter:1:attempt', occurredAt: '2026-12-20T00:02:00.000Z', attemptId: 'attempt:1',
+    revisionId: 'revision:1', actionScopes: ['excel.write'], decisionIds: [],
+    executionSnapshot: {
+      provider: { identity: 'provider:p', version: '1', digest: 'sha256:p' },
+      model: { identity: 'model:m', version: '1', digest: 'sha256:m' },
+      agent: { identity: 'agent:a', version: '1', digest: 'sha256:a' },
+      preset: { identity: 'preset:p', version: '1', digest: 'sha256:preset' },
+      capabilities: [{ identity: 'capability:c', version: '1', digest: 'sha256:c' }],
+    },
+    compatibility: { outcome: 'equivalent', matrixId: 'matrix:1', reason: 'Equivalent.' },
+  }))
+
+  function lifecycleMock(record: MatterLifecycleEvents['record'] = () => ({ kind: 'appended', state: projection })) {
+    return {
+      inspect: vi.fn(() => ({ kind: 'loaded' as const, state: projection })),
+      current: vi.fn(() => projection),
+      record: vi.fn(record),
+    }
+  }
+
+  it('records only a session operation when the running attempt is not bound to the write', async () => {
+    const fixture = await workspace()
+    try {
+      await writePair(fixture.root, originalBytes(), draftBytes())
+      const lifecycle = lifecycleMock()
+      const engine = createExcelDiffEngine({ dataRoot: fixture.dataRoot, now: () => at, lifecycle })
+      const opened = engine.prepare({ matterRef: 'matter:1', workspaceRoot: fixture.root, path: 'quote.xlsx' })
+      if (opened.state !== 'opened') throw new Error('expected a review')
+      const written = engine.confirm(opened.review.reviewId)
+      expect(written).toMatchObject({ state: 'written', ledger: 'recorded', canonical: { kind: 'appended' } })
+      expect(lifecycle.record).toHaveBeenCalledTimes(1)
+      const [matterId, revision, command] = lifecycle.record.mock.calls[0]!
+      expect([matterId, revision]).toEqual(['matter:1', 'revision:1'])
+      if (command.type !== 'session-op-recorded') throw new Error('expected a writeback operation')
+      expect(command).toMatchObject({ type: 'session-op-recorded', input: {
+        occurredAt: at, revisionId: 'revision:1', op: 'excel-writeback', outcome: 'recorded',
+        actor: undefined, parentAttemptId: undefined,
+      } })
+      expect(command.input.eventId).not.toContain(fixture.root)
+      expect(command.input.requestId).toBe(command.input.eventId)
+      const ledger = JSON.parse(await readFile(join(fixture.dataRoot, 'matters/excel-writeback.json'), 'utf8'))
+      expect(ledger.records[0].lifecycle.write).toEqual({ revisionId: revision, command })
+      const undone = engine.rollback(opened.review.reviewId, 'matter:1')
+      expect(undone).toMatchObject({ state: 'undone', ledger: 'recorded', canonical: { kind: 'appended' } })
+      expect(lifecycle.record).toHaveBeenCalledTimes(2)
+      expect(lifecycle.record.mock.calls[1]![2]).toMatchObject({ type: 'session-op-recorded', input: {
+        occurredAt: at, op: 'excel-rollback', actor: undefined, parentAttemptId: undefined,
+      } })
+      expect(lifecycle.record.mock.calls[1]![2].input.eventId).not.toBe(command.input.eventId)
+    } finally { await fixture.cleanup() }
+  })
+
+  it.each(['pending', 'blocked', 'throws'] as const)('persists the original command and retries after %s without rewriting the file', async (failure) => {
+    const fixture = await workspace()
+    try {
+      await writePair(fixture.root, originalBytes(), draftBytes())
+      const lifecycle = lifecycleMock(() => {
+        if (failure === 'throws') throw new Error('storage unavailable')
+        return { kind: failure }
+      })
+      const engine = createExcelDiffEngine({ dataRoot: fixture.dataRoot, now: () => at, lifecycle })
+      const opened = engine.prepare({ matterRef: 'matter:1', workspaceRoot: fixture.root, path: 'quote.xlsx' })
+      if (opened.state !== 'opened') throw new Error('expected a review')
+      const written = engine.confirm(opened.review.reviewId)
+      expect(written).toMatchObject({ state: 'written', canonical: { kind: failure === 'throws' ? 'pending' : failure } })
+      const originalCall = lifecycle.record.mock.calls[0]!
+      const replay = lifecycleMock(() => ({ kind: 'replayed', state: projection }))
+      replay.current.mockImplementation(() => { throw new Error('retry must not rebind') })
+      const reopened = createExcelDiffEngine({ dataRoot: fixture.dataRoot, now: () => '2030-01-01T00:00:00.000Z', lifecycle: replay })
+      const result = reopened.retryLifecycle(opened.review.reviewId, 'write', 'matter:1')
+      expect(result).toEqual({ kind: 'replayed' })
+      expect(replay.record.mock.calls[0]).toEqual(originalCall)
+      expect(replay.current).not.toHaveBeenCalled()
+      expect(reopened.retryLifecycle(opened.review.reviewId, 'write', 'matter:2')).toEqual({ kind: 'blocked' })
+      const ledger = JSON.parse(await readFile(join(fixture.dataRoot, 'matters/excel-writeback.json'), 'utf8'))
+      expect(ledger.records[0].lifecycle.write.command).toEqual(originalCall[2])
+      expect(await readFile(join(fixture.root, 'quote.xlsx'))).toEqual(draftBytes())
+    } finally { await fixture.cleanup() }
+  })
+
+  it('does not put a legacy snapshot ID containing a path in the rollback event', async () => {
+    const fixture = await workspace()
+    try {
+      await writePair(fixture.root, originalBytes(), draftBytes())
+      const initial = createExcelDiffEngine({ dataRoot: fixture.dataRoot, now: () => at })
+      const opened = initial.prepare({ matterRef: 'matter:1', workspaceRoot: fixture.root, path: 'quote.xlsx' })
+      if (opened.state !== 'opened') throw new Error('expected a review')
+      expect(initial.confirm(opened.review.reviewId)).toMatchObject({ state: 'written', ledger: 'recorded' })
+      const ledgerPath = join(fixture.dataRoot, 'matters/excel-writeback.json')
+      const ledger = JSON.parse(await readFile(ledgerPath, 'utf8'))
+      const legacyId = '/private/user/legacy-snapshot'
+      ledger.records[0].reviewId = legacyId
+      await writeFile(ledgerPath, JSON.stringify(ledger))
+      const lifecycle = lifecycleMock()
+      const engine = createExcelDiffEngine({ dataRoot: fixture.dataRoot, now: () => at, lifecycle })
+      expect(engine.rollback(legacyId, 'matter:1')).toMatchObject({ state: 'undone', canonical: { kind: 'appended' } })
+      const command = lifecycle.record.mock.calls[0]![2]
+      if (command.type !== 'session-op-recorded') throw new Error('expected a rollback operation')
+      expect(command.input.eventId).not.toContain(legacyId)
+      expect(command.input.requestId).not.toContain(legacyId)
+      const reopened = createExcelDiffEngine({ dataRoot: fixture.dataRoot, now: () => at, lifecycle })
+      expect(reopened.retryLifecycle(legacyId, 'rollback', 'matter:1')).toEqual({ kind: 'appended' })
+      expect(lifecycle.record.mock.calls[1]).toEqual(lifecycle.record.mock.calls[0])
+    } finally { await fixture.cleanup() }
+  })
+
+  it('persists write and rollback facts in SQLite and replays them after restart', async () => {
+    const fixture = await workspace()
+    let store: ReturnType<typeof openBusinessMatterEventStore> | undefined
+    try {
+      await writePair(fixture.root, originalBytes(), draftBytes())
+      const home = join(fixture.root, 'home')
+      await mkdir(home, { recursive: true, mode: 0o700 })
+      await chmod(fixture.dataRoot, 0o700)
+      const root = await realpath(fixture.dataRoot)
+      const openStore = () => openBusinessMatterEventStore({
+        sagePaths: resolveSagePaths({ home, root, platform: process.platform }),
+        maxStreamEvents: 32, maxPayloadBytes: 64 * 1024, busyTimeoutMs: 75, clock: () => at,
+      })
+      store = openStore()
+      const seed = store.append({
+        matterId: 'matter:1', expectedVersion: { kind: 'not-exists' }, appendId: 'seed:excel-lifecycle',
+        events: encodeBusinessMatterEvents(matter).map(({ streamVersion: _, ...event }) => event),
+      })
+      expect(seed.kind).toBe('appended')
+      const lifecycle = createMatterLifecycleEvents(() => store)
+      const wiring = createExcelDiffWiring({ dataRoot: fixture.dataRoot, lifecycle, parentWindow: () => null,
+        artifactOf: () => undefined, trustedWorkspaceRoot: ref => ref === 'matter:1' ? fixture.root : undefined })
+      const callerBinding = { correlation: 'corr-excel-lifecycle' }
+      const providers = createUnavailableFirstService(null, {
+        excelDiffReview: createExcelDiffReviewRunner({ callerBinding,
+          framePolicySnapshot: () => ({ ready: true, contaminated: false, generation: 1 }) as never,
+          excelDiffLocal: wiring.providers.excelDiffLocal }),
+        excelDiffConfirm: wiring.providers.excelDiffConfirm,
+      })
+      vi.stubGlobal('fetch', (url: string, init?: RequestInit) => handleSageServiceRequest(
+        new Request(`dsh-app://app${url}`, init), { callerBinding, providers } as never))
+      const opened = await openDesktopExcelDiff({ matterRef: 'matter:1', path: 'quote.xlsx' })
+      if (opened.state !== 'opened') throw new Error('expected a review')
+      const written = await confirmDesktopExcelDiff(opened.review.reviewId)
+      const undone = await rollbackDesktopExcelSnapshot({ snapshotId: opened.review.reviewId, matterRef: 'matter:1' })
+      expect(written).toMatchObject({ state: 'written', ledger: 'recorded', canonical: { kind: 'appended' } })
+      expect(undone).toMatchObject({ state: 'undone', ledger: 'recorded', canonical: { kind: 'appended' } })
+      if (written.state !== 'written' || undone.state !== 'undone') throw new Error('expected write and rollback')
+      const loaded = store.load('matter:1')
+      if (loaded.kind !== 'loaded') throw new Error(`expected a matter, got ${loaded.kind}`)
+      expect(projectBusinessMatter(loaded.matter).sessionOps.map(({ op, recordedAt }) => ({ op, recordedAt }))).toEqual([
+        { op: 'excel-writeback', recordedAt: written.writtenAt }, { op: 'excel-rollback', recordedAt: undone.restoredAt },
+      ])
+      store.close()
+      store = openStore()
+      const reopened = createExcelDiffEngine({ dataRoot: fixture.dataRoot, now: () => '2030-01-01T00:00:00.000Z', lifecycle })
+      expect(reopened.retryLifecycle(opened.review.reviewId, 'write', 'matter:1')).toEqual({ kind: 'replayed' })
+      expect(reopened.retryLifecycle(opened.review.reviewId, 'rollback', 'matter:1')).toEqual({ kind: 'replayed' })
+      expect(store.load('matter:1')).toMatchObject({ kind: 'loaded', version: 4 })
+      expect(await readFile(join(fixture.root, 'quote.xlsx'))).toEqual(originalBytes())
+    } finally { vi.unstubAllGlobals(); store?.close(); await fixture.cleanup() }
+  })
+
+  it('captures the current revision before each successful file operation', async () => {
+    const fixture = await workspace()
+    try {
+      await writePair(fixture.root, originalBytes(), draftBytes())
+      const target = join(fixture.root, 'quote.xlsx')
+      const observed: Buffer[] = []
+      const lifecycle = lifecycleMock()
+      lifecycle.current.mockImplementation(() => { observed.push(readFileSync(target)); return projection })
+      const engine = createExcelDiffEngine({ dataRoot: fixture.dataRoot, now: () => at, lifecycle })
+      const opened = engine.prepare({ matterRef: 'matter:1', workspaceRoot: fixture.root, path: 'quote.xlsx' })
+      if (opened.state !== 'opened') throw new Error('expected a review')
+      engine.confirm(opened.review.reviewId, 'matter:1')
+      engine.rollback(opened.review.reviewId, 'matter:1')
+      expect(observed).toEqual([originalBytes(), draftBytes()])
+    } finally { vi.restoreAllMocks(); await fixture.cleanup() }
+  })
+
+  it('does not record canonical facts when the ledger is unavailable', async () => {
+    const fixture = await workspace()
+    try {
+      await writePair(fixture.root, originalBytes(), draftBytes())
+      const save = vi.spyOn(atomicStore, 'savePersistedArray').mockReturnValue({ ok: false, code: 'persistence-unavailable' })
+      const lifecycle = lifecycleMock()
+      const engine = createExcelDiffEngine({ dataRoot: fixture.dataRoot, now: () => at, lifecycle })
+      const opened = engine.prepare({ matterRef: 'matter:1', workspaceRoot: fixture.root, path: 'quote.xlsx' })
+      if (opened.state !== 'opened') throw new Error('expected a review')
+      const written = engine.confirm(opened.review.reviewId)
+      expect(written).toMatchObject({ state: 'written', ledger: 'unavailable', canonical: { kind: 'pending' } })
+      expect(lifecycle.record).not.toHaveBeenCalled()
+      expect(await readFile(join(fixture.root, 'quote.xlsx'))).toEqual(draftBytes())
+      save.mockRestore()
+    } finally { vi.restoreAllMocks(); await fixture.cleanup() }
+  })
+
+  it('exposes rollback ledger failure and does not record a canonical rollback', async () => {
+    const fixture = await workspace()
+    try {
+      await writePair(fixture.root, originalBytes(), draftBytes())
+      const lifecycle = lifecycleMock()
+      const engine = createExcelDiffEngine({ dataRoot: fixture.dataRoot, now: () => at, lifecycle })
+      const opened = engine.prepare({ matterRef: 'matter:1', workspaceRoot: fixture.root, path: 'quote.xlsx' })
+      if (opened.state !== 'opened') throw new Error('expected a review')
+      expect(engine.confirm(opened.review.reviewId)).toMatchObject({ state: 'written', ledger: 'recorded' })
+      vi.spyOn(atomicStore, 'savePersistedArray').mockReturnValue({ ok: false, code: 'persistence-unavailable' })
+      expect(engine.rollback(opened.review.reviewId, 'matter:1')).toMatchObject({ state: 'undone', ledger: 'unavailable', canonical: { kind: 'pending' } })
+      expect(lifecycle.record).toHaveBeenCalledTimes(1)
+      expect(await readFile(join(fixture.root, 'quote.xlsx'))).toEqual(originalBytes())
+    } finally { vi.restoreAllMocks(); await fixture.cleanup() }
+  })
+
+  it('reports unavailable projection without fabricating a revision', async () => {
+    const fixture = await workspace()
+    try {
+      await writePair(fixture.root, originalBytes(), draftBytes())
+      const lifecycle = { inspect: vi.fn(() => ({ kind: 'pending' as const })), current: vi.fn(() => undefined), record: vi.fn<MatterLifecycleEvents['record']>() }
+      const engine = createExcelDiffEngine({ dataRoot: fixture.dataRoot, now: () => at, lifecycle })
+      const opened = engine.prepare({ matterRef: 'matter:1', workspaceRoot: fixture.root, path: 'quote.xlsx' })
+      if (opened.state !== 'opened') throw new Error('expected a review')
+      expect(engine.confirm(opened.review.reviewId)).toMatchObject({ state: 'written', canonical: { kind: 'pending' } })
+      expect(lifecycle.record).not.toHaveBeenCalled()
+      expect(engine.retryLifecycle(opened.review.reviewId, 'write', 'matter:1')).toEqual({ kind: 'blocked' })
+    } finally { await fixture.cleanup() }
+  })
+})

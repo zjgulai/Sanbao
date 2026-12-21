@@ -18,8 +18,9 @@ import type {
 } from '../../appservice/contracts.js'
 import { isRecord } from '../../base/record.js'
 import { DATA_FILES } from '../../persistence/data-files.js'
+import type { MatterLifecycleEvents } from '../matter/matter-lifecycle-events.js'
 import { checkSafePath } from '../security/path-jail.js'
-import { createExcelDiffEngine } from './excel-diff-engine.js'
+import { createExcelDiffEngine, type ExcelDiffEngine } from './excel-diff-engine.js'
 import { createExcelDiffWindow, type ExcelDiffWindowController } from './excel-diff-window.js'
 
 export interface ExcelDiffArtifactFact {
@@ -28,6 +29,7 @@ export interface ExcelDiffArtifactFact {
 }
 
 export interface ExcelDiffWiring {
+  readonly retryLifecycle: ExcelDiffEngine['retryLifecycle']
   readonly providers: {
     readonly excelDiffLocal: (request: ExcelDiffLocalRequest) => ExcelDiffLocalOutcome
     readonly excelDiffConfirm: (request: ExcelDiffConfirmPortRequest) => ExcelDiffConfirmOutcome
@@ -53,8 +55,9 @@ export function createExcelDiffWiring(options: {
   readonly trustedWorkspaceRoot: (matterRef: string) => string | undefined
   readonly artifactOf: (artifactId: string) => ExcelDiffArtifactFact | undefined
   readonly workspaceRootOfId?: (workspaceId: string) => string | undefined
+  readonly lifecycle?: MatterLifecycleEvents
 }): ExcelDiffWiring {
-  const engine = createExcelDiffEngine({ dataRoot: options.dataRoot })
+  const engine = createExcelDiffEngine({ dataRoot: options.dataRoot, ...(options.lifecycle === undefined ? {} : { lifecycle: options.lifecycle }) })
   const window: ExcelDiffWindowController = createExcelDiffWindow({ parent: options.parentWindow })
 
   const canonicalizeTrustedDirectory = (candidate: string | undefined): string | null => {
@@ -114,6 +117,7 @@ export function createExcelDiffWiring(options: {
   }
 
   return {
+    retryLifecycle: engine.retryLifecycle,
     providers: {
       excelDiffLocal: (request) => {
         if (request.action === 'open') {
