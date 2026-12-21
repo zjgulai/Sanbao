@@ -27895,6 +27895,55 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0702",
+      "title": "ADR-0702 · Wave F5：收件箱实时监控与封存回读、自动化工作区收敛与 C7 三向路由、六层知识库三方真交集守卫、生产默认基址及八场景端到端联调",
+      "status": "accepted（2026-12-21）",
+      "date": "2026-12-21",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "Close the second half of B-09 and TKT-F5-01a by implementing safe ~ / ~/ expansion in declaration-fields.ts (blocking .., system roots, symlink escapes, and $SAGE_ROOT), wiring on-demand 48b createInboxFileDropWatcher (0700 directory creation only on explicit enable, debounce + 2-sample write stability + SHA-256 dedup, .DS_Store/.tmp/.crdownload/dotfile/~$* filtering, clean close() teardown, and 0 cold-boot watchers preserving productFrames = 0), closing TODO-B03 in approval-grants.ts with 0600 mode check and full sealed disk readback verification, enforcing honest Feishu/WeCom webhook error receipts and leak-free reconnect backoff, and enforcing 75 22:00-08:00 quiet-hours DND on non-gated system notifications while letting gated needsAction alerts bypass.",
+          "constraints": [
+            "never create inbox drop directories or open fs.watch handles at cold boot when no file channel is explicitly active (0 cold-boot watchers, productFrames = 0)",
+            "block .., protected system roots, symlink escapes, and $SAGE_ROOT in expandAdoptablePath and fail closed in approval-grants.ts whenever post-write 0600 mode or sealed disk readback verification fails"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "Enforce automation workspaceRoot containment stopping $SAGE_ROOT/automation/deliverables drift (atomic 0600 landing strictly under <workspaceRoot>/deliverables/<runFolder>/ blocking relative, .., system-root, $SAGE_ROOT, and symlink escapes) and enforce C7 3-way settlement routing: stored_deliverable to 54 deliverables only, threshold_met to 54 deliverables plus high-priority pending 48 inbox alert, and unbilled_history_only (<30 valid reviews or preflight/run failure) to 0 credits unbilled, 58 run history, and 61 notification center passive reminder.",
+          "constraints": [
+            "never write automation deliverables under $SAGE_ROOT/automation/deliverables or outside the validated workspaceRoot",
+            "charge 0 credits and emit zero deliverable files or 48 inbox alerts on unbilled_history_only (<30 valid reviews or run failure), recording only 58 history and a passive 61 reminder"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "Enforce the 6-layer (mine | org | domain | scenario | company | sage_pack) runtime 3-way true intersection guard (organization authorization ∩ expert/workflow declaration ∩ KnowledgeSelectionIntent) with zero upward bubbling across both session-kb-context and knowledge-recall-mcp (including default production callers), fail closed with coverageGap and zero whole-workspace fallback when a 39b explicit_select external container is inaccessible or expired, physically strip unauthorized hit bodies/titles/snippets returning only '有 N 条你无权查看的依据' while recording c07-ledger verdicts, dynamically derive 41 runtime knowledge graph projections, and physically retract deleted/discarded 71 memories from JSON, SQLite FTS5, and workspace MEMORY.md with 0 next-turn residue.",
+          "constraints": [
+            "never bubble knowledge authorization upward across the 6 layers or fall back to whole-workspace retrieval when a 39b explicit_select external container is inaccessible or expired",
+            "physically strip unauthorized knowledge hit text, titles, and snippets before returning from session-kb-context or knowledge-recall-mcp, exposing only '有 N 条你无权查看的依据' and appending a c07-ledger verdict",
+            "physically purge removed 71 memory rules from disk JSON, SQLite recall-index, and workspace MEMORY.md so subsequent turns observe zero residue"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "Default notarized release builds (distribution='release', trialBuild=false, notarized=true) with unset or empty env overrides to https://sagegogo.com across cloud commerce, website login/billing, multi-billing-account ledger, Store catalog/quote/multipart upload, and AccessPlan /artifacts/<slug> pulls, and to https://sagegogo.com/releases/latest-mac.json for Squirrel.Mac auto-updates (keeping unpackaged/internal/trial/unnotarized builds fail-closed), preserve https://store.sagegogo.com/install/market.md and https://store.sagegogo.com/mcp/v1 during store.sagegogo.com origin normalization, ship the 8-scenario zero-fixture local 127.0.0.1 full-product E2E suite wave-f5-full-product-8scenarios-e2e.spec.ts, and record the read-only live production handshake verification against https://sagegogo.com.",
+          "constraints": [
+            "default to https://sagegogo.com and https://sagegogo.com/releases/latest-mac.json only on notarized release build stamps while keeping unnotarized, trial, or unpackaged builds fail-closed when unconfigured",
+            "preserve external https://store.sagegogo.com/install/market.md and https://store.sagegogo.com/mcp/v1 URLs untouched and make zero public network calls inside automated test/ suites"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "Conserve 106/106 sage-route-authority routes and cloud-commerce-session-service.ts rootEligibility.admit, sameLease, and openExternal literal guards, keep frozen 2026-11-26-billing-accounts-*.json manifests, packaging-sage/product.json, and apps/sage-shell/DESIGN.md byte-identical, uphold line caps (src/main/index.ts <= 1460L, observed-pages.tsx <= 420L, client-readout-parsers.ts <= 620L, extensions-page.tsx <= 400L, touched files <= 1000L) and desktop-bundle.js <= 3,310,000 B, forbid Node fs in renderer src/product/, and enforce D-78 clean-room and zero machine user path hygiene.",
+          "constraints": [
+            "maintain 106/106 route conservation, zero byte diffs on frozen manifests/product.json/DESIGN.md, and all hotspot/single-file line budgets",
+            "never introduce Node fs into src/product/, restricted D-78 source terms, or local machine user paths anywhere in docs/ or code"
+          ]
+        }
+      ]
     }
   ]
 }
