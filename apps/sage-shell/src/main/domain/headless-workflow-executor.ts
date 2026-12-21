@@ -476,6 +476,9 @@ function defaultResolveStoreMcpUrl(override?: string): string | null {
     const normalized = `${baseUrl.replace(/\/+$/u, '')}/mcp/v1`
     if (isAllowedStoreMcpUrl(normalized)) return normalized
   }
+  if (stamp !== null && stamp.distribution === 'release' && !stamp.trialBuild && stamp.notarized) {
+    return 'https://store.sagegogo.com/mcp/v1'
+  }
   return null
 }
 

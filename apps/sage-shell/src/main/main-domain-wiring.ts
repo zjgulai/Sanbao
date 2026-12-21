@@ -3,19 +3,30 @@
  *  the assembly. `send` is passed as the channel's bound method because `sessionChannel`
  *  is declared after this factory runs in `main()`; the dispatch closure only executes on
  *  a human Decide, long after that binding exists. */
-import { mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { randomBytes, randomUUID } from 'node:crypto'
-import { join } from 'node:path'
+import { basename, dirname, join, relative } from 'node:path'
 
+import { isRecord } from '../base/record.js'
 import { createAutomationWiring, type AutomationExecutionResult } from './domain/automation-scheduler.js'
-import { createHeadlessWorkflowExecutor, parseStoreMcpCredential } from './domain/headless-workflow-executor.js'
+import {
+  createHeadlessWorkflowExecutor,
+  parseStoreMcpCredential,
+  validateAutomationWorkspaceRoot,
+  type C7InboxAlertPayload,
+  type C7PassiveNotificationPayload,
+} from './domain/headless-workflow-executor.js'
 import { createLocalPatrolWorkflowExecutor, LOCAL_PATROL_WORKFLOW_SLUG } from './domain/local-patrol-workflow.js'
 import { createDomainEngine, type DomainNotifyInput } from './domain/engine.js'
 import { writeAtomicBytes0600 } from '../persistence/atomic-json-store.js'
+import { sha256Hex } from '../profile/digest.js'
 import { getActiveSealedCredentialStore } from './authority/sealed-credential-store.js'
 import { registerInboxRemoteCommandHandlers } from './inbox/inbox-remote-commands.js'
-import { readInboxChannels } from './inbox/inbox-channel-store.js'
+import { mutateInboxChannels, readInboxChannels } from './inbox/inbox-channel-store.js'
 import { mutateInboxMessages } from './inbox/inbox-message-store.js'
+import { inspectArtifactPreflight } from './matter/artifact-preflight.js'
+import { kindOf } from './matter/artifacts.js'
+import { foldLinks, type MatterLinkRecord } from './matter/matter-workspace-links.js'
 import { cleanupOrphanSideSessions } from './memory/workspace-memory-md.js'
 import { createDomainScheduleSource } from './domain/schedule-source.js'
 import { createDomainTicketStore } from './domain/ticket-store.js'
@@ -76,6 +87,167 @@ export interface DomainAutomationDeps {
     removeListener?(event: 'resume', listener: () => void): unknown
   }
   readonly now?: () => string
+  /** Wave F5 (TKT-F5-01b): optional explicit default workspace resolver & headless MCP seams. */
+  readonly resolveDefaultWorkspaceRoot?: () => string | null | undefined
+  readonly readStoreMcpSecret?: () => string | null | undefined
+  readonly resolveStoreMcpUrl?: () => string | null | undefined
+  readonly storeMcpFetchImpl?: typeof fetch
+}
+
+const STORE_DELIVERABLES_SCHEMA = 'sage.commerce.store-deliverables.v1' as const
+
+function readJsonFileOrNull(filePath: string): unknown {
+  if (!existsSync(filePath)) return null
+  try {
+    return JSON.parse(readFileSync(filePath, 'utf8'))
+  } catch {
+    return null
+  }
+}
+
+function resolveBoundWorkspaceFromSageRoot(
+  sageRoot: string,
+  wsOptions: { readonly homeDir?: string; readonly sageRoot: string },
+): string | null {
+  const pathsFile = join(sageRoot, DATA_FILES.matterLinksWorkspacePaths)
+  const pathsJson = readJsonFileOrNull(pathsFile)
+  if (isRecord(pathsJson)) {
+    const trailFile = join(dirname(pathsFile), 'trail.jsonl')
+    if (existsSync(trailFile)) {
+      try {
+        const trail: MatterLinkRecord[] = []
+        for (const line of readFileSync(trailFile, 'utf8').split('\n')) {
+          if (line.trim() === '') continue
+          const parsed: unknown = JSON.parse(line)
+          if (isRecord(parsed) && typeof parsed.linkId === 'string' && typeof parsed.action === 'string' && typeof parsed.matterRef === 'string') {
+            trail.push(parsed as unknown as MatterLinkRecord)
+          }
+        }
+        for (const wsRef of foldLinks(trail).defaults.values()) {
+          const check = validateAutomationWorkspaceRoot(pathsJson[wsRef], wsOptions)
+          if (check.ok) return check.workspaceRoot
+        }
+      } catch { /* fall through */ }
+    }
+    for (const candidate of Object.values(pathsJson)) {
+      const check = validateAutomationWorkspaceRoot(candidate, wsOptions)
+      if (check.ok) return check.workspaceRoot
+    }
+  }
+  const metaJson = readJsonFileOrNull(join(sageRoot, DATA_FILES.preferencesWorkspaceMeta))
+  if (isRecord(metaJson) && Array.isArray(metaJson.entries)) {
+    for (const entry of metaJson.entries) {
+      if (!isRecord(entry)) continue
+      const check = validateAutomationWorkspaceRoot(entry.path, wsOptions)
+      if (check.ok) return check.workspaceRoot
+    }
+  }
+  return null
+}
+
+function inferDeliverableRecordKind(filename: string): 'report' | 'reviews' | 'topics' | 'audit_xlsx' | 'reviewed_draft' {
+  const lower = filename.toLowerCase()
+  if (lower.endsWith('.xlsx')) return 'audit_xlsx'
+  if (lower.includes('topic')) return 'topics'
+  if (lower.includes('review') && lower.endsWith('.csv')) return 'reviews'
+  if (lower.includes('draft')) return 'reviewed_draft'
+  return 'report'
+}
+
+function persistLandedDeliverablesTo54Ledger(input: {
+  readonly sageRoot: string
+  readonly workspaceRoot: string
+  readonly runId: string
+  readonly workflowSlug: string
+  readonly definitionName: string
+  readonly landedPaths: readonly string[]
+  readonly materializedAt: string
+}): void {
+  if (input.landedPaths.length === 0) return
+  const ledgerPath = join(input.sageRoot, 'commerce', 'store-deliverables.v1.json')
+  const existingRaw = readJsonFileOrNull(ledgerPath)
+  const map = new Map<string, Record<string, unknown>>()
+  if (isRecord(existingRaw) && existingRaw.schemaVersion === STORE_DELIVERABLES_SCHEMA && Array.isArray(existingRaw.records)) {
+    for (const row of existingRaw.records) {
+      if (isRecord(row) && typeof row.runId === 'string' && typeof row.kind === 'string' && typeof row.filename === 'string') {
+        map.set(`${row.runId}:${row.kind}:${row.filename}`, row)
+      }
+    }
+  }
+  for (const localPath of input.landedPaths) {
+    if (!existsSync(localPath)) continue
+    try {
+      const bytes = readFileSync(localPath)
+      const filename = basename(localPath)
+      const kind = inferDeliverableRecordKind(filename)
+      const rel = relative(input.workspaceRoot, localPath).split('\\').join('/')
+      const sha = sha256Hex(bytes)
+      const preflight = inspectArtifactPreflight({
+        name: filename,
+        kind: kindOf(filename),
+        bytes: bytes.byteLength,
+        rawBytes: bytes,
+      })
+      map.set(`${input.runId}:${kind}:${filename}`, {
+        artifactId: `auto-dlv-${input.runId}-${sha.slice(0, 12)}`,
+        runId: input.runId,
+        workflow: input.workflowSlug,
+        workflowNameZh: input.definitionName,
+        kind,
+        filename,
+        relativePath: rel,
+        localPath,
+        bytes: bytes.byteLength,
+        sha256: sha,
+        materializedAt: input.materializedAt,
+        preflight,
+      })
+    } catch { /* best-effort per landed file */ }
+  }
+  try {
+    mkdirSync(dirname(ledgerPath), { recursive: true, mode: 0o700 })
+    writeAtomicBytes0600(ledgerPath, JSON.stringify({
+      schemaVersion: STORE_DELIVERABLES_SCHEMA,
+      updatedAt: input.materializedAt,
+      records: [...map.values()].slice(-200),
+    }, null, 2))
+  } catch { /* non-fatal ledger persistence */ }
+}
+
+function appendC7HighPriorityInboxAlert(sageRoot: string, alert: C7InboxAlertPayload): void {
+  let channelsRead = readInboxChannels(sageRoot)
+  if (channelsRead.state !== 'read') return
+  let targetChannel = channelsRead.channels.find((ch) => ch.status === 'active') ?? channelsRead.channels[0]
+  if (targetChannel === undefined) {
+    const created = mutateInboxChannels(sageRoot, {
+      kind: 'channel-create',
+      type: 'feishu',
+      source: 'platform',
+      name: 'Sage 自动巡检预警',
+      deliveryMode: 'realtime',
+      wakePolicy: { mode: 'poll', intervalSec: 300 },
+    })
+    if (created.state === 'saved') {
+      mutateInboxChannels(sageRoot, { kind: 'channel-update', channelId: created.id, status: 'paused' })
+      channelsRead = readInboxChannels(sageRoot)
+      if (channelsRead.state === 'read') {
+        targetChannel = channelsRead.channels.find((ch) => ch.channelId === created.id) ?? channelsRead.channels[0]
+      }
+    }
+  }
+  if (targetChannel === undefined) return
+  const channelsSnapshot = channelsRead.state === 'read' ? channelsRead.channels : [targetChannel]
+  mutateInboxMessages(sageRoot, {
+    kind: 'message-record',
+    channelId: targetChannel.channelId,
+    channelType: targetChannel.type,
+    externalId: `automation:${alert.definitionId}:${alert.runRef ?? String(Date.now())}`,
+    senderName: 'Sage 自动巡检（高优预警）',
+    text: `[高优待处理] ${alert.title} — ${alert.summary}`,
+  }, {
+    knownChannel: (id) => channelsSnapshot.find((c) => c.channelId === id)?.type ?? null,
+    knownMatter: () => true,
+  })
 }
 
 /**
@@ -334,47 +506,81 @@ export function createDomainAutomationWiring<TDeps extends DomainAutomationDeps>
       }
     },
   })
+  const wsValidationOptions = {
+    sageRoot: deps.paths.root,
+    ...(deps.launchAgentHost?.homeDir === undefined ? {} : { homeDir: deps.launchAgentHost.homeDir }),
+  }
+  let cachedListedWorkspacePath: string | null = null
+  const refreshListedWorkspaces = (): string | null => {
+    if (deps.listWorkspaces === undefined) return cachedListedWorkspacePath
+    try {
+      const maybe = deps.listWorkspaces()
+      const extractFirst = (status: WorkspaceListStatus): string | null => {
+        if (status.state !== 'read') return null
+        for (const entry of status.entries) {
+          const check = validateAutomationWorkspaceRoot(entry.path, wsValidationOptions)
+          if (check.ok) return check.workspaceRoot
+        }
+        return null
+      }
+      if (typeof (maybe as Promise<WorkspaceListStatus>)?.then === 'function') {
+        void (maybe as Promise<WorkspaceListStatus>).then((resolved) => {
+          const found = extractFirst(resolved)
+          if (found !== null) cachedListedWorkspacePath = found
+        }).catch(() => undefined)
+        return cachedListedWorkspacePath
+      }
+      const syncFound = extractFirst(maybe as WorkspaceListStatus)
+      if (syncFound !== null) cachedListedWorkspacePath = syncFound
+      return syncFound
+    } catch {
+      return cachedListedWorkspacePath
+    }
+  }
+  void refreshListedWorkspaces()
+  const resolveDefaultWorkspaceRoot = (): string | null => {
+    const explicit = deps.resolveDefaultWorkspaceRoot?.()
+    if (typeof explicit === 'string' && explicit.trim() !== '') {
+      const check = validateAutomationWorkspaceRoot(explicit, wsValidationOptions)
+      if (check.ok) return check.workspaceRoot
+    }
+    const fromList = refreshListedWorkspaces()
+    if (fromList !== null) return fromList
+    return resolveBoundWorkspaceFromSageRoot(deps.paths.root, wsValidationOptions)
+  }
+  const readMcpSecret = deps.readStoreMcpSecret
+    ?? (() => getActiveSealedCredentialStore()?.getSecret('STORE_MCP_API_KEY') ?? null)
+  const nowClock = deps.now ?? (() => new Date().toISOString())
+
   const headlessWorkflowExecutor = createHeadlessWorkflowExecutor({
-    readSecret: () => getActiveSealedCredentialStore()?.getSecret('STORE_MCP_API_KEY') ?? null,
+    readSecret: readMcpSecret,
+    ...(deps.resolveStoreMcpUrl === undefined ? {} : { resolveMcpUrl: deps.resolveStoreMcpUrl }),
+    ...(deps.storeMcpFetchImpl === undefined ? {} : { fetchImpl: deps.storeMcpFetchImpl }),
+    sageRoot: deps.paths.root,
+    ...(deps.launchAgentHost?.homeDir === undefined ? {} : { homeDir: deps.launchAgentHost.homeDir }),
+    requireWorkspaceRoot: true,
+    resolveWorkspaceRoot: () => resolveDefaultWorkspaceRoot(),
+    emitInboxAlert: (alert: C7InboxAlertPayload) => {
+      appendC7HighPriorityInboxAlert(deps.paths.root, alert)
+    },
+    emitPassiveNotification: (notice: C7PassiveNotificationPayload) => {
+      deps.notify({
+        category: 'taskDone',
+        kind: 'task',
+        title: notice.title,
+        body: notice.summary,
+      })
+    },
     onRouted: async (event) => {
-      if (event.routing.deliverable === '成果' && event.artifacts.length > 0) {
-        const outDir = join(deps.paths.root, 'automation', 'deliverables', event.definitionId)
-        try {
-          mkdirSync(outDir, { recursive: true, mode: 0o700 })
-          writeAtomicBytes0600(
-            join(outDir, `${event.runRef ?? Date.now()}.json`),
-            JSON.stringify({ definitionId: event.definitionId, workflow: event.workflow.workflowSlug, runRef: event.runRef, summary: event.summary, artifacts: event.artifacts }, null, 2),
-          )
-        } catch {
-          // Best-effort local artifact persistence.
-        }
-      }
-      if (event.routing.inbox) {
-        const channels = readInboxChannels(deps.paths.root)
-        if (channels.state === 'read') {
-          const activeChannels = channels.channels
-          const targetChannel = activeChannels.find((ch) => ch.status === 'active')
-          if (targetChannel !== undefined) {
-            mutateInboxMessages(deps.paths.root, {
-              kind: 'message-record',
-              channelId: targetChannel.channelId,
-              channelType: targetChannel.type,
-              externalId: `automation:${event.definitionId}:${event.runRef ?? String(Date.now())}`,
-              senderName: 'Sage 自动巡检',
-              text: event.summary,
-            }, {
-              knownChannel: (id) => activeChannels.find((c) => c.channelId === id)?.type ?? null,
-              knownMatter: () => true,
-            })
-          }
-        }
-      }
-      if (event.routing.notify) {
-        deps.notify({
-          category: event.routing.inbox ? 'needsAction' : 'taskDone',
-          kind: 'task',
-          title: event.routing.inbox ? `阈值触发：${event.definitionName}` : `巡检状态：${event.definitionName}`,
-          body: event.summary,
+      if (event.c7Settlement.persistToDeliverables54 && event.workspaceRoot !== null && event.landedDeliverables.length > 0) {
+        persistLandedDeliverablesTo54Ledger({
+          sageRoot: deps.paths.root,
+          workspaceRoot: event.workspaceRoot,
+          runId: event.runRef ?? `${event.definitionId}-${String(Date.now())}`,
+          workflowSlug: event.workflow.workflowSlug,
+          definitionName: event.definitionName,
+          landedPaths: event.landedDeliverables,
+          materializedAt: nowClock(),
         })
       }
     },
@@ -393,8 +599,9 @@ export function createDomainAutomationWiring<TDeps extends DomainAutomationDeps>
     {
       canExecuteWorkflow: (workflow) => workflow?.workflowSlug === LOCAL_PATROL_WORKFLOW_SLUG
         ? deps.authorizePatrolMatter !== undefined
-        : parseStoreMcpCredential(getActiveSealedCredentialStore()?.getSecret('STORE_MCP_API_KEY') ?? null) !== null,
+        : parseStoreMcpCredential(readMcpSecret()) !== null,
       executeWorkflow: localPatrol.execute,
+      resolveDefaultWorkspaceRoot,
     },
     {
       ...(deps.deferInitialCatchUp === undefined ? {} : { deferInitialCatchUp: deps.deferInitialCatchUp }),

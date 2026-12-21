@@ -9,9 +9,13 @@ import type { SagePaths } from '../profile/paths.js'
 import { EXPERT_PRESET_BUNDLES, SKILL_SOP_BRIEFS } from '../product/experts/expert-skill-bundles.js'
 import { readExtensionsUserLayer, removeExtensionsCategoryEntry, writeExtensionsCategoryLayer } from './extensions/extensions.js'
 import { readExpertDirectory, mutateExpertDirectory } from './extensions/expert-directory-store.js'
+import { existsSync, readFileSync } from 'node:fs'
+import { isRecord } from '../base/record.js'
+import { DATA_FILES } from '../persistence/data-files.js'
 import { mutateMemoryStore, readMemoryStore } from './memory/memory-store.js'
 import { syncMissingRecallVectorsAsync } from './memory/memory-recall.js'
 import { createBridgeDistillInvoker, distillTurnMemoryCandidates, distillTurnMemoryCandidatesAsync, readMemoryCandidates } from './memory/memory-candidates.js'
+import { retractRuleFromWorkspaceMemoryMd } from './memory/workspace-memory-md.js'
 import { join } from 'node:path'
 import type { BridgeCaller } from './runtime/bridge-answer.js'
 import { mutateReviewStore, readReviewStore } from './matter/review-store.js'
@@ -336,8 +340,57 @@ export function createKnowledgeAndCollaborationWiring(
       )
     },
     memoryStoreWrite: (request: MemoryWriteRequest) => {
+      let retractedContent: string | null = null
+      if (request.kind === 'item-remove' || request.kind === 'candidate-discard') {
+        const targetId = request.kind === 'item-remove' ? request.memoryId : request.candidateId
+        const itemsSnap = readMemoryStore(paths.root)
+        if (itemsSnap.state === 'read') {
+          retractedContent = itemsSnap.items.find((item) => item.memoryId === targetId)?.content ?? null
+        }
+        if (retractedContent === null) {
+          const candsSnap = readMemoryCandidates(paths.root)
+          if (candsSnap.state === 'read') {
+            retractedContent = candsSnap.candidates.find((c) => c.candidateId === targetId)?.content ?? null
+          }
+        }
+      }
       const outcome = mutateMemoryStore(paths.root, request)
-      return outcome.state === 'unavailable' ? undefined : outcome
+      if (outcome.state === 'unavailable') return undefined
+      if (outcome.state === 'saved' && retractedContent !== null && retractedContent.trim() !== '') {
+        const candidateDirs = new Set<string>()
+        const activeWs = options?.resolveActiveWorkspaceDir?.()
+        if (typeof activeWs === 'string' && activeWs.trim() !== '') candidateDirs.add(activeWs.trim())
+        try {
+          const pathsFile = join(paths.root, DATA_FILES.matterLinksWorkspacePaths)
+          if (existsSync(pathsFile)) {
+            const parsed: unknown = JSON.parse(readFileSync(pathsFile, 'utf8'))
+            if (isRecord(parsed)) {
+              for (const val of Object.values(parsed)) {
+                if (typeof val === 'string' && val.trim() !== '') candidateDirs.add(val.trim())
+              }
+            }
+          }
+        } catch { /* ignore unreadable workspace-paths */ }
+        try {
+          const metaFile = join(paths.root, DATA_FILES.preferencesWorkspaceMeta)
+          if (existsSync(metaFile)) {
+            const parsed: unknown = JSON.parse(readFileSync(metaFile, 'utf8'))
+            if (isRecord(parsed) && Array.isArray(parsed.entries)) {
+              for (const entry of parsed.entries) {
+                if (isRecord(entry) && typeof entry.path === 'string' && entry.path.trim() !== '') {
+                  candidateDirs.add(entry.path.trim())
+                }
+              }
+            }
+          }
+        } catch { /* ignore unreadable workspace-meta */ }
+        for (const wsDir of candidateDirs) {
+          try {
+            retractRuleFromWorkspaceMemoryMd(wsDir, retractedContent)
+          } catch { /* best-effort workspace MEMORY.md scrub */ }
+        }
+      }
+      return outcome
     },
   }
 

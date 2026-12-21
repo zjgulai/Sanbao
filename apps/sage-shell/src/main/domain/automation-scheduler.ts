@@ -39,6 +39,7 @@ import {
   createAutomationStore,
   resolveDefinitionWorkspaceRoot,
   type AutomationStore,
+  type AutomationStoreDeps,
 } from './automation-store.js'
 import type {
   C7SettlementVerdict,
@@ -456,6 +457,8 @@ export function createAutomationWiring(
   workflowDeps?: {
     readonly canExecuteWorkflow?: (workflow?: AutomationWorkflowRef) => boolean
     readonly executeWorkflow?: AutomationSchedulerDeps['executeWorkflow']
+    readonly resolveDefaultWorkspaceRoot?: AutomationStoreDeps['resolveDefaultWorkspaceRoot']
+    readonly onC7Settled?: AutomationSchedulerDeps['onC7Settled']
   },
   lifecycleOptions?: {
     readonly deferInitialCatchUp?: boolean
@@ -478,8 +481,7 @@ export function createAutomationWiring(
   const store = createAutomationStore({
     definitionsFile: join(paths.root, DATA_FILES.automationDefinitions),
     runsFile: join(paths.root, DATA_FILES.automationRuns),
-    sageRoot: paths.root,
-    homeDir: paths.home,
+    ...(typeof paths.home === 'string' && paths.home !== '' ? { sageRoot: paths.root, homeDir: paths.home } : {}),
     now: nowClock,
     nextId: () => randomUUID(),
     randomKey: () => randomBytes(32),
@@ -488,6 +490,8 @@ export function createAutomationWiring(
     ...(execute === undefined ? {} : { execute }),
     ...(workflowDeps?.canExecuteWorkflow === undefined ? {} : { canExecuteWorkflow: workflowDeps.canExecuteWorkflow }),
     ...(workflowDeps?.executeWorkflow === undefined ? {} : { executeWorkflow: workflowDeps.executeWorkflow }),
+    ...(workflowDeps?.resolveDefaultWorkspaceRoot === undefined ? {} : { resolveDefaultWorkspaceRoot: workflowDeps.resolveDefaultWorkspaceRoot }),
+    ...(workflowDeps?.onC7Settled === undefined ? {} : { onC7Settled: workflowDeps.onC7Settled }),
   })
   const ingestRun = (run: AutomationRun, known?: AutomationDefinition): void => {
     if (domain === undefined) return
@@ -510,6 +514,7 @@ export function createAutomationWiring(
     ...(execute === undefined ? {} : { execute }),
     ...(workflowDeps?.canExecuteWorkflow === undefined ? {} : { canExecuteWorkflow: workflowDeps.canExecuteWorkflow }),
     ...(workflowDeps?.executeWorkflow === undefined ? {} : { executeWorkflow: workflowDeps.executeWorkflow }),
+    ...(workflowDeps?.onC7Settled === undefined ? {} : { onC7Settled: workflowDeps.onC7Settled }),
     ...(domain === undefined ? {} : { onRun: ingestRun }),
   })
   scheduler.start()
