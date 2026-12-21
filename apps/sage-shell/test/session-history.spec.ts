@@ -186,6 +186,22 @@ describe('the cold-history module (ticket 009)', () => {
     expect(h.calls.filter((call) => call.endpoint !== 'session/page')).toEqual([])
   })
 
+  it.each([
+    ['A3 '.repeat(300), 2000, true],
+    ['/Users/alice/' + 'x'.repeat(2500), 10, false],
+  ] as const)('measures truncation after sanitization (case %#)', async (text, length, truncated) => {
+    const h = await harness({ pages: { default: page([
+      event(10, 'turn/start', { turn: 2 }),
+      event(11, 'assistant/message', { message: { content: [{ type: 'text', text }] } }),
+      event(12, 'turn/end', { reason: { kind: 'completed' } }),
+    ], false) } })
+    await h.store.list({ matterRef: 'matter:1' })
+    const detail = await h.store.detail({ matterRef: 'matter:1', runSeq: 10 })
+    if (detail.state !== 'read') throw new Error('expected a read detail')
+    expect(detail.outputPreview).toHaveLength(length)
+    expect(detail.outputTruncated).toBe(truncated)
+  })
+
   it('sanitizes only generated history text while keeping user answers, identifiers and URLs', async () => {
     const h = await harness({
       pages: {
@@ -193,7 +209,7 @@ describe('the cold-history module (ticket 009)', () => {
           event(10, 'turn/start', { turn: 2 }),
           event(11, 'request/header', { header: { config: { provider: 'deepseek', model: 'deepseek-chat' } } }),
           event(12, 'user/message', { content: [{ type: 'text', text: '保留原话 /Users/alice/secret AGT-005 https://example.org/path' }], source: { kind: 'user' } }),
-          event(13, 'assistant/message', { message: { content: [{ type: 'text', text: '生成摘要 /Users/alice/reply AGT-005 https://example.org/AGT-005?code=D04-05#A3 ' + '长'.repeat(2100) + ' AGT-005' }] } }),
+          event(13, 'assistant/message', { message: { content: [{ type: 'text', text: '生成摘要 /Users/alice/reply AGT-005 https://example.org/AGT-005?code=D04-05#A3，席位AGT-005。 ' + '长'.repeat(2100) + ' AGT-005' }] } }),
           event(14, 'tool/call', { turn: 2, step: 1, callId: 'ask-1', name: 'ask_user_question', arguments: { questions: [{ id: 'q1', question: '确认 /Users/alice/ask AGT-005 吗？' }] } }),
           event(15, 'tool/result', { turn: 2, step: 1, message: { callId: 'ask-1', content: [{ type: 'text', text: JSON.stringify({ answers: [{ id: 'q1', selected: ['保留 AGT-005'], custom: '原话 /Users/alice/answer' }, { id: 'q2', selected: [], custom: 'q2 /Users/alice/answer /Users/alice/answer' }] }) }], isError: false } }),
           event(16, 'tool/call', { turn: 2, step: 2, callId: 'fail-1', name: 'read', arguments: { path: '/Users/alice/tool' } }),

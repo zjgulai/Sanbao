@@ -25,6 +25,19 @@ describe('seller output guard', () => {
     expect(scanSellerPayload(output).some((hit) => hit.path === '$.matterRef')).toBe(true)
   })
 
+  it('preserves structural ID arrays without exempting human-readable fields of mixed objects', () => {
+    const ids = { ids: ['AGT-005'], refs: ['D04-05'], artifactIds: ['A3'], account_ids: ['MGT-007'] }
+    expect(sanitizeSellerOutputPayload({ ...ids, receiptRefs: ['AGT-008', { message: 'A3', id: 'BVS-01' }], labels: ['A3'] }))
+      .toEqual({ ...ids, receiptRefs: ['AGT-008', { message: '[REDACTED]', id: 'BVS-01' }], labels: ['[REDACTED]'] })
+  })
+
+  it('ends inline URLs before Chinese punctuation and redacts the following prose', () => {
+    const url = 'https://example.test/路径?code=D04-05#A3'
+    for (const separator of '，。；！？、：）】」”') {
+      expect(sanitizeSellerOutputText(`查看 ${url}${separator}席位AGT-005。`)).toBe(`查看 ${url}${separator}席位[REDACTED]。`)
+    }
+  })
+
   it('never emits partial identifiers or paths regardless of chunk boundaries', () => {
     const chunks = ['Hello /Use', 'rs/alice/sec', 'ret ', 'AGT-', '005 D0', '4-05 A', '3 ', '/home/', 'bob/secret']
     let output = ''
@@ -37,6 +50,7 @@ describe('seller output guard', () => {
   it('produces the same redaction for every single split and character-wise streaming', () => {
     for (const input of [
       'a /Users/alice/secret b', 'a /home/bob/private b', 'a AGT-005 b',
+      '合同 SKUAGT-005 版', 'ABC-A3', 'users/home/abc', 'a/Users/alice', 'https://example.test/路径?code=D04-05，席位AGT-005。',
       'a D04-05 b', 'a A3 b', 'a AD  Agent b', 'a K0-K8 b', 'a SCN-ABC-2 b',
     ]) {
       const expected = sanitizeSellerOutputText(input)

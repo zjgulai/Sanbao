@@ -931,7 +931,7 @@ function applyEvent(fold: Fold, event: Record<string, unknown>): Fold {
     // a model turn; this is where the user sees what the command did).
     const kind = isRecord(data) && typeof data.kind === 'string' ? data.kind : null
     if (kind === null) return { ...fold, cursor: seq }
-    const text = isRecord(data) && typeof data.text === 'string' ? data.text.slice(0, 8192) : null
+    const text = isRecord(data) && typeof data.text === 'string' ? sanitizeSellerOutputText(data.text).slice(0, 8192) : null
     return { ...fold, cursor: seq, lastCommand: { kind, text } }
   }
   if (event.type === 'compaction/start') {
@@ -989,7 +989,7 @@ function applyEvent(fold: Fold, event: Record<string, unknown>): Fold {
       model: open.summary?.model ?? null,
       inputTokens: open.summary?.inputTokens ?? null,
       outputTokens: open.summary?.outputTokens ?? null,
-      error: typeof end.error === 'string' && end.error !== '' ? end.error.slice(0, 200) : null,
+      error: typeof end.error === 'string' && end.error !== '' ? sanitizeSellerOutputText(end.error).slice(0, 200) : null,
     }
     return { ...fold, cursor: seq, openCompaction: null, compaction }
   }

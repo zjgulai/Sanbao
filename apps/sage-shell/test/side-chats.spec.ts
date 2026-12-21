@@ -339,7 +339,7 @@ describe('side chats fork the main session and stay separate (US-102~104)', () =
       ],
     }))
     const userText = '原话 /Users/alice/secret AGT-005'
-    const generated = '答复 /Users/alice/answer AGT-005 https://example.org/AGT-005?code=D04-05#A3'
+    const generated = '答复 /Users/alice/answer AGT-005 https://example.org/AGT-005?code=D04-05#A3，席位AGT-008。'
     const instance = createSideChats({
       callBridge: async () => ({ ok: true, result: { records: [
         { type: 'event', event: { seq: 1, type: 'turn/start', time: 1, data: { turn: 1 } } },
@@ -360,16 +360,16 @@ describe('side chats fork the main session and stay separate (US-102~104)', () =
     const history = await instance.read({ sideChatId: 'side-history' })
     expect(history.state).toBe('read')
     if (history.state !== 'read') return
-    expect(history.channel.reply.text).toBe('答复 [REDACTED] [REDACTED] https://example.org/AGT-005?code=D04-05#A3')
+    expect(history.channel.reply.text).toBe('答复 [REDACTED] [REDACTED] https://example.org/AGT-005?code=D04-05#A3，席位[REDACTED]。')
     expect(history.channel.transcript.map((entry) => [entry.role, entry.text])).toEqual([
-      ['assistant', '答复 [REDACTED] [REDACTED] https://example.org/AGT-005?code=D04-05#A3'],
+      ['assistant', '答复 [REDACTED] [REDACTED] https://example.org/AGT-005?code=D04-05#A3，席位[REDACTED]。'],
     ])
     const turn = history.channel.turns[0]!
     expect(turn.endError).toEqual({ code: 'TRANSPORT', message: '失败 [REDACTED] [REDACTED]' })
     expect(turn.parts).toEqual(expect.arrayContaining([
       expect.objectContaining({ kind: 'user', text: userText, requestId: 'request-user' }),
       expect.objectContaining({ kind: 'reasoning', text: '思考 [REDACTED] [REDACTED] https://example.org/AGT-005?code=D04-05#A3' }),
-      expect.objectContaining({ kind: 'text', text: '答复 [REDACTED] [REDACTED] https://example.org/AGT-005?code=D04-05#A3' }),
+      expect.objectContaining({ kind: 'text', text: '答复 [REDACTED] [REDACTED] https://example.org/AGT-005?code=D04-05#A3，席位[REDACTED]。' }),
       expect.objectContaining({ kind: 'tool', callId: 'call-read', name: 'read', resultText: '不存在 [REDACTED] [REDACTED] https://example.org/AGT-005?code=D04-05#A3' }),
     ]))
     expect(turn.parts.find((part) => part.kind === 'user')).toMatchObject({ text: userText })
@@ -382,7 +382,7 @@ describe('side chats fork the main session and stay separate (US-102~104)', () =
     writeFileSync(file, JSON.stringify({
       'matter:1': [{ sideChatId: 'side-live', sessionId: 'child-live', atSeq: null, createdAt: '2026-10-02T00:00:00.000Z' }],
     }))
-    const chunks = ['/Use', 'rs/alice/sec', 'ret AGT-', '005']
+    const chunks = ['/Use', 'rs/alice/sec', 'ret AGT-', '005 查看 https://example.test/a，', '席位AGT-', '008。']
     const instance = createSideChats({
       callBridge: async () => ({ ok: true, result: { records: [] } }),
       streamCall: async (_ep, _payload, onFrame) => {
@@ -390,7 +390,7 @@ describe('side chats fork the main session and stay separate (US-102~104)', () =
         for (const [index, text] of chunks.entries()) {
           onFrame({ type: 'assistant-stream', index, chunk: { type: 'text-delta', text } })
         }
-        return { ok: true, result: { frames: 5 } }
+        return { ok: true, result: { frames: chunks.length + 1 } }
       },
       ensureMainSession: async () => ({ ok: true, sessionId: 'main-1' }),
       sendToMain: async () => ({ state: 'accepted' }),
@@ -400,10 +400,10 @@ describe('side chats fork the main session and stay separate (US-102~104)', () =
       file,
     })
     const result = await instance.read({ sideChatId: 'side-live' })
-    expect(result).toMatchObject({ state: 'read', channel: { execution: 'executing', reply: { text: '[REDACTED] [REDACTED]' } } })
+    expect(result).toMatchObject({ state: 'read', channel: { execution: 'executing', reply: { text: '[REDACTED] [REDACTED] 查看 https://example.test/a，席位[REDACTED]。' } } })
     if (result.state !== 'read') return
     const part = result.channel.turns[0]?.parts.find((item) => item.kind === 'text')
-    expect(part?.text).toBe('[REDACTED] [REDACTED]')
+    expect(part?.text).toBe('[REDACTED] [REDACTED] 查看 https://example.test/a，席位[REDACTED]。')
   })
 
   it('surfaces live assistant-stream partial tokens during executing side-chat turns and exposes sessionIds()', async () => {

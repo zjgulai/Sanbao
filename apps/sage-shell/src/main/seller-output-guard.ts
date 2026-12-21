@@ -13,24 +13,28 @@ export interface SellerStreamSanitizer {
   flush(): void
 }
 
+// Chinese prose often follows a URL without whitespace. Share its boundary with the stream.
+const URL_CHAR = "[^\\s<>\"'`，。；！？、：（）【】「」“”‘’《》]"
+const INLINE_URL_RE = new RegExp(`(https?://${URL_CHAR}+)`, 'gi')
+
 /** Sanitize one seller-visible text export, including `ui_warning` protocol jargon. */
 export function sanitizeSellerOutputText(text: string): string {
   // URLs are structural references even when embedded in otherwise readable prose.
-  return text.split(/(https?:\/\/[^\s<>"'`]+)/gi).map((part, index) =>
+  return text.split(INLINE_URL_RE).map((part, index) =>
     index % 2 === 1 ? part : sanitizeSellerText(part, { redactUiWarnings: true }).sanitizedText,
   ).join('')
 }
 
 /** Sanitize all human-readable values while preserving structural route/data keys and IDs. */
 export function sanitizeSellerOutputPayload<T>(payload: T): T {
-  const visit = (value: unknown): unknown => {
-    if (typeof value === 'string') return sanitizeSellerOutputText(value)
-    if (Array.isArray(value)) return value.map(visit)
+  const visit = (value: unknown, structural = false): unknown => {
+    if (typeof value === 'string') return structural ? value : sanitizeSellerOutputText(value)
+    if (Array.isArray(value)) return value.map((item) => visit(item, structural))
     if (value === null || typeof value !== 'object') return value
     const result: Record<string, unknown> = {}
     for (const [key, item] of Object.entries(value)) {
       if (FORBIDDEN_SELLER_PAYLOAD_KEYS.has(key) || key.startsWith('_internal_')) continue
-      result[key] = isStructuralSellerPayloadKey(key) && (item === null || typeof item !== 'object') ? item : visit(item)
+      result[key] = visit(item, isStructuralSellerPayloadKey(key))
     }
     return result
   }
@@ -136,7 +140,7 @@ const FULL_RULE_RES: readonly RegExp[] = ALL_SANITIZATION_RULES.map(
 
 // Path suffixes (including partial prefixes and already-open multi-segment paths).
 const PATH_TAIL_RE = /\/(?:Users\/[^\r\n]*|home\/[^\r\n]*|U(?:s(?:e(?:r(?:s)?)?)?)?|h(?:o(?:m(?:e)?)?)?)?$/
-const URL_TAIL_RE = /(?:https?:\/\/[^\s<>"'`]*|h(?:t(?:t(?:p(?:s?(?::(?:\/\/?)?)?)?)?)?)?)$/i
+const URL_TAIL_RE = new RegExp(`(?:https?://${URL_CHAR}*|h(?:t(?:t(?:p(?:s?(?::(?://?)?)?)?)?)?)?)$`, 'i')
 
 // Partial prefixes for patterns whose boundary/digit shape is not covered by a literal token.
 const PARTIAL_TAIL_RES: readonly RegExp[] = [
@@ -205,6 +209,15 @@ export function createSellerStreamSanitizer(emit: (text: string) => void): Selle
   const maxPending = 8192
   let pending = ''
   let droppingLine = false
+  // Keep the preceding raw boundary across emissions. A neutral word character cannot
+  // start a new rule, but preserves the lookbehinds for IDs, A3 and home paths.
+  let left = ''
+  const emitReady = (raw: string): void => {
+    const sanitized = sanitizeSellerOutputText(left + raw).slice(left.length)
+    const last = raw.slice(-1)
+    left = isAsciiWordChar(last) ? 'x' : last === '-' || last === ':' ? last : ''
+    if (sanitized !== '') emit(sanitized)
+  }
   const push = (chunk: string): void => {
     if (droppingLine) {
       const newline = chunk.indexOf('\n')
@@ -217,8 +230,7 @@ export function createSellerStreamSanitizer(emit: (text: string) => void): Selle
     if (hold > 0) {
       const ready = pending.slice(0, hold)
       pending = pending.slice(hold)
-      const sanitized = sanitizeSellerOutputText(ready)
-      if (sanitized !== '') emit(sanitized)
+      emitReady(ready)
     }
     if (pending.length > maxPending) {
       pending = ''
@@ -231,7 +243,8 @@ export function createSellerStreamSanitizer(emit: (text: string) => void): Selle
       for (let i = 0; i < chunk.length; i += 2048) push(chunk.slice(i, i + 2048))
     },
     flush(): void {
-      if (pending !== '') emit(sanitizeSellerOutputText(pending))
+      if (pending !== '') emitReady(pending)
+      left = ''
       pending = ''
       droppingLine = false
     },

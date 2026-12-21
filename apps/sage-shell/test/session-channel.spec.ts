@@ -446,7 +446,7 @@ describe('followLive: the live half of the follow seam (ADR-0298)', () => {
   })
 
   it('redacts interleaved text and reasoning before any live callback', async () => {
-    const raw = '/Users/alice/secret AGT-005 D04-05 A3'
+    const raw = '/Users/alice/secret AGT-005 D04-05 A3\n合同 SKUAGT-005 版 https://example.test/a，席位AGT-008。'
     const frames = [...raw].flatMap((char, index) => [
       chunk(index * 3, char), reasoningChunk(index * 3 + 1, char, 0), reasoningChunk(index * 3 + 2, char, 1),
     ])
@@ -458,7 +458,7 @@ describe('followLive: the live half of the follow seam (ADR-0298)', () => {
       onDelta: (text) => { output += text },
       onReasoning: (text, block) => { reasoning.set(block, (reasoning.get(block) ?? '') + text) },
     })
-    const safe = '[REDACTED] [REDACTED] [REDACTED] [REDACTED]'
+    const safe = '[REDACTED] [REDACTED] [REDACTED] [REDACTED]\n合同 SKUAGT-005 版 https://example.test/a，席位[REDACTED]。'
     expect(output).toBe(safe)
     expect(reasoning.get(0)).toBe(safe)
     expect(reasoning.get(1)).toBe(safe)
@@ -609,6 +609,25 @@ describe('the failed-turn error projection (ADR-0377)', () => {
     ], 4)])
     expect(recovered.lastTurnError).toBeNull()
     expect(recovered.lastTurnEnd).toBe('completed')
+  })
+
+  it('sanitizes command results and compaction errors before their display limits', async () => {
+    const raw = '失败 AGT-005 /Users/alice/error'
+    const { channel: instance } = await channel({
+      'session/create': { ok: true, result: { sessionId: 'session-1' } },
+      'session/prompt': { ok: true, result: { accepted: true } },
+      'session/follow': { ok: true, result: { frames: 1 } },
+    }, [snapshot([
+      turnStart(1),
+      { type: 'event', event: { type: 'command/done', seq: 2, time: 1, data: { kind: 'error', text: '字'.repeat(8186) + raw } } },
+      { type: 'event', event: { type: 'compaction/start', seq: 3, time: 2, data: { compactionId: 'c1', turn: 1 } } },
+      { type: 'event', event: { type: 'compaction/end', seq: 4, time: 3, data: { compactionId: 'c1', turn: 1, error: '字'.repeat(194) + raw } } },
+    ], 4)])
+    await instance.send({ matterRef: 'receipt:1', workspaceRoot: '/a', text: 'test' })
+    const status = await instance.read({ matterRef: 'receipt:1' })
+    if (status.state !== 'read') throw new Error('expected a read status')
+    expect(status.lastCommand?.text?.slice(-6)).toBe('失败 [RE')
+    expect(status.contextUsage?.compaction?.error?.slice(-6)).toBe('失败 [RE')
   })
 
   it('redacts final reply and ordered seller transcript without altering request or error codes', async () => {

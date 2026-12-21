@@ -141,7 +141,7 @@ describe('Playbook seller handoff sanitization', () => {
     const root = tempRoot()
     const perMatterCalls = new Map<string, number>()
     const sentTexts: string[] = []
-    const summaryPrefix = '交接 /Users/alice/reply\n'
+    const summaryPrefix = '交接 /Users/alice/reply\n查看 https://example.test/a，席位AGT-005。'
     // Split the raw seat ID at the 600-character boundary to catch truncate-before-sanitize regressions.
     const summary = summaryPrefix + '长'.repeat(598 - summaryPrefix.length) + 'AGT-005' + '末'.repeat(30)
     const wiring = createPlaybookWiring({ root } as SagePaths, {
@@ -182,6 +182,7 @@ describe('Playbook seller handoff sanitization', () => {
     expect(handoff).toHaveLength(600)
     expect(handoff).not.toContain('/Users/alice')
     expect(handoff).not.toContain('AGT-')
+    expect(handoff).toContain('查看 https://example.test/a，席位[REDACTED]。')
     expect(sentTexts[0]).toContain(instruction)
     expect(sentTexts[1]).toContain(instruction)
     expect(sentTexts[1]).toContain('（AGT-008）')

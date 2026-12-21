@@ -434,6 +434,7 @@ export function createSessionHistory(deps: SessionHistoryDeps): SessionHistorySt
           if (text !== null) userTexts.push(text.slice(0, MAX_USER_CHARS))
         }
       }
+      const safeOutput = output === null ? null : sanitizeSellerOutputText(output)
       const audit = toolAuditOf(inWindow)
       const outcome: SessionRunDetailOutcome = {
         state: 'read',
@@ -446,8 +447,8 @@ export function createSessionHistory(deps: SessionHistoryDeps): SessionHistorySt
           ? {}
           : { error: { code: run.errorCode, message: sanitizeSellerOutputText(run.errorMessage) } }),
         ...(run.retries > 0 ? { retries: run.retries } : {}),
-        outputPreview: output === null ? null : sanitizeSellerOutputText(output).slice(0, MAX_OUTPUT_CHARS),
-        outputTruncated: output !== null && output.length > MAX_OUTPUT_CHARS,
+        outputPreview: safeOutput?.slice(0, MAX_OUTPUT_CHARS) ?? null,
+        outputTruncated: safeOutput !== null && safeOutput.length > MAX_OUTPUT_CHARS,
         userTexts,
         clarifications: clarificationsOf(inWindow),
         toolAudit: audit.rows,
