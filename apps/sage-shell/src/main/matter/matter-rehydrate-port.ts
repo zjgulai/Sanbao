@@ -16,6 +16,7 @@ import {
   type BusinessMatterEventStore,
 } from '../../persistence/business-matter-event-store.js'
 import type { SagePaths } from '../../profile/paths.js'
+import { createMatterLifecycleEvents, type MatterLifecycleEvents } from './matter-lifecycle-events.js'
 
 const STORAGE_BOUNDARY_CODES = {
   'non-canonical-root': 'matter-store-non-canonical-root',
@@ -73,6 +74,7 @@ export interface MatterRehydratePortOptions {
 }
 
 export interface MatterRehydratePort {
+  readonly lifecycle: MatterLifecycleEvents
   readonly strictRehydrate: StrictRehydratePort
   /** CTX-01B: resolve the current revision for an already access-authorized matter candidate.
    * The caller must run the independent read-access port first; this method is not authorization. */
@@ -113,6 +115,7 @@ export function createMatterRehydratePort(options: MatterRehydratePortOptions): 
   }
 
   return {
+    lifecycle: createMatterLifecycleEvents(opened),
     strictRehydrate: (request) => {
       const database = opened()
       if (database === undefined) {

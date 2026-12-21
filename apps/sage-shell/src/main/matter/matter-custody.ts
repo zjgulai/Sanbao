@@ -14,7 +14,7 @@
  * candidate ids (`draft:<draftId>`) never become formal identities.
  */
 import type { MatterStoreFailureCode, SageDispatchIntent } from '../../appservice/command-contracts.js'
-import { createBusinessMatter, enterEvidence } from '../../domain/business-matter.js'
+import { createBusinessMatter, enterEvidence, type StopMatterInput } from '../../domain/business-matter.js'
 import { encodeBusinessMatterEvents } from '../../domain/business-matter-codec.js'
 import {
   openBusinessMatterEventStore,
@@ -28,6 +28,7 @@ import {
   MATTER_STORE_MAX_STREAM_EVENTS,
   publicMatterStoreFailure as publicStoreFailure,
 } from './matter-rehydrate-port.js'
+import { createMatterLifecycleEvents, type MatterLifecycleEvents, type MatterLifecycleResult } from './matter-lifecycle-events.js'
 
 /** The pipeline's creation-branch answer, byte-for-byte the `CommandPipelinePorts.createMatter`
  *  shape so the assembly point merges it without translation. */
@@ -42,11 +43,17 @@ export type MatterReconcileAnswer =
   | { readonly state: 'unknown', readonly code: string }
   | { readonly state: 'failed', readonly code: string }
 
+export interface MatterStopRequest extends StopMatterInput {
+  readonly matterRef: string
+}
+
 export interface MatterCustody {
   readonly createMatter: (request: { readonly intent: SageDispatchIntent, readonly correlation: string }) => MatterCreationAnswer
   /** ADR-0211 D3: ask the same request what happened. Only a proven creation settles; a stream we
    *  cannot observe stays unknown, and an unopenable/closed store answers "no query port". */
   readonly reconcileCreation: (request: { readonly draftId: string, readonly correlation: string }) => MatterReconcileAnswer
+  /** Explicit main-owned stop command for a failed revision; never derived from archive or pause UI. */
+  readonly stopMatter: (request: MatterStopRequest) => MatterLifecycleResult
   /** Stop answering; later calls fail closed (provider unavailable / still unknown). */
   readonly close: () => void
 }
@@ -194,7 +201,24 @@ export function createMatterCustody(options: MatterCustodyOptions): MatterCustod
       : undefined
   }
 
+  const usableStore = (): Pick<BusinessMatterEventStore, 'load' | 'append'> | undefined => {
+    const database = opened()
+    return database === undefined || 'denied' in database ? undefined : database
+  }
+  const lifecycle: MatterLifecycleEvents = createMatterLifecycleEvents(usableStore)
+
   return {
+    stopMatter(request) {
+      return lifecycle.record(request.matterRef, request.revisionId, {
+        type: 'matter-stopped',
+        input: {
+          eventId: request.eventId,
+          occurredAt: request.occurredAt,
+          revisionId: request.revisionId,
+          reason: request.reason,
+        },
+      })
+    },
     createMatter(request) {
       const database = opened()
       if (database === undefined) return undefined
