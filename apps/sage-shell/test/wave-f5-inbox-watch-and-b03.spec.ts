@@ -34,7 +34,7 @@ import { createApprovalGrantStore } from '../src/main/authority/approval-grants.
 import { adoptablePath, expandAdoptablePath } from '../src/main/domain/declaration-fields.js'
 import { handleDomainSourceWrite } from '../src/main/domain/domain-source-mutations.js'
 import { createDomainWatchSource } from '../src/main/domain/watch-source.js'
-import { mutateInboxChannels, readInboxChannels } from '../src/main/inbox/inbox-channel-store.js'
+import { mutateInboxChannels, readInboxChannels, subscribeInboxChannelChanges } from '../src/main/inbox/inbox-channel-store.js'
 import { readInboxMessages } from '../src/main/inbox/inbox-message-store.js'
 import {
   dispatchPlatformWebhookPush,
@@ -430,6 +430,81 @@ describe('TKT-F5-01a (2): 48b Sage-Inbox live watcher -> 48 收件 pending 文�
     expect(wiring.activeFileWatchChannelIds()).toEqual([chOutcome.id])
     wiring.stop()
     expect(wiring.activeFileWatchChannelIds()).toEqual([])
+  })
+
+  it('does not notify channel-config subscribers on channel-poll-record and preserves Feishu WS reconnect backoff on disconnect', async () => {
+    const sageRoot = makeTempDir('sage-f5-ws-backoff-')
+    let configEvents = 0
+    const unsub = subscribeInboxChannelChanges(sageRoot, () => {
+      configEvents += 1
+    })
+    teardowns.push(unsub)
+
+    const ch = mutateInboxChannels(sageRoot, {
+      kind: 'channel-create',
+      type: 'feishu',
+      source: 'platform',
+      name: '飞书长连接测试',
+      credentialsRef: 'FEISHU_APP_CREDENTIAL',
+      wakePolicy: { mode: 'websocket', intervalSec: 300 },
+      deliveryMode: 'silent',
+    })
+    expect(ch.state).toBe('saved')
+    if (ch.state !== 'saved') throw new Error('channel create failed')
+    expect(configEvents).toBe(1)
+
+    // channel-poll-record is a status telemetry write, NOT a config mutation — must not trigger config subscribers
+    expect(mutateInboxChannels(sageRoot, { kind: 'channel-poll-record', channelId: ch.id, ok: true }).state).toBe('saved')
+    expect(mutateInboxChannels(sageRoot, { kind: 'channel-poll-record', channelId: ch.id, ok: false, error: 'feishu-ws-closed' }).state).toBe('saved')
+    expect(configEvents).toBe(1)
+
+    // Verify Feishu WS disconnect inside createInboxWiring schedules backoff instead of zero-backoff reconnect loop
+    let wsCreates = 0
+    const closeListeners: Array<() => void> = []
+    const wiring = createInboxWiring({
+      root: sageRoot,
+      credentialPresence: async () => 'configured',
+      resolveCredential: async () => ({
+        state: 'resolved',
+        value: JSON.stringify({ appId: 'cli_test', appSecret: 'sec_test' }),
+      }),
+      fetchImpl: async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          code: 0,
+          data: { URL: 'ws://127.0.0.1:9999/ws?service_id=1', ClientConfig: { PingInterval: 120 } },
+        }),
+      }),
+      createWebSocket: () => {
+        wsCreates += 1
+        return {
+          addEventListener(type, listener) {
+            if (type === 'close') closeListeners.push(listener as () => void)
+          },
+          send() {},
+          close() {},
+        }
+      },
+      deliver: () => {},
+      messageDeps: {
+        knownChannel: () => 'feishu',
+        knownMatter: () => false,
+      },
+    })
+    teardowns.push(() => wiring.stop())
+
+    // Reset channel status to active before starting wiring
+    mutateInboxChannels(sageRoot, { kind: 'channel-update', channelId: ch.id, status: 'active' })
+    wiring.start()
+    await wiring.syncFeishuWs()
+    expect(wsCreates).toBe(1)
+
+    // Simulate remote WebSocket disconnect: must NOT synchronously re-enter connectChannel (wsCreates stays 1 during backoff window)
+    closeListeners[0]?.()
+    await new Promise((r) => setTimeout(r, 50))
+    expect(wsCreates).toBe(1)
+    wiring.stop()
   })
 })
 

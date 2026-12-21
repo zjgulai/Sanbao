@@ -286,9 +286,7 @@ export function mutateInboxChannels(
         updatedAt: now,
       }
       const failure = persist(current.channels.map((channel) => channel.channelId === request.channelId ? updated : channel))
-      if (failure !== null) return failure
-      notifyInboxChannelChanges(root)
-      return { state: 'saved', entity: 'channel', id: request.channelId, savedAt: now }
+      return failure ?? { state: 'saved', entity: 'channel', id: request.channelId, savedAt: now }
     }
     case 'remote-approver-arm': {
       // S054: arming writes NOTHING to inbox/channels.json — the grant lives only in the

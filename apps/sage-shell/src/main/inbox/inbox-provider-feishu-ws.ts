@@ -470,6 +470,7 @@ export function createFeishuWsManager(deps: FeishuWsManagerDeps) {
   let running = false
   let syncTimer: ReturnType<typeof setInterval> | null = null
   const connections = new Map<string, ActiveWsEntry>()
+  const inFlightConnects = new Map<string, Promise<void>>()
   const failures = new Map<string, number>()
 
   /** The endpoint URL was exchanged with the app credential at `open.feishu.cn/callback/ws/endpoint`,
@@ -490,7 +491,7 @@ export function createFeishuWsManager(deps: FeishuWsManagerDeps) {
     connections.delete(channelId)
   }
 
-  const connectChannel = async (channel: InboxChannelRecord): Promise<void> => {
+  const connectChannelImpl = async (channel: InboxChannelRecord): Promise<void> => {
     if (!running || connections.has(channel.channelId)) return
     if (channel.credentialsRef === null) {
       deps.recordPoll(channel.channelId, false, 'credentials-missing')
@@ -516,10 +517,11 @@ export function createFeishuWsManager(deps: FeishuWsManagerDeps) {
     if (!endpoint.ok) {
       const nextFail = (failures.get(channel.channelId) ?? 0) + 1
       failures.set(channel.channelId, nextFail)
-      deps.recordPoll(channel.channelId, false, endpoint.code)
       scheduleReconnect(channel, nextFail)
+      deps.recordPoll(channel.channelId, false, endpoint.code)
       return
     }
+    cleanupChannel(channel.channelId)
     const createWs = deps.createWebSocket ?? ((u: string) => {
       const ws = new globalThis.WebSocket(u)
       ws.binaryType = 'arraybuffer'
@@ -533,8 +535,9 @@ export function createFeishuWsManager(deps: FeishuWsManagerDeps) {
     const entry: ActiveWsEntry = { channel, socket, pingTimer: null, reconnectTimer: null, closed: false }
     connections.set(channel.channelId, entry)
 
+    const serviceId = endpoint.serviceId
     const pingTimer = setInterval(() => {
-      try { socket.send(buildFeishuPbPingFrame(endpoint.serviceId)) } catch { /* ignore send errors before close */ }
+      try { socket.send(buildFeishuPbPingFrame(serviceId)) } catch { /* ignore send errors before close */ }
     }, endpoint.pingIntervalMs)
     pingTimer.unref?.()
     connections.set(channel.channelId, { ...entry, pingTimer })
@@ -661,11 +664,22 @@ export function createFeishuWsManager(deps: FeishuWsManagerDeps) {
       if (!running) return
       const nextFail = (failures.get(channel.channelId) ?? 0) + 1
       failures.set(channel.channelId, nextFail)
-      deps.recordPoll(channel.channelId, false, code)
       scheduleReconnect(channel, nextFail)
+      deps.recordPoll(channel.channelId, false, code)
     }
     socket.addEventListener('error', () => { onDisconnect('feishu-ws-connection-error') })
     socket.addEventListener('close', () => { onDisconnect('feishu-ws-closed') })
+  }
+
+  const connectChannel = (channel: InboxChannelRecord): Promise<void> => {
+    if (!running || connections.has(channel.channelId)) return Promise.resolve()
+    const existing = inFlightConnects.get(channel.channelId)
+    if (existing !== undefined) return existing
+    const task = connectChannelImpl(channel).finally(() => {
+      inFlightConnects.delete(channel.channelId)
+    })
+    inFlightConnects.set(channel.channelId, task)
+    return task
   }
 
   const scheduleReconnect = (channel: InboxChannelRecord, failCount: number): void => {
@@ -709,6 +723,7 @@ export function createFeishuWsManager(deps: FeishuWsManagerDeps) {
     stop() {
       if (!running) return
       running = false
+      inFlightConnects.clear()
       if (syncTimer !== null) clearInterval(syncTimer)
       syncTimer = null
       for (const id of [...connections.keys()]) cleanupChannel(id)
