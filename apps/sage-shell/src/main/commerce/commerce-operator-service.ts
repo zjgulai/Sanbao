@@ -157,6 +157,7 @@ function calculate(call: Exclude<CommerceOperatorCall, { operator: 'commerce_com
         salePriceUsd: metric(sale), cogsUsd: metric(divAndQuantizeScaled(cost, fx, 2)),
         netProfitUsd: metric(net), netMarginPct: metric(margin), unitRoiPct: metric(roi),
         breakEvenRoas: preAdCny > 0n ? metric(divAndQuantizeScaled(mulScaled(sale, fx), preAdCny, 2)) : 999,
+        hasFeasibleBreakEvenRoas: preAdCny > 0n,
       },
       verdict: margin >= decimalFromBigInt(15n) ? '利润健康' : margin >= decimalFromBigInt(8n) ? '利润偏薄' : '高危亏损预警',
       warnings,

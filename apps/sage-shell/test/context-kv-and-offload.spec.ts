@@ -98,7 +98,7 @@ describe('NA-04: 7-level ordered degradation of <sage_context_bar>', () => {
     ensureSageDirectoriesSync(paths)
     seedAllSevenCategories(paths.root)
 
-    const prompt = '请调用 [/skill:cross-border-margin-audit] 与 [/plugin:mcp-amazon-sp] 为 AGT-002 核算售价 $29.99 采购 ¥45 并结合【关联知识库：合规手册库】核查德国站退货与毛利'
+    const prompt = '请调用 [/skill:cross-border-margin-audit] 与 [/plugin:mcp-amazon-sp] 为 AGT-002 核算售价 $29.99 采购 ¥45 汇率 7.2 并结合【关联知识库：合规手册库】核查德国站退货与毛利'
     const res = resolveEffectiveContext(paths, prompt, { deferPersist: true, workspaceRef: 'ws-de' })
     expect(res.enrichedText.length).toBeLessThanOrEqual(65_536)
     expect(res.enrichedText).not.toContain('omitted:')
@@ -219,5 +219,70 @@ describe('NA-04: 7-level ordered degradation of <sage_context_bar>', () => {
     expect(res.enrichedText.length).toBeGreaterThan(65_536)
     expect(res.contextBarDropped).toBe(true)
     expect(res.sources).toEqual([])
+  })
+})
+
+
+describe('legacy commerce operator context', () => {
+  function context(prompt: string) {
+    const base = mkdtempSync(join(tmpdir(), 'sage-explicit-fx-'))
+    tempDirs.push(base)
+    const paths = resolveSagePaths({ home: join(base, 'home'), platform: 'darwin', root: join(base, 'root') })
+    ensureSageDirectoriesSync(paths)
+    return resolveEffectiveContext(paths, prompt, { deferPersist: true })
+  }
+
+  it('injects a loss with explicit FX as infeasible rather than numeric sentinel', () => {
+    const res = context('售价 $1 采购 ¥10 汇率 7.2')
+    expect(res.sources).toContain('operator:commerce_margin_calc')
+    expect(res.enrichedText).toContain('无可行保本 ROAS')
+    expect(res.enrichedText).not.toContain('盈亏平衡 ROAS 999')
+  })
+
+  it('injects a feasible value with an explicit FX label', () => {
+    const res = context('售价 $30 采购 ¥36 FX=7.2')
+    expect(res.sources).toContain('operator:commerce_margin_calc')
+    expect(res.enrichedText).toMatch(/盈亏平衡 ROAS \d/u)
+    expect(res.enrichedText).not.toContain('无可行保本 ROAS')
+  })
+
+  it('accepts an explicit USD prefix and a trailing FBA label without inferring currency', () => {
+    const explicitUsd = context('售价 USD $30 采购 ¥36 exchangeRate: 7.2')
+    expect(explicitUsd.sources).toContain('operator:commerce_margin_calc')
+    expect(explicitUsd.enrichedText).toMatch(/盈亏平衡 ROAS \d/u)
+    const fbaLabel = context('售价 $30 FBA 费用 $3 采购 ¥36 汇率 7.2')
+    expect(fbaLabel.sources).toContain('operator:commerce_margin_calc')
+    expect(fbaLabel.enrichedText).toMatch(/盈亏平衡 ROAS \d/u)
+  })
+
+  it('keeps a genuinely feasible 999 ROAS even when current net profit is negative', () => {
+    const res = context('售价 $999 采购 ¥801.89 汇率：1')
+    expect(res.sources).toContain('operator:commerce_margin_calc')
+    expect(res.enrichedText).toContain('盈亏平衡 ROAS 999')
+    expect(res.enrichedText).not.toContain('无可行保本 ROAS')
+  })
+
+  it.each([
+    '售价 CAD $30 采购 ¥36 汇率 7.2',
+    '售价 $30 AUD 采购 ¥36 汇率 7.2',
+    '售价 USD $30 CAD 采购 ¥36 汇率 7.2',
+    '售价 $30,000 采购 ¥36 汇率 7.2',
+    '售价 $30 采购 ¥36,000 汇率 7.2',
+    '售价 $30 采购 ¥36 汇率 7,2',
+    '售价 $30 采购 ¥36 汇率 7，2',
+    '售价 $30 采购 ¥36 汇率 7.2万元',
+    '售价 $30 采购 ¥36',
+    '售价 $30 采购 ¥36 汇率 0',
+    '售价 $30 采购 ¥36 汇率 -7.2',
+    '售价 $30 采购 ¥36 汇率 7.2e3',
+    '售价 $30 采购 ¥36 汇率 7.1234567',
+    '售价 $30 采购 ¥36 汇率 7.2.3',
+    '售价 $30 采购 ¥36 汇率 7abc',
+    '售价 $30.1.2 采购 ¥36 汇率 7.2',
+    '售价 $30 采购 ¥36.1e3 汇率 7.2',
+  ])('does not inject legacy calculations for missing or malformed input: %s', (prompt) => {
+    const res = context(prompt)
+    expect(res.sources).not.toContain('operator:commerce_margin_calc')
+    expect(res.enrichedText).not.toContain('【确定性算子 commerce_margin_calc：')
   })
 })

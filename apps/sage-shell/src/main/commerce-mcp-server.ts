@@ -248,11 +248,14 @@ export function handleCommerceMcpMessage(raw: unknown): JsonRpcResponse | null {
     }
     const call = { ...args, operator: toolName } as unknown as CommerceOperatorCall
     const outcome = executeCommerceOperatorCall(call)
+    const modelOutcome = outcome.ok && outcome.operator === 'commerce_margin_calc' && outcome.metrics.hasFeasibleBreakEvenRoas === false
+      ? { ...outcome, metrics: { ...outcome.metrics, breakEvenRoas: '无可行保本 ROAS' } }
+      : outcome
     return {
       jsonrpc: '2.0',
       id,
       result: {
-        content: [{ type: 'text', text: JSON.stringify(outcome) }],
+        content: [{ type: 'text', text: JSON.stringify(modelOutcome) }],
         isError: !outcome.ok,
       },
     }

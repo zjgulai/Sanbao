@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
 import { executeCommerceOperatorCall as run } from '../src/main/commerce/commerce-operator-service.js'
+import { handleCommerceMcpMessageAsync } from '../src/main/commerce-mcp-server.js'
 
 it('keeps the legacy numeric DTO but rounds negative half cents away from zero', () => {
   const costs = { operator: 'commerce_margin_calc', salePriceUsd: '1', unitCostCny: '1.005',
@@ -17,4 +18,30 @@ it('quantizes freight and MOQ on the declared decimal scale without concatenatin
     domesticShippingCny: '0.1', packagingPerUnitCny: '0.2', fxUsdToCny: '1' } as const
   expect(run(quote)).toMatchObject({ ok: true, metrics: { moqUnits: 37, totalBatchCny: 747.13, landedUnitUsd: 20.19 } })
   for (const moqUnits of ['0', '1.5', '9007199254740993']) expect(run({ ...quote, moqUnits }).ok).toBe(false)
+})
+
+const marginInputs = { salePriceUsd: '999', fxUsdToCny: '1', firstLegFreightUsd: 0, fbaFeeUsd: 0,
+  platformReferralRate: 0, adAcosRate: '0.15', returnAllowanceRate: 0 } as const
+
+it('preserves the legacy sentinel while distinguishing feasible 999 from zero or negative pre-ad margin', () => {
+  for (const unitCostCny of ['999', '1000']) {
+    expect(run({ operator: 'commerce_margin_calc', ...marginInputs, unitCostCny }))
+      .toMatchObject({ ok: true, metrics: { breakEvenRoas: 999, hasFeasibleBreakEvenRoas: false } })
+  }
+  expect(run({ operator: 'commerce_margin_calc', ...marginInputs, unitCostCny: '998' }))
+    .toMatchObject({ ok: true, metrics: { breakEvenRoas: 999, hasFeasibleBreakEvenRoas: true } })
+})
+
+it('projects infeasible ROAS clearly to the MCP model without leaking its numeric sentinel', async () => {
+  for (const [unitCostCny, feasible] of [['999', false], ['1000', false], ['998', true]] as const) {
+    const response = await handleCommerceMcpMessageAsync({ jsonrpc: '2.0', id: 1, method: 'tools/call',
+      params: { name: 'commerce_margin_calc', arguments: { ...marginInputs, unitCostCny } } })
+    expect(response?.error).toBeUndefined()
+    const result = response?.result as { isError: boolean; content: Array<{ text: string }> }
+    expect(result.isError).toBe(false)
+    expect(result.content).toHaveLength(1)
+    const outcome = JSON.parse(result.content[0]!.text) as { metrics: { breakEvenRoas: number | string; hasFeasibleBreakEvenRoas: boolean } }
+    expect(outcome.metrics.hasFeasibleBreakEvenRoas).toBe(feasible)
+    expect(outcome.metrics.breakEvenRoas).toBe(feasible ? 999 : '无可行保本 ROAS')
+  }
 })

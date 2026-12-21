@@ -379,18 +379,27 @@ export function resolveEffectiveContext(
   const reworkLine = reworkSummary !== undefined
     ? [`【Listing v1.1 返工归因账本实况：累计写回审计 ${String(reworkSummary.total)} 次（拦截高危 ${String(reworkSummary.blocked)} 次 / 合规放行 ${String(reworkSummary.approved)} 次，前置拦截率 ${String(reworkSummary.blockedRatePercent)}%）】`]
     : []
-  const saleMatch = /\$\s*(\d+(?:\.\d+)?)/u.exec(combined)
-  const costMatch = /[¥￥]\s*(\d+(?:\.\d+)?)/u.exec(combined)
+  const rawAmount = String.raw`([^\s,，;；。!?！？、\p{Script=Han}]+)(?![0-9A-Za-z.+-]|[,，]\d|[\p{Script=Han}])`
+  const saleMatch = new RegExp(String.raw`(?<![A-Za-z])\$\s*${rawAmount}`, 'u').exec(combined)
+  const costMatch = new RegExp(String.raw`[¥￥]\s*${rawAmount}`, 'u').exec(combined)
+  const fxMatch = new RegExp(String.raw`(?:汇率|\bFX\b|\bexchangeRate\b)\s*[:：=]?\s*${rawAmount}`, 'iu').exec(combined)
+  const currencyBeforeSale = saleMatch === null ? undefined : /(?:^|[^A-Za-z])([A-Za-z]{3})\s*$/u.exec(combined.slice(0, saleMatch.index))?.[1]?.toUpperCase()
+  const currencyAfterSale = saleMatch === null ? undefined : /^\s+([A-Za-z]{3})\b/u.exec(combined.slice(saleMatch.index + saleMatch[0].length))?.[1]?.toUpperCase()
   const operatorLines: string[] = []
-  if (saleMatch !== null && costMatch !== null) {
+  if (saleMatch?.[1] !== undefined && costMatch?.[1] !== undefined && fxMatch?.[1] !== undefined &&
+      (currencyBeforeSale === undefined || currencyBeforeSale === 'USD') &&
+      (currencyAfterSale === undefined || currencyAfterSale === 'USD' || currencyAfterSale === 'FBA')) {
     const calc = executeCommerceOperatorCall({
       operator: 'commerce_margin_calc',
-      salePriceUsd: Number(saleMatch[1]),
-      unitCostCny: Number(costMatch[1]),
+      salePriceUsd: saleMatch[1],
+      unitCostCny: costMatch[1],
+      fxUsdToCny: fxMatch[1],
     })
     if (calc.ok) {
       commerceSources.push('operator:commerce_margin_calc')
-      operatorLines.push(`【确定性算子 commerce_margin_calc：单件净利 $${String(calc.metrics.netProfitUsd)} · 净利率 ${String(calc.metrics.netMarginPct)}% · 盈亏平衡 ROAS ${String(calc.metrics.breakEvenRoas)} · 结论：${calc.verdict}】`)
+      const roas = calc.metrics.hasFeasibleBreakEvenRoas === true
+        ? `盈亏平衡 ROAS ${String(calc.metrics.breakEvenRoas)}` : '无可行保本 ROAS'
+      operatorLines.push(`【确定性算子 commerce_margin_calc：单件净利 $${String(calc.metrics.netProfitUsd)} · 净利率 ${String(calc.metrics.netMarginPct)}% · ${roas} · 结论：${calc.verdict}】`)
     }
   }
   const commerceLines = [...reworkLine, ...operatorLines, ...(commerceEval.promptBlock !== '' ? [commerceEval.promptBlock] : [])]
