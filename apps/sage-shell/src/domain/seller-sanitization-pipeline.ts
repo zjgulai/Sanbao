@@ -96,6 +96,26 @@ export const D04_05_SELLER_SANITIZATION_RULES: readonly SellerSanitizationRule[]
   makeRule('RULE-INTERNAL-PROTOCOL-JARGON', 'ui_warning', '\\b(?:MCP|JSON-RPC|Cordis)\\b'),
 ])
 
+/**
+ * Runtime-only extension rules (never part of the canonical 24-rule contract table):
+ *   1. macOS local home paths with account names (`/Users/<name>/...`)
+ *   2. Linux local home paths with account names (`/home/<name>/...`)
+ *   3. Bare `A3` internal engineering marker
+ */
+// Keep spaces inside filenames. End on punctuation, a separate internal token, or
+// a transition from an ASCII path component to Chinese prose after whitespace.
+const HOME_PATH_TAIL = String.raw`[^\r\n]*?(?=[\r\n，。；！？「」“”]|(?<=[\w.-])[ \t]+[\u3400-\u9fff]|[ \t]+(?:\/(?:Users|home)\/|AGT-|MGT-|BVS-|D0[1-9]|D10|A3\b)|$)`
+export const RUNTIME_SELLER_SANITIZATION_EXTENSION_RULES: readonly SellerSanitizationRule[] = Object.freeze([
+  makeRule('RULE-RUNTIME-PATH-USERS', 'hard_block', '(?<![A-Za-z0-9_])\\/Users\\/' + HOME_PATH_TAIL),
+  makeRule('RULE-RUNTIME-PATH-HOME', 'hard_block', '(?<![A-Za-z0-9_:])\\/home\\/' + HOME_PATH_TAIL),
+  makeRule('RULE-RUNTIME-A3', 'hard_block', '(?<![A-Za-z0-9_-])A3(?![A-Za-z0-9_-])'),
+])
+
+export const ALL_SANITIZATION_RULES: readonly SellerSanitizationRule[] = Object.freeze([
+  ...RUNTIME_SELLER_SANITIZATION_EXTENSION_RULES,
+  ...D04_05_SELLER_SANITIZATION_RULES,
+])
+
 export const FORBIDDEN_SELLER_PAYLOAD_KEYS: ReadonlySet<string> = new Set([
   'trace_meta',
   '_internal_trace_meta',
@@ -103,15 +123,33 @@ export const FORBIDDEN_SELLER_PAYLOAD_KEYS: ReadonlySet<string> = new Set([
   'execution_ledger',
 ])
 
-export function scanSellerText(text: string, path = '$'): {
+export const STRUCTURAL_SELLER_PAYLOAD_KEYS: ReadonlySet<string> = new Set([
+  'id', 'ids', 'ref', 'refs', 'key', 'slug', 'workflow', 'workflow_slug', 'workflowSlug',
+  'route', 'route_id', 'routeId', 'href', 'url', 'confirm_url', 'confirmUrl',
+  'code', 'status', 'statusCode', 'reason_code', 'reasonCode', 'error_code', 'errorCode',
+  'failure_code', 'failureCode', 'kind', 'type', 'event', 'eventType', 'event_type',
+  'method', 'tool', 'toolName', 'tool_name', 'serverName', 'server_name',
+  'insight_key', 'idempotency_key', 'definition_key',
+  'account_id', 'accountId', 'organization_id', 'organizationId', 'tenant_id', 'tenantId',
+])
+
+const STRUCTURAL_ID_KEY_RE = /^[A-Za-z0-9_-]+(?:Id|Ids|_id|_ids|Ref|Refs|_ref|_refs)$/
+
+export function isStructuralSellerPayloadKey(key: string): boolean {
+  return key.startsWith('data-') || STRUCTURAL_SELLER_PAYLOAD_KEYS.has(key) || STRUCTURAL_ID_KEY_RE.test(key)
+}
+
+export interface SellerTextScanResult {
   readonly ok: boolean
   readonly hardBlocks: readonly SellerSanitizationHit[]
   readonly uiWarnings: readonly SellerSanitizationHit[]
   readonly allMatches: readonly SellerSanitizationHit[]
-} {
+}
+
+export function scanSellerText(text: string, path = '$'): SellerTextScanResult {
   const hardBlocks: SellerSanitizationHit[] = []
   const uiWarnings: SellerSanitizationHit[] = []
-  for (const rule of D04_05_SELLER_SANITIZATION_RULES) {
+  for (const rule of ALL_SANITIZATION_RULES) {
     const match = rule.regex.exec(text)
     if (match !== null) {
       const hit: SellerSanitizationHit = {
@@ -153,7 +191,7 @@ export function sanitizeSellerText(
   const token = options.redactionToken ?? '[REDACTED]'
   let out = text
   let redactedCount = 0
-  for (const rule of D04_05_SELLER_SANITIZATION_RULES) {
+  for (const rule of ALL_SANITIZATION_RULES) {
     if (rule.severity === 'ui_warning' && options.redactUiWarnings !== true) {
       continue
     }
