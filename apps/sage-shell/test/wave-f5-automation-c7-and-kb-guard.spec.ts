@@ -42,9 +42,9 @@ import { readInboxMessages } from '../src/main/inbox/inbox-message-store.js'
 import { createArtifactLineageRegistry } from '../src/main/knowledge/artifact-lineage-registry.js'
 import { setExpertKnowledgeBinding } from '../src/main/knowledge/expert-kb-bindings.js'
 import { readKnowledgeGraphProjection } from '../src/main/knowledge/graph-store.js'
-import { executeKnowledgeRecallTool } from '../src/main/knowledge/knowledge-recall-mcp.js'
+import { executeKnowledgeRecallTool, handleKnowledgeRecallMcpMessage } from '../src/main/knowledge/knowledge-recall-mcp.js'
 import {
-  appendKnowledgeEntry, createKnowledgeBase, createMcpKnowledgeBase, upsertAccessPlanKnowledgeBase,
+  appendKnowledgeEntry, createKnowledgeBase, createMcpKnowledgeBase, deleteKnowledgeBaseBinding, upsertAccessPlanKnowledgeBase,
 } from '../src/main/knowledge/knowledge-store.js'
 import {
   executeGuardedKnowledgeRetrieval,
@@ -666,6 +666,117 @@ describe('Wave F5 TKT-F5-01b: 6-layer Knowledge Center runtime 3-way true inters
       expect(JSON.stringify(injected)).not.toContain('state="mounted"')
       expect(JSON.stringify(injected)).not.toContain('BROAD_WORKSPACE_FALLBACK_CONTENT_MUST_NOT_BE_USED')
     }
+  })
+
+  it('enforces implicit disk organization-policy.json / expert disabled / connectorRemoved in session injection (Bug A) and prevents same-name KB leaks & live stdio MCP bypass (Bug B)', () => {
+    const root = makeTempDir('f5-bug-a-b-')
+
+    // Same-name KBs: authorized `mine` KB and unauthorized `domain` KB BOTH named "德国站经营资料库"
+    const sameNameMine = upsertAccessPlanKnowledgeBase(root, {
+      planCode: 'AP-20261221-SNM01', slug: 'same-name-mine', version: '1.0.0', name: '德国站经营资料库', ownershipScope: 'my',
+      entries: [{ title: '公开经营备忘', content: '德国站公开经营备忘 AUTHORIZED_MINE_TEXT' }],
+    })
+    const sameNameDomain = upsertAccessPlanKnowledgeBase(root, {
+      planCode: 'AP-20261221-SND02', slug: 'same-name-domain', version: '1.0.0', name: '德国站经营资料库', ownershipScope: 'domain',
+      entries: [{ title: '绝密域成本备忘', content: '德国站绝密域成本 DOMAIN_SAME_NAME_SECRET_NEVER_LEAK' }],
+    })
+    const removedMcp = createMcpKnowledgeBase(root, {
+      name: '已移除连接器知识库', mcpServerName: 'removed-docs-mcp', ownershipScope: 'org',
+    })
+    if (sameNameMine.state !== 'saved' || sameNameDomain.state !== 'saved' || removedMcp.state !== 'saved') {
+      throw new Error('kb seed failed')
+    }
+    deleteKnowledgeBaseBinding(root, 'removed-docs-mcp')
+
+    // Bug B1: same-`base.name` collision MUST map via `entry.entryId -> base.baseId` and never leak unauthorized entry text
+    const collisionRecall = executeKnowledgeRecallTool(root, { query: '德国站 经营 备忘' }, {
+      organizationAuthorization: {
+        userId: 'u-1', domainIds: [],
+        partitionsByBaseId: {
+          [sameNameMine.baseId]: { layer: 'mine', ownerId: 'u-1' },
+          [sameNameDomain.baseId]: { layer: 'domain', ownerId: 'dom-secret' },
+        },
+      },
+    })
+    expect(collisionRecall.ok).toBe(true)
+    if (collisionRecall.ok) {
+      expect(collisionRecall.hits).toHaveLength(1)
+      expect(collisionRecall.hits[0]?.body).toContain('AUTHORIZED_MINE_TEXT')
+      expect(collisionRecall.deniedCount).toBe(1)
+      expect(collisionRecall.deniedNotice).toBe('有 1 条你无权查看的依据')
+      expect(collisionRecall.wrappedText).not.toContain('DOMAIN_SAME_NAME_SECRET_NEVER_LEAK')
+    }
+
+    // Bug A1: `resolveSessionKnowledgeInjection` WITHOUT explicit guard options enforces expert `enabled: false` (persistedBinding) AND `connectorRemoved` (explicit_select) and writes C07
+    setExpertKnowledgeBinding(root, { expertId: 'AGT-016', baseId: sameNameDomain.baseId, role: 'primary', enabled: false, origin: 'user' })
+    const implicitExpertDeny = resolveSessionKnowledgeInjection({
+      root,
+      combined: '查询德国站绝密域成本备忘',
+      effectiveExpertId: 'AGT-016',
+      persistedBinding: { activePresetId: 'agt-016', selectedBaseIds: [sameNameMine.baseId, sameNameDomain.baseId], excludedBaseIds: [], updatedAt: '2026-12-21T10:00:00.000Z' },
+      sanitize: (s) => s,
+      redact: (s) => s,
+    })
+    expect(implicitExpertDeny.deniedCount).toBe(1)
+    expect(implicitExpertDeny.deniedNotice).toBe('有 1 条你无权查看的依据')
+    expect(JSON.stringify(implicitExpertDeny)).not.toContain('DOMAIN_SAME_NAME_SECRET_NEVER_LEAK')
+
+    const implicitRemovedGap = resolveSessionKnowledgeInjection({
+      root,
+      combined: '查询已移除连接器知识库',
+      effectiveExpertId: 'AGT-016',
+      persistedBinding: null,
+      knowledgeSelection: { mode: 'explicit_select', selectedKbIds: [removedMcp.baseId] },
+      sanitize: (s) => s,
+      redact: (s) => s,
+    })
+    expect(implicitRemovedGap.coverageGap).toBe(true)
+    expect(implicitRemovedGap.kbSources).toContain(`mcp-kb:${removedMcp.baseId}(coverage-gap:connector_removed)`)
+
+    // Write valid disk `organization-policy.json` with `grants: []` (denies local-read & external-read!)
+    const c07BeforePolicy = createC07Ledger(c07LedgerPath(root)).read().length
+    writeFileSync(join(root, 'organization-policy.json'), JSON.stringify({
+      schemaVersion: 'sage.organization-policy.v1',
+      organizationId: 'org-f5-deny',
+      policy: { identity: 'pol-f5-deny', version: '1.0.0' },
+      validFrom: '2026-01-01T00:00:00.000Z',
+      expiresAt: '2027-12-31T00:00:00.000Z',
+      membership: { mode: 'instance-operator', roleRefs: ['role-restricted'] },
+      grants: [],
+    }), 'utf8')
+
+    // Bug A2: `commerce-session-bridge`-style call (ZERO explicit guard options) enforces disk `organization-policy.json` & logs C07
+    const implicitOrgDeny = resolveSessionKnowledgeInjection({
+      root,
+      combined: '查询德国站公开经营备忘',
+      effectiveExpertId: null,
+      persistedBinding: { activePresetId: null, selectedBaseIds: [sameNameMine.baseId], excludedBaseIds: [], updatedAt: '2026-12-21T10:05:00.000Z' },
+      sanitize: (s) => s,
+      redact: (s) => s,
+    })
+    expect(implicitOrgDeny.deniedCount).toBe(1)
+    expect(implicitOrgDeny.deniedNotice).toBe('有 1 条你无权查看的依据')
+    expect(JSON.stringify(implicitOrgDeny)).not.toContain('AUTHORIZED_MINE_TEXT')
+    expect(createC07Ledger(c07LedgerPath(root)).read().length).toBe(c07BeforePolicy + 1)
+
+    // Bug B2: live stdio MCP JSON-RPC `tools/call` (`guardOptions === undefined`) enforces disk `organization-policy.json` & logs C07
+    const mcpRpcRes = handleKnowledgeRecallMcpMessage({
+      jsonrpc: '2.0',
+      id: 'rpc-f5-live',
+      method: 'tools/call',
+      params: { name: 'sage_knowledge_recall', arguments: { query: '德国站 经营' } },
+    }, { sageRoot: root })
+    expect(mcpRpcRes !== null && 'result' in mcpRpcRes).toBe(true)
+    const rpcPayload = JSON.parse(((mcpRpcRes as { result: { content: Array<{ text: string }> } }).result.content[0]!.text)) as {
+      ok: boolean; hits: unknown[]; deniedCount?: number; deniedNotice?: string; wrappedText: string
+    }
+    expect(rpcPayload.ok).toBe(true)
+    expect(rpcPayload.hits).toEqual([])
+    expect(rpcPayload.deniedCount).toBe(2)
+    expect(rpcPayload.deniedNotice).toBe('有 2 条你无权查看的依据')
+    expect(rpcPayload.wrappedText).not.toContain('AUTHORIZED_MINE_TEXT')
+    expect(rpcPayload.wrappedText).not.toContain('DOMAIN_SAME_NAME_SECRET_NEVER_LEAK')
+    expect(createC07Ledger(c07LedgerPath(root)).read().length).toBe(c07BeforePolicy + 2)
   })
 })
 

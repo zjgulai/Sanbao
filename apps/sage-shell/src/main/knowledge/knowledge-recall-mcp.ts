@@ -28,10 +28,12 @@ import { readMemoryStore } from '../memory/memory-store.js'
 import {
   evaluateKnowledgeThreeWayIntersection,
   type ExpertWorkflowKnowledgeDeclaration,
+  type ExternalDynamicContainerState,
   type KnowledgeOrganizationAuthorization,
   type KnowledgeSelectionIntentCompat,
 } from './knowledge-intersection-guard.js'
-import { readKnowledgeBases } from './knowledge-store.js'
+import { readKnowledgeBases, readKnowledgeEntries } from './knowledge-store.js'
+import { c07LedgerPath, createC07Ledger } from '../security/c07-ledger.js'
 
 export const KNOWLEDGE_RECALL_MCP_SERVER_NAME = 'sage-knowledge-recall'
 export const KNOWLEDGE_RECALL_MCP_SERVER_VERSION = '1.0.0'
@@ -67,6 +69,7 @@ export interface KnowledgeRecallGuardOptions {
   readonly organizationAuthorization?: KnowledgeOrganizationAuthorization
   readonly expertWorkflowDeclaration?: ExpertWorkflowKnowledgeDeclaration
   readonly knowledgeSelection?: KnowledgeSelectionIntentCompat
+  readonly externalContainerStates?: Readonly<Record<string, ExternalDynamicContainerState>>
   readonly matterRef?: string | null
   readonly recordC07Ledger?: boolean
 }
@@ -196,22 +199,43 @@ export function executeKnowledgeRecallTool(
 
   const kbRead = readKnowledgeBases(sageRoot)
   let permittedBaseIds: Set<string> | null = null
-  const entryToBaseId = new Map<string, string>()
-  if (kbRead.state === 'read' && guardOptions !== undefined) {
+  const entryIdToBaseId = new Map<string, string>()
+  const nameToBaseIds = new Map<string, string[]>()
+  if (kbRead.state === 'read') {
     const verdict = evaluateKnowledgeThreeWayIntersection({
       root: sageRoot,
       bases: kbRead.bases,
-      ...(guardOptions.knowledgeSelection === undefined
+      ...(guardOptions?.knowledgeSelection === undefined
         ? { persistedSelectedBaseIds: kbRead.bases.map((b) => b.baseId) }
         : { knowledgeSelection: guardOptions.knowledgeSelection }),
-      ...(guardOptions.organizationAuthorization === undefined ? {} : { organizationAuthorization: guardOptions.organizationAuthorization }),
-      ...(guardOptions.expertWorkflowDeclaration === undefined ? {} : { expertWorkflowDeclaration: guardOptions.expertWorkflowDeclaration }),
-      ...(guardOptions.matterRef === undefined ? {} : { matterRef: guardOptions.matterRef }),
-      recordC07Ledger: guardOptions.recordC07Ledger !== false,
+      ...(guardOptions?.organizationAuthorization === undefined ? {} : { organizationAuthorization: guardOptions.organizationAuthorization }),
+      ...(guardOptions?.expertWorkflowDeclaration === undefined ? {} : { expertWorkflowDeclaration: guardOptions.expertWorkflowDeclaration }),
+      ...(guardOptions?.externalContainerStates === undefined ? {} : { externalContainerStates: guardOptions.externalContainerStates }),
+      ...(guardOptions?.matterRef === undefined ? {} : { matterRef: guardOptions.matterRef }),
+      recordC07Ledger: guardOptions !== undefined ? guardOptions.recordC07Ledger !== false : false,
     })
+    if (
+      guardOptions === undefined
+      && !verdict.c07Appended
+      && (verdict.deniedBaseIds.length > 0 || verdict.coverageGap)
+    ) {
+      try {
+        createC07Ledger(c07LedgerPath(sageRoot)).append(verdict.c07Record)
+      } catch {
+        // Best-effort C07 audit append on stdio MCP tools/call denial/coverage-gap.
+      }
+    }
     permittedBaseIds = new Set(verdict.effectiveBaseIds)
     for (const base of kbRead.bases) {
-      entryToBaseId.set(base.name, base.baseId)
+      const idsForName = nameToBaseIds.get(base.name) ?? []
+      idsForName.push(base.baseId)
+      nameToBaseIds.set(base.name, idsForName)
+      const entries = readKnowledgeEntries(sageRoot, base.baseId)
+      if (entries !== null) {
+        for (const entry of entries) {
+          entryIdToBaseId.set(entry.entryId, base.baseId)
+        }
+      }
     }
   }
 
@@ -219,10 +243,18 @@ export function executeKnowledgeRecallTool(
   let deniedCount = 0
   for (const hit of recall.hits) {
     if (permittedBaseIds !== null && hit.kind === 'knowledge') {
-      const hitBaseId = entryToBaseId.get(hit.label)
-      if (hitBaseId !== undefined && !permittedBaseIds.has(hitBaseId)) {
-        deniedCount += 1
-        continue
+      const exactBaseId = entryIdToBaseId.get(hit.ref)
+      if (exactBaseId !== undefined) {
+        if (!permittedBaseIds.has(exactBaseId)) {
+          deniedCount += 1
+          continue
+        }
+      } else {
+        const matchingBaseIds = nameToBaseIds.get(hit.label)
+        if (matchingBaseIds === undefined || matchingBaseIds.length === 0 || matchingBaseIds.some((id) => !permittedBaseIds!.has(id))) {
+          deniedCount += 1
+          continue
+        }
       }
     }
     visibleHits.push({

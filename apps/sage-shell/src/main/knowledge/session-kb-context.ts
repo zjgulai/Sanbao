@@ -25,6 +25,7 @@ import {
 import { readKnowledgeBases, readKnowledgeEntries } from './knowledge-store.js'
 import { recallHybridWithQueryVector, tokenizeRecallQuery } from '../memory/memory-recall.js'
 import { deniedEvidenceSentence } from '../../domain/knowledge-access.js'
+import { c07LedgerPath, createC07Ledger } from '../security/c07-ledger.js'
 import {
   evaluateKnowledgeThreeWayIntersection,
   type ExpertWorkflowKnowledgeDeclaration,
@@ -277,16 +278,10 @@ export function resolveSessionKnowledgeInjection(input: {
     normalizedSelection,
   )
 
-  const hasGuardConstraints = input.organizationAuthorization !== undefined
+  const explicitGuardInputs = input.organizationAuthorization !== undefined
     || input.expertWorkflowDeclaration !== undefined
     || input.externalContainerStates !== undefined
     || input.recordC07Ledger === true
-    || candidateBases.some((b) => (
-      b.kind === 'mcp'
-      && b.mcpBinding?.sourceRange !== undefined
-      && (b.mcpBinding.sourceRange.validationState === 'inaccessible'
-        || b.mcpBinding.sourceRange.validationState === 'stale')
-    ))
 
   const threeWayVerdict = evaluateKnowledgeThreeWayIntersection({
     root: input.root,
@@ -303,14 +298,30 @@ export function resolveSessionKnowledgeInjection(input: {
       || (input.recordC07Ledger !== false && (input.organizationAuthorization !== undefined || input.expertWorkflowDeclaration !== undefined)),
   })
 
+  const enforceVerdict = explicitGuardInputs
+    || threeWayVerdict.deniedBaseIds.length > 0
+    || threeWayVerdict.coverageGap
+
+  if (
+    input.recordC07Ledger !== false
+    && !threeWayVerdict.c07Appended
+    && (threeWayVerdict.deniedBaseIds.length > 0 || threeWayVerdict.coverageGap)
+  ) {
+    try {
+      createC07Ledger(c07LedgerPath(input.root)).append(threeWayVerdict.c07Record)
+    } catch {
+      // Best-effort C07 audit append on implicit disk-policy / coverage-gap enforcement.
+    }
+  }
+
   const permittedSet = new Set(threeWayVerdict.effectiveBaseIds)
   const gapByBaseId = new Map(threeWayVerdict.coverageGaps.map((g) => [g.baseId, g]))
-  const activeBases = hasGuardConstraints
+  const activeBases = enforceVerdict
     ? candidateBases.filter((b) => permittedSet.has(b.baseId))
     : candidateBases
 
   let deniedEntryCount = 0
-  if (hasGuardConstraints && threeWayVerdict.deniedBaseIds.length > 0) {
+  if (enforceVerdict && threeWayVerdict.deniedBaseIds.length > 0) {
     const queryTermsForDenied = tokenizeRecallQuery(input.combined)
     for (const deniedBaseId of threeWayVerdict.deniedBaseIds) {
       const deniedEntries = readKnowledgeEntries(input.root, deniedBaseId)
