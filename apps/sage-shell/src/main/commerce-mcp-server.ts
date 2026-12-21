@@ -35,16 +35,16 @@ export const COMMERCE_MCP_TOOL_DEFINITIONS = [
     description: '确定性核算跨境单品净利、净利率、ROI 与盈亏平衡 ROAS（分位精度）。',
     inputSchema: {
       type: 'object',
-      required: ['salePriceUsd', 'unitCostCny'],
+      required: ['salePriceUsd', 'unitCostCny', 'fxUsdToCny'],
       properties: {
-        salePriceUsd: { type: 'number', description: '目标售价（USD）' },
-        unitCostCny: { type: 'number', description: '单件采购成本（CNY）' },
-        firstLegFreightUsd: { type: 'number', description: '头程运费（USD，默认 1.8）' },
-        fbaFeeUsd: { type: 'number', description: '尾程/FBA 配送费（USD，默认 4.5）' },
-        platformReferralRate: { type: 'number', description: '平台佣金率（默认 0.15）' },
-        adAcosRate: { type: 'number', description: '广告占比（默认 0.15）' },
-        returnAllowanceRate: { type: 'number', description: '退货损益预留率（默认 0.04）' },
-        fxUsdToCny: { type: 'number', description: '美元兑人民币汇率（默认 7.2）' },
+        salePriceUsd: { type: ['number', 'string'], description: '目标售价（USD）' },
+        unitCostCny: { type: ['number', 'string'], description: '单件采购成本（CNY）' },
+        firstLegFreightUsd: { type: ['number', 'string'], description: '头程运费（USD，缺省估算 1.8）' },
+        fbaFeeUsd: { type: ['number', 'string'], description: '尾程/FBA 配送费（USD，缺省估算 4.5）' },
+        platformReferralRate: { type: ['number', 'string'], description: '平台佣金率（缺省估算 0.15）' },
+        adAcosRate: { type: ['number', 'string'], description: '广告占比（缺省估算 0.15）' },
+        returnAllowanceRate: { type: ['number', 'string'], description: '退货损益预留率（缺省估算 0.04）' },
+        fxUsdToCny: { type: ['number', 'string'], description: '美元兑人民币汇率（显式提供）' },
       },
     },
   },
@@ -53,15 +53,15 @@ export const COMMERCE_MCP_TOOL_DEFINITIONS = [
     description: '确定性核算材积重（L×W×H/6000）、计费重与空运/海运头程折算成本。',
     inputSchema: {
       type: 'object',
-      required: ['actualWeightKg', 'lengthCm', 'widthCm', 'heightCm'],
+      required: ['actualWeightKg', 'lengthCm', 'widthCm', 'heightCm', 'fxUsdToCny'],
       properties: {
-        actualWeightKg: { type: 'number', description: '实重（kg）' },
-        lengthCm: { type: 'number', description: '长（cm）' },
-        widthCm: { type: 'number', description: '宽（cm）' },
-        heightCm: { type: 'number', description: '高（cm）' },
-        airRateCnyPerKg: { type: 'number', description: '空运单价（CNY/kg，默认 42）' },
-        seaRateCnyPerKg: { type: 'number', description: '海运单价（CNY/kg，默认 11）' },
-        fxUsdToCny: { type: 'number', description: '汇率（默认 7.2）' },
+        actualWeightKg: { type: ['number', 'string'], description: '实重（kg）' },
+        lengthCm: { type: ['number', 'string'], description: '长（cm）' },
+        widthCm: { type: ['number', 'string'], description: '宽（cm）' },
+        heightCm: { type: ['number', 'string'], description: '高（cm）' },
+        airRateCnyPerKg: { type: ['number', 'string'], description: '空运单价（CNY/kg，缺省估算 42）' },
+        seaRateCnyPerKg: { type: ['number', 'string'], description: '海运单价（CNY/kg，缺省估算 11）' },
+        fxUsdToCny: { type: ['number', 'string'], description: '汇率（显式提供）' },
       },
     },
   },
@@ -70,13 +70,13 @@ export const COMMERCE_MCP_TOOL_DEFINITIONS = [
     description: '确定性核算 1688 起订量（MOQ）含国内运费与包材的批次总资金与单件到仓成本。',
     inputSchema: {
       type: 'object',
-      required: ['unitPriceCny', 'moqUnits'],
+      required: ['unitPriceCny', 'moqUnits', 'fxUsdToCny'],
       properties: {
-        unitPriceCny: { type: 'number', description: '工厂单价（CNY）' },
+        unitPriceCny: { type: ['number', 'string'], description: '工厂单价（CNY）' },
         moqUnits: { type: 'integer', description: '起订量（件）' },
-        domesticShippingCny: { type: 'number', description: '国内头程运费（CNY）' },
-        packagingPerUnitCny: { type: 'number', description: '单件包材与贴标费（CNY）' },
-        fxUsdToCny: { type: 'number', description: '汇率（默认 7.2）' },
+        domesticShippingCny: { type: ['number', 'string'], description: '国内头程运费（CNY）' },
+        packagingPerUnitCny: { type: ['number', 'string'], description: '单件包材与贴标费（CNY）' },
+        fxUsdToCny: { type: ['number', 'string'], description: '汇率（显式提供）' },
       },
     },
   },
@@ -226,7 +226,7 @@ export function handleCommerceMcpMessage(raw: unknown): JsonRpcResponse | null {
         return {
           jsonrpc: '2.0',
           id,
-          error: { code: -32602, message: `Missing arguments object for deterministic calculator: ${toolName}` },
+          error: { code: -32602, message: 'Missing arguments object for deterministic calculator' },
         }
       }
       const calcOutcome = invokeDeterministicCalculatorTool(toolName, args)
@@ -243,7 +243,7 @@ export function handleCommerceMcpMessage(raw: unknown): JsonRpcResponse | null {
       return {
         jsonrpc: '2.0',
         id,
-        error: { code: -32602, message: `Unknown or malformed operator call: ${toolName}` },
+        error: { code: -32602, message: 'Unknown or malformed operator call' },
       }
     }
     const call = { ...args, operator: toolName } as unknown as CommerceOperatorCall
@@ -261,7 +261,7 @@ export function handleCommerceMcpMessage(raw: unknown): JsonRpcResponse | null {
   return {
     jsonrpc: '2.0',
     id,
-    error: { code: -32601, message: `Method not found: ${raw.method}` },
+    error: { code: -32601, message: 'Method not found' },
   }
 }
 

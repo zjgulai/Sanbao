@@ -174,7 +174,7 @@ export function invokeDeterministicCalculatorTool(
   rawArgs: unknown,
 ): DeterministicCalculatorServiceOutcome {
   if (!isDeterministicCalculatorKind(kind)) {
-    return { ok: false, code: 'INVALID_CALCULATOR_KIND', message: `Unknown calculator kind: ${String(kind)}` }
+    return { ok: false, code: 'INVALID_CALCULATOR_KIND', message: 'Unknown calculator kind' }
   }
   if (!isRecord(rawArgs)) {
     return { ok: false, code: 'INVALID_INPUT_VALUE', message: 'Tool arguments must be a JSON object.' }
@@ -232,6 +232,7 @@ export function invokeDeterministicCalculatorTool(
     input_snapshot_sha256: snapshotSha,
     inputs: rawArgs.inputs,
     verdict: computed.verdict,
+    reason_code: computed.reasonCode,
     missing_fields: computed.missingFields,
     outputs: computed.outputs,
   }

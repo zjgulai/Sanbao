@@ -10,6 +10,147 @@ export {
 import { buildCrossBorderWakerFlow } from './overseas-commerce-catalogs.js'
 import { estimateSessionUsageLedger, evaluateModelRoutingMatrix } from '../models/relay-hub-engine.js'
 import { computeCrossBorderMargin, computeVolumetricShipping } from './exact-commerce-math.js'
+import { decimalFromBigInt, divBigIntRoundHalfUp, formatScaledDecimal, mulScaled, parseExactDecimal, quantizeScaled } from '../../base/exact-decimal.js'
+import { currencyMinorExponent } from '../../domain/deterministic-calculators.js'
+
+type CommerceCurrency = 'USD' | 'EUR' | 'GBP' | 'JPY' | 'CNY'
+type ParsedCommerceMargin = NonNullable<ReturnType<typeof parseCommerceMargin>>
+type ParsedCommerceFreight = NonNullable<ReturnType<typeof parseCommerceFreight>>
+const D = (value: string): bigint => {
+  const parsed = parseExactDecimal(value, { requirePositive: true })
+  if (parsed === null) throw new RangeError(`Invalid exact decimal: ${value}`)
+  return parsed.scaled
+}
+const money = (value: bigint, currency: CommerceCurrency): string => `${currency} ${formatScaledDecimal(value, currencyMinorExponent(currency))}`
+const missingTable = (kind: string, missing: readonly string[], at: string): Record<string, unknown> => ({
+  resultId: `commerce-${kind}-${String(Date.now())}`, tool: `sage.commerce.${kind}`, title: '核算参数待补充', at,
+  type: 'table', columns: ['核算状态', '待补充参数'], rows: [['待补充（不推算）', missing.join('、')]],
+})
+const decimalToken = String.raw`([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)`
+const rawToken = String.raw`([^\s]+)`
+const currencyToken = 'USD|EUR|GBP|JPY|CNY'
+function parseCommerceMargin(raw: string): {
+  currency: CommerceCurrency; price: string; cost: string; ship: string
+  fx: string | undefined; fba: string | undefined; platform: string | undefined; returns: string | undefined; missing: string[]
+} | null {
+  const text = raw.replace(/^\/(?:margin|goal)\s*/iu, '毛利 ')
+  const labeled = new RegExp(`(?:售价|price)\\s*[:=]?\\s*(?:(${currencyToken})\\s+)?([$€£¥￥])?${rawToken}(?:\\s+(${currencyToken})\\b)?`, 'iu').exec(text)
+  const suffix = labeled === null ? new RegExp(`(?:^|\\s)${rawToken}\\s+(${currencyToken})\\b`, 'iu').exec(text) : null
+  const symbolCandidate = labeled === null && suffix === null ? /([$€£¥￥])([^\s]+)/u.exec(text) : null
+  const symbolIsCost = symbolCandidate !== null && /[¥￥]/u.test(symbolCandidate[1]!) &&
+    /(?:采购(?:价|成本)?|成本|拿货)\s*$/iu.test(text.slice(0, symbolCandidate.index))
+  const symbolMatch = symbolIsCost ? null : symbolCandidate
+  const cost = new RegExp(`(?:采购(?:价|成本)?|成本|拿货)\\s*[:=]?\\s*(?:CNY\\s*)?[¥￥]?\\s*${rawToken}`, 'iu').exec(text)
+  if (labeled === null && suffix === null && symbolMatch === null && cost === null) return null
+  const read = (label: string): RegExpExecArray | null => new RegExp(`(?:${label})\\s*[:=]?\\s*[¥￥]?\\s*${rawToken}`, 'iu').exec(text)
+  const ship = read('头程(?:运费)?'), fx = read('汇率|FX|exchangeRate'), fba = read('FBA|履约费(?:用)?')
+  const platform = new RegExp(`(?:佣金|平台费率)\\s*[:=]?\\s*([^\\s%]+)\\s*(%)?`, 'iu').exec(text)
+  const returns = new RegExp(`退货(?:率)?\\s*[:=]?\\s*([^\\s%]+)\\s*(%)?`, 'iu').exec(text)
+  const symbol = labeled?.[2] ?? symbolMatch?.[1]
+  const namedCurrency = labeled?.[1] ?? labeled?.[4] ?? suffix?.[2]
+  const currency = (namedCurrency?.toUpperCase() as CommerceCurrency | undefined) ??
+    (symbol === '€' ? 'EUR' : symbol === '£' ? 'GBP' : symbol === '¥' || symbol === '￥' ? 'CNY' : 'USD')
+  const rate = (match: RegExpExecArray | null): string | undefined => {
+    if (match === null) return undefined
+    const parsed = parseExactDecimal(match[1])
+    if (parsed === null || (match[2] === '%' && parsed.scaled % 100n !== 0n)) return 'invalid'
+    const scaled = match[2] === '%' ? parsed.scaled / 100n : parsed.scaled
+    return scaled > decimalFromBigInt(1n) || scaled !== quantizeScaled(scaled, 6) ? 'invalid' : formatScaledDecimal(scaled, 6)
+  }
+  const values = { currency, price: labeled?.[3] ?? suffix?.[1] ?? symbolMatch?.[2] ?? '', cost: cost?.[1] ?? '', ship: ship?.[1] ?? '',
+    fx: fx?.[1], fba: fba?.[1], platform: rate(platform), returns: rate(returns), missing: [] as string[] }
+  if (![values.price, values.cost].some(value => /^[+-]?(?:\d|\.|NaN\b|Infinity\b)/iu.test(value))) return null
+  for (const [value, name, positive] of [
+    [values.price, '售价', true], [values.cost, '采购成本(CNY)', false], [values.ship, '头程运费(CNY)', false],
+    [values.fx, '汇率(CNY/目标币)', true], [values.fba, 'FBA/履约费(目标币)', false],
+    [values.platform, '平台费率/佣金', false], [values.returns, '退货率', false],
+  ] as const) {
+    if (value === undefined || value === '') values.missing.push(name)
+    else if (parseExactDecimal(value, { requirePositive: positive }) === null) values.missing.push(`${name}（非法数值）`)
+  }
+  return values
+}
+function parseCommerceFreight(raw: string): { l: string; w: string; h: string; weight: string; divisor: string | undefined; rate: string | undefined; missing: string[] } | null {
+  const text = raw.replace(/^\/shipping\s*/iu, '外箱 ')
+  const dims = /(?:^|\s)([^\s*x×]+)\s*[*x×]\s*([^\s*x×]+)\s*[*x×]\s*([^\s*x×]+)(?=\s|$)/iu.exec(text)
+  if (dims === null) return null
+  const afterDims = text.slice(dims.index + dims[0].length)
+  const weight = /(?:实重|毛重|重量)\s*[:=]?\s*([^\s]+)|(?:^|\s)([^\s]+kg)(?=\s|$)/iu.exec(afterDims)
+  const divisor = new RegExp(`材积系数\\s*[:=/]?\\s*${rawToken}`, 'iu').exec(text)
+  const rate = new RegExp(`(?:头程)?费率\\s*[:=]?\\s*${rawToken}`, 'iu').exec(text)
+  const values = { l: dims[1]!.replace(/cm$/iu, ''), w: dims[2]!.replace(/cm$/iu, ''), h: dims[3]!.replace(/cm$/iu, ''), weight: (weight?.[1] ?? weight?.[2] ?? '').replace(/kg$/iu, ''), divisor: divisor?.[1], rate: rate?.[1], missing: [] as string[] }
+  for (const [value, name] of [[values.l, '长度'], [values.w, '宽度'], [values.h, '高度'], [values.weight, '实重(kg)'], [values.divisor, '材积系数'], [values.rate, '头程费率(CNY/kg)']] as const) {
+    if (value === undefined || value === '') values.missing.push(name)
+    else if (parseExactDecimal(value, { requirePositive: true }) === null) values.missing.push(`${name}（非法数值）`)
+  }
+  return values
+}
+function marginResult(input: ParsedCommerceMargin): ReturnType<typeof computeCrossBorderMargin> | null {
+  if (input.missing.length > 0 || input.fx === undefined || input.fba === undefined || input.platform === undefined || input.returns === undefined) return null
+  try {
+    return computeCrossBorderMargin({ priceUsd: input.price, sourcingCostCny: input.cost, firstLegShippingCny: input.ship,
+      fbaOrFulfillmentUsd: input.fba, platformFeeRate: input.platform, returnRate: input.returns, exchangeRate: input.fx, currency: input.currency })
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error
+    input.missing.push('参数不符合核算契约'); return null
+  }
+}
+function freightResult(input: ParsedCommerceFreight): ReturnType<typeof computeVolumetricShipping> | null {
+  if (input.missing.length > 0 || input.divisor === undefined || input.rate === undefined) return null
+  try {
+    return computeVolumetricShipping({ lengthCm: input.l, widthCm: input.w, heightCm: input.h, actualWeightKg: input.weight,
+      divisor: input.divisor, ratePerKgCny: input.rate, currency: 'CNY' })
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error
+    input.missing.push('参数不符合核算契约'); return null
+  }
+}
+function marginSummary(margin: NonNullable<ReturnType<typeof marginResult>>, currency: CommerceCurrency): string {
+  return `广告前毛利率 ${margin.grossMarginPctText}%，保本 ROAS = ${margin.breakEvenRoasText}x（${currency}）。`
+}
+/** Formats the three existing deterministic commercial slash commands. Returns null for other commands. */
+export function expandCommerceSlash(raw: string): string | null {
+  const trimmed = raw.trim()
+  if (trimmed.startsWith('/margin')) {
+    const pos = new RegExp(`^\\s*(USD|EUR|GBP|JPY|CNY)?\\s*${decimalToken}\\s+${decimalToken}(?:\\s+${decimalToken})?(?=\\s|$)`, 'iu').exec(trimmed.slice('/margin'.length))
+    const positional = pos === null ? '' : `售价 ${pos[1] ?? 'USD'} ${pos[2]} 采购 ${pos[3]}${pos[4] === undefined ? '' : ` 头程 ${pos[4]}`}`
+    const parsed = parseCommerceMargin(`${trimmed} ${positional}`)
+    if (parsed === null) return '【/margin 跨境毛利与保本 ROAS 测算】缺少必填参数：售价、采购成本(CNY)、头程(CNY)、汇率、FBA、佣金与退货率。'
+    const result = marginResult(parsed)
+    if (result === null) return `【/margin 跨境毛利与保本 ROAS 测算】待补充：${[...new Set(parsed.missing)].join('、')}。不使用默认汇率或费率。`
+    return `【/margin 跨境毛利与保本 ROAS 测算】售价 ${parsed.price} ${parsed.currency} / 采购 CNY ${parsed.cost} / 头程 CNY ${parsed.ship} -> ${marginSummary(result, parsed.currency)}`
+  }
+  if (trimmed.startsWith('/shipping')) {
+    const parsed = parseCommerceFreight(trimmed)
+    if (parsed === null) return '【/shipping 头程材积重测算】缺少外箱尺寸：请提供长×宽×高、实重kg、材积系数与费率。'
+    const result = freightResult(parsed)
+    if (result === null) return `【/shipping 头程材积重测算】待补充：${[...new Set(parsed.missing)].join('、')}。不使用默认费率。`
+    return `【/shipping 头程材积重测算】${parsed.l}×${parsed.w}×${parsed.h}cm（实重 ${parsed.weight}kg） -> 材积重 ${result.volumetricWeightKgText}kg，计费重 ${result.chargeableWeightKgText}kg，运费 CNY ${result.shippingCostText}。`
+  }
+  if (trimmed.startsWith('/quote')) {
+    const tail = trimmed.slice('/quote'.length).trim()
+    const fx = new RegExp(`(?:汇率|FX)\\s*[:=]?\\s*${rawToken}`, 'iu').exec(tail)
+    const beforeFx = (fx === null ? tail : tail.slice(0, fx.index)).trim()
+    const currencyMatch = new RegExp(`(?:^|\\s)(${currencyToken})\\s*$`, 'iu').exec(beforeFx)
+    const currency = currencyMatch?.[1]?.toUpperCase() as CommerceCurrency | undefined
+    const withoutCurrency = (currencyMatch === null ? beforeFx : beforeFx.slice(0, currencyMatch.index)).trim()
+    const parts = withoutCurrency.split(/\s+/u).filter(Boolean)
+    const candidate = parts.at(-1)
+    if (candidate === undefined || (parts.length === 1 && parseExactDecimal(candidate, { requirePositive: true }) === null)) {
+      return '【/quote 阶梯 FOB 报价模板】缺少必填参数：采购成本(CNY)。无汇率时仅输出 CNY 报价。'
+    }
+    if (parseExactDecimal(candidate, { requirePositive: true }) === null) return '【/quote 阶梯 FOB 报价模板】采购成本与汇率须为正的十进制数。'
+    const productName = parts.length === 1 ? '跨境主推商品' : parts.slice(0, -1).join(' ')
+    try {
+      const q = generateTieredQuotationCsv(productName, candidate, fx?.[1], currency)
+      return `【/quote 阶梯 FOB 报价模板】${q.csvText}`
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error
+      return '【/quote 阶梯 FOB 报价模板】采购成本与汇率须为正的十进制数。'
+    }
+  }
+  return null
+}
 /**
  * Overseas Cross-Border E-Commerce Deterministic Engine & MCP Tool Schema Registry (ADR-0429 D26).
  *
@@ -155,33 +296,33 @@ export function summarizeListingRework(
   return { total, blocked, approved, blockedRatePercent, topRuleIds }
 }
 
-export function generateTieredQuotationCsv(productName: string, baseCostCny: number, exchangeRate = 7.2): {
+export function generateTieredQuotationCsv(productName: string, baseCostCny: string | number, exchangeRate?: string | number, currency: CommerceCurrency = 'USD'): {
   readonly csvText: string
   readonly tableColumns: readonly string[]
   readonly tableRows: readonly (readonly string[])[]
 } {
+  const base = parseExactDecimal(String(baseCostCny), { requirePositive: true })
+  const fx = exchangeRate === undefined ? null : parseExactDecimal(String(exchangeRate), { requirePositive: true })
+  if (base === null || (exchangeRate !== undefined && fx === null)) throw new RangeError('Base cost and FX must be positive exact decimals.')
+  if (fx !== null && currency === 'CNY' && fx.scaled !== decimalFromBigInt(1n)) throw new RangeError('CNY quotation requires FX=1 or no FX.')
   const tiers = [
-    { moq: 100, discount: 1.0, inlandCny: 3.5, targetMargin: 0.28 },
-    { moq: 500, discount: 0.94, inlandCny: 2.0, targetMargin: 0.25 },
-    { moq: 2000, discount: 0.88, inlandCny: 1.2, targetMargin: 0.22 },
+    { moq: 100, discount: '1', inlandCny: '3.5', targetMargin: '0.28' },
+    { moq: 500, discount: '0.94', inlandCny: '2', targetMargin: '0.25' },
+    { moq: 2000, discount: '0.88', inlandCny: '1.2', targetMargin: '0.22' },
   ]
-  const tableColumns = ['MOQ 阶梯', '出厂含包装 (CNY)', 'FOB 港杂平摊 (CNY)', '目标毛利率', 'FOB 美元报价 (USD)']
+  const outputCurrency = fx === null ? 'CNY' : currency
+  const tableColumns = ['MOQ 阶梯（模板假设）', '出厂含包装 (CNY)', 'FOB 港杂平摊 (CNY)', '目标毛利率', `FOB 报价 (${outputCurrency})`]
   const tableRows = tiers.map((t) => {
-    const unitCny = Math.round(baseCostCny * t.discount * 100) / 100
-    const fobCostUsd = (unitCny + t.inlandCny) / exchangeRate
-    const fobQuoteUsd = Math.round((fobCostUsd / (1 - t.targetMargin)) * 100) / 100
-    return [
-      `${String(t.moq)} pcs`,
-      `¥${String(unitCny)}`,
-      `¥${String(t.inlandCny)}`,
-      `${String(Math.round(t.targetMargin * 100))}%`,
-      `$${String(fobQuoteUsd)}`,
-    ]
+    const factor = decimalFromBigInt(1n), scale = currencyMinorExponent(outputCurrency)
+    const numerator = base.scaled * D(t.discount) + D(t.inlandCny) * factor
+    const denominator = (factor - D(t.targetMargin)) * (fx?.scaled ?? factor)
+    const minor = divBigIntRoundHalfUp(numerator * 10n ** BigInt(scale), denominator)
+    const quote = minor * (factor / 10n ** BigInt(scale))
+    return [`${String(t.moq)} pcs`, money(mulScaled(base.scaled, D(t.discount)), 'CNY'), money(D(t.inlandCny), 'CNY'),
+      `${formatScaledDecimal(D(t.targetMargin) * 100n, 0)}%`, money(quote, outputCurrency)]
   })
-  const csvLines = [
-    `产品名称,${ tableColumns.join(',') }`,
-    ...tableRows.map((r) => `"${productName.replaceAll('"', '""')}",${r.join(',')}`),
-  ]
+  const note = fx === null ? '；待补充汇率' : ''
+  const csvLines = [`产品名称（FOB卖价模板，非1688采购核价${note}）,${tableColumns.join(',')}`, ...tableRows.map((r) => `"${productName.replaceAll('"', '""')}",${r.join(',')}`)]
   return { csvText: csvLines.join('\n'), tableColumns, tableRows }
 }
 
@@ -202,53 +343,43 @@ export function evaluateCommercePromptTools(
   const blocks: string[] = []
   const now = new Date().toISOString()
 
-  const priceMatch = text.match(/(?:\$|售价\s*[:=]?\s*\$?|price\s*[:=]?\s*\$?)(\d+(?:\.\d+)?)/iu)
-  const costMatch = text.match(/(?:采购(?:价|成本)?\s*[:=]?\s*¥?|成本\s*[:=]?\s*¥?|拿货\s*[:=]?\s*¥?|¥)(\d+(?:\.\d+)?)/iu)
-  const shipMatch = text.match(/(?:头程(?:运费)?\s*[:=]?\s*¥?)(\d+(?:\.\d+)?)/iu)
-  if (/毛利|roas|acos|定价|利润|核价|cost|margin/iu.test(text) && (priceMatch !== null || costMatch !== null)) {
-    if (priceMatch === null || costMatch === null) {
-      const missingFields = [
-        ...(priceMatch === null ? ['售价(USD)'] : []),
-        ...(costMatch === null ? ['采购成本(CNY)'] : []),
-      ]
-      blocks.push(`【Sage 跨境确定性财务核算引擎提示】缺少必填参数：${missingFields.join('、')}。暂不按默认样本估值，请补充真实售价与采购成本后再测算。`)
+  const priceMatch = parseCommerceMargin(text)
+  const shipMatch = /头程(?:运费)?\s*[:=]?\s*[¥￥]?\s*-?(?:\d+(?:\.\d+)?|\.\d+)/iu.exec(text)
+  if (/毛利|roas|acos|定价|利润|核价|cost|margin/iu.test(text) && priceMatch !== null) {
+    const margin = marginResult(priceMatch)
+    if (margin === null) {
+      const missing = [...new Set(priceMatch.missing)]
+      if (priceMatch.price === '' || priceMatch.cost === '') {
+        const required = priceMatch.price === '' ? '售价' : '采购成本(CNY)'
+        blocks.push(`【Sage 跨境确定性财务核算引擎提示】缺少必填参数：${required}。暂不按默认样本估值，请补充真实售价与采购成本后再测算。`)
+      } else {
+        const note = shipMatch?.[0] ?? ''
+        blocks.push(`【Sage 跨境确定性财务核算引擎待补充】${note}${note === '' ? '' : '；'}待补充：${missing.join('、')}。不使用默认汇率或费率。`)
+        declarations.push(missingTable('margin_roas', missing, now))
+      }
     } else {
-      const priceUsd = Number(priceMatch[1])
-      const sourcingCny = Number(costMatch[1])
-      const shipCny = shipMatch !== null ? Number(shipMatch[1]) : 0
-      const shipNote = shipMatch === null ? '（未填头程运费，按 ¥0 计）' : ''
-      const margin = computeCrossBorderMargin({ priceUsd, sourcingCostCny: sourcingCny, firstLegShippingCny: shipCny })
-      blocks.push(`【Sage 跨境确定性财务核算引擎结果】售价 ${String(margin.revenueUsd)}、采购 ¥${String(sourcingCny)}、头程 ¥${String(shipCny)}${shipNote} 时：广告前单件毛利 $${String(margin.grossProfitBeforeAdsUsd)}（¥${String(margin.grossProfitBeforeAdsCny)}），广告前毛利率 ${String(margin.grossMarginRate)}%，保本 ROAS = ${String(margin.breakEvenRoas)}x，保本 ACOS = ${String(margin.breakEvenAcosRate)}%，保留 15% 净利的最大允许 CPA = $${String(margin.maxCpaAt15NetMarginUsd)}。`)
-      declarations.push({
-        resultId: `commerce-margin-${String(Date.now())}`,
-        tool: 'sage.commerce.margin_roas',
-        title: `跨境毛利与保本 ROAS 核算（$${String(margin.revenueUsd)}${shipNote}）`,
-        at: now,
-        type: 'table',
-        columns: margin.tableColumns,
-        rows: margin.tableRows,
+      blocks.push(`【Sage 跨境确定性财务核算引擎结果】售价 ${priceMatch.price} ${priceMatch.currency}、采购 CNY ${priceMatch.cost}、头程 CNY ${priceMatch.ship} 时：${marginSummary(margin, priceMatch.currency)}`)
+      declarations.push({ resultId: `commerce-margin-${String(Date.now())}`, tool: 'sage.commerce.margin_roas',
+        title: `跨境毛利与保本 ROAS 核算（${priceMatch.price} ${priceMatch.currency}）`, at: now, type: 'table',
+        columns: margin.tableColumns, rows: margin.tableRows,
       })
     }
   }
 
-  const dimMatch = text.match(/(\d+(?:\.\d+)?)\s*[*x×]\s*(\d+(?:\.\d+)?)\s*[*x×]\s*(\d+(?:\.\d+)?)/u)
-  if (/材积|抛货|头程|运费|体积重|volumetric|fba|外箱|箱规/iu.test(text) && dimMatch !== null) {
-    const l = Number(dimMatch[1])
-    const w = Number(dimMatch[2])
-    const h = Number(dimMatch[3])
-    const weightMatch = text.match(/(?:实重|毛重|重量)?\s*(\d+(?:\.\d+)?)\s*kg/iu)
-    const actualWeightKg = weightMatch !== null ? Number(weightMatch[1]) : 0
-    const ship = computeVolumetricShipping({ lengthCm: l, widthCm: w, heightCm: h, actualWeightKg })
-    blocks.push(`【Sage 跨境头程材积核算引擎结果】包装 ${String(l)}×${String(w)}×${String(h)}cm：材积重 ${String(ship.volumetricWeightKg)}kg，计费重 ${String(ship.chargeableWeightKg)}kg，单件头程运费 ¥${String(ship.shippingCostCny)}。${ship.recommendation}`)
-    declarations.push({
-      resultId: `commerce-volumetric-${String(Date.now())}`,
-      tool: 'sage.commerce.volumetric_shipping',
-      title: `头程材积重与运费测算（${String(l)}×${String(w)}×${String(h)}cm）`,
-      at: now,
-      type: 'table',
-      columns: ship.tableColumns,
-      rows: ship.tableRows,
-    })
+  const freightInput = parseCommerceFreight(text)
+  if (/材积|抛货|头程|运费|体积重|volumetric|fba|外箱|箱规/iu.test(text) && freightInput !== null) {
+    const ship = freightResult(freightInput)
+    if (ship === null) {
+      const missing = [...new Set(freightInput.missing)]
+      blocks.push(`【Sage 跨境头程材积核算待补充】包装 ${freightInput.l}×${freightInput.w}×${freightInput.h}cm；待补充：${missing.join('、')}。`)
+      declarations.push(missingTable('volumetric_shipping', missing, now))
+    } else {
+      blocks.push(`【Sage 跨境头程材积核算引擎结果】包装 ${freightInput.l}×${freightInput.w}×${freightInput.h}cm：材积重 ${ship.volumetricWeightKgText}kg，计费重 ${ship.chargeableWeightKgText}kg，单件头程运费 CNY ${ship.shippingCostText}。`)
+      declarations.push({ resultId: `commerce-volumetric-${String(Date.now())}`, tool: 'sage.commerce.volumetric_shipping',
+        title: `头程材积重与运费测算（${freightInput.l}×${freightInput.w}×${freightInput.h}cm）`, at: now, type: 'table',
+        columns: ship.tableColumns, rows: ship.tableRows,
+      })
+    }
   }
 
   if (/合规|违禁词|侵权|fda|listing|五点/iu.test(text)) {
@@ -545,20 +676,15 @@ export function buildCrossBorderGoalConvergence(rawGoal: string): {
   readonly tableRows: readonly (readonly string[])[]
 } {
   const clean = rawGoal.replace(/^\/goal\s*/iu, '').trim() || '将美区便携咖啡机广告前毛利率提升至 >=28% 且 Listing 0 高危违禁词'
-  const pm = /(?:\$|售价\s*[:=]?\s*\$?)(\d+(?:\.\d+)?)/iu.exec(clean)
-  const cm = /(?:采购(?:价|成本)?\s*[:=]?\s*¥?|成本\s*[:=]?\s*¥?|¥)(\d+(?:\.\d+)?)/iu.exec(clean)
-  const sm = /(?:头程(?:运费)?\s*[:=]?\s*¥?)(\d+(?:\.\d+)?)/iu.exec(clean)
-  const hasPricingParams = pm !== null && cm !== null
-  const margin = hasPricingParams
-    ? computeCrossBorderMargin({
-        priceUsd: Number(pm[1]),
-        sourcingCostCny: Number(cm[1]),
-        firstLegShippingCny: sm !== null ? Number(sm[1]) : 0,
-      })
-    : null
+  const parsed = parseCommerceMargin(clean)
+  const margin = parsed === null ? null : marginResult(parsed)
+  const missing = parsed === null ? ['售价、采购成本、汇率、头程、FBA、平台费率、退货率'] : [...new Set(parsed.missing)]
+  const pending = margin === null ? `待补充：${missing.join('、')}（不推算）` : null
   const compliance = scanListingCompliance(clean)
-  const marginOk = margin !== null && margin.grossMarginRate >= 25
-  const roasOk = margin !== null && margin.breakEvenRoas <= 2.5
+  const marginPct = margin === null ? null : parseExactDecimal(margin.grossMarginPctText, { allowNegative: true })
+  const breakEven = margin === null ? null : parseExactDecimal(margin.breakEvenRoasText)
+  const marginOk = marginPct !== null && marginPct.scaled >= decimalFromBigInt(25n)
+  const roasOk = breakEven !== null && breakEven.scaled <= D('2.5')
   const complianceOk = compliance.riskLevel !== 'high'
   const converged = marginOk && complianceOk
 
@@ -566,14 +692,14 @@ export function buildCrossBorderGoalConvergence(rawGoal: string): {
     [
       'G1. 广告前毛利率红线',
       '>= 25.0%',
-      margin === null ? '缺少实际售价与采购成本（待补充）' : `${String(margin.grossMarginRate)}% (${String(margin.grossProfitBeforeAdsUsd)})`,
-      margin === null ? 'RETRY (请先输入售价与成本)' : marginOk ? 'PASS (已收敛)' : 'RETRY (需调价或降本)',
+      margin === null || parsed === null ? pending ?? '待补充参数' : marginSummary(margin, parsed.currency),
+      pending === null ? marginOk ? 'PASS (已收敛)' : 'RETRY (需调价或降本)' : 'RETRY (待补充参数)',
     ],
     [
       'G2. 保本 ROAS 阈值',
       '<= 2.50x',
-      margin === null ? '缺少成本参数，暂不推算 ROAS' : `${String(margin.breakEvenRoas)}x (ACOS ${String(margin.breakEvenAcosRate)}%)`,
-      margin === null ? 'RETRY (请先输入售价与成本)' : roasOk ? 'PASS (已收敛)' : 'RETRY (需优化转化)',
+      margin === null ? pending ?? '待补充参数' : `${margin.breakEvenRoasText}x`,
+      pending === null ? roasOk ? 'PASS (已收敛)' : 'RETRY (需优化转化)' : 'RETRY (待补充参数)',
     ],
     ['G3. 欧美站点合规红线', '0 高危违禁词 (PASS)', compliance.riskLevel.toUpperCase(), complianceOk ? 'PASS (已收敛)' : 'RETRY (需替换违禁词)'],
     ['G4. 循环预算与重启保护', 'maxRounds = 3 · paused-on-restart', '当前第 1/3 轮', 'PASS (重启后保持暂停，不自发重跑)'],

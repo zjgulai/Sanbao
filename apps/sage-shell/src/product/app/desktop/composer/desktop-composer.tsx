@@ -13,7 +13,7 @@ import { makeWorkspaceRulesInjector } from './composer-workspace-rules.js'
 import { DownloadsIntakePill } from './downloads-intake-pill.js'
 import { Icon } from '../ui/icons.js'
 import { isImeComposing } from '../ui/keyboard-guards.js'
-import { ALL_CROSS_BORDER_RELAY_STORIES, buildCrossBorderGoalConvergence, buildCrossBorderLoopSchedule, buildCrossBorderSpecContract, buildCrossBorderWakerFlow, CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, distillCrossBorderMemoryDream, evaluateBetterHarnessAudit, evaluateCrossBorderTeamInsights, evaluateMatterOutcomeRubric, evaluateUltraReviewTriad, formatSlashCommandHelpMarkdown, generateTieredQuotationCsv, optimizeCrossBorderPrompt, scanListingCompliance, SLASH_COMMAND_REGISTRY, type ExtendedRelayStoryId } from '../../../commerce/overseas-commerce-engine.js'
+import { ALL_CROSS_BORDER_RELAY_STORIES, buildCrossBorderGoalConvergence, buildCrossBorderLoopSchedule, buildCrossBorderSpecContract, buildCrossBorderWakerFlow, CROSS_BORDER_RELAY_STORIES, distillCrossBorderMemoryDream, evaluateBetterHarnessAudit, evaluateCrossBorderTeamInsights, evaluateMatterOutcomeRubric, evaluateUltraReviewTriad, formatSlashCommandHelpMarkdown, expandCommerceSlash, optimizeCrossBorderPrompt, scanListingCompliance, SLASH_COMMAND_REGISTRY, type ExtendedRelayStoryId } from '../../../commerce/overseas-commerce-engine.js'
 import { createDesktopPlan } from '../session/plans.js'
 import { estimateSessionUsageLedger, evaluateModelRoutingMatrix } from '../../../models/relay-hub-engine.js'
 import { selectDesktopInput } from '../session/session-family.js'
@@ -30,7 +30,7 @@ import { SUBMIT_GATE_LABEL, type DesktopQueue, type DesktopSubmitGate } from '..
 import { readPreferredSendShortcut } from '../settings/settings-view.js'
 import { receiptCode, useComposerAttachments, useComposerModeAndSelections } from './use-composer-attachments.js'
 
-export { receiptCode }
+export { receiptCode, expandCommerceSlash }
 
 export interface DesktopComposerProps {
   readonly draft: string; readonly changeDraft: (text: string) => void
@@ -157,36 +157,8 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
       changeDraft(`【方案可靠度自检】总分 ${String(h.score)}/100（等级：${h.grade}）。\n${payload}`)
       return true
     }
-    if (trimmed.startsWith('/margin')) {
-      const nums = trimmed.slice('/margin'.length).match(/\d+(?:\.\d+)?/gu)?.map(Number) ?? []
-      if (nums.length < 2 || (nums[0] ?? 0) <= 0 || (nums[1] ?? -1) < 0) {
-        changeDraft('【/margin 跨境毛利与保本 ROAS 测算】缺少必填参数：请按 `/margin <售价USD> <采购CNY> [头程CNY]` 输入真实数值（例如：`/margin 39.99 52 18`）。')
-        return true
-      }
-      const priceUsd = nums[0]!
-      const sourcingCny = nums[1]!
-      const shipCny = nums[2] !== undefined && nums[2] >= 0 ? nums[2] : 0
-      const shipNote = nums[2] === undefined ? '（未填头程按 ¥0 计）' : ''
-      const r = computeCrossBorderMargin({ priceUsd, sourcingCostCny: sourcingCny, firstLegShippingCny: shipCny })
-      changeDraft(`【/margin 跨境毛利与保本 ROAS 测算】售价 $${String(r.revenueUsd)} / 采购 ¥${String(sourcingCny)} / 头程 ¥${String(shipCny)}${shipNote} -> 毛利率 ${String(r.grossMarginRate)}%，保本 ROAS = ${String(r.breakEvenRoas)}x。`)
-      return true
-    }
-    if (trimmed.startsWith('/shipping')) {
-      const tail = trimmed.slice('/shipping'.length).trim()
-      const dm = tail.match(/(\d+(?:\.\d+)?)\s*[*x×]\s*(\d+(?:\.\d+)?)\s*[*x×]\s*(\d+(?:\.\d+)?)/u)
-      if (dm === null) {
-        changeDraft('【/shipping 头程材积重测算】缺少外箱尺寸：请按 `/shipping <长>×<宽>×<高> [实重kg]` 输入真实规格（例如：`/shipping 40×30×20 2.5kg`）。')
-        return true
-      }
-      const l = Number(dm[1])
-      const w = Number(dm[2])
-      const h = Number(dm[3])
-      const afterDim = dm.index !== undefined ? tail.slice(dm.index + dm[0].length) : tail
-      const wm = afterDim.match(/(\d+(?:\.\d+)?)\s*(?:kg)?/iu)
-      const actualWeightKg = wm !== null && Number(wm[1]) > 0 ? Number(wm[1]) : 0
-      const s = computeVolumetricShipping({ lengthCm: l, widthCm: w, heightCm: h, actualWeightKg })
-      const weightNote = actualWeightKg > 0 ? `实重 ${String(actualWeightKg)}kg` : '未填实重，仅按材积重测算'
-      changeDraft(`【/shipping 头程材积重测算】${String(l)}×${String(w)}×${String(h)}cm（${weightNote}） -> 材积重 ${String(s.volumetricWeightKg)}kg，计费重 ${String(s.chargeableWeightKg)}kg，运费 ¥${String(s.shippingCostCny)}。`)
+    if (trimmed.startsWith('/margin') || trimmed.startsWith('/shipping')) {
+      changeDraft(expandCommerceSlash(trimmed) ?? '')
       return true
     }
     if (trimmed.startsWith('/compliance')) {
@@ -200,14 +172,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
       return true
     }
     if (trimmed.startsWith('/quote')) {
-      const tail = trimmed.slice('/quote'.length).trim()
-      const costMatch = tail.match(/(\d+(?:\.\d+)?)\s*$/u)
-      const hasCustomCost = costMatch !== null && Number(costMatch[1]) > 0
-      const baseCost = hasCustomCost ? Number(costMatch[1]) : 55
-      const namePart = costMatch !== null && costMatch.index !== undefined ? tail.slice(0, costMatch.index).trim() : tail
-      const prodName = namePart !== '' ? namePart : '跨境主推商品'
-      const q = generateTieredQuotationCsv(prodName, baseCost)
-      changeDraft(`【/quote 1688 阶梯 FOB 报价单 CSV${hasCustomCost ? '' : '（示例基准）'}】\n${q.csvText}`)
+      changeDraft(expandCommerceSlash(trimmed) ?? '')
       return true
     }
     if (trimmed.startsWith('/relay')) {

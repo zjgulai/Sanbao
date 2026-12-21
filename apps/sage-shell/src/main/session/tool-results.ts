@@ -136,7 +136,9 @@ function structuredBusinessOf(raw: Record<string, unknown>): StructuredBusiness 
   if (
     raw.type === 'text'
     && typeof raw.tool === 'string'
-    && isDeterministicCalculatorToolName(raw.tool)
+    && isDeterministicCalculatorToolName(
+      raw.tool.replace(/^mcp__sage(?:_commerce_operators|-commerce-operators)__/u, ''),
+    )
     && typeof raw.text === 'string'
     && raw.text.trimStart().startsWith('{')
   ) {
@@ -146,7 +148,8 @@ function structuredBusinessOf(raw: Record<string, unknown>): StructuredBusiness 
         return { reason: typeof parsed.message === 'string' && parsed.message !== '' ? parsed.message : '确定性核算入参校验未通过' }
       }
       const card = parseDeterministicCalculatorCard(parsed)
-      return card === null
+      const toolKind = raw.tool.replace(/^mcp__sage(?:_commerce_operators|-commerce-operators)__/u, '')
+      return card === null || card.invocations.some(invocation => invocation.calculator_kind !== toolKind)
         ? { reason: '确定性核算结果未通过真值校验' }
         : { card: { kind: 'deterministic-calculator', card } }
     } catch {

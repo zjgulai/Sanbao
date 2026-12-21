@@ -173,11 +173,11 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
   })
 
   it('verifies Milestone 1 & 2 overseas commerce deterministic calculators, toolResults table projection, and MCP tool schemas', () => {
-    const margin = computeCrossBorderMargin({ priceUsd: 30, sourcingCostCny: 36, firstLegShippingCny: 18, exchangeRate: 7.2 })
+    const margin = computeCrossBorderMargin({ priceUsd: 30, sourcingCostCny: 36, firstLegShippingCny: 18, exchangeRate: 7.2, fbaOrFulfillmentUsd: 4.5, platformFeeRate: 0.15, returnRate: 0.05 })
     expect(margin.grossProfitBeforeAdsUsd).toBeGreaterThan(0)
     expect(margin.breakEvenRoas).toBeGreaterThan(1)
 
-    const vol = computeVolumetricShipping({ lengthCm: 40, widthCm: 30, heightCm: 20, actualWeightKg: 1.5, divisor: 5000 })
+    const vol = computeVolumetricShipping({ lengthCm: 40, widthCm: 30, heightCm: 20, actualWeightKg: 1.5, divisor: 5000, ratePerKgCny: 38 })
     expect(vol.volumetricWeightKg).toBe(4.8)
     expect(vol.chargeableWeightKg).toBe(4.8)
     expect(vol.isVolumetric).toBe(true)
@@ -416,7 +416,7 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
     const goalIncomplete = buildCrossBorderGoalConvergence('美区便携咖啡机毛利 >=28% 且 0 违禁词')
     expect(goalIncomplete.convergenceStatus).toBe('ITERATING')
     expect(goalIncomplete.tableRows[0]?.[2]).toContain('待补充')
-    const goal = buildCrossBorderGoalConvergence('美区便携咖啡机 售价 $39.99 / 采购 ¥45 / 头程 ¥18 毛利 >=28% 且 0 违禁词')
+    const goal = buildCrossBorderGoalConvergence('美区便携咖啡机 售价 $39.99 / 采购 ¥45 / 头程 ¥18 汇率 7.2 FBA 4.5 佣金 15% 退货 5% 毛利 >=28% 且 0 违禁词')
     expect(goal.maxRounds).toBe(3)
     expect(goal.restartPolicy).toBe('paused-on-restart')
     expect(goal.convergenceStatus).toBe('CONVERGED')
@@ -919,17 +919,17 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
 
     // 3. Wave 64 (AUD-35 / REL-11): Golden Eval Benchmark across deterministic operators (boundary & negative cases)
     // Case A: Negative margin (high sourcing cost) must yield negative grossMarginRate
-    const lossMargin = computeCrossBorderMargin({ priceUsd: 19.99, sourcingCostCny: 120, firstLegShippingCny: 35 })
+    const lossMargin = computeCrossBorderMargin({ priceUsd: 19.99, sourcingCostCny: 120, firstLegShippingCny: 35, exchangeRate: 7.2, fbaOrFulfillmentUsd: 4.5, platformFeeRate: 0.15, returnRate: 0.05 })
     expect(lossMargin.grossMarginRate).toBeLessThan(0)
     expect(lossMargin.grossProfitBeforeAdsUsd).toBeLessThan(0)
 
     // Case B: Volumetric vs Actual weight boundary
-    const bulky = computeVolumetricShipping({ lengthCm: 60, widthCm: 40, heightCm: 40, actualWeightKg: 2.0 })
+    const bulky = computeVolumetricShipping({ lengthCm: 60, widthCm: 40, heightCm: 40, actualWeightKg: 2.0, divisor: 5000, ratePerKgCny: 38 })
     expect(bulky.volumetricWeightKg).toBe(19.2)
     expect(bulky.chargeableWeightKg).toBe(19.2)
     expect(bulky.recommendation).toContain('泡重比达 9.6x')
 
-    const dense = computeVolumetricShipping({ lengthCm: 20, widthCm: 15, heightCm: 10, actualWeightKg: 5.0 })
+    const dense = computeVolumetricShipping({ lengthCm: 20, widthCm: 15, heightCm: 10, actualWeightKg: 5.0, divisor: 5000, ratePerKgCny: 38 })
     expect(dense.volumetricWeightKg).toBe(0.6)
     expect(dense.chargeableWeightKg).toBe(5.0)
 
