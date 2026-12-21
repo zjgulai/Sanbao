@@ -22,6 +22,7 @@ import { readExternalUrl } from '../shell/external-links.js'
 import type { ArtifactRecord } from '../matter/artifacts.js'
 import { isRecord } from '../../base/record.js'
 import { scrubSensitiveText } from './approval-summary.js'
+import { sanitizeSellerOutputText } from '../seller-output-guard.js'
 import { isDeterministicCalculatorToolName } from '../commerce/deterministic-calculator-service.js'
 import {
   parseCommerceDiagnosticsDTO,
@@ -57,6 +58,10 @@ export interface ToolResultsStore {
   readonly list: () => ToolResultsStatus
 }
 
+function displayText(text: string, max: number): string {
+  return sanitizeSellerOutputText(text).slice(0, max)
+}
+
 function boundedString(value: unknown, max: number): string | null {
   return typeof value === 'string' && value.length <= max ? value : null
 }
@@ -65,7 +70,7 @@ function boundedString(value: unknown, max: number): string | null {
  *  cannot be shown as text at all; the caller then degrades the whole field to `fallback` rather
  *  than dropping it or inventing a substitute. */
 function tolerantText(value: unknown, max: number): string | null {
-  if (typeof value === 'string') return value.length <= max ? value : null
+  if (typeof value === 'string') return value.length <= max ? displayText(value, max) : null
   if (typeof value === 'number' && Number.isFinite(value)) return String(value)
   if (typeof value === 'boolean') return value ? '是' : '否'
   return null
@@ -80,7 +85,10 @@ function sanitizedSnapshot(raw: unknown): string {
   try {
     json = JSON.stringify(raw, (key, value: unknown) => {
       if (SENSITIVE_KEY.test(key)) return MASK
-      if (typeof value === 'string') return value.length <= 160 ? value : `${value.slice(0, 160)}…`
+      if (typeof value === 'string') {
+        const sanitized = sanitizeSellerOutputText(value)
+        return sanitized.length <= 160 ? sanitized : `${sanitized.slice(0, 160)}…`
+      }
       if (typeof value === 'object' && value !== null) {
         if (seen.has(value as object)) return '（循环引用）'
         seen.add(value as object)
@@ -90,11 +98,12 @@ function sanitizedSnapshot(raw: unknown): string {
   } catch {
     json = `shape=${Array.isArray(raw) ? 'array' : typeof raw}`
   }
-  return scrubSensitiveText(json).slice(0, MAX_TECH_DETAIL)
+  return displayText(scrubSensitiveText(json), MAX_TECH_DETAIL)
 }
 
 function fallbackOf(raw: Record<string, unknown>, reason: string): ToolResultFallbackField {
-  return { kind: 'fallback', code: FALLBACK_CODE, techDetail: `${reason} · ${sanitizedSnapshot(raw)}` }
+  const detail = scrubSensitiveText(`${reason} · ${sanitizedSnapshot(raw)}`)
+  return { kind: 'fallback', code: FALLBACK_CODE, techDetail: displayText(detail, MAX_TECH_DETAIL) }
 }
 
 /** T-W6-01: the four structured business types are projected only after their own domain guard
@@ -159,6 +168,61 @@ function structuredBusinessOf(raw: Record<string, unknown>): StructuredBusiness 
   return null
 }
 
+/** Only display fields are copied. Identifiers, action payloads and precise review inputs stay intact. */
+function sellerBusinessCard(card: ToolResultBusinessCard): ToolResultBusinessCard {
+  switch (card.kind) {
+    case 'commerce-diagnostics': {
+      const diagnostics = card.diagnostics
+      const metric = <T extends { readonly periodLabel: string }>(cell: T): T => ({
+        ...cell, periodLabel: displayText(cell.periodLabel, 40),
+      })
+      return { ...card, diagnostics: {
+        ...diagnostics,
+        coreMetrics: {
+          sessions: metric(diagnostics.coreMetrics.sessions),
+          conversionRatePct: metric(diagnostics.coreMetrics.conversionRatePct),
+          adSpend: metric(diagnostics.coreMetrics.adSpend),
+          roas: metric(diagnostics.coreMetrics.roas),
+        },
+        derivedInsights: diagnostics.derivedInsights.map((insight) => ({ ...insight, statement: displayText(insight.statement, 1200) })),
+        actions: diagnostics.actions.map((action) => ({
+          ...action, label: displayText(action.label, 120),
+          ...(action.unavailableHint === undefined ? {} : { unavailableHint: displayText(action.unavailableHint, 200) }),
+        })),
+      } }
+    }
+    case 'market-insights':
+      return { ...card, items: card.items.map((item) => ({
+        ...item,
+        claimText: displayText(item.claimText, 1200),
+        ...(item.conflictingClaims === undefined ? {} : { conflictingClaims: [
+          displayText(item.conflictingClaims[0], 1200), displayText(item.conflictingClaims[1], 1200),
+        ] as const }),
+        occurrenceRefs: item.occurrenceRefs.map((ref) => ({
+          ...ref, docTitle: displayText(ref.docTitle, 200), excerpt: displayText(ref.excerpt, 1200),
+        })),
+      })) }
+    case 'knowledge-coverage':
+      return { ...card, coverage: {
+        ...card.coverage,
+        queries: card.coverage.queries.map((query) => ({
+          ...query, libraryLabel: displayText(query.libraryLabel, 200),
+          ...(query.detail === undefined ? {} : { detail: displayText(query.detail, 400) }),
+        })),
+        sources: card.coverage.sources.map((source) => ({ ...source, label: displayText(source.label, 200) })),
+        skills: card.coverage.skills.map((skill) => ({ ...skill, label: displayText(skill.label, 200) })),
+      } }
+    case 'deterministic-calculator':
+      return { ...card, card: {
+        ...card.card,
+        ...(card.card.title === undefined ? {} : { title: displayText(card.card.title, 160) }),
+      } }
+    case 'content-review':
+    case 'store-sentiment':
+      return card
+  }
+}
+
 /** Tolerant key-values: scalar values are shown, a missing name becomes an explicit placeholder,
  *  a non-scalar entry degrades the whole field. Sensitive entries keep the mask. */
 function keyValuesField(raw: Record<string, unknown>): ToolResultField {
@@ -215,7 +279,7 @@ function tableField(raw: Record<string, unknown>): ToolResultField {
 function fieldOf(raw: Record<string, unknown>): ToolResultField {
   if (raw.type === 'text') {
     const text = boundedString(raw.text, MAX_TEXT)
-    return text === null ? { kind: 'refused', code: 'tool-result-field-invalid' } : { kind: 'text', text }
+    return text === null ? { kind: 'refused', code: 'tool-result-field-invalid' } : { kind: 'text', text: displayText(text, MAX_TEXT) }
   }
   if (raw.type === 'key-values') return keyValuesField(raw)
   if (raw.type === 'table') return tableField(raw)
@@ -226,7 +290,7 @@ function fieldOf(raw: Record<string, unknown>): ToolResultField {
     const reading = readExternalUrl(url)
     // The layout stays renderable; the entry does not — and it is never replaced by a guess.
     return reading.ok
-      ? { kind: 'link', label, host: reading.host, url: reading.url }
+      ? { kind: 'link', label: displayText(label, MAX_NAME), host: reading.host, url: reading.url }
       : { kind: 'refused', code: reading.code }
   }
   return { kind: 'refused', code: 'tool-result-field-invalid' }
@@ -242,15 +306,16 @@ export function createToolResults(deps: ToolResultsDeps): ToolResultsStore {
     if (record === undefined || record.kind !== 'image' || record.state !== 'ready') {
       return { kind: 'refused', code: 'tool-result-image-not-permitted' }
     }
-    return { kind: 'image', name: record.name, artifactId: record.artifactId, version: record.version }
+    return { kind: 'image', name: displayText(record.name, MAX_NAME), artifactId: record.artifactId, version: record.version }
   }
 
   const viewOf = (raw: unknown): ToolResultView | ToolResultUnsupportedView | null => {
     if (!isRecord(raw)) return null
     const resultId = boundedString(raw.resultId, 160)
     const tool = boundedString(raw.tool, MAX_TOOL)
-    const title = boundedString(raw.title, MAX_TITLE)
-    if (resultId === null || tool === null || title === null) return null
+    const rawTitle = boundedString(raw.title, MAX_TITLE)
+    if (resultId === null || tool === null || rawTitle === null) return null
+    const title = displayText(rawTitle, MAX_TITLE)
     const at = boundedString(raw.at, 80) ?? ''
     // A2: the fold's turn stamp passes through when present; producers that predate it (or the
     // commerce declarations, which carry no turn fact) read as null — never inferred.
@@ -260,7 +325,7 @@ export function createToolResults(deps: ToolResultsDeps): ToolResultsStore {
     const structured = structuredBusinessOf(raw)
     if (structured !== null) {
       if ('card' in structured) {
-        return { resultId, tool, title, at, turn, state: 'read', fields: [], businessCard: structured.card }
+        return { resultId, tool, title, at, turn, state: 'read', fields: [], businessCard: sellerBusinessCard(structured.card) }
       }
       return { resultId, tool, title, at, turn, state: 'read', fields: [fallbackOf(raw, structured.reason)] }
     }
@@ -270,11 +335,12 @@ export function createToolResults(deps: ToolResultsDeps): ToolResultsStore {
       // Batch C / T11: a link declaration may still carry a bounded body (the `web_fetch`
       // read-out): the card is link + text, not link instead of the fetched content.
       const body = raw.type === 'link' ? boundedString(raw.text, MAX_TEXT) : null
-      const fields = body === null || body === '' ? [field] : [field, { kind: 'text' as const, text: body }]
+      const fields = body === null || body === '' ? [field] : [field, { kind: 'text' as const, text: displayText(body, MAX_TEXT) }]
       return { resultId, tool, title, at, turn, state: 'read', fields }
     }
     // Anything else: refused by the declared name — shown as such, never approximated.
-    return { resultId, tool, title, at, turn, state: 'unsupported', declaredType: boundedString(raw.type, MAX_NAME) ?? '未知' }
+    const declaredType = boundedString(raw.type, MAX_NAME)
+    return { resultId, tool, title, at, turn, state: 'unsupported', declaredType: declaredType === null ? '未知' : displayText(declaredType, MAX_NAME) }
   }
 
   return {

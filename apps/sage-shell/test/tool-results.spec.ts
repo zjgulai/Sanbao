@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
 import type { ArtifactRecord } from '../src/main/matter/artifacts.js'
+import { executeDeterministicCalculator } from '../src/domain/deterministic-calculators.js'
 import { createToolResults } from '../src/main/session/tool-results.js'
+import { createSageAppServiceProviders } from '../src/main/app-service.js'
 
 /**
  * Ticket 033 (US-175/176, D-048): typed tool results through Sage-owned components.
@@ -239,5 +241,196 @@ describe('T-W6-01 — structured business payloads take their own guarded slot',
     const serialized = JSON.stringify(status)
     expect(serialized).not.toContain('sk-live-never')
     expect(serialized).not.toContain('/Users/pray')
+  })
+})
+
+
+describe('seller-visible tool result projection', () => {
+  it.each(['mcp__diagnostics__read', 'bash'])(
+    'projects untrusted %s output through the production readState handler', async (tool) => {
+      const url = 'https://example.com/AGT-005?stage=D04-05#A3'
+      const raw = [
+        { ...base, resultId: 'AGT-005', tool, type: 'text', title: '报告 AGT-005 D04-05 A3', text: '详情 /Users/alice/secret AGT-005 D04-05 A3' },
+        { ...base, resultId: 'link', tool, type: 'link', label: '证据 AGT-005', url },
+        { ...base, resultId: 'error', tool: 'gross_margin_breakeven_roas', type: 'text', text: JSON.stringify({ ok: false, message: '执行失败 /Users/alice/secret AGT-005 D04-05 A3' }) },
+      ]
+      const original = structuredClone(raw)
+      const store = harness(raw)
+      const service = createSageAppServiceProviders({
+        viewState: null,
+        vault: { status: () => 'signed-out', snapshot: () => ({ status: 'signed-out', displayName: null }) } as never,
+        adapter: {} as never,
+        toolResults: () => store.list(),
+      })
+      const response = await service.readState()
+      expect(response.status).toBe(200)
+      const state = await response.json() as { toolResults: ReturnType<typeof store.list> }
+      if (state.toolResults.state !== 'read') throw new Error('expected read')
+      expect(state.toolResults.results[0]).toMatchObject({
+        resultId: 'AGT-005', tool, title: '报告 [REDACTED] [REDACTED] [REDACTED]',
+        fields: [{ kind: 'text', text: '详情 [REDACTED] [REDACTED] [REDACTED] [REDACTED]' }],
+      })
+      expect(state.toolResults.results[1]).toMatchObject({
+        resultId: 'link', tool, fields: [{ kind: 'link', label: '证据 [REDACTED]', url }],
+      })
+      const error = state.toolResults.results[2]
+      if (error?.state !== 'read' || error.fields[0]?.kind !== 'fallback') throw new Error('expected fallback')
+      expect(error.fields[0].code).toBe('tool-result-shape-fallback')
+      expect(error.fields[0].techDetail).not.toMatch(/\/Users\/alice\/secret|AGT-005|D04-05|\bA3\b/)
+      expect(raw).toEqual(original)
+    },
+  )
+
+  it('returns a named failure without exposing a thrown provider message', async () => {
+    const store = createToolResults({
+      declarations: () => { throw new Error('/Users/alice/secret AGT-005 D04-05 A3') },
+      artifactRecord: () => undefined,
+    })
+    const service = createSageAppServiceProviders({
+      viewState: null,
+      vault: { status: () => 'signed-out', snapshot: () => ({ status: 'signed-out', displayName: null }) } as never,
+      adapter: {} as never,
+      toolResults: () => store.list(),
+    })
+    const response = await service.readState()
+    expect(response.status).toBe(200)
+    expect((await response.json() as { toolResults: unknown }).toolResults).toEqual({
+      state: 'unavailable', reason: 'tool-results-read-failed',
+    })
+  })
+
+  it('sanitizes display fields without changing identifiers, URLs, masks or refusals', () => {
+    const url = 'https://example.com/ST-01?source=MCP'
+    const status = harness([
+      { ...base, resultId: 'ST-01', tool: 'MCP', title: 'MCP ST-01', type: 'text', text: 'A3 /Users/alice/secret' },
+      { ...base, resultId: 'kv', type: 'key-values', fields: [{ name: 'MCP', value: 'ST-01' }, { name: 'secret', value: 'do-not-show', sensitive: true }] },
+      { ...base, resultId: 'table', type: 'table', columns: ['A3', '数量'], rows: [['MCP', 42]] },
+      { ...base, resultId: 'link', type: 'link', label: 'MCP', url, text: 'ST-01' },
+      { ...base, resultId: 'image', type: 'image', artifactId: 'ST-01' },
+      { ...base, resultId: 'bad-link', type: 'link', label: 'MCP', url: 'javascript:alert(1)' },
+      { ...base, resultId: 'unknown', type: 'MCP ST-01' },
+    ], [imageRecord({ artifactId: 'ST-01', name: 'A3 MCP.png' })]).list()
+    if (status.state !== 'read') throw new Error('expected read')
+    expect(status.results[0]).toMatchObject({ resultId: 'ST-01', tool: 'MCP', title: '[REDACTED] [REDACTED]', fields: [{ kind: 'text', text: '[REDACTED] [REDACTED]' }] })
+    expect(status.results[1]).toMatchObject({ fields: [{ kind: 'key-values', entries: [{ name: '[REDACTED]', value: '[REDACTED]' }, { name: 'secret', value: '（已脱敏）' }] }] })
+    expect(status.results[2]).toMatchObject({ fields: [{ kind: 'table', columns: ['[REDACTED]', '数量'], rows: [['[REDACTED]', '42']] }] })
+    expect(status.results[3]).toMatchObject({ fields: [{ kind: 'link', label: '[REDACTED]', url }, { kind: 'text', text: '[REDACTED]' }] })
+    expect(status.results[4]).toMatchObject({ fields: [{ kind: 'image', artifactId: 'ST-01', version: 'v7', name: '[REDACTED] [REDACTED].png' }] })
+    expect(status.results[5]).toMatchObject({ fields: [{ kind: 'refused', code: 'link-scheme-refused' }] })
+    expect(status.results[6]).toMatchObject({ state: 'unsupported', declaredType: '[REDACTED] [REDACTED]' })
+  })
+
+  it('bounds expanded display text after redaction without admitting overlong input', () => {
+    const status = harness([
+      { ...base, title: 'A3 '.repeat(50), type: 'text', text: 'A3 '.repeat(2000) },
+      { ...base, resultId: 'too-long', type: 'text', text: 'x'.repeat(8193) },
+    ]).list()
+    if (status.state !== 'read') throw new Error('expected read')
+    const result = status.results[0]
+    if (result?.state !== 'read' || result.fields[0]?.kind !== 'text') throw new Error('expected text')
+    expect(result.title.length).toBeLessThanOrEqual(200)
+    expect(result.fields[0].text.length).toBeLessThanOrEqual(8192)
+    expect(result.fields[0].text).not.toContain('A3')
+    expect(status.results[1]).toMatchObject({ fields: [{ kind: 'refused', code: 'tool-result-field-invalid' }] })
+  })
+
+  it('sanitizes and bounds deterministic errors and diagnostic snapshots', () => {
+    const status = harness([
+      { ...base, tool: 'gross_margin_breakeven_roas', type: 'text', text: JSON.stringify({ ok: false, message: 'MCP ST-01 /Users/alice/private A3 '.repeat(30) }) },
+      { ...base, resultId: 'bad-table', type: 'table', columns: ['MCP'], rows: [{ value: 'ST-01 /Users/alice/private A3' }] },
+    ]).list()
+    if (status.state !== 'read') throw new Error('expected read')
+    for (const result of status.results) {
+      if (result.state !== 'read' || result.fields[0]?.kind !== 'fallback') throw new Error('expected fallback')
+      const detail = result.fields[0].techDetail
+      expect(detail.length).toBeLessThanOrEqual(600)
+      expect(detail).not.toMatch(/MCP|ST-01|\/Users\/alice|\bA3\b/)
+      expect(result.fields[0].code).toBe('tool-result-shape-fallback')
+    }
+  })
+
+  it('projects only display text in structured cards and preserves action payloads and exact review inputs', () => {
+    const metric = { state: 'ok', value: 12, periodLabel: 'MCP ST-01' }
+    const diagnostics = {
+      coreMetrics: { sessions: metric, conversionRatePct: metric, adSpend: metric, roas: metric },
+      derivedInsights: [{ hypothesisId: 'ST-01', statement: 'A3 MCP' }],
+      actions: [{ actionId: 'ST-01', label: 'MCP', intent: 'adjust_free_shipping', availability: 'ready', payload: { threshold: 39, note: 'ST-01' }, unavailableHint: 'MCP A3' }],
+    }
+    const items = [{ insightId: 'ST-01', evidenceLevel: 'conflict', claimText: 'MCP', conflictingClaims: ['A3', 'ST-01'], occurrenceRefs: [{ docId: 'ST-01', docTitle: 'MCP', lineRange: [1, 2], excerpt: 'A3' }] }]
+    const report = { baselinePackageRevisionId: 'ST-01', coverageState: 'partial', riskSummary: 'has_risk', operationState: 'idle', proposals: [{ proposalId: 'ST-01', occurrenceRef: { filePath: '/Users/alice/listing.md', revisionId: 'ST-01', startLine: 1, endLine: 1, exactQuote: 'MCP' }, replacementText: 'A3', ruleCitation: 'ST-01' }] }
+    const coverage = { queries: [{ queryId: 'ST-01', libraryLabel: 'MCP', state: 'hit', hitCount: 3, detail: 'A3' }], sources: [{ refId: 'ST-01', label: 'MCP', kind: 'external', url: 'https://example.com/ST-01' }], skills: [{ skillId: 'ST-01', label: 'A3', state: 'loaded' }] }
+    const status = harness([
+      { ...base, type: 'commerce-diagnostics', diagnostics },
+      { ...base, resultId: 'market', type: 'market-insights', items },
+      { ...base, resultId: 'review', type: 'content-review', report },
+      { ...base, resultId: 'coverage', type: 'knowledge-coverage', coverage },
+    ]).list()
+    if (status.state !== 'read') throw new Error('expected read')
+    expect(status.results[0]).toMatchObject({ businessCard: { kind: 'commerce-diagnostics', diagnostics: {
+      coreMetrics: { sessions: { state: 'ok', value: 12, periodLabel: '[REDACTED] [REDACTED]' } },
+      derivedInsights: [{ hypothesisId: 'ST-01', statement: '[REDACTED] [REDACTED]' }],
+      actions: [{ actionId: 'ST-01', label: '[REDACTED]', payload: { threshold: 39, note: 'ST-01' }, unavailableHint: '[REDACTED] [REDACTED]' }],
+    } } })
+    expect(status.results[1]).toMatchObject({ businessCard: { kind: 'market-insights', items: [{ insightId: 'ST-01', claimText: '[REDACTED]', conflictingClaims: ['[REDACTED]', '[REDACTED]'], occurrenceRefs: [{ docId: 'ST-01', docTitle: '[REDACTED]', lineRange: [1, 2], excerpt: '[REDACTED]' }] }] } })
+    expect(status.results[2]).toMatchObject({ businessCard: { kind: 'content-review', report } })
+    expect(status.results[3]).toMatchObject({ businessCard: { kind: 'knowledge-coverage', coverage: {
+      queries: [{ queryId: 'ST-01', libraryLabel: '[REDACTED]', detail: '[REDACTED]', hitCount: 3 }],
+      sources: [{ refId: 'ST-01', label: '[REDACTED]', url: 'https://example.com/ST-01' }],
+      skills: [{ skillId: 'ST-01', label: '[REDACTED]' }],
+    } } })
+    expect(diagnostics.actions[0]?.label).toBe('MCP')
+    expect(items[0]?.claimText).toBe('MCP')
+  })
+
+  it('sanitizes deterministic calculator card title while preserving exact invocation inputs and outputs', () => {
+    const inputs = {
+      selling_price: '39.90',
+      landed_cogs: '9.20',
+      platform_referral_fee: '5.99',
+      fulfillment_fee: '4.10',
+      return_reserve: '1.20',
+      min_target_margin_pct: '20.00',
+    }
+    const computed = executeDeterministicCalculator('gross_margin_breakeven_roas', inputs, { quantity_unit: 'piece' })
+    if (!computed.ok) throw new Error('deterministic fixture failed')
+    const invocation = {
+      schema_version: '1.0' as const,
+      invocation_id: 'inv-ST-01',
+      calculator_kind: 'gross_margin_breakeven_roas' as const,
+      formula_version: computed.formulaVersion,
+      currency: 'EUR',
+      unit_declarations: { quantity_unit: 'piece' as const },
+      llm_freehand_arithmetic_allowed: false as const,
+      input_snapshot_sha256: 'a'.repeat(64),
+      inputs,
+      verdict: computed.verdict,
+      missing_fields: computed.missingFields,
+      outputs: computed.outputs,
+    }
+    const card = {
+      title: 'MCP A3 毛利核算',
+      skuRef: 'SKU-MCP-01',
+      engineVersion: 'MCP-engine-2.7.0',
+      invocations: [invocation],
+    }
+    const status = harness([
+      { ...base, resultId: 'det-explicit', title: 'MCP', type: 'deterministic-calculator', card },
+      { ...base, resultId: 'det-text', tool: 'gross_margin_breakeven_roas', title: 'MCP', type: 'text', text: JSON.stringify(card) },
+    ]).list()
+    if (status.state !== 'read') throw new Error('expected read')
+    for (const result of status.results) {
+      expect(result).toMatchObject({
+        title: '[REDACTED]',
+        businessCard: {
+          kind: 'deterministic-calculator',
+          card: {
+            title: '[REDACTED] [REDACTED] 毛利核算',
+            skuRef: 'SKU-MCP-01',
+            engineVersion: 'MCP-engine-2.7.0',
+            invocations: [invocation],
+          },
+        },
+      })
+    }
   })
 })

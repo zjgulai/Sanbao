@@ -1,6 +1,7 @@
 /** Wave 145 (ADR-0429 D70): Pure Event Frame & Turn Process Folding Helpers for SessionChannel. */
 import type { SessionCompactionView, SessionTurnStreamView } from '../../appservice/contracts.js'
 import { isRecord } from '../../base/record.js'
+import { sanitizeSellerOutputText } from '../seller-output-guard.js'
 
 /** One durable event envelope (`{type:'event', event:{type,seq,...}}`). */
 export function eventOf(record: unknown): Record<string, unknown> | undefined {
@@ -440,12 +441,15 @@ export function turnStreamView(turn: FoldTurnStream): SessionTurnStreamView {
     startedAt: turn.startedAt,
     endedAt: turn.endedAt,
     endKind: turn.endKind,
-    endError: turn.endError,
+    endError: turn.endError === null ? null : { ...turn.endError, message: sanitizeSellerOutputText(turn.endError.message) },
     partsTruncated: turn.partsTruncated,
     parts: turn.parts.map((part) => {
+      if (part.kind === 'text' || part.kind === 'reasoning') return { ...part, text: sanitizeSellerOutputText(part.text) }
       if (part.kind !== 'tool') return part
       const { createContent: _createContent, ...rest } = part
-      return rest
+      return part.state === 'failed' && part.resultText !== null
+        ? { ...rest, resultText: sanitizeSellerOutputText(part.resultText) }
+        : rest
     }),
   }
 }

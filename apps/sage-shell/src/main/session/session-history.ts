@@ -21,6 +21,7 @@ import { readRunList, readTargetRun } from './session-run-window.js'
 import { readSessionBindings } from './session-bindings.js'
 import { isRecord } from '../../base/record.js'
 import type { BridgeCaller } from '../runtime/bridge-answer.js'
+import { sanitizeSellerOutputText } from '../seller-output-guard.js'
 
 const PAGE_MESSAGES = 400
 const MAX_OUTPUT_CHARS = 2000
@@ -107,7 +108,7 @@ function clarificationsOf(records: readonly unknown[]): RunClarificationView[] {
       const parsed: Array<{ id: string, question: string }> = []
       for (const question of questions.slice(0, MAX_CLARIFY_QUESTIONS)) {
         if (!isRecord(question) || typeof question.id !== 'string' || question.id === '' || typeof question.question !== 'string' || question.question === '') continue
-        parsed.push({ id: question.id.slice(0, 128), question: question.question.slice(0, MAX_CLARIFY_TEXT) })
+        parsed.push({ id: question.id.slice(0, 128), question: sanitizeSellerOutputText(question.question).slice(0, MAX_CLARIFY_TEXT) })
       }
       if (parsed.length > 0) asks.set(data.callId, parsed)
     }
@@ -199,7 +200,7 @@ function toolAuditOf(records: readonly unknown[]): { readonly rows: RunToolAudit
       const text = textOf(message.content)
       results.set(callId, {
         failed: message.isError === true,
-        text: text === null ? null : text.slice(0, MAX_AUDIT_FAILURE),
+        text: text === null ? null : sanitizeSellerOutputText(text).slice(0, MAX_AUDIT_FAILURE),
         at: typeof event.time === 'number' && Number.isFinite(event.time) ? event.time : null,
       })
       continue
@@ -207,7 +208,7 @@ function toolAuditOf(records: readonly unknown[]): { readonly rows: RunToolAudit
     if (event.type === 'approval/asked' && isRecord(data) && typeof data.id === 'string' && data.id !== '') {
       asks.set(data.id, {
         callId: typeof data.callId === 'string' && data.callId !== '' ? data.callId : null,
-        reason: typeof data.reason === 'string' && data.reason !== '' ? data.reason.slice(0, MAX_AUDIT_REASON) : null,
+        reason: typeof data.reason === 'string' && data.reason !== '' ? sanitizeSellerOutputText(data.reason).slice(0, MAX_AUDIT_REASON) : null,
       })
       continue
     }
@@ -443,9 +444,9 @@ export function createSessionHistory(deps: SessionHistoryDeps): SessionHistorySt
         endReason: run.endReason,
         ...(run.errorCode === null || run.errorMessage === null
           ? {}
-          : { error: { code: run.errorCode, message: run.errorMessage } }),
+          : { error: { code: run.errorCode, message: sanitizeSellerOutputText(run.errorMessage) } }),
         ...(run.retries > 0 ? { retries: run.retries } : {}),
-        outputPreview: output === null ? null : output.slice(0, MAX_OUTPUT_CHARS),
+        outputPreview: output === null ? null : sanitizeSellerOutputText(output).slice(0, MAX_OUTPUT_CHARS),
         outputTruncated: output !== null && output.length > MAX_OUTPUT_CHARS,
         userTexts,
         clarifications: clarificationsOf(inWindow),

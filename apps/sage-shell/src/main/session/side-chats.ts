@@ -30,6 +30,7 @@ import type {
 import { foldSessionFrames, liveChunkDeltaOf, turnProcessView, turnStreamsView } from './session-channel.js'
 import { isRecord } from '../../base/record.js'
 import { asBridgeAnswer, type BridgeCaller } from '../runtime/bridge-answer.js'
+import { sanitizeSellerOutputText } from '../seller-output-guard.js'
 
 const MAX_TEXT = 65_536
 const MAX_SIDE_CHATS = 16
@@ -236,7 +237,8 @@ export function createSideChats(deps: SideChatsDeps): SideChats {
       }
     }
     const streamingReply = fold.executingTurn !== null && (fold.assistantText === null || fold.assistantText === '') && liveStreamText !== ''
-    const resolvedReplyText = streamingReply ? liveStreamText : fold.assistantText
+    const rawReplyText = streamingReply ? liveStreamText : fold.assistantText
+    const resolvedReplyText = rawReplyText === null ? null : sanitizeSellerOutputText(rawReplyText)
     record.execution = fold.executingTurn === null ? 'idle' : 'executing'
     record.lastTurnEnd = fold.lastTurnEnd
     const transcript: SessionChannelEntry[] = []
@@ -250,7 +252,7 @@ export function createSideChats(deps: SideChatsDeps): SideChats {
       text: resolvedReplyText,
       endKind: fold.lastTurnEnd,
       failed: fold.lastTurnEnd === 'error',
-      actions: (resolvedReplyText === null || resolvedReplyText === '' || streamingReply
+      actions: (rawReplyText === null || rawReplyText === '' || streamingReply
         ? []
         : fold.lastTurnEnd === 'error' ? ['copy', 'quote', 'retry'] : ['copy', 'quote']) as readonly ('copy' | 'quote' | 'retry')[],
     }
@@ -259,7 +261,7 @@ export function createSideChats(deps: SideChatsDeps): SideChats {
       ? baseTurns.map((turn, idx) => (idx === baseTurns.length - 1 && turn.endKind === null && !turn.parts.some((p) => p.kind === 'text')
           ? {
               ...turn,
-              parts: [...turn.parts, { kind: 'text' as const, turn: turn.turn, step: null, text: liveStreamText, interrupted: false, seq: Math.max(fold.cursor, 0) }],
+              parts: [...turn.parts, { kind: 'text' as const, turn: turn.turn, step: null, text: sanitizeSellerOutputText(liveStreamText), interrupted: false, seq: Math.max(fold.cursor, 0) }],
             }
           : turn))
       : baseTurns

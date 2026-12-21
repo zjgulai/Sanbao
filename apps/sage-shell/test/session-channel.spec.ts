@@ -445,6 +445,25 @@ describe('followLive: the live half of the follow seam (ADR-0298)', () => {
     frame: { type: 'chunk', index, chunk: { type: 'reasoning-delta', index: block, text } },
   })
 
+  it('redacts interleaved text and reasoning before any live callback', async () => {
+    const raw = '/Users/alice/secret AGT-005 D04-05 A3'
+    const frames = [...raw].flatMap((char, index) => [
+      chunk(index * 3, char), reasoningChunk(index * 3 + 1, char, 0), reasoningChunk(index * 3 + 2, char, 1),
+    ])
+    const { channel } = await liveChannel('matter:private', [[...frames, turnEnd(999, 'completed')]])
+    let output = ''
+    const reasoning = new Map<number, string>()
+    await channel.followLive({
+      matterRef: 'matter:private', signal: new AbortController().signal,
+      onDelta: (text) => { output += text },
+      onReasoning: (text, block) => { reasoning.set(block, (reasoning.get(block) ?? '') + text) },
+    })
+    const safe = '[REDACTED] [REDACTED] [REDACTED] [REDACTED]'
+    expect(output).toBe(safe)
+    expect(reasoning.get(0)).toBe(safe)
+    expect(reasoning.get(1)).toBe(safe)
+  })
+
   it('pushes ordered chunks, dedupes a re-subscribe replay, and stops at the turn end', async () => {
     const { channel, calls } = await liveChannel('matter:live', [
       [chunk(0, '半句'), chunk(1, '话')],
@@ -590,6 +609,41 @@ describe('the failed-turn error projection (ADR-0377)', () => {
     ], 4)])
     expect(recovered.lastTurnError).toBeNull()
     expect(recovered.lastTurnEnd).toBe('completed')
+  })
+
+  it('redacts final reply and ordered seller transcript without altering request or error codes', async () => {
+    const raw = '/Users/alice/secret AGT-005 D04-05 A3'
+    const failedTool = { type: 'event', event: { type: 'tool/result', seq: 5, time: 3, data: {
+      message: { callId: 'AGT-005', isError: true, content: [{ type: 'text', text: raw }] }, meta: {},
+    } } }
+    const { channel: instance } = await channel({
+      'session/create': { ok: true, result: { sessionId: 'session-1' } },
+      'session/prompt': { ok: true, result: { accepted: true } },
+      'session/follow': { ok: true, result: { frames: 1 } },
+    }, [snapshot([
+      { type: 'event', event: { type: 'user/message', seq: 1, time: 1, data: { role: 'user', content: [{ type: 'text', text: raw }], source: { kind: 'user', rpcId: 'req-raw' } } } },
+      turnStart(2), assistantEvent(3, raw),
+      { type: 'event', event: { type: 'assistant/reasoning', seq: 4, time: 2, data: { turn: 1, step: 1, text: raw } } },
+      toolCall(5, 'MCP', 'AGT-005'), { ...failedTool, event: { ...failedTool.event, seq: 6 } },
+      turnEndObject(7, { kind: 'error', error: { code: 'D04-05', message: raw } }),
+    ], 7)])
+    await instance.send({ matterRef: 'receipt:1', workspaceRoot: '/a', text: raw })
+    const status = await instance.read({ matterRef: 'receipt:1' })
+    if (status.state !== 'read') throw new Error('expected a read status')
+    expect(status.reply.text).toBe('[REDACTED] [REDACTED] [REDACTED] [REDACTED]')
+    expect(status.reply.error).toEqual({ code: 'D04-05', message: status.reply.text })
+    expect(status.transcript.find((entry) => entry.role === 'assistant')?.text).toBe(status.reply.text)
+    expect(status.turns[0]?.parts.find((part) => part.kind === 'user')).toMatchObject({ text: raw, requestId: 'req-raw' })
+    expect(status.sessionId).toBe('session-1')
+    expect(status.turns[0]?.endError).toEqual({ code: 'D04-05', message: status.reply.text })
+    for (const part of status.turns[0]?.parts ?? []) {
+      if (part.kind === 'text' || part.kind === 'reasoning') expect(part.text).toBe(status.reply.text)
+      if (part.kind === 'tool') {
+        expect(part.callId).toBe('AGT-005')
+        expect(part.name).toBe('MCP')
+        expect(part.resultText).toBe(status.reply.text)
+      }
+    }
   })
 
   it('projects reply.error only when the durable log carried a structured error', async () => {

@@ -328,6 +328,84 @@ describe('side chats fork the main session and stay separate (US-102~104)', () =
     })
   })
 
+  it('sanitizes generated side-chat replies and parts without rewriting user echo, tool data or URLs', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'sage-side-chats-redaction-'))
+    cleanups.push(() => rm(dir, { recursive: true, force: true }))
+    const file = join(dir, 'side-chats.json')
+    writeFileSync(file, JSON.stringify({
+      'matter:1': [
+        { sideChatId: 'side-history', sessionId: 'child-history', atSeq: null, createdAt: '2026-10-02T00:00:00.000Z' },
+        { sideChatId: 'side-live', sessionId: 'child-live', atSeq: null, createdAt: '2026-10-02T00:00:00.000Z' },
+      ],
+    }))
+    const userText = '原话 /Users/alice/secret AGT-005'
+    const generated = '答复 /Users/alice/answer AGT-005 https://example.org/AGT-005?code=D04-05#A3'
+    const instance = createSideChats({
+      callBridge: async () => ({ ok: true, result: { records: [
+        { type: 'event', event: { seq: 1, type: 'turn/start', time: 1, data: { turn: 1 } } },
+        { type: 'event', event: { seq: 2, type: 'user/message', time: 1, data: { content: [{ type: 'text', text: userText }], source: { kind: 'user', rpcId: 'request-user' } } } },
+        { type: 'event', event: { seq: 3, type: 'assistant/message', time: 2, data: { message: { content: [{ type: 'reasoning', text: '思考 /Users/alice/reason AGT-005 https://example.org/AGT-005?code=D04-05#A3' }, { type: 'text', text: generated }] } } } },
+        { type: 'event', event: { seq: 4, type: 'tool/call', time: 3, data: { turn: 1, step: 1, callId: 'call-read', name: 'read', arguments: { path: '/Users/alice/keep' } } } },
+        { type: 'event', event: { seq: 5, type: 'tool/result', time: 4, data: { turn: 1, step: 1, message: { callId: 'call-read', content: [{ type: 'text', text: '不存在 /Users/alice/result AGT-005 https://example.org/AGT-005?code=D04-05#A3' }], isError: true } } } },
+        { type: 'event', event: { seq: 6, type: 'turn/end', time: 5, data: { reason: { kind: 'error', error: { code: 'TRANSPORT', message: '失败 /Users/alice/error AGT-005' } } } } },
+      ] } }),
+      streamCall: async () => ({ ok: true, result: { records: [] } }),
+      ensureMainSession: async () => ({ ok: true, sessionId: 'main-1' }),
+      sendToMain: async () => ({ state: 'accepted' }),
+      isPaused: () => false,
+      now: () => '2026-10-02T00:00:00.000Z',
+      nextId: () => 'id-1',
+      file,
+    })
+    const history = await instance.read({ sideChatId: 'side-history' })
+    expect(history.state).toBe('read')
+    if (history.state !== 'read') return
+    expect(history.channel.reply.text).toBe('答复 [REDACTED] [REDACTED] https://example.org/AGT-005?code=D04-05#A3')
+    expect(history.channel.transcript.map((entry) => [entry.role, entry.text])).toEqual([
+      ['assistant', '答复 [REDACTED] [REDACTED] https://example.org/AGT-005?code=D04-05#A3'],
+    ])
+    const turn = history.channel.turns[0]!
+    expect(turn.endError).toEqual({ code: 'TRANSPORT', message: '失败 [REDACTED] [REDACTED]' })
+    expect(turn.parts).toEqual(expect.arrayContaining([
+      expect.objectContaining({ kind: 'user', text: userText, requestId: 'request-user' }),
+      expect.objectContaining({ kind: 'reasoning', text: '思考 [REDACTED] [REDACTED] https://example.org/AGT-005?code=D04-05#A3' }),
+      expect.objectContaining({ kind: 'text', text: '答复 [REDACTED] [REDACTED] https://example.org/AGT-005?code=D04-05#A3' }),
+      expect.objectContaining({ kind: 'tool', callId: 'call-read', name: 'read', resultText: '不存在 [REDACTED] [REDACTED] https://example.org/AGT-005?code=D04-05#A3' }),
+    ]))
+    expect(turn.parts.find((part) => part.kind === 'user')).toMatchObject({ text: userText })
+  })
+
+  it('sanitizes the complete final side-chat reply after live deltas before truncation', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'sage-side-chats-live-'))
+    cleanups.push(() => rm(dir, { recursive: true, force: true }))
+    const file = join(dir, 'side-chats.json')
+    writeFileSync(file, JSON.stringify({
+      'matter:1': [{ sideChatId: 'side-live', sessionId: 'child-live', atSeq: null, createdAt: '2026-10-02T00:00:00.000Z' }],
+    }))
+    const chunks = ['/Use', 'rs/alice/sec', 'ret AGT-', '005']
+    const instance = createSideChats({
+      callBridge: async () => ({ ok: true, result: { records: [] } }),
+      streamCall: async (_ep, _payload, onFrame) => {
+        onFrame({ type: 'event', event: { type: 'turn/start', seq: 1, time: 1, data: { turn: 1 } } })
+        for (const [index, text] of chunks.entries()) {
+          onFrame({ type: 'assistant-stream', index, chunk: { type: 'text-delta', text } })
+        }
+        return { ok: true, result: { frames: 5 } }
+      },
+      ensureMainSession: async () => ({ ok: true, sessionId: 'main-1' }),
+      sendToMain: async () => ({ state: 'accepted' }),
+      isPaused: () => false,
+      now: () => '2026-10-02T00:00:00.000Z',
+      nextId: () => 'id-1',
+      file,
+    })
+    const result = await instance.read({ sideChatId: 'side-live' })
+    expect(result).toMatchObject({ state: 'read', channel: { execution: 'executing', reply: { text: '[REDACTED] [REDACTED]' } } })
+    if (result.state !== 'read') return
+    const part = result.channel.turns[0]?.parts.find((item) => item.kind === 'text')
+    expect(part?.text).toBe('[REDACTED] [REDACTED]')
+  })
+
   it('surfaces live assistant-stream partial tokens during executing side-chat turns and exposes sessionIds()', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'sage-side-chats-stream-'))
     cleanups.push(() => rm(dir, { recursive: true, force: true }))

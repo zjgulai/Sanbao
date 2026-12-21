@@ -186,6 +186,43 @@ describe('the cold-history module (ticket 009)', () => {
     expect(h.calls.filter((call) => call.endpoint !== 'session/page')).toEqual([])
   })
 
+  it('sanitizes only generated history text while keeping user answers, identifiers and URLs', async () => {
+    const h = await harness({
+      pages: {
+        default: page([
+          event(10, 'turn/start', { turn: 2 }),
+          event(11, 'request/header', { header: { config: { provider: 'deepseek', model: 'deepseek-chat' } } }),
+          event(12, 'user/message', { content: [{ type: 'text', text: '保留原话 /Users/alice/secret AGT-005 https://example.org/path' }], source: { kind: 'user' } }),
+          event(13, 'assistant/message', { message: { content: [{ type: 'text', text: '生成摘要 /Users/alice/reply AGT-005 https://example.org/AGT-005?code=D04-05#A3 ' + '长'.repeat(2100) + ' AGT-005' }] } }),
+          event(14, 'tool/call', { turn: 2, step: 1, callId: 'ask-1', name: 'ask_user_question', arguments: { questions: [{ id: 'q1', question: '确认 /Users/alice/ask AGT-005 吗？' }] } }),
+          event(15, 'tool/result', { turn: 2, step: 1, message: { callId: 'ask-1', content: [{ type: 'text', text: JSON.stringify({ answers: [{ id: 'q1', selected: ['保留 AGT-005'], custom: '原话 /Users/alice/answer' }, { id: 'q2', selected: [], custom: 'q2 /Users/alice/answer /Users/alice/answer' }] }) }], isError: false } }),
+          event(16, 'tool/call', { turn: 2, step: 2, callId: 'fail-1', name: 'read', arguments: { path: '/Users/alice/tool' } }),
+          event(17, 'approval/asked', { id: 'approval-1', callId: 'fail-1', reason: '核对 /Users/alice/reason AGT-005' }),
+          event(18, 'tool/result', { turn: 2, step: 2, message: { callId: 'fail-1', content: [{ type: 'text', text: '读取失败 /Users/alice/tool AGT-005' }], isError: true } }),
+          event(19, 'turn/end', { reason: { kind: 'error', error: { code: 'TRANSPORT', message: '错误 /Users/alice/error AGT-005' } } }),
+        ], false),
+      },
+    })
+    await h.store.list({ matterRef: 'matter:1' })
+    const detail = await h.store.detail({ matterRef: 'matter:1', runSeq: 10 })
+    expect(detail.state).toBe('read')
+    if (detail.state !== 'read') return
+    expect(detail.provider).toBe('deepseek')
+    expect(detail.model).toBe('deepseek-chat')
+    expect(detail.userTexts).toEqual(['保留原话 /Users/alice/secret AGT-005 https://example.org/path'])
+    expect(detail.outputPreview).toContain('https://example.org/AGT-005?code=D04-05#A3')
+    expect(detail.outputPreview?.replace('https://example.org/AGT-005?code=D04-05#A3', '')).not.toContain('AGT-005')
+    expect(detail.outputPreview).not.toContain('/Users/alice')
+    expect(detail.outputPreview).toHaveLength(2000)
+    expect(detail.outputTruncated).toBe(true)
+    expect(detail.clarifications).toEqual([{ question: '确认 [REDACTED] [REDACTED] 吗？', selected: ['保留 AGT-005'], custom: '原话 /Users/alice/answer', answered: true }])
+    expect(detail.toolAudit).toEqual(expect.arrayContaining([
+      expect.objectContaining({ callId: 'fail-1', name: 'read', failureText: '读取失败 [REDACTED] [REDACTED]', approvalAskedReason: '核对 [REDACTED] [REDACTED]' }),
+    ]))
+    expect(detail.error).toEqual({ code: 'TRANSPORT', message: '错误 [REDACTED] [REDACTED]' })
+    expect(h.calls.map((call) => call.endpoint)).toEqual(['session/page', 'session/page'])
+  })
+
   it('walks a run\'s clarifications read-only: answered asks carry the recorded answer, an unsettled ask stays unanswered (US-180)', async () => {
     const h = await harness({
       pages: {

@@ -1,5 +1,6 @@
 import { collectStreamHints, EMPTY_TURN_PROCESS, appendUserMessages, eventOf, foldSessionFrames, foldSessionRecords, liveChunkDeltaOf, occurrencesFromInbox, queuePreviewFact, turnEndError, turnEndKind, turnProcessView, turnStreamsView, type QueueOccurrence, type SessionStreamHint } from './session-channel-fold.js'
 import { createSessionRouteFailover } from './session-route-failover.js'
+import { createSellerStreamSanitizer, sanitizeSellerOutputText } from '../seller-output-guard.js'
 import { isRuntimeFailoverFailure } from '../settings/model-routing.js'
 import { isRecord } from '../../base/record.js'
 import { asBridgeAnswer, type BridgeCaller } from '../runtime/bridge-answer.js'
@@ -622,8 +623,9 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
         if (message.requestId !== null && echoRequestIds.has(message.requestId)) continue
         transcript.push({ role: 'user', text: message.text, source: 'history', at: null, attachments: message.files, ...(message.requestId === null ? {} : { messageRef: message.requestId }) })
       }
-      if (fold.assistantText !== null && fold.assistantText !== '') {
-        transcript.push({ role: 'assistant', text: fold.assistantText, source: 'history', at: null, attachments: [] })
+      const assistantText = fold.assistantText === null ? null : sanitizeSellerOutputText(fold.assistantText)
+      if (assistantText !== null && assistantText !== '') {
+        transcript.push({ role: 'assistant', text: assistantText, source: 'history', at: null, attachments: [] })
       }
       const pendingSnapshot = deps.pending?.snapshot(input.matterRef);
       // Ticket 008 (US-028): the queue panel reads the base's authoritative snapshot — bounded
@@ -667,13 +669,13 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
         }),
       })))
       const reply: SessionReplyView = {
-        text: fold.assistantText,
+        text: assistantText,
         endKind: fold.lastTurnEnd,
         failed: fold.lastTurnEnd === 'error',
         actions: fold.assistantText === null || fold.assistantText === ''
           ? []
           : fold.lastTurnEnd === 'error' ? ['copy', 'quote', 'retry'] : ['copy', 'quote'],
-        ...(fold.lastTurnError === null ? {} : { error: fold.lastTurnError }),
+        ...(fold.lastTurnError === null ? {} : { error: { ...fold.lastTurnError, message: sanitizeSellerOutputText(fold.lastTurnError.message) } }),
       }
       if (fold.agentPreset !== null && fold.agentPreset.trim() !== '') {
         deps.contextBindings?.backfillActivePreset(input.matterRef, fold.agentPreset.trim())
@@ -789,6 +791,10 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
       let lastChunkIndex = -1
       let turnActive = false
       const openToolNames = new Map<string, string>()
+      // A re-subscribe or assistant-stream restart can split one sensitive token.
+      // Keep the tails until turn/end, separately for each visible channel.
+      const text = createSellerStreamSanitizer((part) => input.onDelta(part))
+      const reasoning = new Map<number, ReturnType<typeof createSellerStreamSanitizer>>()
       const liveFailureHolder: { value: { readonly seq: string; readonly error: { readonly code: string; readonly message: string; readonly status?: number } } | null } = { value: null }
       while (!input.signal.aborted) {
         let sawTurnEnd = false
@@ -804,8 +810,16 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
                 const delta = liveChunkDeltaOf(chunk)
                 if (index !== undefined && index > lastChunkIndex && delta !== undefined) {
                   lastChunkIndex = index
-                  if (delta.kind === 'reasoning') input.onReasoning?.(delta.text, delta.block)
-                  else input.onDelta(delta.text)
+                  if (delta.kind === 'text') text.append(delta.text)
+                  else if (input.onReasoning !== undefined) {
+                    const block = delta.block
+                    let stream = reasoning.get(block)
+                    if (stream === undefined) {
+                      stream = createSellerStreamSanitizer((part) => input.onReasoning?.(part, block))
+                      reasoning.set(block, stream)
+                    }
+                    stream.append(delta.text)
+                  }
                 }
               }
             } else if (isRecord(frame) && frame.type === 'snapshot' && Array.isArray(frame.records)) {
@@ -855,7 +869,15 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
           const preset = lastSentPresetByMatter.get(input.matterRef) ?? deps.contextBindings?.get(input.matterRef)?.activePresetId ?? null
           await routeFailover.handleTurnError({ sessionId, preset, failure: detected.error, signature: `${detected.seq}:${detected.error.code}` })
         }
-        if (sawTurnEnd || input.signal.aborted) return
+        if (input.signal.aborted) return
+        if (sawTurnEnd) {
+          text.flush()
+          for (const stream of reasoning.values()) {
+            if (input.signal.aborted) break
+            stream.flush()
+          }
+          return
+        }
         // Breathe between bounded re-subscribes so a dead host is not hammered.
         await new Promise((resolve) => setTimeout(resolve, 250))
       }
