@@ -4,7 +4,9 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
 import { DETERMINISTIC_CALCULATOR_KINDS } from '../src/domain/deterministic-calculators.js'
-import { EXPERT_PRESET_BUNDLES } from '../src/product/experts/expert-skill-bundles.js'
+import { STORE_WORKFLOW_ADMISSIONS } from '../src/product/app/desktop/extensions/store-workflow-catalog.js'
+import { canonicalStoreWorkflowSlug } from '../src/product/app/desktop/extensions/store-run-contract.js'
+import { EXPERT_PRESET_BUNDLES, SKILL_SOP_BRIEFS } from '../src/product/experts/expert-skill-bundles.js'
 import {
   BASELINE_PILOT_SKILL_BODY_IDS,
   COLD_START_CLEANROOM_SKILL_BODIES,
@@ -18,6 +20,11 @@ const PILOT_SKILLS_DIR = join(REPO_ROOT, 'assets/experts/pilot-skills')
 const CONTRACTS_DIR =
   process.env.SAGE_CONTRACTS_DIR ?? resolve(HERE, '../../../../Sage-Native-soul/docs/contracts')
 const SEAT_BINDINGS_PATH = join(CONTRACTS_DIR, 'bindings/seat-bindings.v1.json')
+const CAPABILITY_BINDING_PATH = join(CONTRACTS_DIR, 'bindings/capability-binding.v1.json')
+const REQUIRE_CONTRACTS = process.env.CI === 'true' || process.env.SAGE_REQUIRE_CONTRACTS === '1'
+if (REQUIRE_CONTRACTS && (!existsSync(SEAT_BINDINGS_PATH) || !existsSync(CAPABILITY_BINDING_PATH))) {
+  throw new Error(`SOUL_CONTRACTS_REQUIRED_IN_CI: missing bindings at ${CONTRACTS_DIR}`)
+}
 
 const CONSTITUTIONAL_COLD_START_REQUIRED_SEATS: Readonly<Record<string, readonly string[]>> = {
   'BUNDLE-COLD-01': ['AGT-021', 'AGT-023', 'AGT-026', 'AGT-016', 'AGT-005'],
@@ -141,5 +148,39 @@ describe('W2-2a [5, 5, 6] cold-start core seats M2 clean-room SKILL.md closure',
     expect(bosViolations).toEqual([])
     expect(src015Violations).toEqual([])
     expect(asinViolations).toEqual([])
+  })
+
+  it('aligns store-workflow-catalog leadExpertIds with Soul capability-binding.v1.json and eliminates all dangling skillIds (W0-06)', () => {
+    for (const spec of STORE_WORKFLOW_ADMISSIONS) {
+      expect(spec.skillIds.length, `${spec.slug} must declare at least one skillId`).toBeGreaterThan(0)
+      for (const skillId of spec.skillIds) {
+        expect(
+          Object.hasOwn(SKILL_SOP_BRIEFS, skillId),
+          `dangling workflow skillId "${skillId}" in ${spec.slug}`,
+        ).toBe(true)
+      }
+    }
+
+    if (existsSync(CAPABILITY_BINDING_PATH)) {
+      const bindingDoc = JSON.parse(readFileSync(CAPABILITY_BINDING_PATH, 'utf8')) as {
+        readonly entries: ReadonlyArray<{
+          readonly asset_type: string
+          readonly asset_slug: string
+          readonly seat_ids: readonly string[]
+        }>
+      }
+      const admissionByCanonical = new Map(
+        STORE_WORKFLOW_ADMISSIONS.map((spec) => [canonicalStoreWorkflowSlug(spec.slug), spec]),
+      )
+      for (const entry of bindingDoc.entries) {
+        if (entry.asset_type !== 'workflow') continue
+        const spec = admissionByCanonical.get(entry.asset_slug)
+        expect(spec, `missing Store workflow admission for Soul-bound ${entry.asset_slug}`).toBeDefined()
+        expect(
+          entry.seat_ids.includes(spec!.leadExpertId),
+          `${entry.asset_slug} leadExpertId=${spec!.leadExpertId} must match Soul seat_ids=${JSON.stringify(entry.seat_ids)}`,
+        ).toBe(true)
+      }
+    }
   })
 })

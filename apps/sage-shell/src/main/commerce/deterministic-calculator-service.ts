@@ -212,7 +212,7 @@ export function invokeDeterministicCalculatorTool(
     return { ok: false, code: 'INVALID_FORMULA_VERSION', message: `formula_version must be ${expectedFormula}.` }
   }
 
-  const computed = executeDeterministicCalculator(kind, rawArgs.inputs, units)
+  const computed = executeDeterministicCalculator(kind, rawArgs.inputs, units, rawArgs.currency)
   if (!computed.ok) return computed
 
   const snapshotSha = sha256Hex(Buffer.from(canonicalJson(rawArgs.inputs), 'utf8'))

@@ -21,6 +21,10 @@ const CONTRACTS_DIR = process.env.SAGE_CONTRACTS_DIR
 const SCHEMA_PATH = join(CONTRACTS_DIR, 'sage-deterministic-calculators-v1.schema.json')
 const FIXTURES_PATH = join(CONTRACTS_DIR, 'fixtures/deterministic-calculators/contract.fixtures.json')
 const soulAvailable = existsSync(SCHEMA_PATH) && existsSync(FIXTURES_PATH)
+const requireContracts = process.env.CI === 'true' || process.env.SAGE_REQUIRE_CONTRACTS === '1'
+if (requireContracts && !soulAvailable) {
+  throw new Error(`SOUL_CONTRACTS_REQUIRED_IN_CI: missing deterministic-calculators contracts at ${CONTRACTS_DIR}`)
+}
 
 type Mutation = {
   readonly op: 'set' | 'remove'
@@ -226,7 +230,47 @@ describe('W2-2a deterministic calculators engine, honest abstention & Host MCP w
     })
   })
 
-  describe.skipIf(!soulAvailable)('sage-deterministic-calculators-v1 shared golden fixtures (6 positive + 7 negative)', () => {
+  it('calc-margin-jpy-zero-exponent: preserves ISO 4217 zero-decimal minor units for JPY without multiplying by 100 (W0-06 / F4)', () => {
+    const jpyMargin = invokeDeterministicCalculatorTool('gross_margin_breakeven_roas', {
+      currency: 'JPY',
+      unit_declarations: { quantity_unit: 'piece' },
+      inputs: {
+        selling_price: '5000',
+        landed_cogs: '1800',
+        platform_referral_fee: '750',
+        fulfillment_fee: '350',
+        return_reserve: '100',
+        min_target_margin_pct: '35.0000',
+      },
+    })
+    expect(jpyMargin.ok).toBe(true)
+    if (jpyMargin.ok) {
+      expect(jpyMargin.invocation.verdict).toBe('PASS')
+      expect(jpyMargin.invocation.outputs).toEqual({
+        gross_profit_before_ad: '2000.00',
+        gross_profit_minor_units: 2000,
+        gross_margin_pct: '40.0000',
+        breakeven_roas: '2.5000',
+        meets_target_margin: true,
+      })
+    }
+
+    const jpyQuote = invokeDeterministicCalculatorTool('tiered_1688_procurement_quote', {
+      currency: 'JPY',
+      unit_declarations: { quantity_unit: 'piece' },
+      inputs: {
+        order_qty: 10,
+        moq: 5,
+        price_brackets: [{ min_qty: 1, max_qty: null, unit_price: '200' }],
+      },
+    })
+    expect(jpyQuote.ok).toBe(true)
+    if (jpyQuote.ok && jpyQuote.invocation.outputs && 'total_quote_minor_units' in jpyQuote.invocation.outputs) {
+      expect(jpyQuote.invocation.outputs.total_quote_minor_units).toBe(2000)
+    }
+  })
+
+  describe.skipIf(!soulAvailable)('sage-deterministic-calculators-v1 shared golden fixtures (7 positive + 7 negative, Epoch v1.2)', () => {
     const schema = JSON.parse(readFileSync(SCHEMA_PATH, 'utf8')) as {
       readonly contract_version: string
       readonly calculator_kinds: readonly string[]
@@ -238,12 +282,13 @@ describe('W2-2a deterministic calculators engine, honest abstention & Host MCP w
       readonly invalid_invocations: readonly InvalidFixture[]
     }
 
-    it('matches all 4 calculator_kinds and formula versions pinned in the shared schema', () => {
+    it('matches all 4 calculator_kinds and formula versions pinned in the shared schema (Epoch v1.2)', () => {
       expect(fixtures.contract).toBe('sage-deterministic-calculators-v1')
-      expect(fixtures.contract_version).toBe('1.0')
-      expect(schema.contract_version).toBe('1.0')
+      expect(fixtures.contract_version).toBe('1.2')
+      expect(schema.contract_version).toBe('1.2')
       expect(schema.calculator_kinds).toEqual([...DETERMINISTIC_CALCULATOR_KINDS])
-      expect(fixtures.valid_invocations).toHaveLength(6)
+      expect(fixtures.valid_invocations).toHaveLength(7)
+      expect(fixtures.valid_invocations.some((v) => v.id === 'calc-margin-jpy-zero-exponent')).toBe(true)
       expect(fixtures.invalid_invocations).toHaveLength(7)
     })
 
@@ -257,6 +302,7 @@ describe('W2-2a deterministic calculators engine, honest abstention & Host MCP w
           item.record.calculator_kind,
           item.record.inputs,
           item.record.unit_declarations,
+          item.record.currency as 'USD' | 'EUR' | 'GBP' | 'CNY' | 'JPY' | 'CAD' | 'AUD',
         )
         expect(computed.ok).toBe(true)
         if (!computed.ok) return

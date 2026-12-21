@@ -1,6 +1,15 @@
 export * from './overseas-commerce-catalogs.js'
+export {
+  computeCrossBorderMargin,
+  computeVolumetricShipping,
+  type CrossBorderMarginInput,
+  type CrossBorderMarginResult,
+  type VolumetricShippingInput,
+  type VolumetricShippingResult,
+} from './exact-commerce-math.js'
 import { buildCrossBorderWakerFlow } from './overseas-commerce-catalogs.js'
 import { estimateSessionUsageLedger, evaluateModelRoutingMatrix } from '../models/relay-hub-engine.js'
+import { computeCrossBorderMargin, computeVolumetricShipping } from './exact-commerce-math.js'
 /**
  * Overseas Cross-Border E-Commerce Deterministic Engine & MCP Tool Schema Registry (ADR-0429 D26).
  *
@@ -10,122 +19,7 @@ import { estimateSessionUsageLedger, evaluateModelRoutingMatrix } from '../model
  * relying on approximate LLM mental arithmetic.
  */
 
-export interface VolumetricShippingInput {
-  readonly lengthCm: number
-  readonly widthCm: number
-  readonly heightCm: number
-  readonly actualWeightKg: number
-  readonly divisor?: number
-  readonly ratePerKgCny?: number
-}
-
-export interface VolumetricShippingResult {
-  readonly volumeCm3: number
-  readonly volumetricWeightKg: number
-  readonly chargeableWeightKg: number
-  readonly isVolumetric: boolean
-  readonly shippingCostCny: number
-  readonly ratio: number
-  readonly recommendation: string
-  readonly tableColumns: readonly string[]
-  readonly tableRows: readonly (readonly string[])[]
-}
-
-export function computeVolumetricShipping(input: VolumetricShippingInput): VolumetricShippingResult {
-  const divisor = input.divisor !== undefined && input.divisor > 0 ? input.divisor : 5000
-  const rate = input.ratePerKgCny !== undefined && input.ratePerKgCny >= 0 ? input.ratePerKgCny : 38
-  const volumeCm3 = Math.max(0, Math.round(input.lengthCm * input.widthCm * input.heightCm * 100) / 100)
-  const volumetricWeightKg = Math.round((volumeCm3 / divisor) * 100) / 100
-  const actualWeightKg = Math.max(0, Math.round(input.actualWeightKg * 100) / 100)
-  const chargeableWeightKg = Math.max(actualWeightKg, volumetricWeightKg)
-  const isVolumetric = volumetricWeightKg > actualWeightKg
-  const shippingCostCny = Math.round(chargeableWeightKg * rate * 100) / 100
-  const ratio = actualWeightKg > 0 ? Math.round((volumetricWeightKg / actualWeightKg) * 100) / 100 : 1
-  const recommendation = isVolumetric && ratio >= 1.3
-    ? `泡重比达 ${String(ratio)}x（按材积重 ${String(volumetricWeightKg)}kg 计费），建议改用真空压缩或折叠内托包装，每缩减 2cm 高度可节省约 ${String(Math.round((input.lengthCm * input.widthCm * 2 / divisor) * rate * 100) / 100)} 元/件。`
-    : '实重与材积重匹配良好，当前包装尺寸处于合理计费区间。'
-
-  return {
-    volumeCm3,
-    volumetricWeightKg,
-    chargeableWeightKg,
-    isVolumetric,
-    shippingCostCny,
-    ratio,
-    recommendation,
-    tableColumns: ['核算指标', '数值', '计费说明'],
-    tableRows: [
-      ['外箱/包装尺寸', `${String(input.lengthCm)}×${String(input.widthCm)}×${String(input.heightCm)} cm`, `体积 ${String(volumeCm3)} cm³`],
-      ['实重 vs 材积重', `${String(actualWeightKg)} kg vs ${String(volumetricWeightKg)} kg`, `材积系数 /${String(divisor)}`],
-      ['最终计费重', `${String(chargeableWeightKg)} kg`, isVolumetric ? '按材积重计费（抛货）' : '按实重计费（重货）'],
-      ['单件头程运费', `¥${String(shippingCostCny)}`, `按 ¥${String(rate)}/kg 测算`],
-    ],
-  }
-}
-
-export interface CrossBorderMarginInput {
-  readonly priceUsd: number
-  readonly sourcingCostCny: number
-  readonly firstLegShippingCny: number
-  readonly fbaOrFulfillmentUsd?: number
-  readonly platformFeeRate?: number
-  readonly returnRate?: number
-  readonly exchangeRate?: number
-}
-
-export interface CrossBorderMarginResult {
-  readonly revenueUsd: number
-  readonly totalCostBeforeAdsUsd: number
-  readonly grossProfitBeforeAdsUsd: number
-  readonly grossProfitBeforeAdsCny: number
-  readonly grossMarginRate: number
-  readonly breakEvenRoas: number
-  readonly breakEvenAcosRate: number
-  readonly maxCpaAt15NetMarginUsd: number
-  readonly tableColumns: readonly string[]
-  readonly tableRows: readonly (readonly string[])[]
-}
-
-export function computeCrossBorderMargin(input: CrossBorderMarginInput): CrossBorderMarginResult {
-  const fx = input.exchangeRate !== undefined && input.exchangeRate > 0 ? input.exchangeRate : 7.2
-  const fbaUsd = input.fbaOrFulfillmentUsd ?? 4.5
-  const feeRate = input.platformFeeRate ?? 0.15
-  const returnRate = input.returnRate ?? 0.05
-  const priceUsd = Math.max(0.01, input.priceUsd)
-
-  const sourcingUsd = input.sourcingCostCny / fx
-  const shippingUsd = input.firstLegShippingCny / fx
-  const platformFeeUsd = priceUsd * feeRate
-  const returnLossUsd = priceUsd * returnRate
-  const totalCostBeforeAdsUsd = Math.round((sourcingUsd + shippingUsd + fbaUsd + platformFeeUsd + returnLossUsd) * 100) / 100
-  const grossProfitBeforeAdsUsd = Math.round((priceUsd - totalCostBeforeAdsUsd) * 100) / 100
-  const grossProfitBeforeAdsCny = Math.round(grossProfitBeforeAdsUsd * fx * 100) / 100
-  const grossMarginRate = Math.round((grossProfitBeforeAdsUsd / priceUsd) * 10000) / 100
-  const breakEvenRoas = grossProfitBeforeAdsUsd > 0
-    ? Math.round((priceUsd / grossProfitBeforeAdsUsd) * 100) / 100
-    : 999
-  const breakEvenAcosRate = Math.max(0, grossMarginRate)
-  const maxCpaAt15NetMarginUsd = Math.round(Math.max(0, grossProfitBeforeAdsUsd - priceUsd * 0.15) * 100) / 100
-
-  return {
-    revenueUsd: priceUsd,
-    totalCostBeforeAdsUsd,
-    grossProfitBeforeAdsUsd,
-    grossProfitBeforeAdsCny,
-    grossMarginRate,
-    breakEvenRoas,
-    breakEvenAcosRate,
-    maxCpaAt15NetMarginUsd,
-    tableColumns: ['财务指标', '美元 (USD)', '人民币 (CNY)', '基准/结论'],
-    tableRows: [
-      ['终端售价 (ASP)', `$${String(priceUsd)}`, `¥${String(Math.round(priceUsd * fx * 100) / 100)}`, `汇率 ${String(fx)}`],
-      ['采购 + 头程成本', `$${String(Math.round((sourcingUsd + shippingUsd) * 100) / 100)}`, `¥${String(input.sourcingCostCny + input.firstLegShippingCny)}`, '1688 采购 + 头程物流'],
-      ['平台佣金 + FBA + 退货损耗', `$${String(Math.round((platformFeeUsd + fbaUsd + returnLossUsd) * 100) / 100)}`, `¥${String(Math.round((platformFeeUsd + fbaUsd + returnLossUsd) * fx * 100) / 100)}`, `佣金 ${String(feeRate * 100)}% / 退货 ${String(returnRate * 100)}%`],
-      ['广告前单件毛利', `$${String(grossProfitBeforeAdsUsd)}`, `¥${String(grossProfitBeforeAdsCny)}`, `广告前毛利率 ${String(grossMarginRate)}%`],
-      ['保本 ROAS / 保本 ACOS', `${String(breakEvenRoas)}x`, `${String(breakEvenAcosRate)}%`, `留 15% 净利最高 CPA $${String(maxCpaAt15NetMarginUsd)}`],
-    ],
-  }
-}
+/** Volumetric shipping & cross-border margin exact BigInt adapters live in `./exact-commerce-math.ts`. */
 
 export interface ListingComplianceHit {
   readonly term: string

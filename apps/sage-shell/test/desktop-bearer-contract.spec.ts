@@ -3,6 +3,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { parseCloudCommerceAction, parseCloudCommerceRequest } from '../src/appservice/cloud-commerce-contracts.js'
+import { createCloudCommerceClient } from '../src/main/commerce/cloud-commerce-client.js'
 
 // D-68/D-69/D-70/D-85/D-86: consumer test reads the shared contract home (soul repo) so both ends pin one fixture set.
 const CONTRACTS_DIR = process.env.SAGE_CONTRACTS_DIR
@@ -10,6 +11,10 @@ const CONTRACTS_DIR = process.env.SAGE_CONTRACTS_DIR
 const FIXTURES = join(CONTRACTS_DIR, 'fixtures/desktop-bearer/contract.fixtures.json')
 const SCHEMA = join(CONTRACTS_DIR, 'sage-desktop-bearer-v1.schema.json')
 const available = existsSync(FIXTURES) && existsSync(SCHEMA)
+const requireContracts = process.env.CI === 'true' || process.env.SAGE_REQUIRE_CONTRACTS === '1'
+if (requireContracts && !available) {
+  throw new Error(`SOUL_CONTRACTS_REQUIRED_IN_CI: missing desktop-bearer contracts at ${CONTRACTS_DIR}`)
+}
 
 type Case = {
   readonly id: string
@@ -102,10 +107,14 @@ describe.skipIf(!available)('desktop-bearer v1 shared fixtures (Sage consumer)',
   const cloudCommerceCases = fixtures.cases.filter((c) => c.grammar !== 'desktop-bearer')
   const desktopBearerGrammarCases = fixtures.cases.filter((c) => c.grammar === 'desktop-bearer')
 
-  it('pins the same contract version as the shared contract', () => {
+  it('pins the same contract version as the shared contract (Epoch v1.2)', () => {
     expect(fixtures.contract).toBe('sage-desktop-bearer-v1')
-    expect(fixtures.contract_version).toBe('1.1')
+    expect(fixtures.contract_version).toBe('1.2')
     expect(schema.contract_version).toBe(fixtures.contract_version)
+    const codes = new Set(schema.refusal_codes.map((r) => r.code))
+    for (const c of ['HOST_VERSION_UNSUPPORTED', 'UPGRADE_REQUIRED', 'OFFICIAL_REVIEW_PUBLISH_REQUIRED', 'SEPARATION_OF_DUTIES_VIOLATION']) {
+      expect(codes.has(c), `missing Epoch 1.2 code ${c}`).toBe(true)
+    }
   })
 
   it.each(cloudCommerceCases)('case $id is parsed as expected', (testCase) => {
@@ -207,6 +216,138 @@ describe.skipIf(!available)('desktop-bearer v1 shared fixtures (Sage consumer)',
       expect(row, `unknown refusal code ${fixture.expect.code}`).toBeDefined()
       expect(row?.envelopes).toContain(fixture.expect.envelope)
     }
+  })
+
+  it('exercises real createCloudCommerceClient across all 5 account-bound endpoints, additive account_context, and 400/403/429 refusal codes (W0-02)', async () => {
+    const ACCOUNT_UUID = '11111111-1111-4111-8111-111111111111'
+    const ORDER_UUID = '3f2b8c1e-5d4a-4e9b-8a7c-1b2d3e4f5a6b'
+    let activeAccountId: string | null = ACCOUNT_UUID
+    const seenRequests: Array<{ readonly path: string; readonly billingHeader: string | undefined }> = []
+
+    const jsonResp = (body: unknown, status = 200, extraHeaders: Record<string, string> = {}): Response =>
+      new Response(JSON.stringify(body), {
+        status,
+        headers: { 'content-type': 'application/json', ...extraHeaders },
+      })
+
+    const client = createCloudCommerceClient({
+      baseUrl: 'https://sagegogo.com',
+      accessToken: () => 'tok-contract-w0',
+      rootGeneration: () => 1,
+      billingAccountId: () => activeAccountId,
+      fetchImpl: async (url, init) => {
+        const parsedUrl = new URL(url)
+        const headers = (init.headers ?? {}) as Record<string, string>
+        const billingHeader = headers['x-billing-account']
+        seenRequests.push({ path: parsedUrl.pathname, billingHeader })
+
+        if (parsedUrl.pathname === '/api/desktop/account') {
+          return jsonResp({ state: 'read', account: { id: '2', displayName: 'Sage Demo', email: 'demo@example.test' } })
+        }
+        if (!billingHeader) {
+          return jsonResp({ state: 'refused', code: 'ACCOUNT_CONTEXT_REQUIRED' }, 400)
+        }
+        if (billingHeader === '99999999-9999-4999-8999-999999999999') {
+          return jsonResp({ state: 'refused', code: 'ACCOUNT_MISMATCH' }, 403)
+        }
+        if (billingHeader === '88888888-8888-4888-8888-888888888888') {
+          return jsonResp(
+            { error: { code: 'PROVISIONING_RATE_LIMITED', message: 'rate limited' } },
+            429,
+            { 'retry-after': '45' },
+          )
+        }
+        if (parsedUrl.pathname === '/api/desktop/billing') {
+          return jsonResp({
+            state: 'read',
+            source: 'django-commerce',
+            currency: 'CNY',
+            account: { id: '2', displayName: 'Sage Demo' },
+            account_context: {
+              account_id: ACCOUNT_UUID,
+              kind: 'business',
+              tenant_id: '22222222-2222-4222-8222-222222222222',
+              tenant_name: 'Demo Corp',
+              role: 'owner',
+            },
+            credits: { available: '2000', reserved: '0', consumed: '0', expired: '0', frozen: '0', refunded: '0', batches: [], refunds_available: false },
+            capabilities: { subscription: true, invoices: false, payment_methods: false, refunds: false },
+            subscriptions: [],
+          })
+        }
+        if (parsedUrl.pathname === '/api/desktop/subscriptions') {
+          return jsonResp({ state: 'read', source: 'django-commerce', currency: 'CNY', items: [] })
+        }
+        if (parsedUrl.pathname === '/api/desktop/usage') {
+          return jsonResp({ state: 'read', source: 'django-commerce', currency: 'CNY', account_id: ACCOUNT_UUID, items: [], offset: 0, next_offset: null, total: 0 })
+        }
+        if (parsedUrl.pathname === '/api/desktop/orders') {
+          return jsonResp({ state: 'read', source: 'django-commerce', currency: 'CNY', account_id: ACCOUNT_UUID, items: [], offset: 0, next_offset: null, total: 0 })
+        }
+        if (parsedUrl.pathname === `/api/desktop/orders/${ORDER_UUID}`) {
+          return jsonResp({
+            state: 'read',
+            source: 'django-commerce',
+            currency: 'CNY',
+            order: {
+              id: ORDER_UUID,
+              account_id: ACCOUNT_UUID,
+              status: 'fulfilled',
+              amount_minor: 19900,
+              currency: 'CNY',
+              snapshot: { code: 'pro', billing_cycle: 'monthly', seat_quantity: 1 },
+              created_at: '2026-12-19T00:00:00+00:00',
+              paid_at: '2026-12-19T00:01:00+00:00',
+              plan_code: 'pro',
+              billing_cycle: 'monthly',
+              seat_quantity: 1,
+            },
+            payments: [],
+            delivery: { status: 'completed' },
+            payment_attempt: null,
+            refunds: [],
+            invoice: null,
+            needs_review: false,
+            review_reasons: [],
+          })
+        }
+        return jsonResp({ state: 'refused', code: 'desktop-order-not-found' }, 404)
+      },
+    })
+
+    // 1) Identity endpoint must NOT transmit X-Billing-Account
+    const acct = await client.account()
+    expect(acct.state).toBe('read')
+    expect(seenRequests.at(-1)).toEqual({ path: '/api/desktop/account', billingHeader: undefined })
+
+    // 2) All 5 account-bound endpoints transmit X-Billing-Account and accept additive account_context
+    const billing = await client.billing()
+    expect(billing.state).toBe('read')
+    if (billing.state === 'read') {
+      expect(billing.data.accountContext?.accountId).toBe(ACCOUNT_UUID)
+      expect(billing.data.accountContext?.kind).toBe('enterprise')
+      expect(billing.data.accountContext?.rawKind).toBe('business')
+      expect(billing.data.accountContext?.role).toBe('owner')
+    }
+    expect((await client.subscriptions()).state).toBe('read')
+    expect((await client.usage(0)).state).toBe('read')
+    expect((await client.orders(0)).state).toBe('read')
+    expect((await client.orderDetail(ORDER_UUID)).state).toBe('read')
+    for (const req of seenRequests.slice(1)) {
+      expect(req.billingHeader, req.path).toBe(ACCOUNT_UUID)
+    }
+
+    // 3) 400 ACCOUNT_CONTEXT_REQUIRED, 403 ACCOUNT_MISMATCH, 429 PROVISIONING_RATE_LIMITED map verbatim (never cloud-response-invalid)
+    activeAccountId = null
+    expect(await client.billing()).toEqual({ state: 'refused', code: 'ACCOUNT_CONTEXT_REQUIRED' })
+    activeAccountId = '99999999-9999-4999-8999-999999999999'
+    expect(await client.orders(0)).toEqual({ state: 'refused', code: 'ACCOUNT_MISMATCH' })
+    activeAccountId = '88888888-8888-4888-8888-888888888888'
+    expect(await client.usage(0)).toEqual({
+      state: 'refused',
+      code: 'PROVISIONING_RATE_LIMITED',
+      retryAfterSeconds: 45,
+    })
   })
 })
 

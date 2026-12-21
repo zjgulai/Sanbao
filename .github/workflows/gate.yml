@@ -65,6 +65,19 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
 
+      - name: 检出并校验锁定契约真源（Sage-Native-soul pin）
+        run: |
+          set -euo pipefail
+          SOUL_COMMIT="$(node -e 'const p=JSON.parse(require("node:fs").readFileSync("contracts-pin.json","utf8")); if(!/^[0-9a-f]{40}$/.test(p.soul_commit||"")) process.exit(1); process.stdout.write(p.soul_commit)')"
+          SOUL_DIR="${RUNNER_TEMP}/Sage-Native-soul"
+          rm -rf "${SOUL_DIR}"
+          git init -q "${SOUL_DIR}"
+          git -C "${SOUL_DIR}" remote add origin https://github.com/zjgulai/Sage-Native-soul.git
+          git -C "${SOUL_DIR}" fetch --depth 1 origin "${SOUL_COMMIT}"
+          git -C "${SOUL_DIR}" checkout --detach -q FETCH_HEAD
+          node "${SOUL_DIR}/scripts/dev/verify-pin.mjs" contracts-pin.json "${SOUL_DIR}"
+          printf 'SAGE_CONTRACTS_DIR=%s/docs/contracts\nSAGE_REQUIRE_CONTRACTS=1\n' "${SOUL_DIR}" >> "$GITHUB_ENV"
+
       # 用官方 action 而不是 `corepack enable`：corepack 是否随镜像提供是**平台行为**
       # （本机就没有 `corepack` 这个命令，实测），把版本钉住这件事不能依赖它。
       # 版本号取自上面的 `env.PNPM_VERSION`，一处事实一个家。
@@ -137,6 +150,19 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: ${{ env.NODE_VERSION }}
+
+      - name: 检出并校验锁定契约真源（Sage-Native-soul pin）
+        run: |
+          set -euo pipefail
+          SOUL_COMMIT="$(node -e 'const p=JSON.parse(require("node:fs").readFileSync("contracts-pin.json","utf8")); if(!/^[0-9a-f]{40}$/.test(p.soul_commit||"")) process.exit(1); process.stdout.write(p.soul_commit)')"
+          SOUL_DIR="${RUNNER_TEMP}/Sage-Native-soul"
+          rm -rf "${SOUL_DIR}"
+          git init -q "${SOUL_DIR}"
+          git -C "${SOUL_DIR}" remote add origin https://github.com/zjgulai/Sage-Native-soul.git
+          git -C "${SOUL_DIR}" fetch --depth 1 origin "${SOUL_COMMIT}"
+          git -C "${SOUL_DIR}" checkout --detach -q FETCH_HEAD
+          node "${SOUL_DIR}/scripts/dev/verify-pin.mjs" contracts-pin.json "${SOUL_DIR}"
+          printf 'SAGE_CONTRACTS_DIR=%s/docs/contracts\nSAGE_REQUIRE_CONTRACTS=1\n' "${SOUL_DIR}" >> "$GITHUB_ENV"
 
       - uses: pnpm/action-setup@v6
         with:

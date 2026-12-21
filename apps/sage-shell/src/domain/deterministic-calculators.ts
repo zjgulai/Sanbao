@@ -44,7 +44,21 @@ export const DETERMINISTIC_FORMULA_VERSIONS: Readonly<Record<DeterministicCalcul
 export const DETERMINISTIC_CURRENCIES = ['USD', 'EUR', 'GBP', 'CNY', 'JPY', 'CAD', 'AUD'] as const
 export type DeterministicCurrencyCode = (typeof DETERMINISTIC_CURRENCIES)[number]
 
+/** ISO 4217 zero-decimal currencies (D-87.7 / W0-06 F4): minor unit equals major unit (exponent 0, not 2). */
+export const ZERO_DECIMAL_CURRENCIES: ReadonlySet<string> = new Set(['JPY', 'KRW', 'VND'])
+
+export function currencyMinorExponent(currency?: string): 0 | 2 {
+  return currency !== undefined && ZERO_DECIMAL_CURRENCIES.has(currency) ? 0 : 2
+}
+
 export type DeterministicVerdict = 'PASS' | 'FAIL' | 'INDETERMINATE_MISSING_INPUT'
+
+export type DeterministicReasonCode =
+  | 'OK'
+  | 'NEED_INPUT'
+  | 'INFEASIBLE_NEGATIVE_MARGIN'
+  | 'MOQ_NOT_MET'
+  | 'COMPLIANCE_RULE_BREACHED'
 
 export interface DeterministicUnitDeclarations {
   readonly length_unit?: 'cm' | 'mm' | 'in'
@@ -105,6 +119,7 @@ export interface DeterministicCalculatorInvocation {
   readonly input_snapshot_sha256: string
   readonly inputs: Readonly<Record<string, unknown>>
   readonly verdict: DeterministicVerdict
+  readonly reason_code?: DeterministicReasonCode
   readonly missing_fields: readonly string[]
   readonly outputs: DeterministicCalculatorOutputs | null
 }
@@ -130,6 +145,7 @@ export type DeterministicComputeResult =
     readonly ok: true
     readonly formulaVersion: string
     readonly verdict: DeterministicVerdict
+    readonly reasonCode: DeterministicReasonCode
     readonly missingFields: readonly string[]
     readonly outputs: DeterministicCalculatorOutputs | null
   }
@@ -158,8 +174,17 @@ const ALLOWED_INVOCATION_KEYS = new Set([
   'input_snapshot_sha256',
   'inputs',
   'verdict',
+  'reason_code',
   'missing_fields',
   'outputs',
+])
+
+const ALLOWED_REASON_CODES = new Set<string>([
+  'OK',
+  'NEED_INPUT',
+  'INFEASIBLE_NEGATIVE_MARGIN',
+  'MOQ_NOT_MET',
+  'COMPLIANCE_RULE_BREACHED',
 ])
 
 const MARGIN_KEYS = new Set([
@@ -233,8 +258,8 @@ function isMissingInput(value: unknown): boolean {
   return value === undefined || value === null || value === ''
 }
 
-function minorUnitsFromScaled(scaledAmount: bigint): number {
-  const minor = quantizeToUnscaled(scaledAmount, 2)
+function minorUnitsFromScaled(scaledAmount: bigint, currency?: string): number {
+  const minor = quantizeToUnscaled(scaledAmount, currencyMinorExponent(currency))
   const asNum = Number(minor)
   if (!Number.isSafeInteger(asNum)) {
     throw new RangeError('Minor unit integer exceeds IEEE-754 safe integer range')
@@ -246,6 +271,7 @@ function minorUnitsFromScaled(scaledAmount: bigint): number {
 export function computeGrossMarginBreakevenRoas(
   inputs: Readonly<Record<string, unknown>>,
   unitDeclarations: DeterministicUnitDeclarations,
+  currency?: DeterministicCurrencyCode,
 ): DeterministicComputeResult {
   for (const key of Object.keys(inputs)) {
     if (!MARGIN_KEYS.has(key)) {
@@ -300,6 +326,7 @@ export function computeGrossMarginBreakevenRoas(
       ok: true,
       formulaVersion: DETERMINISTIC_FORMULA_VERSIONS.gross_margin_breakeven_roas,
       verdict: 'INDETERMINATE_MISSING_INPUT',
+      reasonCode: 'NEED_INPUT',
       missingFields: missing,
       outputs: null,
     }
@@ -324,10 +351,11 @@ export function computeGrossMarginBreakevenRoas(
     ok: true,
     formulaVersion: DETERMINISTIC_FORMULA_VERSIONS.gross_margin_breakeven_roas,
     verdict: meetsTarget ? 'PASS' : 'FAIL',
+    reasonCode: meetsTarget ? 'OK' : 'INFEASIBLE_NEGATIVE_MARGIN',
     missingFields: [],
     outputs: {
       gross_profit_before_ad: formatScaledDecimal(gpScaled, 2),
-      gross_profit_minor_units: minorUnitsFromScaled(gpScaled),
+      gross_profit_minor_units: minorUnitsFromScaled(gpScaled, currency),
       gross_margin_pct: formatScaledDecimal(gmPctScaled, 4),
       breakeven_roas: formatScaledDecimal(roasScaled, 4),
       meets_target_margin: meetsTarget,
@@ -339,6 +367,7 @@ export function computeGrossMarginBreakevenRoas(
 export function computeFirstLegDimensionalFreight(
   inputs: Readonly<Record<string, unknown>>,
   unitDeclarations: DeterministicUnitDeclarations,
+  currency?: DeterministicCurrencyCode,
 ): DeterministicComputeResult {
   for (const key of Object.keys(inputs)) {
     if (!FREIGHT_KEYS.has(key)) {
@@ -369,6 +398,7 @@ export function computeFirstLegDimensionalFreight(
       ok: true,
       formulaVersion: DETERMINISTIC_FORMULA_VERSIONS.first_leg_dimensional_freight,
       verdict: 'INDETERMINATE_MISSING_INPUT',
+      reasonCode: 'NEED_INPUT',
       missingFields: missing,
       outputs: null,
     }
@@ -432,6 +462,7 @@ export function computeFirstLegDimensionalFreight(
       ok: true,
       formulaVersion: DETERMINISTIC_FORMULA_VERSIONS.first_leg_dimensional_freight,
       verdict: 'INDETERMINATE_MISSING_INPUT',
+      reasonCode: 'NEED_INPUT',
       missingFields: ['rate_tiers.matching_bracket'],
       outputs: null,
     }
@@ -444,6 +475,7 @@ export function computeFirstLegDimensionalFreight(
     ok: true,
     formulaVersion: DETERMINISTIC_FORMULA_VERSIONS.first_leg_dimensional_freight,
     verdict: 'PASS',
+    reasonCode: 'OK',
     missingFields: [],
     outputs: {
       dimensional_weight_per_carton: formatScaledDecimal(dimWeightPerCarton, 4),
@@ -451,7 +483,7 @@ export function computeFirstLegDimensionalFreight(
       total_chargeable_weight: formatScaledDecimal(totalChgWeight, 4),
       applied_rate_per_unit: matchedTier.rateRaw,
       total_freight_amount: formatScaledDecimal(totalFreight, 2),
-      total_freight_minor_units: minorUnitsFromScaled(totalFreight),
+      total_freight_minor_units: minorUnitsFromScaled(totalFreight, currency),
     },
   }
 }
@@ -493,6 +525,7 @@ export function computeListingComplianceThreshold(
       ok: true,
       formulaVersion: DETERMINISTIC_FORMULA_VERSIONS.listing_compliance_threshold,
       verdict: 'INDETERMINATE_MISSING_INPUT',
+      reasonCode: 'NEED_INPUT',
       missingFields: missing,
       outputs: null,
     }
@@ -543,6 +576,7 @@ export function computeListingComplianceThreshold(
     ok: true,
     formulaVersion: DETERMINISTIC_FORMULA_VERSIONS.listing_compliance_threshold,
     verdict: passed ? 'PASS' : 'FAIL',
+    reasonCode: passed ? 'OK' : 'COMPLIANCE_RULE_BREACHED',
     missingFields: [],
     outputs: {
       computed_length_plus_girth: formatScaledDecimal(lpgScaled, lpgDisplayScale),
@@ -559,6 +593,7 @@ export function computeListingComplianceThreshold(
 export function computeTiered1688ProcurementQuote(
   inputs: Readonly<Record<string, unknown>>,
   unitDeclarations: DeterministicUnitDeclarations,
+  currency?: DeterministicCurrencyCode,
 ): DeterministicComputeResult {
   for (const key of Object.keys(inputs)) {
     if (!PROCUREMENT_KEYS.has(key)) {
@@ -579,6 +614,7 @@ export function computeTiered1688ProcurementQuote(
       ok: true,
       formulaVersion: DETERMINISTIC_FORMULA_VERSIONS.tiered_1688_procurement_quote,
       verdict: 'INDETERMINATE_MISSING_INPUT',
+      reasonCode: 'NEED_INPUT',
       missingFields: missing,
       outputs: null,
     }
@@ -631,6 +667,7 @@ export function computeTiered1688ProcurementQuote(
       ok: true,
       formulaVersion: DETERMINISTIC_FORMULA_VERSIONS.tiered_1688_procurement_quote,
       verdict: 'INDETERMINATE_MISSING_INPUT',
+      reasonCode: 'NEED_INPUT',
       missingFields: ['price_brackets.matching_bracket'],
       outputs: null,
     }
@@ -649,13 +686,14 @@ export function computeTiered1688ProcurementQuote(
     ok: true,
     formulaVersion: DETERMINISTIC_FORMULA_VERSIONS.tiered_1688_procurement_quote,
     verdict: moqSatisfied ? 'PASS' : 'FAIL',
+    reasonCode: moqSatisfied ? 'OK' : 'MOQ_NOT_MET',
     missingFields: [],
     outputs: {
       moq_satisfied: moqSatisfied,
       applied_unit_price: matched.unitPriceRaw,
       subtotal_amount: formatScaledDecimal(subtotalScaled, 2),
       total_quote_amount: formatScaledDecimal(totalScaled, 2),
-      total_quote_minor_units: minorUnitsFromScaled(totalScaled),
+      total_quote_minor_units: minorUnitsFromScaled(totalScaled, currency),
       landed_unit_cost: formatScaledDecimal(landedUnitScaled, 4),
     },
   }
@@ -665,16 +703,17 @@ export function executeDeterministicCalculator(
   kind: DeterministicCalculatorKind,
   inputs: Readonly<Record<string, unknown>>,
   unitDeclarations: DeterministicUnitDeclarations,
+  currency?: DeterministicCurrencyCode,
 ): DeterministicComputeResult {
   switch (kind) {
     case 'gross_margin_breakeven_roas':
-      return computeGrossMarginBreakevenRoas(inputs, unitDeclarations)
+      return computeGrossMarginBreakevenRoas(inputs, unitDeclarations, currency)
     case 'first_leg_dimensional_freight':
-      return computeFirstLegDimensionalFreight(inputs, unitDeclarations)
+      return computeFirstLegDimensionalFreight(inputs, unitDeclarations, currency)
     case 'listing_compliance_threshold':
       return computeListingComplianceThreshold(inputs, unitDeclarations)
     case 'tiered_1688_procurement_quote':
-      return computeTiered1688ProcurementQuote(inputs, unitDeclarations)
+      return computeTiered1688ProcurementQuote(inputs, unitDeclarations, currency)
   }
 }
 
@@ -735,6 +774,12 @@ export function validateDeterministicCalculatorInvocation(
     return { ok: false, code: 'INVALID_INPUT_VALUE', message: 'Invalid verdict enum.' }
   }
   if (
+    raw.reason_code !== undefined
+    && (typeof raw.reason_code !== 'string' || !ALLOWED_REASON_CODES.has(raw.reason_code))
+  ) {
+    return { ok: false, code: 'INVALID_INPUT_VALUE', message: 'Invalid reason_code enum.' }
+  }
+  if (
     !Array.isArray(raw.missing_fields)
     || !raw.missing_fields.every((item) => typeof item === 'string' && item.trim() !== '')
     || new Set(raw.missing_fields).size !== raw.missing_fields.length
@@ -750,7 +795,7 @@ export function validateDeterministicCalculatorInvocation(
         message: 'INDETERMINATE_MISSING_INPUT requires outputs === null and non-empty missing_fields.',
       }
     }
-    const check = executeDeterministicCalculator(raw.calculator_kind, raw.inputs, units)
+    const check = executeDeterministicCalculator(raw.calculator_kind, raw.inputs, units, raw.currency)
     if (!check.ok) return check
     if (check.verdict !== 'INDETERMINATE_MISSING_INPUT') {
       return { ok: false, code: 'ABSTAIN_INVARIANT_VIOLATION', message: 'Complete inputs must not abstain.' }
@@ -766,7 +811,7 @@ export function validateDeterministicCalculatorInvocation(
     }
   }
 
-  const computed = executeDeterministicCalculator(raw.calculator_kind, raw.inputs, units)
+  const computed = executeDeterministicCalculator(raw.calculator_kind, raw.inputs, units, raw.currency)
   if (!computed.ok) return computed
   if (computed.verdict !== raw.verdict || JSON.stringify(computed.outputs) !== JSON.stringify(raw.outputs)) {
     return {

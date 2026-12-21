@@ -36,6 +36,10 @@ const SEAT_BINDINGS = join(CONTRACTS_DIR, 'bindings/seat-bindings.v1.json')
 const available = existsSync(PLAN_SCHEMA) && existsSync(PLAN_FIXTURES)
   && existsSync(RECEIPT_SCHEMA) && existsSync(RECEIPT_FIXTURES)
   && existsSync(CAPABILITY_BINDING) && existsSync(SEAT_BINDINGS)
+const requireContracts = process.env.CI === 'true' || process.env.SAGE_REQUIRE_CONTRACTS === '1'
+if (requireContracts && !available) {
+  throw new Error(`SOUL_CONTRACTS_REQUIRED_IN_CI: missing access-plan/receipt contracts at ${CONTRACTS_DIR}`)
+}
 
 const FIVE_SANBAO_BUCKETS: readonly AccessPlanSanbaoBucketLabel[] = [
   '工作流',
