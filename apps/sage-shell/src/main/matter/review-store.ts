@@ -25,6 +25,7 @@ import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 
 import type { ReviewFindingOccurrenceRef, ReviewWriteRequest } from '../../appservice/contracts.js'
+import type { MatterLifecycleCommand, MatterLifecycleEvents } from './matter-lifecycle-events.js'
 import { applyProposalsByOccurrence, type OccurrenceDocument } from '../../domain/content-review-patch.js'
 import type { ReviewProposal } from '../../domain/evo-contracts.js'
 import { mintId, readEnvelope, writeEnvelope } from '../../persistence/atomic-json-store.js'
@@ -40,6 +41,16 @@ export const MAX_REVIEW_FINDINGS = 2000
 
 export type ReviewFindingStatus = 'pending' | 'applied' | 'dismissed'
 
+interface ReviewPendingLifecycle {
+  readonly matterId: string
+  readonly revisionId: string
+  readonly eventId: string
+  readonly requestId: string
+  readonly occurredAt: string
+  readonly op: string
+  readonly phase: 'prepared' | 'ready'
+}
+
 export interface ReviewReportRecord {
   readonly reportId: string
   readonly matterId: string
@@ -53,6 +64,12 @@ export interface ReviewReportRecord {
   readonly sourceText?: string | null
   readonly baselinePackageRevisionId?: string | null
   readonly newPackageRevisionId?: string | null
+}
+
+/** Local retry material; omitted from the public snapshot. */
+type StoredReviewReport = ReviewReportRecord & {
+  readonly pendingLifecycle?: readonly ReviewPendingLifecycle[]
+  readonly lifecycleSequence?: number
 }
 
 export interface ReviewFindingRecord {
@@ -81,7 +98,9 @@ export type ReviewStoreRead =
   | { readonly state: 'unavailable' }
 
 export type ReviewWriteOutcome =
-  | { readonly state: 'saved'; readonly entity: 'report' | 'finding'; readonly id: string; readonly savedAt: string; readonly newPackageRevisionId?: string | null }
+  | { readonly state: 'saved'; readonly entity: 'report' | 'finding'; readonly id: string; readonly savedAt: string; readonly newPackageRevisionId?: string | null
+    /** Only present when a lifecycle port was injected. 'saved' is only local persistence. */
+    readonly lifecycle?: 'appended' | 'replayed' | 'pending' | 'blocked' | 'unavailable' }
   | { readonly state: 'rejected'; readonly code: string; readonly message: string }
   | { readonly state: 'unavailable' }
 
@@ -102,7 +121,24 @@ const SAFE_REF = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,119}$/u
 const SEVERITIES: readonly ReviewFindingRecord['severity'][] = ['high', 'medium', 'low']
 const STATUSES: readonly ReviewFindingStatus[] = ['pending', 'applied', 'dismissed']
 
-function parseReport(value: unknown): ReviewReportRecord | null {
+const REVIEW_OPS = new Set([
+  'review.report-create', 'review.finding-create', 'review.finding-update',
+  'review.finding-apply', 'review.finding-dismiss', 'review.finding-revert', 'review.report-apply-all',
+])
+
+function parsePendingLifecycle(value: unknown, reportMatterId: string): ReviewPendingLifecycle | null {
+  if (!isRecord(value)) return null
+  const { matterId, revisionId, eventId, requestId, occurredAt, op, phase } = value
+  if (Object.keys(value).sort().join(',') !== 'eventId,matterId,occurredAt,op,phase,requestId,revisionId') return null
+  if (matterId !== reportMatterId || typeof revisionId !== 'string' || !SAFE_REF.test(revisionId)
+    || typeof eventId !== 'string' || !/^review-event:[a-f0-9]{64}$/u.test(eventId)
+    || typeof requestId !== 'string' || requestId !== eventId.replace('review-event:', 'review-request:')
+    || !isIso(occurredAt) || typeof op !== 'string' || !REVIEW_OPS.has(op)
+    || (phase !== 'prepared' && phase !== 'ready')) return null
+  return { matterId, revisionId, eventId, requestId, occurredAt, op, phase }
+}
+
+function parseReport(value: unknown): StoredReviewReport | null {
   if (!isRecord(value)) return null
   const { reportId, matterId, artifactId, verdict, expertIds, createdAt, updatedAt } = value
   if (typeof reportId !== 'string' || !SAFE_REPORT_ID.test(reportId)) return null
@@ -117,8 +153,22 @@ function parseReport(value: unknown): ReviewReportRecord | null {
   if (value.sourceText !== undefined && value.sourceText !== null && typeof value.sourceText !== 'string') return null
   if (value.baselinePackageRevisionId !== undefined && value.baselinePackageRevisionId !== null && typeof value.baselinePackageRevisionId !== 'string') return null
   if (value.newPackageRevisionId !== undefined && value.newPackageRevisionId !== null && typeof value.newPackageRevisionId !== 'string') return null
+  let pendingLifecycle: ReviewPendingLifecycle[] | undefined
+  if (value.lifecycleSequence !== undefined
+    && (typeof value.lifecycleSequence !== 'number' || !Number.isSafeInteger(value.lifecycleSequence) || value.lifecycleSequence < 0)) return null
+  if (value.pendingLifecycle !== undefined) {
+    if (!Array.isArray(value.pendingLifecycle) || typeof value.lifecycleSequence !== 'number') return null
+    pendingLifecycle = []
+    for (const entry of value.pendingLifecycle) {
+      const parsed = parsePendingLifecycle(entry, matterId)
+      if (parsed === null || pendingLifecycle.some((existing) => existing.eventId === parsed.eventId)) return null
+      pendingLifecycle.push(parsed)
+    }
+  }
   return {
     reportId, matterId, artifactId: artifactId as string | null, verdict,
+    ...(pendingLifecycle === undefined ? {} : { pendingLifecycle }),
+    ...(value.lifecycleSequence === undefined ? {} : { lifecycleSequence: value.lifecycleSequence as number }),
     expertIds: expertIds as string[], createdAt, updatedAt,
     ...(value.rewrittenText === undefined ? {} : { rewrittenText: value.rewrittenText as string | null }),
     ...(value.rewrittenAt === undefined ? {} : { rewrittenAt: value.rewrittenAt as string | null }),
@@ -162,15 +212,33 @@ function parseFinding(value: unknown): ReviewFindingRecord | null {
   }
 }
 
-export function readReviewStore(root: string): ReviewStoreRead {
+function readRawReports(root: string): readonly StoredReviewReport[] | null {
   const reports = readEnvelope(reviewReportsPath(root), REVIEW_REPORTS_SCHEMA, parseReport)
+  return reports === 'invalid' ? null : reports === 'absent' ? [] : reports
+}
+
+type RawReviewStoreRead =
+  | { readonly state: 'read'; readonly capturedAt: string; readonly reports: readonly StoredReviewReport[]; readonly findings: readonly ReviewFindingRecord[] }
+  | { readonly state: 'unavailable' }
+
+function readRawReviewStore(root: string): RawReviewStoreRead {
+  const reports = readRawReports(root)
   const findings = readEnvelope(reviewFindingsPath(root), REVIEW_FINDINGS_SCHEMA, parseFinding)
-  if (reports === 'invalid' || findings === 'invalid') return { state: 'unavailable' }
+  if (reports === null || findings === 'invalid') return { state: 'unavailable' }
   return {
     state: 'read',
-    reports: reports === 'absent' ? [] : reports,
+    reports,
     findings: findings === 'absent' ? [] : findings,
     capturedAt: new Date().toISOString(),
+  }
+}
+
+export function readReviewStore(root: string): ReviewStoreRead {
+  const result = readRawReviewStore(root)
+  if (result.state !== 'read' || hasPreparedLifecycle(result.reports)) return { state: 'unavailable' }
+  return {
+    ...result,
+    reports: result.reports.map(({ pendingLifecycle: _pending, lifecycleSequence: _sequence, ...report }) => report),
   }
 }
 
@@ -215,16 +283,95 @@ function mintPackageRevisionId(reportId: string, rewrittenText: string | null): 
   return `pkg-rev-${createHash('sha256').update(`${reportId}:${rewrittenText}`).digest('hex').slice(0, 12)}`
 }
 
-export function mutateReviewStore(root: string, request: ReviewWriteRequest): ReviewWriteOutcome {
-  const current = readReviewStore(root)
-  if (current.state !== 'read') return { state: 'unavailable' }
+type ReviewLifecycleStatus = 'appended' | 'replayed' | 'pending' | 'blocked' | 'unavailable'
+
+function hasPreparedLifecycle(reports: readonly StoredReviewReport[]): boolean {
+  return reports.some((report) => (report.pendingLifecycle ?? []).some((entry) => entry.phase === 'prepared'))
+}
+
+function trustedRevision(lifecycle: MatterLifecycleEvents, matterId: string): string | undefined {
+  try {
+    const state = lifecycle.current(matterId)
+    return state?.matterId === matterId && typeof state.currentRevisionId === 'string'
+      && SAFE_REF.test(state.currentRevisionId)
+      && state.revisions.some((revision) => revision.revisionId === state.currentRevisionId) ? state.currentRevisionId : undefined
+  } catch {
+    return undefined
+  }
+}
+
+function lifecycleCommand(entry: ReviewPendingLifecycle): Extract<MatterLifecycleCommand, { type: 'session-op-recorded' }> {
+  return {
+    type: 'session-op-recorded',
+    input: {
+      eventId: entry.eventId, occurredAt: entry.occurredAt, revisionId: entry.revisionId,
+      op: entry.op, requestId: entry.requestId, outcome: 'recorded', parentAttemptId: undefined, actor: undefined,
+    },
+  }
+}
+
+function recordLifecycle(lifecycle: MatterLifecycleEvents, entry: ReviewPendingLifecycle): Exclude<ReviewLifecycleStatus, 'unavailable'> {
+  try {
+    return lifecycle.record(entry.matterId, entry.revisionId, lifecycleCommand(entry)).kind
+  } catch {
+    return 'pending'
+  }
+}
+
+/** Only remove a confirmed event; a failed cleanup leaves it safe to replay. */
+function clearPendingLifecycle(root: string, reportId: string, eventId: string): void {
+  const reports = readRawReports(root)
+  if (reports === null) return
+  const next = reports.map((report) => report.reportId !== reportId ? report : {
+    ...report, pendingLifecycle: (report.pendingLifecycle ?? []).filter((entry) => entry.eventId !== eventId),
+  })
+  writeEnvelope(reviewReportsPath(root), REVIEW_REPORTS_SCHEMA, next)
+}
+
+/** Resume only proven local writes. Never replay business mutations or prepared entries. */
+export function recoverReviewLifecycle(root: string, lifecycle: MatterLifecycleEvents): void {
+  const raw = readRawReviewStore(root)
+  if (raw.state !== 'read' || hasPreparedLifecycle(raw.reports)) return
+  for (const report of raw.reports) {
+    for (const entry of report.pendingLifecycle ?? []) {
+      if (trustedRevision(lifecycle, entry.matterId) === undefined) continue
+      const kind = recordLifecycle(lifecycle, entry)
+      if (kind === 'appended' || kind === 'replayed') clearPendingLifecycle(root, report.reportId, entry.eventId)
+    }
+  }
+}
+
+export function retryReviewLifecycle(
+  root: string,
+  reportId: string,
+  lifecycle: MatterLifecycleEvents,
+): readonly { eventId: string; kind: ReviewLifecycleStatus }[] {
+  const raw = readRawReviewStore(root)
+  if (raw.state !== 'read') return []
+  const report = raw.reports.find((item) => item.reportId === reportId)
+  if (report === undefined) return []
+  if (hasPreparedLifecycle(raw.reports)) {
+    return (report.pendingLifecycle ?? []).map((entry) => ({ eventId: entry.eventId, kind: 'unavailable' }))
+  }
+  return (report.pendingLifecycle ?? []).map((entry) => {
+    if (trustedRevision(lifecycle, entry.matterId) === undefined) return { eventId: entry.eventId, kind: 'unavailable' }
+    const kind = recordLifecycle(lifecycle, entry)
+    if (kind === 'appended' || kind === 'replayed') clearPendingLifecycle(root, reportId, entry.eventId)
+    return { eventId: entry.eventId, kind }
+  })
+}
+
+export function mutateReviewStore(root: string, request: ReviewWriteRequest, lifecycle?: MatterLifecycleEvents): ReviewWriteOutcome {
+  const raw = readRawReviewStore(root)
+  if (raw.state !== 'read' || hasPreparedLifecycle(raw.reports)) return { state: 'unavailable' }
+  const current = raw
   const now = new Date().toISOString()
   const reportIds = new Set(current.reports.map((report) => report.reportId))
   const findingIds = new Set(current.findings.map((finding) => finding.findingId))
   const reportById = new Map(current.reports.map((report) => [report.reportId, report]))
   const findingById = new Map(current.findings.map((finding) => [finding.findingId, finding]))
 
-  const persist = (reports: readonly ReviewReportRecord[], findings: readonly ReviewFindingRecord[]): ReviewWriteOutcome | null => {
+  const persist = (reports: readonly StoredReviewReport[], findings: readonly ReviewFindingRecord[]): ReviewWriteOutcome | null => {
     if (reports.length > MAX_REVIEW_REPORTS) return reject('review-capacity-exceeded', '审核报告数量超出上限。')
     if (findings.length > MAX_REVIEW_FINDINGS) return reject('review-capacity-exceeded', '审核 finding 数量超出上限。')
     if (!writeEnvelope(reviewReportsPath(root), REVIEW_REPORTS_SCHEMA, reports)) return { state: 'unavailable' }
@@ -234,6 +381,47 @@ export function mutateReviewStore(root: string, request: ReviewWriteRequest): Re
       return { state: 'unavailable' }
     }
     return null
+  }
+
+  const save = (
+    reports: readonly StoredReviewReport[],
+    findings: readonly ReviewFindingRecord[],
+    reportId: string,
+    outcome: Extract<ReviewWriteOutcome, { state: 'saved' }>,
+  ): ReviewWriteOutcome => {
+    if (reports.length > MAX_REVIEW_REPORTS) return reject('review-capacity-exceeded', '审核报告数量超出上限。')
+    if (findings.length > MAX_REVIEW_FINDINGS) return reject('review-capacity-exceeded', '审核 finding 数量超出上限。')
+    let entry: ReviewPendingLifecycle | undefined
+    let nextReports = reports
+    if (lifecycle !== undefined) {
+      const report = reports.find((item) => item.reportId === reportId)
+      const revisionId = report === undefined ? undefined : trustedRevision(lifecycle, report.matterId)
+      const sequence = (report?.lifecycleSequence ?? 0) + 1
+      if (report !== undefined && revisionId !== undefined && Number.isSafeInteger(sequence)) {
+        const op = `review.${request.kind}`
+        const hash = createHash('sha256').update(JSON.stringify([report.matterId, reportId, outcome.id, op, now, sequence])).digest('hex')
+        entry = { matterId: report.matterId, revisionId, eventId: `review-event:${hash}`,
+          requestId: `review-request:${hash}`, occurredAt: now, op, phase: 'prepared' }
+        const pending = entry
+        nextReports = reports.map((item) => item.reportId !== reportId ? item : {
+          ...item, lifecycleSequence: sequence, pendingLifecycle: [...(item.pendingLifecycle ?? []), pending],
+        })
+      }
+    }
+    const failed = persist(nextReports, findings)
+    if (failed !== null) return failed
+    if (lifecycle === undefined) return outcome
+    if (entry === undefined) return { ...outcome, lifecycle: 'unavailable' }
+    // This call alone observed both local writes succeed. A later call cannot infer that
+    // from matching findings: an identical snapshot may have existed before the write.
+    const readyReports = nextReports.map((item) => item.reportId !== reportId ? item : {
+      ...item, pendingLifecycle: (item.pendingLifecycle ?? []).map((pending) =>
+        pending.eventId === entry.eventId ? { ...pending, phase: 'ready' as const } : pending),
+    })
+    if (!writeEnvelope(reviewReportsPath(root), REVIEW_REPORTS_SCHEMA, readyReports)) return { ...outcome, lifecycle: 'unavailable' }
+    const kind = recordLifecycle(lifecycle, entry)
+    if (kind === 'appended' || kind === 'replayed') clearPendingLifecycle(root, reportId, entry.eventId)
+    return { ...outcome, lifecycle: kind }
   }
 
   if (request.kind === 'report-create') {
@@ -292,9 +480,8 @@ export function mutateReviewStore(root: string, request: ReviewWriteRequest): Re
         updatedAt: now,
       }
     })
-    const failed = persist([...current.reports, report], [...current.findings, ...createdFindings])
-    if (failed !== null) return failed
-    return { state: 'saved', entity: 'report', id: reportId, savedAt: now }
+    return save([...current.reports, report], [...current.findings, ...createdFindings], reportId,
+      { state: 'saved', entity: 'report', id: reportId, savedAt: now })
   }
 
   if (request.kind === 'finding-create') {
@@ -321,9 +508,8 @@ export function mutateReviewStore(root: string, request: ReviewWriteRequest): Re
       createdAt: now,
       updatedAt: now,
     }
-    const failed = persist(current.reports, [...current.findings, record])
-    if (failed !== null) return failed
-    return { state: 'saved', entity: 'finding', id: findingId, savedAt: now }
+    return save(current.reports, [...current.findings, record], report.reportId,
+      { state: 'saved', entity: 'finding', id: findingId, savedAt: now })
   }
 
   if (request.kind === 'finding-update') {
@@ -351,9 +537,8 @@ export function mutateReviewStore(root: string, request: ReviewWriteRequest): Re
     }
     const next = [...current.findings]
     next[index] = record
-    const failed = persist(current.reports, next)
-    if (failed !== null) return failed
-    return { state: 'saved', entity: 'finding', id: record.findingId, savedAt: now }
+    return save(current.reports, next, existing.reportId,
+      { state: 'saved', entity: 'finding', id: record.findingId, savedAt: now })
   }
 
   if (request.kind === 'report-apply-all') {
@@ -384,15 +569,13 @@ export function mutateReviewStore(root: string, request: ReviewWriteRequest): Re
         }
         : r,
     )
-    const failed = persist(nextReports, nextFindings)
-    if (failed !== null) return failed
-    return {
+    return save(nextReports, nextFindings, report.reportId, {
       state: 'saved',
       entity: 'report',
       id: report.reportId,
       savedAt: now,
       ...(newPackageRevisionId === null ? {} : { newPackageRevisionId }),
-    }
+    })
   }
 
   if (request.kind === 'finding-revert') {
@@ -414,9 +597,8 @@ export function mutateReviewStore(root: string, request: ReviewWriteRequest): Re
         ? { ...r, rewrittenText, rewrittenAt: rewrittenText === null ? null : now, updatedAt: now }
         : r,
     )
-    const failed = persist(nextReports, nextFindings)
-    if (failed !== null) return failed
-    return { state: 'saved', entity: 'finding', id: target.findingId, savedAt: now }
+    return save(nextReports, nextFindings, target.reportId,
+      { state: 'saved', entity: 'finding', id: target.findingId, savedAt: now })
   }
 
   const finding = findingById.get(request.findingId)
@@ -430,7 +612,6 @@ export function mutateReviewStore(root: string, request: ReviewWriteRequest): Re
     : { ...finding, status: 'dismissed', dismissedAt: now, updatedAt: now }
   const next = [...current.findings]
   next[index] = record
-  const failed = persist(current.reports, next)
-  if (failed !== null) return failed
-  return { state: 'saved', entity: 'finding', id: record.findingId, savedAt: now }
+  return save(current.reports, next, finding.reportId,
+    { state: 'saved', entity: 'finding', id: record.findingId, savedAt: now })
 }

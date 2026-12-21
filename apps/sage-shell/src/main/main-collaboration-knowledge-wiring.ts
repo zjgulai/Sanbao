@@ -18,7 +18,8 @@ import { createBridgeDistillInvoker, distillTurnMemoryCandidates, distillTurnMem
 import { retractRuleFromWorkspaceMemoryMd } from './memory/workspace-memory-md.js'
 import { join } from 'node:path'
 import type { BridgeCaller } from './runtime/bridge-answer.js'
-import { mutateReviewStore, readReviewStore } from './matter/review-store.js'
+import { mutateReviewStore, readReviewStore, recoverReviewLifecycle } from './matter/review-store.js'
+import type { MatterLifecycleEvents } from './matter/matter-lifecycle-events.js'
 import { extractAndUpsertKnowledgeGraphFromText, mutateGraphStore, readKnowledgeGraphProjection } from './knowledge/graph-store.js'
 import { updateEmbeddingConfig } from './knowledge/embedding-config-store.js'
 import { mutateInboxChannels, readInboxChannels } from './inbox/inbox-channel-store.js'
@@ -38,7 +39,10 @@ import { applyRuntimeCapabilitiesSync } from './runtime/runtime-capabilities-sto
 
 export function createKnowledgeAndCollaborationWiring(
   paths: SagePaths,
-  options?: { readonly resolveActiveWorkspaceDir?: () => string | undefined } | undefined,
+  options?: {
+    readonly resolveActiveWorkspaceDir?: () => string | undefined
+    readonly lifecycle?: MatterLifecycleEvents
+  } | undefined,
 ) {
   // BR-65: canonical protected root for source admission — same root the sandbox
   // profile denies reads on.
@@ -398,18 +402,22 @@ export function createKnowledgeAndCollaborationWiring(
    *  the store needs the data root, which only main holds. A store `unavailable`
    *  collapses to the port's own absent-verdict so the kernel answers its named denial
    *  instead of a fabricated body. */
+  const readReviews = () => {
+    if (options?.lifecycle !== undefined) recoverReviewLifecycle(paths.root, options.lifecycle)
+    return readReviewStore(paths.root)
+  }
   const reviewWiring = {
     reviewStoreRead: () => {
-      const store = readReviewStore(paths.root)
+      const store = readReviews()
       if (store.state !== 'read') return undefined
       return { reports: store.reports, findings: store.findings, capturedAt: store.capturedAt }
     },
     reviewStoreWrite: (request: ReviewWriteRequest) => {
-      const outcome = mutateReviewStore(paths.root, request)
+      const outcome = mutateReviewStore(paths.root, request, options?.lifecycle)
       return outcome.state === 'unavailable' ? undefined : outcome
     },
     reviews: () => {
-      const store = readReviewStore(paths.root)
+      const store = readReviews()
       return store.state === 'read'
         ? { state: 'read' as const, capturedAt: store.capturedAt, reports: store.reports, findings: store.findings }
         : { state: 'unavailable' as const, code: 'review-store-unavailable', reports: [], findings: [] }

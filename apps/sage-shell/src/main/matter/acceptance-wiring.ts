@@ -8,6 +8,8 @@ import { join } from 'node:path'
 
 import type { AcceptanceDecisionRequest } from '../../appservice/contracts.js'
 import type { SagePaths } from '../../profile/paths.js'
+import type { RecordOutcomeReviewInput } from '../../domain/business-matter.js'
+import type { AcceptanceLifecyclePort, AcceptanceReceiptContext } from './acceptance-store.js'
 import { readAgentPresetMetrics, readRouteMetrics } from '../observability/run-telemetry.js'
 import { readRoutingPolicy } from '../settings/model-routing.js'
 
@@ -15,16 +17,19 @@ import { createAcceptanceStore } from './acceptance-store.js'
 import { readKnowledgeBases, readKnowledgeEntries } from '../knowledge/knowledge-store.js'
 import { DATA_FILES } from '../../persistence/data-files.js'
 
-export function createAcceptanceWiring(paths: SagePaths) {
+export function createAcceptanceWiring(paths: SagePaths, lifecycle?: AcceptanceLifecyclePort) {
   const acceptance = createAcceptanceStore({
     file: join(paths.root, DATA_FILES.acceptanceDecisions),
     now: () => new Date().toISOString(),
     nextId: () => randomUUID(),
     randomKey: () => randomBytes(32),
+    lifecycle,
   })
   return {
     acceptance: () => acceptance.snapshot(),
-    acceptanceDecide: (request: AcceptanceDecisionRequest) => acceptance.decide(request),
+    acceptanceDecide: (request: AcceptanceDecisionRequest, context?: AcceptanceReceiptContext) => acceptance.decide(request, context),
+    acceptanceRecordReceipt: (decisionId: string, context: AcceptanceReceiptContext) => acceptance.acceptanceRecordReceipt(decisionId, context),
+    recordOutcomeReview: (matterRef: string, revisionId: string, input: RecordOutcomeReviewInput) => acceptance.recordOutcomeReview(matterRef, revisionId, input),
     pendingCandidateCount: (matterRef: string, rawCount: number) => {
       if (rawCount <= 0) return 0
       const snap = acceptance.snapshot()
