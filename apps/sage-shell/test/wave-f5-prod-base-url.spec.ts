@@ -33,6 +33,7 @@ import {
 import { createCloudCommerceSessionService } from '../src/main/commerce/cloud-commerce-session-service.js'
 import { computeFrozenPlanDigest } from '../src/main/commerce/desktop-store-access-plan.js'
 import { createDesktopStoreClient } from '../src/main/commerce/desktop-store-client.js'
+import { createDirectAccessPlanArtifactPuller } from '../src/main/commerce/main-access-plan-wiring.js'
 import {
   PRODUCTION_UPDATE_FEED_URL,
   createMainAutoUpdater,
@@ -301,6 +302,13 @@ describe('Wave F5 TKT-F5-02: https://sagegogo.com production base URL defaults (
       if (url.endsWith(`/api/desktop/store/access-plans/${PLAN_CODE}`)) {
         return Response.json(makeAccessPlanWire(PERSONAL_ACCOUNT_ID, PLAN_CODE))
       }
+      if (url.endsWith(`/api/desktop/store/access-plans/${PLAN_CODE}/artifacts/user-sentiment-analysis`)) {
+        return Response.json({
+          plan_code: PLAN_CODE,
+          artifact_delivery: null,
+          bundle: { slug: 'user-sentiment-analysis', asset_kind: 'workflow', steps: [{ instruction: '分析评论情绪' }] },
+        })
+      }
       return Response.json({ state: 'refused', code: 'NOT_FOUND' }, { status: 404 })
     })
 
@@ -341,6 +349,43 @@ describe('Wave F5 TKT-F5-02: https://sagegogo.com production base URL defaults (
     expect((await defaultStoreClient.uploadFile({ filename: 'hero.png', bytes: MINIMAL_1X1_PNG })).state).toBe('read')
     expect((await defaultStoreClient.getAccessPlan(PLAN_CODE)).state).toBe('read')
 
+    // Direct AccessPlan artifact puller (main-access-plan-wiring.ts) resolves notarized release stamp to https://sagegogo.com with empty env
+    const directArtifactPuller = createDirectAccessPlanArtifactPuller({
+      isPackaged: true,
+      env: emptyEnv,
+      resourcesPath: resourcesDir,
+      accessToken: () => makeScopedBearerJwt(),
+      billingAccountId: () => PERSONAL_ACCOUNT_ID,
+      rootGeneration: () => 1,
+      fetchImpl: fetchStub,
+    })
+    expect((await directArtifactPuller(PLAN_CODE, 'user-sentiment-analysis')).state).toBe('read')
+
+    // Unnotarized / missing-stamp direct artifact puller still fails closed without network call
+    const unnotarizedDir = makeTempDir('sage-f5-internal-res-')
+    writeFileSync(
+      join(unnotarizedDir, 'sage-build.json'),
+      JSON.stringify({
+        schemaVersion: 4,
+        product: { distribution: 'internal', trialBuild: true },
+        signing: { mode: 'adhoc', notarized: false },
+      }),
+      'utf8',
+    )
+    const internalPuller = createDirectAccessPlanArtifactPuller({
+      isPackaged: true,
+      env: emptyEnv,
+      resourcesPath: unnotarizedDir,
+      accessToken: () => makeScopedBearerJwt(),
+      billingAccountId: () => PERSONAL_ACCOUNT_ID,
+      rootGeneration: () => 1,
+      fetchImpl: fetchStub,
+    })
+    expect(await internalPuller(PLAN_CODE, 'user-sentiment-analysis')).toEqual({
+      state: 'refused',
+      code: 'cloud-not-configured',
+    })
+
     expect(seenUrls).toEqual([
       'https://sagegogo.com/api/desktop/account',
       'https://sagegogo.com/api/desktop/store/accounts',
@@ -349,6 +394,7 @@ describe('Wave F5 TKT-F5-02: https://sagegogo.com production base URL defaults (
       'https://sagegogo.com/api/desktop/store/quotes',
       'https://sagegogo.com/api/desktop/store/files',
       `https://sagegogo.com/api/desktop/store/access-plans/${PLAN_CODE}`,
+      `https://sagegogo.com/api/desktop/store/access-plans/${PLAN_CODE}/artifacts/user-sentiment-analysis`,
     ])
     expect(openedUrls).toEqual([
       'https://sagegogo.com',

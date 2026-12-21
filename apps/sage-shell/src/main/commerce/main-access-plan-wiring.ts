@@ -90,15 +90,21 @@ export function createDirectAccessPlanArtifactPuller(
       if (!controlled.ok) return controlled
       return { ok: true, origin: normalizeCloudCommerceOrigin(controlled.origin) }
     }
+    const resourcesPath = deps.resourcesPath
+      ?? (typeof process !== 'undefined' && typeof (process as { resourcesPath?: unknown }).resourcesPath === 'string'
+        ? (process as { resourcesPath: string }).resourcesPath
+        : undefined)
+    const stamp = deps.isPackaged && typeof resourcesPath === 'string' && resourcesPath !== ''
+      ? readArtifactBuildStamp(resourcesPath)
+      : null
     const stampUrl = deps.buildStampBaseUrl !== undefined
       ? deps.buildStampBaseUrl
-      : deps.isPackaged && typeof deps.resourcesPath === 'string' && deps.resourcesPath !== ''
-        ? readArtifactBuildStamp(deps.resourcesPath)?.cloudCommerceBaseUrl
-        : undefined
+      : stamp?.cloudCommerceBaseUrl
     const resolved = resolveCloudCommerceBaseUrl({
       isPackaged: deps.isPackaged,
       env: deps.env,
       buildStampBaseUrl: stampUrl,
+      buildStamp: stamp,
     })
     return resolved.ok ? { ok: true, origin: resolved.baseUrl } : { ok: false, code: resolved.code }
   }
