@@ -21,6 +21,7 @@ export const DATA_FILES = Object.freeze({
   c07Authorization: 'authority/c07-authorization.v1.json',
   collaborationIndex: 'collaboration/index.json',
   commerceAccessPlanReceipts: 'commerce/access-plan-receipts.v1.json',
+  commerceStoreDeliverables: 'commerce/store-deliverables.v1.json',
   commerceStores: 'commerce/stores.json',
   configTrialOrganizationPolicyTemplate: 'config/trial-organization-policy.template.json',
   connectorsRegistry: 'connectors/registry.json',
@@ -132,6 +133,7 @@ export const DATA_FILE_WRITERS = Object.freeze({
   c07Authorization: 'main/security/c07-ledger.ts',
   collaborationIndex: 'persistence/collaboration-store.ts',
   commerceAccessPlanReceipts: 'main/commerce/access-plan-receipt-queue.ts',
+  commerceStoreDeliverables: 'main/main-domain-wiring.ts',
   commerceStores: 'main/commerce/store-partition-vault.ts',
   configTrialOrganizationPolicyTemplate: 'read-only',
   connectorsRegistry: 'main/extensions/connector-registry.ts',
@@ -230,7 +232,7 @@ export const SHARED_ROOT_FILE_WRITERS = Object.freeze({
  * still use canonical writes inside the closed writer set.
  */
 export const DYNAMIC_OR_NON_DATA_ROOT_WRITERS = Object.freeze({
-  automationDeliverablesByDefId: 'main/main-domain-wiring.ts',
+  headlessWorkflowWorkspaceDeliverables: 'main/domain/headless-workflow-executor.ts',
   downloadsSanitizedReportsByMatter: 'main/workspace/downloads-report-sniffer.ts',
   draftRecordsById: 'main/matter/draft-store.ts',
   editDraftBackupsById: 'main/session/edit-draft-backups.ts',

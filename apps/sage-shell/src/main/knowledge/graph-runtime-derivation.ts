@@ -115,7 +115,7 @@ interface StoredCommerceDeliverable {
 }
 
 function readRuntimeStoreDeliverables(root: string): readonly StoredCommerceDeliverable[] {
-  const filePath = join(root, 'commerce', 'store-deliverables.v1.json')
+  const filePath = join(root, DATA_FILES.commerceStoreDeliverables)
   if (!existsSync(filePath)) return []
   try {
     const parsed: unknown = JSON.parse(readFileSync(filePath, 'utf8'))

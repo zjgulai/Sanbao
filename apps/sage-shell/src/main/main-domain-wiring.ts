@@ -164,7 +164,7 @@ function persistLandedDeliverablesTo54Ledger(input: {
   readonly materializedAt: string
 }): void {
   if (input.landedPaths.length === 0) return
-  const ledgerPath = join(input.sageRoot, 'commerce', 'store-deliverables.v1.json')
+  const ledgerPath = join(input.sageRoot, DATA_FILES.commerceStoreDeliverables)
   const existingRaw = readJsonFileOrNull(ledgerPath)
   const map = new Map<string, Record<string, unknown>>()
   if (isRecord(existingRaw) && existingRaw.schemaVersion === STORE_DELIVERABLES_SCHEMA && Array.isArray(existingRaw.records)) {
