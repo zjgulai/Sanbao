@@ -151,6 +151,60 @@ export function promoteRulesToWorkspaceMemoryMd(
   return { state: 'saved', added, skippedDuplicates }
 }
 
+export type WorkspaceMemoryRetractOutcome =
+  | { readonly state: 'saved'; readonly removed: number }
+  | { readonly state: 'refused'; readonly code: 'workspace-memory-invalid' | 'workspace-memory-symlink' | 'workspace-memory-write-failed' }
+
+/**
+ * Physically remove a distilled/promoted rule from workspace `MEMORY.md` (or `.sage/MEMORY.md`)
+ * so subsequent fresh turns inject zero residue of the retracted memory.
+ */
+export function retractRuleFromWorkspaceMemoryMd(
+  workspaceRoot: string,
+  targetRule: string,
+): WorkspaceMemoryRetractOutcome {
+  if (!isValidWorkspaceRoot(workspaceRoot)) return { state: 'refused', code: 'workspace-memory-invalid' }
+  const targetKey = normalizeRuleKey(targetRule)
+  if (targetKey.length < 4) return { state: 'saved', removed: 0 }
+  const read = readWorkspaceMemoryMd(workspaceRoot)
+  if (read.state === 'absent') return { state: 'saved', removed: 0 }
+  if (read.state === 'unavailable') {
+    return {
+      state: 'refused',
+      code: read.code === 'workspace-memory-symlink' ? 'workspace-memory-symlink' : 'workspace-memory-write-failed',
+    }
+  }
+  const targetFile = resolveMemoryTargetFile(workspaceRoot)
+  if (targetFile.symlinkRefused) return { state: 'refused', code: 'workspace-memory-symlink' }
+
+  let removed = 0
+  const keptLines: string[] = []
+  for (const line of read.content.split('\n')) {
+    const trimmed = line.trim()
+    if (/^[-*•]\s+/u.test(trimmed) && normalizeRuleKey(trimmed) === targetKey) {
+      removed += 1
+      continue
+    }
+    keptLines.push(line)
+  }
+  if (removed === 0) return { state: 'saved', removed: 0 }
+
+  const hasRemainingRules = keptLines.some((line) => /^[-*•]\s+\S/u.test(line.trim()))
+  if (!hasRemainingRules) {
+    try {
+      rmSync(targetFile.path, { force: true })
+      return { state: 'saved', removed }
+    } catch {
+      return { state: 'refused', code: 'workspace-memory-write-failed' }
+    }
+  }
+
+  const nextText = `${keptLines.join('\n').replace(/\s+$/u, '')}\n`
+  const written = writeAtomicBytes0600(targetFile.path, nextText)
+  if (!written.ok) return { state: 'refused', code: 'workspace-memory-write-failed' }
+  return { state: 'saved', removed }
+}
+
 const DEFAULT_ORPHAN_MAX_AGE_MS = 24 * 60 * 60 * 1000
 const ORPHAN_SESSION_PREFIX_RE = /^(?:side-|internal-|kickoff-|suggest-|distill-)/iu
 

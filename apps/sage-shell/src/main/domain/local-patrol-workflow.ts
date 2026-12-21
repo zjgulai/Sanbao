@@ -4,12 +4,16 @@ import { openLedgerSqliteStore, type LedgerSqliteStore } from '../../persistence
 import { createPatrolSqliteStore } from '../../persistence/patrol-sqlite-store.js'
 import { createCyberneticPatrolEngine, type CyberneticPatrolPlan } from './cybernetic-patrol-engine.js'
 import { createAutoGoldenEvalHarvester } from './auto-golden-eval-harvester.js'
-import type { HeadlessWorkflowExecutionOutcome } from './headless-workflow-executor.js'
+import {
+  settleAutomationC7Outcome,
+  type HeadlessWorkflowExecutionContext,
+  type HeadlessWorkflowExecutionOutcome,
+} from './headless-workflow-executor.js'
 
 export const LOCAL_PATROL_WORKFLOW_SLUG = 'local-sense-gate-patrol'
 export interface LocalPatrolWorkflowDeps {
   readonly sageRoot: string
-  readonly primary: (workflow: AutomationWorkflowRef, context: { readonly definitionId: string; readonly definitionName: string; readonly startedAt: string }) => Promise<HeadlessWorkflowExecutionOutcome>
+  readonly primary: (workflow: AutomationWorkflowRef, context: HeadlessWorkflowExecutionContext) => Promise<HeadlessWorkflowExecutionOutcome>
   readonly authorizeMatter?: (matterId: string) => Promise<boolean>
   readonly notify: (matterId: string, summary: string) => void
   /** ADR-0670 T5-2: startup-opened shared ledger store (falls back to lazy open when absent). */
@@ -37,14 +41,25 @@ export function createLocalPatrolWorkflowExecutor(deps: LocalPatrolWorkflowDeps)
   const bootId = randomUUID()
   const authorizeMatter = async (matterId: string) => !stopped && await deps.authorizeMatter?.(matterId) === true
   return {
-    async execute(workflow: AutomationWorkflowRef, context: { readonly definitionId: string; readonly definitionName: string; readonly startedAt: string }): Promise<HeadlessWorkflowExecutionOutcome> {
+    async execute(workflow: AutomationWorkflowRef, context: HeadlessWorkflowExecutionContext): Promise<HeadlessWorkflowExecutionOutcome> {
       if (stopped) return { state: 'not-wired' }
       if (workflow.workflowSlug !== LOCAL_PATROL_WORKFLOW_SLUG) return deps.primary(workflow, context)
-      const failed = (reason: string): HeadlessWorkflowExecutionOutcome => ({
-        state: 'executed', outcome: 'failed', reason, runRef: null,
-        summary: '本地巡检未完成；请核对事项权限与已核准指标。',
-        routing: { deliverable: null, inbox: false, runRecord: true, notify: false, charge: false, reason },
-      })
+      const failed = (reason: string): HeadlessWorkflowExecutionOutcome => {
+        const settled = settleAutomationC7Outcome({
+          definitionId: context.definitionId,
+          definitionName: context.definitionName,
+          workflow,
+          runRef: null,
+          runState: 'preflight_blocked',
+          failureCode: reason,
+        })
+        return {
+          state: 'executed', outcome: 'failed', reason, runRef: null,
+          summary: '本地巡检未完成；请核对事项权限与已核准指标。',
+          routing: { deliverable: null, inbox: false, runRecord: true, notify: false, charge: false, reason },
+          c7Settlement: settled.c7,
+        }
+      }
       const plan = parsePlan(workflow, context.definitionId)
       if (plan === null) return failed('patrol-plan-invalid')
       if (!await authorizeMatter(plan.matterId)) return failed('patrol-matter-not-authorized')

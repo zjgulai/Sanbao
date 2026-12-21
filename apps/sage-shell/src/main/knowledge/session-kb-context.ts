@@ -24,6 +24,36 @@ import {
 } from './expert-kb-bindings.js'
 import { readKnowledgeBases, readKnowledgeEntries } from './knowledge-store.js'
 import { recallHybridWithQueryVector, tokenizeRecallQuery } from '../memory/memory-recall.js'
+import { deniedEvidenceSentence } from '../../domain/knowledge-access.js'
+import {
+  evaluateKnowledgeThreeWayIntersection,
+  type ExpertWorkflowKnowledgeDeclaration,
+  type ExternalDynamicContainerState,
+  type KnowledgeCoverageGap,
+  type KnowledgeOrganizationAuthorization,
+  type KnowledgeSelectionIntentCompat,
+  type KnowledgeThreeWayIntersectionVerdict,
+} from './knowledge-intersection-guard.js'
+
+export {
+  evaluateKnowledgeThreeWayIntersection,
+  executeGuardedKnowledgeRetrieval,
+  isPartitionAuthorizedAcrossSixLayers,
+  normalizeSixLayerOwnership,
+  toShortSixLayerName,
+  type ExpertWorkflowKnowledgeDeclaration,
+  type ExternalDynamicContainerState,
+  type GuardedKnowledgeRetrievalOutcome,
+  type GuardedVisibleKnowledgeHit,
+  type KnowledgeCandidatePartitionItem,
+  type KnowledgeCoverageGap,
+  type KnowledgeOrganizationAuthorization,
+  type KnowledgePartitionDescriptor,
+  type KnowledgeSelectionIntentCompat,
+  type KnowledgeThreeWayIntersectionVerdict,
+  type ShortSixLayerName,
+  type SixLayerOwnershipAlias,
+} from './knowledge-intersection-guard.js'
 
 const MAX_ACTIVE_BASES = 4
 
@@ -181,7 +211,12 @@ export function resolveSessionKnowledgeInjection(input: {
   readonly combined: string
   readonly effectiveExpertId: string | null
   readonly persistedBinding: SessionContextBindingEntry | null
-  readonly knowledgeSelection?: KnowledgeSelectionIntent | undefined
+  readonly knowledgeSelection?: KnowledgeSelectionIntentCompat | undefined
+  readonly organizationAuthorization?: KnowledgeOrganizationAuthorization
+  readonly expertWorkflowDeclaration?: ExpertWorkflowKnowledgeDeclaration
+  readonly externalContainerStates?: Readonly<Record<string, ExternalDynamicContainerState>>
+  readonly matterRef?: string | null
+  readonly recordC07Ledger?: boolean
   readonly liveMcpTools?: LiveMcpToolsSnapshot
   readonly queryVector?: readonly number[] | null
   readonly embedModel?: string
@@ -193,6 +228,11 @@ export function resolveSessionKnowledgeInjection(input: {
   readonly coverageQueries: readonly KnowledgeQueryView[]
   readonly coverageSources: readonly KnowledgeSourceView[]
   readonly coverageSnippets: readonly KnowledgeCoverageSnippet[]
+  readonly coverageGap?: boolean
+  readonly coverageGaps?: readonly KnowledgeCoverageGap[]
+  readonly deniedCount?: number
+  readonly deniedNotice?: string | null
+  readonly threeWayVerdict?: KnowledgeThreeWayIntersectionVerdict
 } {
   const kbLines: string[] = []
   const kbSources: string[] = []
@@ -206,6 +246,7 @@ export function resolveSessionKnowledgeInjection(input: {
       || (input.persistedBinding?.selectedBaseIds.length ?? 0) > 0
       || input.knowledgeSelection?.mode === 'use_default'
       || input.knowledgeSelection?.mode === 'explicit_selected'
+      || input.knowledgeSelection?.mode === 'explicit_select'
   const kbRead = readKnowledgeBases(input.root)
   if (kbRead.state !== 'read') {
     if (hasExplicitRequest) {
@@ -221,14 +262,83 @@ export function resolveSessionKnowledgeInjection(input: {
     return { kbLines, kbSources, coverageQueries, coverageSources, coverageSnippets }
   }
 
-  const activeBases = resolveActiveBases(
+  const normalizedSelection: KnowledgeSelectionIntent | undefined = input.knowledgeSelection === undefined
+    ? undefined
+    : input.knowledgeSelection.mode === 'explicit_select'
+      ? { mode: 'explicit_selected', selectedKbIds: input.knowledgeSelection.selectedKbIds, strictFailClosed: true }
+      : input.knowledgeSelection
+
+  const candidateBases = resolveActiveBases(
     input.root,
     kbRead.bases,
     input.combined,
     input.effectiveExpertId,
     input.persistedBinding,
-    input.knowledgeSelection,
+    normalizedSelection,
   )
+
+  const hasGuardConstraints = input.organizationAuthorization !== undefined
+    || input.expertWorkflowDeclaration !== undefined
+    || input.externalContainerStates !== undefined
+    || input.recordC07Ledger === true
+    || candidateBases.some((b) => (
+      b.kind === 'mcp'
+      && b.mcpBinding?.sourceRange !== undefined
+      && (b.mcpBinding.sourceRange.validationState === 'inaccessible'
+        || b.mcpBinding.sourceRange.validationState === 'stale')
+    ))
+
+  const threeWayVerdict = evaluateKnowledgeThreeWayIntersection({
+    root: input.root,
+    bases: kbRead.bases,
+    ...(input.knowledgeSelection === undefined ? {} : { knowledgeSelection: input.knowledgeSelection }),
+    persistedSelectedBaseIds: candidateBases.map((b) => b.baseId),
+    persistedExcludedBaseIds: input.persistedBinding?.excludedBaseIds ?? [],
+    effectiveExpertId: input.effectiveExpertId,
+    ...(input.organizationAuthorization === undefined ? {} : { organizationAuthorization: input.organizationAuthorization }),
+    ...(input.expertWorkflowDeclaration === undefined ? {} : { expertWorkflowDeclaration: input.expertWorkflowDeclaration }),
+    ...(input.externalContainerStates === undefined ? {} : { externalContainerStates: input.externalContainerStates }),
+    ...(input.matterRef === undefined ? {} : { matterRef: input.matterRef }),
+    recordC07Ledger: input.recordC07Ledger === true
+      || (input.recordC07Ledger !== false && (input.organizationAuthorization !== undefined || input.expertWorkflowDeclaration !== undefined)),
+  })
+
+  const permittedSet = new Set(threeWayVerdict.effectiveBaseIds)
+  const gapByBaseId = new Map(threeWayVerdict.coverageGaps.map((g) => [g.baseId, g]))
+  const activeBases = hasGuardConstraints
+    ? candidateBases.filter((b) => permittedSet.has(b.baseId))
+    : candidateBases
+
+  let deniedEntryCount = 0
+  if (hasGuardConstraints && threeWayVerdict.deniedBaseIds.length > 0) {
+    const queryTermsForDenied = tokenizeRecallQuery(input.combined)
+    for (const deniedBaseId of threeWayVerdict.deniedBaseIds) {
+      const deniedEntries = readKnowledgeEntries(input.root, deniedBaseId)
+      if (deniedEntries === null) {
+        deniedEntryCount += 1
+        continue
+      }
+      const citableDenied = deniedEntries.filter((e) => e.citationEnabled !== false)
+      const matchedDenied = queryTermsForDenied.length === 0
+        ? citableDenied.length
+        : citableDenied.filter((e) => {
+          const docTerms = new Set([...tokenizeRecallQuery(e.title), ...tokenizeRecallQuery(e.content)])
+          return queryTermsForDenied.some((t) => docTerms.has(t))
+        }).length
+      deniedEntryCount += matchedDenied > 0 ? matchedDenied : (citableDenied.length > 0 ? 1 : 0)
+    }
+  }
+
+  for (const gap of threeWayVerdict.coverageGaps) {
+    kbSources.push(`mcp-kb:${gap.baseId}(coverage-gap:${gap.reason})`)
+    coverageQueries.push({
+      queryId: gap.baseId,
+      libraryLabel: gap.baseName,
+      state: 'refused',
+      detail: gap.detail,
+    })
+    kbLines.push(`【知识范围缺口（coverage_gap）：${input.sanitize(input.redact(gap.detail))}】`)
+  }
 
   const mcpBlocks: KbProtocolBlockInput[] = []
   const activeMcpServerKeys = new Set<string>()
@@ -238,6 +348,7 @@ export function resolveSessionKnowledgeInjection(input: {
   for (const base of activeBases) {
     if (base.citationEnabled === false) continue
     if (base.kind === 'mcp' && base.mcpBinding !== undefined) {
+      if (gapByBaseId.has(base.baseId)) continue
       const serverKey = normalizeMcpServerKey(base.mcpBinding.mcpServerName)
       activeMcpServerKeys.add(serverKey)
       const mountedTools = input.liveMcpTools?.state === 'read'
@@ -364,5 +475,22 @@ export function resolveSessionKnowledgeInjection(input: {
     }
   }
 
-  return { kbLines, kbSources, coverageQueries, coverageSources, coverageSnippets }
+  const deniedNotice = deniedEvidenceSentence(deniedEntryCount)
+  if (deniedNotice !== null) {
+    kbSources.push(`kb:redacted(${String(deniedEntryCount)})`)
+    kbLines.push(`【权限交集提示：${deniedNotice}】`)
+  }
+
+  return {
+    kbLines,
+    kbSources,
+    coverageQueries,
+    coverageSources,
+    coverageSnippets,
+    coverageGap: threeWayVerdict.coverageGap,
+    coverageGaps: threeWayVerdict.coverageGaps,
+    deniedCount: deniedEntryCount,
+    deniedNotice,
+    threeWayVerdict,
+  }
 }

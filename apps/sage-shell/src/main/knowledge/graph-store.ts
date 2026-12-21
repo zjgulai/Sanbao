@@ -33,6 +33,7 @@ import { mintId, readEnvelope, writeEnvelope } from '../../persistence/atomic-js
 import { isRecord } from '../../base/record.js'
 import { isIso } from '../../base/time.js'
 import { DATA_FILES } from '../../persistence/data-files.js'
+import { deriveDynamicRuntimeKnowledgeGraph } from './graph-runtime-derivation.js'
 
 export const GRAPH_ENTITIES_SCHEMA = 'sage.graph.entities.v1'
 export const GRAPH_EDGES_SCHEMA = 'sage.graph.edges.v1'
@@ -380,6 +381,9 @@ export function readKnowledgeGraphProjection(root: string): KnowledgeGraphProjec
   }
 
   const expertIdSet = new Set(expertNodes.map((node) => node.expertId))
+  const expertById = new Map(expertNodes.map((node) => [node.expertId, node]))
+  const nowIso = new Date(now).toISOString()
+  const derivedGraph = deriveDynamicRuntimeKnowledgeGraph(root, store.entities, store.edges, expertById, nowIso)
 
   const collaborations = new Map<string, { count: number, lastSeenAt: string, sources: Set<string> }>()
   const bump = (from: string, to: string, at: string, source: string) => {
@@ -431,6 +435,12 @@ export function readKnowledgeGraphProjection(root: string): KnowledgeGraphProjec
           bump(experts[j]!, experts[i]!, report.createdAt, 'review-report')
         }
       }
+    }
+  }
+
+  for (const pair of derivedGraph.coCitedExpertPairs) {
+    if (inWindow(pair.at) && expertIdSet.has(pair.from) && expertIdSet.has(pair.to)) {
+      bump(pair.from, pair.to, pair.at, pair.source)
     }
   }
 
@@ -504,11 +514,11 @@ export function readKnowledgeGraphProjection(root: string): KnowledgeGraphProjec
   }
 
   return {
-    entities: store.entities,
-    edges: store.edges,
+    entities: derivedGraph.entities,
+    edges: derivedGraph.edges,
     expertNodes,
     collaborationEdges,
-    capturedAt: new Date().toISOString(),
+    capturedAt: nowIso,
   }
 }
 

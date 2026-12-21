@@ -28,7 +28,14 @@ import { isMgtAdvisoryRef, MGT_ADVISORY_FORBIDDEN_CODE } from '../../product/exp
 import { TOKEN_LIMIT_EXCEEDED_CODE } from '../observability/token-limit-store.js'
 import { computeNextScheduleRunAt, isValidAutomationSchedule } from './automation-cron.js'
 import { isAutomationWorkflowRef, type AutomationContentKind, type AutomationWorkflowRef } from '../../domain/automation-workflow.js'
-import type { HeadlessWorkflowExecutionOutcome } from './headless-workflow-executor.js'
+import {
+  validateAutomationWorkspaceRoot,
+  type C7SettlementVerdict,
+  type HeadlessWorkflowExecutionContext,
+  type HeadlessWorkflowExecutionOutcome,
+} from './headless-workflow-executor.js'
+
+export { validateAutomationWorkspaceRoot } from './headless-workflow-executor.js'
 
 const DEFINITIONS_VERSION = 'sage.automation.definitions.v1'
 const RUNS_VERSION = 'sage.automation.runs.v1'
@@ -66,8 +73,21 @@ export interface AutomationStoreDeps {
   readonly canExecuteWorkflow?: (workflow?: AutomationWorkflowRef) => boolean
   readonly executeWorkflow?: (
     workflow: AutomationWorkflowRef,
-    context: { readonly definitionId: string; readonly definitionName: string; readonly startedAt: string },
+    context: HeadlessWorkflowExecutionContext,
   ) => Promise<HeadlessWorkflowExecutionOutcome>
+  readonly sageRoot?: string
+  readonly homeDir?: string
+  /** Resolves the bound workspaceRoot when creating/executing rules from a deliverable or workflow. */
+  readonly resolveDefaultWorkspaceRoot?: (context: {
+    readonly definitionId?: string
+    readonly playbookRef: string | null
+    readonly workflow?: AutomationWorkflowRef
+  }) => string | null | undefined
+  readonly onC7Settled?: (
+    settlement: C7SettlementVerdict,
+    run: AutomationRun,
+    definition: AutomationDefinition,
+  ) => void
 }
 
 export interface AutomationStore {
@@ -88,17 +108,49 @@ type AutomationExecutor = NonNullable<AutomationDefinition['executor']>
 
 /** T9: the optional Executor binding. Absent stays absent — a stored definition
  *  that never declared one must not gain a fabricated binding on read. */
-function parseExecutor(value: unknown): AutomationExecutor | null | 'invalid' {
+function parseExecutor(
+  value: unknown,
+  wsOptions?: { readonly homeDir?: string; readonly sageRoot?: string },
+): AutomationExecutor | null | 'invalid' {
   if (value === undefined || value === null) return null
   if (!isRecord(value)) return 'invalid'
   const { workspaceRoot, expertRef, matterRef } = value
-  // A08: the binding becomes a session cwd, so it obeys the same rule as every other Domain
-  // source — an absolute path with no NUL, never a bare word that the channel could resolve
-  // somewhere else.
-  if (typeof workspaceRoot !== 'string' || !workspaceRoot.startsWith('/') || workspaceRoot.includes('\u0000') || workspaceRoot.length > 4096) return 'invalid'
+  const validatedWs = validateAutomationWorkspaceRoot(workspaceRoot, wsOptions)
+  if (!validatedWs.ok) return 'invalid'
   if (typeof expertRef !== 'string' || expertRef === '' || expertRef.length > 256) return 'invalid'
   if (matterRef !== undefined && matterRef !== null && (typeof matterRef !== 'string' || matterRef === '' || matterRef.length > 256)) return 'invalid'
-  return { workspaceRoot, expertRef, ...(matterRef === undefined ? {} : { matterRef }) }
+  return {
+    workspaceRoot: validatedWs.workspaceRoot,
+    expertRef,
+    ...(matterRef === undefined ? {} : { matterRef }),
+  }
+}
+
+export function resolveDefinitionWorkspaceRoot(
+  definition: Pick<AutomationDefinition, 'definitionId' | 'playbookRef' | 'workflow' | 'executor'>,
+  options?: {
+    readonly homeDir?: string
+    readonly sageRoot?: string
+    readonly resolveDefaultWorkspaceRoot?: AutomationStoreDeps['resolveDefaultWorkspaceRoot']
+  },
+): string | null {
+  const candidates = [
+    definition.executor?.workspaceRoot,
+    typeof definition.workflow?.inputs.workspaceRoot === 'string'
+      ? definition.workflow.inputs.workspaceRoot
+      : undefined,
+    options?.resolveDefaultWorkspaceRoot?.({
+      definitionId: definition.definitionId,
+      playbookRef: definition.playbookRef,
+      ...(definition.workflow === undefined ? {} : { workflow: definition.workflow }),
+    }),
+  ]
+  for (const candidate of candidates) {
+    if (candidate === undefined || candidate === null) continue
+    const check = validateAutomationWorkspaceRoot(candidate, options)
+    return check.ok ? check.workspaceRoot : null
+  }
+  return null
 }
 
 function parseDefinition(value: unknown): AutomationDefinition | null {
@@ -229,6 +281,11 @@ export function createAutomationStore(deps: AutomationStoreDeps): AutomationStor
       ? computeNextRunAt(definition.schedule, now)
       : null
 
+  const wsOptions = {
+    ...(deps.homeDir === undefined ? {} : { homeDir: deps.homeDir }),
+    ...(deps.sageRoot === undefined ? {} : { sageRoot: deps.sageRoot }),
+  }
+
   const save = (request: Extract<AutomationWriteRequest, { operation: 'save' }>, ledger: AutomationLedger): AutomationWriteOutcome => {
     const incoming = request.definition
     // The route checks this; the store repeats it because a definition that fails the read
@@ -252,32 +309,55 @@ export function createAutomationStore(deps: AutomationStoreDeps): AutomationStor
       return { state: 'refused', code: 'automation-invalid' }
     }
     if (typeof incoming.enabled !== 'boolean') return { state: 'refused', code: 'automation-invalid' }
-  if (incoming.contentKind !== undefined && incoming.contentKind !== 'playbook_ref' && incoming.contentKind !== 'workflow_ref') {
-    return { state: 'refused', code: 'automation-invalid' }
-  }
-  const contentKind = incoming.contentKind as AutomationContentKind | undefined
-  if (incoming.workflow !== undefined && !isAutomationWorkflowRef(incoming.workflow)) {
-    return { state: 'refused', code: 'automation-invalid' }
-  }
-  const workflow: AutomationWorkflowRef | undefined = incoming.workflow
-  if (contentKind === 'workflow_ref') {
-    if (incoming.playbookRef !== null || workflow === undefined) return { state: 'refused', code: 'automation-invalid' }
-  } else if (workflow !== undefined) {
-    return { state: 'refused', code: 'automation-invalid' }
-  }
-    const executor = parseExecutor(incoming.executor)
-    if (executor === 'invalid') return { state: 'refused', code: 'automation-invalid' }
-    if (executor !== null && isMgtAdvisoryRef(executor.expertRef)) {
-      return { state: 'refused', code: MGT_ADVISORY_FORBIDDEN_CODE }
+    if (incoming.contentKind !== undefined && incoming.contentKind !== 'playbook_ref' && incoming.contentKind !== 'workflow_ref') {
+      return { state: 'refused', code: 'automation-invalid' }
     }
+    const contentKind = incoming.contentKind as AutomationContentKind | undefined
+    if (incoming.workflow !== undefined && !isAutomationWorkflowRef(incoming.workflow)) {
+      return { state: 'refused', code: 'automation-invalid' }
+    }
+    let workflow: AutomationWorkflowRef | undefined = incoming.workflow
+    if (contentKind === 'workflow_ref') {
+      if (incoming.playbookRef !== null || workflow === undefined) return { state: 'refused', code: 'automation-invalid' }
+    } else if (workflow !== undefined) {
+      return { state: 'refused', code: 'automation-invalid' }
+    }
+    if (workflow !== undefined && workflow.inputs.workspaceRoot !== undefined) {
+      const wfWs = validateAutomationWorkspaceRoot(workflow.inputs.workspaceRoot, wsOptions)
+      if (!wfWs.ok) return { state: 'refused', code: 'automation-invalid' }
+      workflow = { ...workflow, inputs: { ...workflow.inputs, workspaceRoot: wfWs.workspaceRoot } }
+    }
+    const parsedExecutor = parseExecutor(incoming.executor, wsOptions)
+    if (parsedExecutor === 'invalid') return { state: 'refused', code: 'automation-invalid' }
     const existing = incoming.definitionId === undefined
       ? undefined
       : ledger.definitions.find((entry) => entry.definitionId === incoming.definitionId)
     // The store mints ids. A caller-supplied id is only an update reference; an unknown one is a
     // named refusal instead of an implicit create under a caller-chosen identity.
     if (incoming.definitionId !== undefined && existing === undefined) return { state: 'refused', code: 'automation-not-found' }
+    // Preserve an existing bound executor on edits that omit `executor` (`undefined`), while an
+    // explicit `executor: null` clears it.
+    const executor = incoming.executor === undefined ? (existing?.executor ?? null) : parsedExecutor
+    if (executor !== null && isMgtAdvisoryRef(executor.expertRef)) {
+      return { state: 'refused', code: MGT_ADVISORY_FORBIDDEN_CODE }
+    }
     if (incoming.enabled && incoming.playbookRef === null && workflow === undefined) return { state: 'refused', code: 'automation-no-playbook' }
     const definitionId = existing?.definitionId ?? `automation-${deps.nextId()}`
+    if (
+      workflow !== undefined
+      && workflow.inputs.workspaceRoot === undefined
+      && executor === null
+      && Object.keys(workflow.inputs).length < 20
+    ) {
+      const fallbackWs = existing?.workflow?.inputs.workspaceRoot
+        ?? deps.resolveDefaultWorkspaceRoot?.({ definitionId, playbookRef: incoming.playbookRef, workflow })
+      if (typeof fallbackWs === 'string') {
+        const checkedFallback = validateAutomationWorkspaceRoot(fallbackWs, wsOptions)
+        if (checkedFallback.ok && checkedFallback.workspaceRoot.length <= 512) {
+          workflow = { ...workflow, inputs: { ...workflow.inputs, workspaceRoot: checkedFallback.workspaceRoot } }
+        }
+      }
+    }
     const now = deps.now()
     const provisional: AutomationDefinition = {
       definitionId,
@@ -290,8 +370,6 @@ export function createAutomationStore(deps: AutomationStoreDeps): AutomationStor
       ...(workflow === undefined ? {} : { workflow }),
       ...(incoming.misfirePolicy === undefined ? {} : { misfirePolicy: incoming.misfirePolicy }),
       ...(incoming.wakeWhenClosed === undefined ? {} : { wakeWhenClosed: incoming.wakeWhenClosed }),
-      // A save is a full replacement of the declared shape: absent clears an
-      // earlier executor rather than keeping a binding the caller removed.
       ...(executor === null ? {} : { executor }),
     }
     const lockedByPlan = provisional.enabled && deps.checkAccessPlanBlock?.(provisional)?.blocked === true
@@ -377,23 +455,34 @@ export function createAutomationStore(deps: AutomationStoreDeps): AutomationStor
 
   const finishWorkflowRunNow = async (
     runId: string,
+    definition: AutomationDefinition,
     workflow: AutomationWorkflowRef,
-    definitionId: string,
-    definitionName: string,
     startedAt: string,
   ): Promise<void> => {
     const executeWorkflow = deps.executeWorkflow
     if (executeWorkflow === undefined) return
+    const boundWorkspaceRoot = resolveDefinitionWorkspaceRoot(definition, {
+      ...wsOptions,
+      ...(deps.resolveDefaultWorkspaceRoot === undefined ? {} : { resolveDefaultWorkspaceRoot: deps.resolveDefaultWorkspaceRoot }),
+    })
     let outcome: HeadlessWorkflowExecutionOutcome
     try {
-      outcome = await executeWorkflow(workflow, { definitionId, definitionName, startedAt })
+      outcome = await executeWorkflow(workflow, {
+        definitionId: definition.definitionId,
+        definitionName: definition.name,
+        startedAt,
+        ...(boundWorkspaceRoot === null ? {} : { workspaceRoot: boundWorkspaceRoot }),
+        ...(definition.executor?.matterRef == null ? {} : { matterRef: definition.executor.matterRef }),
+      })
     } catch {
       outcome = { state: 'executed', outcome: 'failed', reason: 'workflow-executor-failed', runRef: null, routing: { deliverable: null, inbox: false, runRecord: true, notify: true, charge: false, reason: 'executor-failed' } }
     }
     const latest = read()
     if (latest === null) return
-    const runs = latest.runs.map((run) => run.runId === runId
-      ? {
+    let closedRun: AutomationRun | undefined
+    const runs = latest.runs.map((run) => {
+      if (run.runId !== runId) return run
+      const updated: AutomationRun = {
         ...run,
         endedAt: deps.now(),
         outcome: outcome.state === 'not-wired'
@@ -404,8 +493,12 @@ export function createAutomationStore(deps: AutomationStoreDeps): AutomationStor
           : outcome.reason,
         playbookRunRef: outcome.state === 'executed' ? outcome.runRef : null,
       }
-      : run)
-    commit({ definitions: latest.definitions, runs })
+      closedRun = updated
+      return updated
+    })
+    if (commit({ definitions: latest.definitions, runs }) && closedRun !== undefined && outcome.state === 'executed' && outcome.c7Settlement !== undefined) {
+      deps.onC7Settled?.(outcome.c7Settlement, closedRun, definition)
+    }
   }
 
   const runNow = (
@@ -459,7 +552,7 @@ export function createAutomationStore(deps: AutomationStoreDeps): AutomationStor
         if (!commit({ definitions: ledger.definitions, runs: [...ledger.runs, runningRun] })) {
           return { state: 'unavailable', reason: 'automation-store-unavailable' }
         }
-        void finishWorkflowRunNow(runningRun.runId, definition.workflow, definition.definitionId, definition.name, runningRun.startedAt)
+        void finishWorkflowRunNow(runningRun.runId, definition, definition.workflow, runningRun.startedAt)
         return { state: 'ran', run: runningRun }
       }
       return { state: 'refused', code: 'automation-no-playbook' }

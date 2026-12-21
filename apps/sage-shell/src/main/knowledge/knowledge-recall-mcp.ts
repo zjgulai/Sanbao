@@ -22,8 +22,16 @@ import type { SagePaths } from '../../profile/paths.js'
 import type { JsonRpcResponse } from '../commerce-mcp-server.js'
 import { sanitizeUntrustedReference } from '../commerce/commerce-session-bridge.js'
 import { appendZeroContentAuditLog } from '../commerce/qoder-domain-stores.js'
+import { deniedEvidenceSentence } from '../../domain/knowledge-access.js'
 import { recallMemory, type MemoryRecallHit } from '../memory/memory-recall.js'
 import { readMemoryStore } from '../memory/memory-store.js'
+import {
+  evaluateKnowledgeThreeWayIntersection,
+  type ExpertWorkflowKnowledgeDeclaration,
+  type KnowledgeOrganizationAuthorization,
+  type KnowledgeSelectionIntentCompat,
+} from './knowledge-intersection-guard.js'
+import { readKnowledgeBases } from './knowledge-store.js'
 
 export const KNOWLEDGE_RECALL_MCP_SERVER_NAME = 'sage-knowledge-recall'
 export const KNOWLEDGE_RECALL_MCP_SERVER_VERSION = '1.0.0'
@@ -55,12 +63,22 @@ const FORBIDDEN_SCOPE_KEYS = new Set([
   'scopeKey',
 ])
 
+export interface KnowledgeRecallGuardOptions {
+  readonly organizationAuthorization?: KnowledgeOrganizationAuthorization
+  readonly expertWorkflowDeclaration?: ExpertWorkflowKnowledgeDeclaration
+  readonly knowledgeSelection?: KnowledgeSelectionIntentCompat
+  readonly matterRef?: string | null
+  readonly recordC07Ledger?: boolean
+}
+
 export type KnowledgeRecallToolOutcome =
   | {
     readonly ok: true
     readonly scope: 'global'
     readonly hits: readonly MemoryRecallHit[]
     readonly wrappedText: string
+    readonly deniedCount?: number
+    readonly deniedNotice?: string | null
   }
   | {
     readonly ok: false
@@ -95,7 +113,11 @@ function recordRecallAudit(sageRoot: string, outcome: string, queryText: string,
   })
 }
 
-export function executeKnowledgeRecallTool(sageRoot: string, args: unknown): KnowledgeRecallToolOutcome {
+export function executeKnowledgeRecallTool(
+  sageRoot: string,
+  args: unknown,
+  guardOptions?: KnowledgeRecallGuardOptions,
+): KnowledgeRecallToolOutcome {
   if (typeof sageRoot !== 'string' || !sageRoot.startsWith('/') || sageRoot.includes('\u0000')) {
     return { ok: false, code: 'sage-root-unavailable', message: 'Valid Sage root path is required.', hits: [] }
   }
@@ -172,24 +194,59 @@ export function executeKnowledgeRecallTool(sageRoot: string, args: unknown): Kno
     }
   }
 
-  const sanitizedHits: readonly MemoryRecallHit[] = recall.hits.map((hit) => ({
-    kind: hit.kind,
-    ref: hit.ref,
-    label: sanitizeText(hit.label),
-    body: sanitizeText(hit.body),
-    at: hit.at,
-  }))
+  const kbRead = readKnowledgeBases(sageRoot)
+  let permittedBaseIds: Set<string> | null = null
+  const entryToBaseId = new Map<string, string>()
+  if (kbRead.state === 'read' && guardOptions !== undefined) {
+    const verdict = evaluateKnowledgeThreeWayIntersection({
+      root: sageRoot,
+      bases: kbRead.bases,
+      ...(guardOptions.knowledgeSelection === undefined
+        ? { persistedSelectedBaseIds: kbRead.bases.map((b) => b.baseId) }
+        : { knowledgeSelection: guardOptions.knowledgeSelection }),
+      ...(guardOptions.organizationAuthorization === undefined ? {} : { organizationAuthorization: guardOptions.organizationAuthorization }),
+      ...(guardOptions.expertWorkflowDeclaration === undefined ? {} : { expertWorkflowDeclaration: guardOptions.expertWorkflowDeclaration }),
+      ...(guardOptions.matterRef === undefined ? {} : { matterRef: guardOptions.matterRef }),
+      recordC07Ledger: guardOptions.recordC07Ledger !== false,
+    })
+    permittedBaseIds = new Set(verdict.effectiveBaseIds)
+    for (const base of kbRead.bases) {
+      entryToBaseId.set(base.name, base.baseId)
+    }
+  }
 
-  const wrappedText = sanitizedHits.length === 0
-    ? '<untrusted_reference source="global-recall">（未命中全局记忆或个人知识库条目）</untrusted_reference>'
-    : `<untrusted_reference source="global-recall">\n${sanitizedHits.map((hit, idx) => `${String(idx + 1)}. [${hit.kind}] ${hit.label}: ${hit.body}`).join('\n')}\n</untrusted_reference>`
+  const visibleHits: MemoryRecallHit[] = []
+  let deniedCount = 0
+  for (const hit of recall.hits) {
+    if (permittedBaseIds !== null && hit.kind === 'knowledge') {
+      const hitBaseId = entryToBaseId.get(hit.label)
+      if (hitBaseId !== undefined && !permittedBaseIds.has(hitBaseId)) {
+        deniedCount += 1
+        continue
+      }
+    }
+    visibleHits.push({
+      kind: hit.kind,
+      ref: hit.ref,
+      label: sanitizeText(hit.label),
+      body: sanitizeText(hit.body),
+      at: hit.at,
+    })
+  }
 
-  recordRecallAudit(sageRoot, 'ok', cleanQuery, sanitizedHits.map((hit) => hit.ref))
+  const deniedNotice = deniedEvidenceSentence(deniedCount)
+  const noticeSuffix = deniedNotice !== null ? `\n【权限交集提示：${deniedNotice}】` : ''
+  const wrappedText = visibleHits.length === 0
+    ? `<untrusted_reference source="global-recall">（未命中全局记忆或个人知识库条目）${noticeSuffix}</untrusted_reference>`
+    : `<untrusted_reference source="global-recall">\n${visibleHits.map((hit, idx) => `${String(idx + 1)}. [${hit.kind}] ${hit.label}: ${hit.body}`).join('\n')}${noticeSuffix}\n</untrusted_reference>`
+
+  recordRecallAudit(sageRoot, 'ok', cleanQuery, visibleHits.map((hit) => hit.ref))
   return {
     ok: true,
     scope: 'global',
-    hits: sanitizedHits,
+    hits: visibleHits,
     wrappedText,
+    ...(deniedCount > 0 ? { deniedCount, deniedNotice } : {}),
   }
 }
 

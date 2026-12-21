@@ -21,7 +21,11 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { REGRESSION_EVIDENCE_REF, type MemoryCategory, type MemorySource, type MemoryWriteRequest } from '../../appservice/contracts.js'
-import { readMemoryCandidates, writeMemoryCandidates } from './memory-candidate-store.js'
+import {
+  readMemoryCandidates,
+  SAFE_CANDIDATE_ID,
+  writeMemoryCandidates,
+} from './memory-candidate-store.js'
 import { verifyImmutableEvolutionTarget } from '../knowledge/evolution-verifier.js'
 import { createProposal, discardProposal, markProposalPromoted, readProposals } from '../knowledge/proposal-store.js'
 import { isRecord } from '../../base/record.js'
@@ -203,9 +207,25 @@ export function mutateMemoryStore(root: string, request: MemoryWriteRequest): Me
   if (request.kind === 'item-remove') {
     const next = current.items.filter((item) => item.memoryId !== request.memoryId)
     if (next.length === current.items.length) {
+      if (SAFE_CANDIDATE_ID.test(request.memoryId)) {
+        const cands = readMemoryCandidates(root)
+        if (cands.state !== 'read') return { state: 'unavailable' }
+        const nextCands = cands.candidates.filter((c) => c.candidateId !== request.memoryId)
+        if (nextCands.length !== cands.candidates.length) {
+          if (!writeMemoryCandidates(root, nextCands)) return { state: 'unavailable' }
+          return { state: 'saved', entity: 'candidate', id: request.memoryId, savedAt: now }
+        }
+      }
       return { state: 'rejected', code: 'memory-not-found', message: '记忆不存在' }
     }
     if (!writeItems(itemsPath, next)) return { state: 'unavailable' }
+    const cands = readMemoryCandidates(root)
+    if (cands.state === 'read' && cands.candidates.some((c) => c.conflictMemoryId === request.memoryId)) {
+      writeMemoryCandidates(
+        root,
+        cands.candidates.map((c) => (c.conflictMemoryId === request.memoryId ? { ...c, conflictMemoryId: null } : c)),
+      )
+    }
     return { state: 'saved', entity: 'item', id: request.memoryId, savedAt: now }
   }
 

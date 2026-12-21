@@ -34,8 +34,28 @@ import type { DomainTrigger } from './types.js'
 
 import type { AutomationWorkflowRef } from '../../domain/automation-workflow.js'
 import { createAccessPlanReceiptQueue } from '../commerce/access-plan-receipt-queue.js'
-import { computeNextRunAt, createAutomationStore, type AutomationStore } from './automation-store.js'
-import type { HeadlessWorkflowExecutionOutcome } from './headless-workflow-executor.js'
+import {
+  computeNextRunAt,
+  createAutomationStore,
+  resolveDefinitionWorkspaceRoot,
+  type AutomationStore,
+} from './automation-store.js'
+import type {
+  C7SettlementVerdict,
+  HeadlessWorkflowExecutionContext,
+  HeadlessWorkflowExecutionOutcome,
+} from './headless-workflow-executor.js'
+
+export {
+  C7_MIN_VALID_REVIEWS,
+  resolveContainedDeliverablePath,
+  settleAutomationC7Outcome,
+  validateAutomationWorkspaceRoot,
+  type C7InboxAlertPayload,
+  type C7PassiveNotificationPayload,
+  type C7SettlementPath,
+  type C7SettlementVerdict,
+} from './headless-workflow-executor.js'
 import { DATA_FILES } from '../../persistence/data-files.js'
 import { isMgtAdvisoryRef, MGT_ADVISORY_FORBIDDEN_CODE } from '../../product/experts/mgt-advisory.js'
 import { TOKEN_LIMIT_EXCEEDED_CODE, type TokenLimitStore } from '../observability/token-limit-store.js'
@@ -63,6 +83,8 @@ export interface AutomationDueFiring {
   readonly startedAt: string
   readonly definitionName?: string
   readonly workflow?: AutomationWorkflowRef
+  readonly workspaceRoot?: string
+  readonly matterRef?: string
 }
 
 export interface AutomationTickOptions {
@@ -147,6 +169,8 @@ export function planAutomationTick(
       continue
     }
     const firingRunId = `automation-run-${runId()}`
+    const firingWorkspaceRoot = resolveDefinitionWorkspaceRoot(definition)
+    const firingMatterRef = definition.executor?.matterRef ?? null
     if (definition.playbookRef === null) {
       if (definition.workflow !== undefined && options.executeWorkflow === true && options.canExecuteWorkflow?.(definition.workflow) !== false) {
         runs.push({ runId: firingRunId, definitionId: definition.definitionId, startedAt: now, endedAt: null, outcome: 'running', reason: null })
@@ -157,6 +181,8 @@ export function planAutomationTick(
           startedAt: now,
           definitionName: definition.name,
           workflow: definition.workflow,
+          ...(firingWorkspaceRoot === null ? {} : { workspaceRoot: firingWorkspaceRoot }),
+          ...(firingMatterRef === null ? {} : { matterRef: firingMatterRef }),
         })
       } else {
         runs.push({ runId: firingRunId, definitionId: definition.definitionId, startedAt: now, endedAt: now, outcome: 'skipped', reason: 'workflow-executor-not-wired' })
@@ -165,7 +191,14 @@ export function planAutomationTick(
       // Criterion 3 still holds: the firing is durable before anything runs, so a crash
       // mid-execution leaves a `running` row rather than no row at all.
       runs.push({ runId: firingRunId, definitionId: definition.definitionId, startedAt: now, endedAt: null, outcome: 'running', reason: null })
-      due.push({ runId: firingRunId, definitionId: definition.definitionId, playbookRef: definition.playbookRef, startedAt: now })
+      due.push({
+        runId: firingRunId,
+        definitionId: definition.definitionId,
+        playbookRef: definition.playbookRef,
+        startedAt: now,
+        ...(firingWorkspaceRoot === null ? {} : { workspaceRoot: firingWorkspaceRoot }),
+        ...(firingMatterRef === null ? {} : { matterRef: firingMatterRef }),
+      })
     } else {
       runs.push({ runId: firingRunId, definitionId: definition.definitionId, startedAt: now, endedAt: now, outcome: 'skipped', reason: 'executor-not-wired' })
     }
@@ -192,8 +225,18 @@ export interface AutomationSchedulerDeps {
   readonly canExecuteWorkflow?: (workflow?: AutomationWorkflowRef) => boolean
   readonly executeWorkflow?: (
     workflow: AutomationWorkflowRef,
-    context: { readonly definitionId: string; readonly definitionName: string; readonly startedAt: string },
+    context: HeadlessWorkflowExecutionContext,
   ) => Promise<HeadlessWorkflowExecutionOutcome>
+  readonly resolveDefaultWorkspaceRoot?: (context: {
+    readonly definitionId?: string
+    readonly playbookRef: string | null
+    readonly workflow?: AutomationWorkflowRef
+  }) => string | null | undefined
+  readonly onC7Settled?: (
+    settlement: C7SettlementVerdict,
+    run: AutomationRun,
+    definition: AutomationDefinition | undefined,
+  ) => void
   /** NA-03: returns true when today's local token limit has been reached or exceeded. */
   readonly checkTokenLimit?: () => boolean
   /** T9: fired after a tick's run rows are durable. The definition is the
@@ -226,15 +269,26 @@ export function createAutomationScheduler(deps: AutomationSchedulerDeps): Automa
   const finishFiring = async (firing: AutomationDueFiring): Promise<void> => {
     const startedEpoch = stopEpoch
     let result: AutomationExecutionResult
+    let settledC7: C7SettlementVerdict | undefined
     if (firing.playbookRef === null) {
       const executeWorkflow = deps.executeWorkflow
       if (executeWorkflow === undefined || firing.workflow === undefined) return
+      const resolvedWs = firing.workspaceRoot ?? deps.resolveDefaultWorkspaceRoot?.({
+        definitionId: firing.definitionId,
+        playbookRef: null,
+        workflow: firing.workflow,
+      }) ?? undefined
       try {
         const outcome = await executeWorkflow(firing.workflow, {
           definitionId: firing.definitionId,
           definitionName: firing.definitionName ?? firing.definitionId,
           startedAt: firing.startedAt,
+          ...(resolvedWs === undefined ? {} : { workspaceRoot: resolvedWs }),
+          ...(firing.matterRef === undefined ? {} : { matterRef: firing.matterRef }),
         })
+        if (outcome.state === 'executed') {
+          settledC7 = outcome.c7Settlement
+        }
         result = outcome.state === 'not-wired'
           ? { ok: false, reason: 'workflow-executor-not-wired' }
           : outcome.outcome === 'succeeded'
@@ -256,16 +310,23 @@ export function createAutomationScheduler(deps: AutomationSchedulerDeps): Automa
     if (schedulerState === 'stopped' && stopEpoch !== startedEpoch) return
     const ledger = deps.ledger.read()
     if (ledger === null) return
-    const runs = ledger.runs.map((run) => run.runId === firing.runId
-      ? {
+    let closedRun: AutomationRun | undefined
+    const runs = ledger.runs.map((run) => {
+      if (run.runId !== firing.runId) return run
+      const updated: AutomationRun = {
         ...run,
         endedAt: deps.now(),
         outcome: result.ok ? 'succeeded' as const : result.reason === 'workflow-executor-not-wired' ? 'skipped' as const : 'failed' as const,
         reason: result.ok ? null : result.reason,
         playbookRunRef: result.runRef ?? null,
       }
-      : run)
-    deps.ledger.commit({ definitions: ledger.definitions, runs })
+      closedRun = updated
+      return updated
+    })
+    if (deps.ledger.commit({ definitions: ledger.definitions, runs }) && closedRun !== undefined && settledC7 !== undefined) {
+      const def = ledger.definitions.find((d) => d.definitionId === firing.definitionId)
+      deps.onC7Settled?.(settledC7, closedRun, def)
+    }
   }
 
   const tick = (): void => {
@@ -376,7 +437,7 @@ export function triggerFromAutomationRun(run: AutomationRun, definition: Automat
       // T9: the definition's declared Executor binding rides the Mandate; absent
       // facts stay null and dispatch answers executor-unbound, never a guess.
       matterRef: definition.executor?.matterRef ?? null,
-      workspaceRoot: definition.executor?.workspaceRoot ?? null,
+      workspaceRoot: resolveDefinitionWorkspaceRoot(definition),
       expertRef: definition.executor?.expertRef ?? null,
     },
     payload: { runOutcome: run.outcome, runReason: run.reason ?? '' },
@@ -417,6 +478,8 @@ export function createAutomationWiring(
   const store = createAutomationStore({
     definitionsFile: join(paths.root, DATA_FILES.automationDefinitions),
     runsFile: join(paths.root, DATA_FILES.automationRuns),
+    sageRoot: paths.root,
+    homeDir: paths.home,
     now: nowClock,
     nextId: () => randomUUID(),
     randomKey: () => randomBytes(32),
