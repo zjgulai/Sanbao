@@ -481,7 +481,9 @@ export function computeFirstLegDimensionalFreight(
     missingFields: [],
     outputs: {
       dimensional_weight_per_carton: formatScaledDecimal(dimWeightPerCarton, 4),
-      chargeable_weight_per_carton: formatScaledDecimal(chgPerCarton, 4),
+      chargeable_weight_per_carton: actW.scaled > dimWeightPerCarton && actW.inputScale > 4
+        ? actW.raw
+        : formatScaledDecimal(chgPerCarton, 4),
       total_chargeable_weight: formatScaledDecimal(totalChgWeight, 4),
       applied_rate_per_unit: matchedTier.rateRaw,
       total_freight_amount: formatScaledDecimal(totalFreight, 2),

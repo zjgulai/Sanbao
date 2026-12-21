@@ -14,6 +14,7 @@ import { createCloudCommerceSessionService } from '../src/main/commerce/cloud-co
 import { createToolResults } from '../src/main/session/tool-results.js'
 import { createSageAppServiceProviders } from '../src/main/app-service.js'
 import { materializeBuiltinPilotSkills } from '../src/host/builtin-skills-materializer.js'
+import { runWaveF7MatterReplay } from './support/wave-f7-matter.js'
 import {
   attachWindowStatePersistence,
   clampWindowBounds,
@@ -113,6 +114,108 @@ describe('Epoch 1.3 pin and deterministic commerce', () => {
     expect(result.tableRows[1]?.[2]).toContain('0.30')
     expect(result.tableRows[1]?.[2]).not.toContain('0.30000000000000004')
   })
+})
+
+describe('matter lifecycle SQLite replay', () => {
+  it('Test 3: replays persisted main-process events and preserves refusal boundaries', async () => {
+    const evidence = await runWaveF7MatterReplay(temporaryDir())
+    const { events, sqliteReplay, sqliteAudit, beforeRestart, afterRestart, operations: op } = evidence
+
+    expect(evidence.complete).toBe(false)
+    expect(evidence).toMatchObject({ eventCount: 8, eventTypeCount: 4, appendCount: 7 })
+    expect(op.creation.receiptRef).toBe(evidence.matterId)
+    expect(events.map(({ eventType }) => eventType)).toEqual([
+      'matter-created', 'revision-entered', 'revision-entered', 'session-op-recorded',
+      'session-op-recorded', 'session-op-recorded', 'session-op-recorded', 'clarification-requested',
+    ])
+    expect(events.map(({ streamVersion }) => streamVersion)).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
+    expect(new Set(events.map(({ eventId }) => eventId)).size).toBe(8)
+    expect(events.every(({ origin }) => origin === 'main-production-port')).toBe(true)
+
+    expect(op.plan.created).toMatchObject({ state: 'ok' })
+    expect(op.plan.revised).toMatchObject({ outcome: { state: 'ok' }, lifecycle: { kind: 'appended' } })
+    expect(op.plan.accepted).toMatchObject({ state: 'ok' })
+    expect(op.plan.retry).toMatchObject({ outcome: { state: 'ok' }, lifecycle: { kind: 'replayed' } })
+
+    expect(op.approvals.read).toMatchObject({ state: 'no-session', pending: [], receipts: [] })
+    expect(op.approvals.answer).toEqual({ state: 'refused', code: 'approval-no-session' })
+    expect(op.relayClarifications.read).toMatchObject({ state: 'no-session', pending: [], receipts: [] })
+    expect(op.relayClarifications.answer).toEqual({ state: 'refused', code: 'clarification-no-session' })
+    expect(op.quote).toEqual({ state: 'refused', code: 'cloud-signed-out' })
+    expect(op.bridgeCalls).toBe(0)
+    expect(op.networkCalls).toBe(0)
+
+    expect(op.review.created).toMatchObject({ state: 'saved', lifecycle: 'appended' })
+    expect(op.review.applied).toMatchObject({ state: 'saved', lifecycle: 'appended' })
+    expect(op.review.duplicate).toMatchObject({ state: 'rejected', code: 'finding-closed' })
+    expect(op.review.retry).toEqual([])
+    expect(op.excel.write).toMatchObject({ state: 'written', ledger: 'recorded', canonical: { kind: 'appended' } })
+    expect(op.excel.rollback).toMatchObject({ state: 'undone', ledger: 'recorded', canonical: { kind: 'appended' } })
+    expect(op.excel.retryWrite).toMatchObject({ kind: 'replayed' })
+    expect(op.excel.retryRollback).toMatchObject({ kind: 'replayed' })
+    expect(op.excel.originalHash).toBe(op.excel.restoredHash)
+    expect(op.excel.candidateHash).toBe(op.excel.writtenHash)
+    expect(op.excel.originalHash).not.toBe(op.excel.candidateHash)
+
+    expect(op.acceptance.returned).toMatchObject({
+      state: 'saved', lock: null,
+      decision: { matterRef: evidence.matterId, outcome: 'returned', artifactVersion: null },
+    })
+    expect(op.acceptance.invalid).toMatchObject({ state: 'refused', code: 'acceptance-invalid' })
+    expect(op.acceptance.snapshot).toMatchObject({ state: 'read', locks: [] })
+    expect(op.acceptance.canonicalReceipt).toBe('not-submitted-missing-trusted-context')
+
+    const latest = 'state' in op.clarificationRequested ? op.clarificationRequested.state : undefined
+    if (latest === undefined) throw new Error('Main lifecycle did not return a persisted state')
+    expect(op.clarificationRequested).toMatchObject({ kind: 'appended' })
+    expect(op.retryClarification).toMatchObject({ kind: 'replayed' })
+    expect(op.conflictingClarification).toEqual({ kind: 'blocked' })
+    expect(op.stopped).toEqual({ kind: 'blocked' })
+
+    expect(beforeRestart).toEqual(afterRestart)
+    expect(beforeRestart.version).toBe(8)
+    expect(beforeRestart.projection).toMatchObject({
+      matterId: evidence.matterId, stage: 'clarification', outcome: 'none',
+      decisions: [], attempts: [], artifacts: [], receipts: [], outcomeReviews: [],
+    })
+    expect(beforeRestart.projection.pendingClarification?.eventId).toBe(events[7]?.eventId)
+    expect(beforeRestart.projection.currentRevisionId).toBe(beforeRestart.projection.revisions[1]?.revisionId)
+    expect(beforeRestart.projection.revisions[1]?.predecessorRevisionId).toBe('revision:1')
+    expect(beforeRestart.projection.activeAttemptId).toBeUndefined()
+    expect(beforeRestart.projection.conclusion).toBeUndefined()
+    expect(beforeRestart.projection.sessionOps.map(({ op: operation }) => operation)).toEqual([
+      'review.report-create', 'review.finding-apply', 'excel-writeback', 'excel-rollback',
+    ])
+
+    expect(sqliteReplay.source).toBe('business_matter_events')
+    expect(sqliteReplay.matterId).toBe(evidence.matterId)
+    expect(sqliteReplay.version).toBe(8)
+    expect(sqliteReplay.events).toEqual(events.map(({ origin: _origin, ...event }) => event))
+    expect(sqliteReplay.projection).toEqual(latest)
+    expect(sqliteReplay.projection).toEqual(beforeRestart.projection)
+    expect(sqliteReplay.projection).toEqual(afterRestart.projection)
+
+    for (const audit of Object.values(sqliteAudit)) {
+      expect(audit).toMatchObject({
+        eventCount: 8, appendCount: 7,
+        stream: { matterId: evidence.matterId, currentVersion: 8, headDigestBytes: 32, headMatchesLastDigest: true },
+        digestChainValid: true, rowsMatchCodec: true, appendRangesCoverStream: true,
+      })
+      expect(audit.appendRanges).toHaveLength(7)
+      expect(audit.appendRanges.every(range => range.requestFingerprintBytes === 32)).toBe(true)
+    }
+    expect(sqliteAudit.afterRestart).toEqual(sqliteAudit.beforeRestart)
+    expect(sqliteAudit.afterRetries).toEqual(sqliteAudit.beforeRestart)
+
+    expect(evidence.canonicalInventory).toHaveLength(15)
+    expect(Object.fromEntries(evidence.canonicalInventory.map(({ type, count }) => [type, count]))).toEqual({
+      'matter-created': 1, 'revision-entered': 2, 'clarification-requested': 1,
+      'decision-recorded': 0, 'session-op-recorded': 4, 'decision-revoked': 0,
+      'attempt-started': 0, 'attempt-failed': 0, 'attempt-succeeded': 0, 'attempt-dispatch-unknown': 0,
+      'revision-reconfirmed': 0, 'artifact-recorded': 0, 'receipt-recorded': 0,
+      'matter-outcome-reviewed': 0, 'matter-stopped': 0,
+    })
+  }, 30_000)
 })
 
 const sensitive = ['/Users/alice/secret', 'AGT-005', 'MGT-006', 'BVS-01', 'D04-05', 'A3'] as const
@@ -416,5 +519,14 @@ describe('window and production resource declarations', () => {
     expect(result).toMatchObject({ sourceKind: 'repo-dir', discoveredCount: 94, materializedCount: 94, rejectedCleanRoomIds: [] })
     expect(readdirSync(result.skillsRoot, { withFileTypes: true }).filter(entry => entry.isDirectory())).toHaveLength(94)
     expect(RUNTIME_ASSETS).toEqual(['lib/main/commerce-mcp-server.js', 'lib/main/knowledge/knowledge-recall-mcp.js'])
+    const seats = JSON.parse(readFileSync(join(root, 'assets/experts/pilot/seat-runtime-registry.json'), 'utf8')) as {
+      seat_count: { total: number }; seats: unknown[]
+    }
+    expect(seats.seat_count.total).toBe(53)
+    expect(seats.seats).toHaveLength(53)
+    const webpCount = ['avatars', 'themed-avatars'].reduce((sum, dir) =>
+      sum + readdirSync(join(root, 'assets/experts', dir), { recursive: true }).filter(entry => String(entry).endsWith('.webp')).length, 0)
+    expect(webpCount).toBe(318)
+    expect(readdirSync(join(root, 'assets/fonts')).filter(entry => String(entry).endsWith('.woff2'))).toHaveLength(7)
   })
 })

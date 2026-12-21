@@ -846,6 +846,7 @@ async function main(paths: SagePaths, trialScope: TrialScope, startup: ElectronS
   const artifactVersionPorts = createArtifactVersions((artifactId) => artifacts.recordFor(artifactId), () => artifacts.listAllCards?.() ?? [])
   const plans = createPlans({
     filePath: join(paths.root, DATA_FILES.mattersPlans),
+    lifecycle: matterRehydrate.lifecycle,
     now: () => new Date().toISOString(),
     nextId: () => randomUUID(),
     premises: (matterRef) => {
@@ -886,7 +887,7 @@ async function main(paths: SagePaths, trialScope: TrialScope, startup: ElectronS
     },
     planCreate: plans.create,
     planAccept: plans.accept,
-    planUpdate: plans.update,
+    planUpdate: plans.updateAdmitted,
     planPrepareStep: plans.prepareStep,
     planExecuteStep: plans.executeStep,
   }

@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { lstatSync, readFileSync } from 'node:fs'
 import { readJsonObjectWithCorruptBackup, writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
 import { canonicalJson } from '../../base/canonical-json.js'
@@ -136,6 +136,12 @@ export interface PlansStore {
     readonly steps: readonly PlanStepInputEntry[]
     readonly excludeMemoryForTurn?: boolean
   }) => PlanOutcome
+  readonly updateAdmitted: (request: {
+    readonly planId: string
+    readonly title: string
+    readonly steps: readonly PlanStepInputEntry[]
+    readonly excludeMemoryForTurn?: boolean
+  }, admittedMatterRef?: string) => PlanOutcome
   readonly updateWithLifecycle: (request: PlanLifecycleUpdateRequest) => PlanLifecycleUpdateResult
   readonly retryUpdateLifecycle: (request: { readonly planId: string, readonly requestId: string }) => PlanLifecycleUpdateResult
   readonly accept: (request: { readonly planId: string, readonly excludeMemoryForTurn?: boolean }) => PlanOutcome
@@ -605,8 +611,130 @@ export function createPlans(deps: PlansDeps): PlansStore {
     }
     return { outcome: { state: 'ok', plans: status(), planId: plan.planId }, lifecycle: result }
   }
+  const scopePlansForMatter = (plansStatus: PlansStatus, matterRef: string): PlansStatus => {
+    const scopedPlans = plansStatus.plans.filter((entry) => entry.matterRef === matterRef)
+    const planIds = new Set(scopedPlans.map((entry) => entry.planId))
+    const scopedLastRun = plansStatus.lastStepRun !== null && planIds.has(plansStatus.lastStepRun.planId)
+      ? plansStatus.lastStepRun
+      : null
+    return { ...plansStatus, plans: scopedPlans, lastStepRun: scopedLastRun }
+  }
+  const projectUpdateOutcome = (result: PlanLifecycleUpdateResult, matterRef: string): PlanOutcome => {
+    if (result.outcome.state !== 'ok') return result.outcome
+    if (result.lifecycle.kind === 'pending') return { state: 'refused', code: 'plan-lifecycle-pending' }
+    if (result.lifecycle.kind === 'blocked') return { state: 'refused', code: 'plan-lifecycle-blocked' }
+    if (result.lifecycle.kind === 'not-attempted') return { state: 'refused', code: 'plan-lifecycle-unavailable' }
+    return { ...result.outcome, plans: scopePlansForMatter(result.outcome.plans, matterRef) }
+  }
+  const updateWithLifecycle = (request: PlanLifecycleUpdateRequest): PlanLifecycleUpdateResult => {
+    if (storeError !== null) return refusedLifecycle(storeError)
+    const plan = plans.find((candidate) => candidate.planId === request.planId)
+    if (plan === undefined) return refusedLifecycle('plan-not-found')
+    if (typeof request.title !== 'string') return refusedLifecycle('plan-title-invalid')
+    if (!Array.isArray(request.steps)) return refusedLifecycle('plan-steps-invalid')
+    const title = request.title.trim()
+    const steps = normalizeStepInputs(request.steps)
+    if (title === '' || title.length > MAX_TITLE) return refusedLifecycle('plan-title-invalid')
+    if (steps === null) return refusedLifecycle('plan-steps-invalid')
+    if (!isRecord(request.context)) return refusedLifecycle('plan-lifecycle-context-invalid')
+    const { requestId, occurredAt, changeReason } = request.context
+    if (typeof requestId !== 'string' || !REQUEST_ID.test(requestId) || !isIsoTimestamp(occurredAt) || !isNonBlank(changeReason) ||
+      (request.excludeMemoryForTurn !== undefined && typeof request.excludeMemoryForTurn !== 'boolean')) {
+      return refusedLifecycle('plan-lifecycle-context-invalid')
+    }
+    const requestFingerprint = digest([plan.planId, plan.matterRef, requestId, title, steps,
+      request.excludeMemoryForTurn ?? null, occurredAt, changeReason])
+    const existing = lifecycleUpdates.find((entry) => entry.planId === plan.planId && entry.requestId === requestId)
+    if (existing !== undefined) {
+      return existing.requestFingerprint === requestFingerprint ? deliverUpdate(existing) : refusedLifecycle('plan-lifecycle-conflict')
+    }
+    if (unresolvedFor(plan.matterRef)) return refusedLifecycle('plan-lifecycle-pending')
+    if (!plans.every(isPlanRecord)) return refusedLifecycle('plan-store-corrupt')
+    if (deps.filePath === undefined || deps.lifecycle === undefined) return refusedLifecycle('plan-lifecycle-unavailable')
+    let inspection: ReturnType<MatterLifecycleEvents['inspect']>
+    try { inspection = deps.lifecycle.inspect(plan.matterRef) } catch { inspection = { kind: 'pending' } }
+    if (inspection.kind !== 'loaded') return refusedLifecycle(inspection.kind === 'not-found' ? 'matter-not-found' : 'plan-lifecycle-unavailable')
+    const state = inspection.state
+    const revision = state.revisions.find((entry) => entry.revisionId === state.currentRevisionId)
+    if (state.matterId !== plan.matterRef || revision === undefined || state.stage === 'running' ||
+      (state.stage === 'artifact-receipt' && state.conclusion === undefined)) return refusedLifecycle('plan-revision-not-ready')
+    const command = revisionCommand(plan, revision, request.context)
+    if (!isRevisionInput(command.input) || state.revisions.some((entry) => entry.revisionId === command.input.revisionId)) {
+      return refusedLifecycle('plan-revision-not-ready')
+    }
+    const base = { planId: plan.planId, matterRef: plan.matterRef, requestId, requestFingerprint,
+      beforeRevisionId: revision.revisionId, command }
+    const entry: PlanLifecycleUpdate = { ...base, commandFingerprint: commandFingerprint(base), status: 'pending' }
+    const prev = { title: plan.title, steps: plan.steps, state: plan.state,
+      acceptedAt: plan.acceptedAt, excludeMemoryForTurn: plan.excludeMemoryForTurn }
+    plan.title = title
+    plan.steps = steps
+    plan.state = 'draft'
+    plan.acceptedAt = null
+    if (request.excludeMemoryForTurn !== undefined) plan.excludeMemoryForTurn = request.excludeMemoryForTurn
+    lifecycleUpdates.push(entry)
+    if (!persist()) {
+      lifecycleUpdates.pop()
+      Object.assign(plan, prev)
+      return refusedLifecycle('persistence-unavailable')
+    }
+    for (const oldStep of prev.steps) retirePending(plan.planId, oldStep.stepNo)
+    return deliverUpdate(entry)
+  }
+  const retryUpdateLifecycle = (request: { readonly planId: string, readonly requestId: string }): PlanLifecycleUpdateResult => {
+    if (storeError !== null) return refusedLifecycle(storeError)
+    const entry = lifecycleUpdates.find((candidate) => candidate.planId === request.planId && candidate.requestId === request.requestId)
+    return entry === undefined ? refusedLifecycle('plan-lifecycle-not-found') : deliverUpdate(entry)
+  }
+  const updateAdmitted = (
+    request: {
+      readonly planId: string
+      readonly title: string
+      readonly steps: readonly PlanStepInputEntry[]
+      readonly excludeMemoryForTurn?: boolean
+    },
+    admittedMatterRef?: string,
+  ): PlanOutcome => {
+    const legacyStoreError = ensureLegacyRecovered()
+    if (legacyStoreError !== null) return { state: 'refused', code: legacyStoreError }
+    const plan = plans.find((entry) => entry.planId === request.planId)
+    if (plan === undefined) return { state: 'refused', code: 'plan-not-found' }
+    if (typeof admittedMatterRef !== 'string' || admittedMatterRef.trim() === '' || admittedMatterRef !== plan.matterRef) {
+      return { state: 'refused', code: 'plan-matter-not-admitted' }
+    }
+    if (typeof request.title !== 'string') return { state: 'refused', code: 'plan-title-invalid' }
+    if (!Array.isArray(request.steps)) return { state: 'refused', code: 'plan-steps-invalid' }
+    if (request.excludeMemoryForTurn !== undefined && typeof request.excludeMemoryForTurn !== 'boolean') {
+      return { state: 'refused', code: 'plan-lifecycle-context-invalid' }
+    }
+    const title = request.title.trim()
+    if (title === '' || title.length > MAX_TITLE) return { state: 'refused', code: 'plan-title-invalid' }
+    const steps = normalizeStepInputs(request.steps)
+    if (steps === null) return { state: 'refused', code: 'plan-steps-invalid' }
+    const pendingUpdate = [...lifecycleUpdates].reverse().find((entry) =>
+      entry.planId === plan.planId && entry.status !== 'appended')
+    if (pendingUpdate !== undefined) {
+      const fingerprint = digest([plan.planId, plan.matterRef, pendingUpdate.requestId, title, steps,
+        request.excludeMemoryForTurn ?? null, pendingUpdate.command.input.occurredAt, pendingUpdate.command.input.changeReason])
+      if (fingerprint !== pendingUpdate.requestFingerprint) {
+        return { state: 'refused', code: 'plan-lifecycle-conflict' }
+      }
+      return projectUpdateOutcome(retryUpdateLifecycle({ planId: plan.planId, requestId: pendingUpdate.requestId }), plan.matterRef)
+    }
+    const requestId = `plan-update:${randomUUID()}`
+    return projectUpdateOutcome(updateWithLifecycle({
+      planId: plan.planId,
+      title: request.title,
+      steps: request.steps,
+      ...(request.excludeMemoryForTurn === undefined ? {} : { excludeMemoryForTurn: request.excludeMemoryForTurn }),
+      context: { requestId, occurredAt: deps.now(), changeReason: 'plan.update' },
+    }), plan.matterRef)
+  }
 
   return {
+    updateWithLifecycle,
+    retryUpdateLifecycle,
+    updateAdmitted,
     list: status,
     readActiveExecutionPlan,
     serializeAcceptedPlanForHost(matterRef) {
@@ -677,68 +805,6 @@ export function createPlans(deps: PlansDeps): PlansStore {
       }
       for (const prevStep of prevSteps) retirePending(plan.planId, prevStep.stepNo)
       return { state: 'ok', plans: status(), planId: plan.planId }
-    },
-
-    updateWithLifecycle(request) {
-      if (storeError !== null) return refusedLifecycle(storeError)
-      const plan = plans.find((candidate) => candidate.planId === request.planId)
-      if (plan === undefined) return refusedLifecycle('plan-not-found')
-      if (typeof request.title !== 'string') return refusedLifecycle('plan-title-invalid')
-      if (!Array.isArray(request.steps)) return refusedLifecycle('plan-steps-invalid')
-      const title = request.title.trim()
-      const steps = normalizeStepInputs(request.steps)
-      if (title === '' || title.length > MAX_TITLE) return refusedLifecycle('plan-title-invalid')
-      if (steps === null) return refusedLifecycle('plan-steps-invalid')
-      if (!isRecord(request.context)) return refusedLifecycle('plan-lifecycle-context-invalid')
-      const { requestId, occurredAt, changeReason } = request.context
-      if (typeof requestId !== 'string' || !REQUEST_ID.test(requestId) || !isIsoTimestamp(occurredAt) || !isNonBlank(changeReason) ||
-        (request.excludeMemoryForTurn !== undefined && typeof request.excludeMemoryForTurn !== 'boolean')) {
-        return refusedLifecycle('plan-lifecycle-context-invalid')
-      }
-      const requestFingerprint = digest([plan.planId, plan.matterRef, requestId, title, steps,
-        request.excludeMemoryForTurn ?? null, occurredAt, changeReason])
-      const existing = lifecycleUpdates.find((entry) => entry.planId === plan.planId && entry.requestId === requestId)
-      if (existing !== undefined) {
-        return existing.requestFingerprint === requestFingerprint ? deliverUpdate(existing) : refusedLifecycle('plan-lifecycle-conflict')
-      }
-      if (unresolvedFor(plan.matterRef)) return refusedLifecycle('plan-lifecycle-pending')
-      if (!plans.every(isPlanRecord)) return refusedLifecycle('plan-store-corrupt')
-      if (deps.filePath === undefined || deps.lifecycle === undefined) return refusedLifecycle('plan-lifecycle-unavailable')
-      let inspection: ReturnType<MatterLifecycleEvents['inspect']>
-      try { inspection = deps.lifecycle.inspect(plan.matterRef) } catch { inspection = { kind: 'pending' } }
-      if (inspection.kind !== 'loaded') return refusedLifecycle(inspection.kind === 'not-found' ? 'matter-not-found' : 'plan-lifecycle-unavailable')
-      const state = inspection.state
-      const revision = state.revisions.find((entry) => entry.revisionId === state.currentRevisionId)
-      if (state.matterId !== plan.matterRef || revision === undefined || state.stage === 'running' ||
-        (state.stage === 'artifact-receipt' && state.conclusion === undefined)) return refusedLifecycle('plan-revision-not-ready')
-      const command = revisionCommand(plan, revision, request.context)
-      if (!isRevisionInput(command.input) || state.revisions.some((entry) => entry.revisionId === command.input.revisionId)) {
-        return refusedLifecycle('plan-revision-not-ready')
-      }
-      const base = { planId: plan.planId, matterRef: plan.matterRef, requestId, requestFingerprint,
-        beforeRevisionId: revision.revisionId, command }
-      const entry: PlanLifecycleUpdate = { ...base, commandFingerprint: commandFingerprint(base), status: 'pending' }
-      const prev = { title: plan.title, steps: plan.steps, state: plan.state,
-        acceptedAt: plan.acceptedAt, excludeMemoryForTurn: plan.excludeMemoryForTurn }
-      plan.title = title
-      plan.steps = steps
-      plan.state = 'draft'
-      plan.acceptedAt = null
-      if (request.excludeMemoryForTurn !== undefined) plan.excludeMemoryForTurn = request.excludeMemoryForTurn
-      lifecycleUpdates.push(entry)
-      if (!persist()) {
-        lifecycleUpdates.pop()
-        Object.assign(plan, prev)
-        return refusedLifecycle('persistence-unavailable')
-      }
-      for (const oldStep of prev.steps) retirePending(plan.planId, oldStep.stepNo)
-      return deliverUpdate(entry)
-    },
-
-    retryUpdateLifecycle(request) {
-      if (storeError !== null) return refusedLifecycle(storeError)
-      const entry = lifecycleUpdates.find((candidate) => candidate.planId === request.planId && candidate.requestId === request.requestId)
-      return entry === undefined ? refusedLifecycle('plan-lifecycle-not-found') : deliverUpdate(entry)
     },
 
     accept(request) {

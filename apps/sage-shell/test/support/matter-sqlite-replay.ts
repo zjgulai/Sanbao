@@ -129,7 +129,7 @@ export interface MatterSqliteAudit {
   }[]
 }
 
-function auditMatterSqlite(
+export function auditMatterSqlite(
   databasePath: string,
   matterId: string,
   codecEvents: ReturnType<typeof encodeBusinessMatterEvents>,

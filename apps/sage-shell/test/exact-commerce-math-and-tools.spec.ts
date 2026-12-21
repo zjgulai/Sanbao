@@ -66,6 +66,20 @@ describe('Wave F7 canonical calculator real service and MCP boundary', () => {
     expect(listed).toMatchObject({ state: 'read', results: [{ businessCard: { kind: 'deterministic-calculator', card: { invocations: [{ calculator_kind: kind, currency: 'USD', outputs: expectedOutputs[kind as DeterministicCalculatorKind] }] } } }] })
   })
 
+  it.each([
+    ['4.80001', '4.80001'],
+    ['4.800049', '4.800049'],
+    ['4.800000', '4.8000'],
+    ['4.799999', '4.8000'],
+    ['5', '5.0000'],
+  ])('preserves extra decimals only when actual weight %s exceeds dimensional weight', (weight, expected) => {
+    const result = invokeDeterministicCalculatorTool('first_leg_dimensional_freight', {
+      currency: 'USD', unit_declarations: { length_unit: 'cm', weight_unit: 'kg' },
+      inputs: { ...calculatorInputs.first_leg_dimensional_freight, actual_weight_per_carton: weight },
+    })
+    expect(result).toMatchObject({ ok: true, invocation: { outputs: { chargeable_weight_per_carton: expected } } })
+  })
+
   it('refuses a valid card for a different tool kind', () => {
     const response = handleCommerceMcpMessage({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'tiered_1688_procurement_quote', arguments: { currency: 'USD', unit_declarations: { quantity_unit: 'piece' }, inputs: calculatorInputs.tiered_1688_procurement_quote } } })
     const store = createToolResults({ declarations: () => [{ resultId: 'r', tool: 'mcp__sage_commerce_operators__gross_margin_breakeven_roas', title: '核算', at: 't', type: 'text', text: JSON.stringify(parseToolText(response)) }], artifactRecord: () => undefined })

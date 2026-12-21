@@ -471,7 +471,7 @@ export interface SageAppServiceOptions {
   readonly plans?: () => PlansStatus
   readonly planCreate?: (request: { readonly matterRef: string, readonly title: string, readonly steps: readonly string[] }) => PlanOutcome
   readonly planAccept?: (request: { readonly planId: string }) => PlanOutcome
-  readonly planUpdate?: (request: { readonly planId: string, readonly title: string, readonly steps: readonly string[] }) => PlanOutcome
+  readonly planUpdate?: (request: { readonly planId: string, readonly title: string, readonly steps: readonly string[] }, admittedMatterRef?: string) => PlanOutcome
   readonly planPrepareStep?: (request: { readonly planId: string, readonly stepNo: number }) => PlanStepOutcome
   readonly planExecuteStep?: (request: { readonly planId: string, readonly stepNo: number, readonly confirmationId?: string }) => Promise<PlanStepExecuteOutcome>
   readonly attachments?: () => AttachmentStatus

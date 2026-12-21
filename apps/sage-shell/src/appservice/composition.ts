@@ -399,7 +399,7 @@ export interface ServiceOptions {
   readonly plans?: () => PlansStatus
   readonly planCreate?: (request: { readonly matterRef: string, readonly title: string, readonly steps: readonly string[] }) => PlanOutcome
   readonly planAccept?: (request: { readonly planId: string }) => PlanOutcome
-  readonly planUpdate?: (request: { readonly planId: string, readonly title: string, readonly steps: readonly string[] }) => PlanOutcome
+  readonly planUpdate?: (request: { readonly planId: string, readonly title: string, readonly steps: readonly string[] }, admittedMatterRef?: string) => PlanOutcome
   readonly planPrepareStep?: (request: { readonly planId: string, readonly stepNo: number }) => PlanStepOutcome
   readonly planExecuteStep?: (request: { readonly planId: string, readonly stepNo: number, readonly confirmationId?: string }) => Promise<PlanStepExecuteOutcome>
   /** Ticket 046: the eleven leaf rows, already classified by main. */
@@ -2544,7 +2544,7 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
       const run = options.planUpdate
       return runPrecheckedSessionCoreEffect<PlanOutcome>({
         options, operation: 'plan.accept', candidate: { kind: 'active-session' }, payload: { planId: request.planId, title: request.title, steps: request.steps },
-        optionalPolicy: true, run: run === undefined ? undefined : () => run(request),
+        optionalPolicy: true, run: run === undefined ? undefined : (matterRef) => run(request, matterRef),
         unavailable: () => ({ state: 'refused', code: 'plans-unavailable' }),
         refuse: (code) => ({ state: 'refused', code }),
       })
