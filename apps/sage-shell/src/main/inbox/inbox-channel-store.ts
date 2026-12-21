@@ -16,13 +16,14 @@
  * `unavailable`, never an empty list.
  */
 import { randomUUID } from 'node:crypto'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 
 import type { InboxChannelSource, InboxChannelStatus, InboxChannelType, InboxChannelWriteRequest, InboxDeliveryMode } from '../../appservice/contracts.js'
 import { readEnvelope, writeEnvelope } from '../../persistence/atomic-json-store.js'
 import { isRecord } from '../../base/record.js'
 import { isIso } from '../../base/time.js'
 import { DATA_FILES } from '../../persistence/data-files.js'
+import { adoptablePath } from '../domain/declaration-fields.js'
 import { armRemoteApprover, revokeRemoteApprover } from './remote-approver-registry.js'
 
 export type { InboxChannelSource, InboxChannelStatus, InboxChannelType, InboxDeliveryMode } from '../../appservice/contracts.js'
@@ -47,6 +48,8 @@ export interface InboxChannelRecord {
   /** ADR-0515 D3: the platform chat/container the provider polls — an identifier, not a
    *  secret, so it travels in the channel read view. Meaningful only for `platform`. */
   readonly chatId: string | null
+  /** Optional device-local drop directory (`~/...` or absolute path) for `file` channels. */
+  readonly dropDirectory?: string | null
   readonly credentialsRef: string | null
   readonly wakePolicy: InboxWakePolicy
   /** Figma F13: how a NEW inbound message reaches the user — absent on legacy records
@@ -103,7 +106,7 @@ function parseWakePolicy(value: unknown, type: InboxChannelType): InboxWakePolic
 
 function parseChannel(value: unknown): InboxChannelRecord | null {
   if (!isRecord(value)) return null
-  const { channelId, type, source, name, chatId, credentialsRef, wakePolicy, deliveryMode, status, lastPollAt, lastError, createdAt, updatedAt } = value
+  const { channelId, type, source, name, chatId, dropDirectory, credentialsRef, wakePolicy, deliveryMode, status, lastPollAt, lastError, createdAt, updatedAt } = value
   if (typeof channelId !== 'string' || !SAFE_CHANNEL_ID.test(channelId)) return null
   if (typeof type !== 'string' || !CHANNEL_TYPES.includes(type as InboxChannelType)) return null
   // A13 migration: a record written before the source field existed parses as the DEFAULT
@@ -111,6 +114,7 @@ function parseChannel(value: unknown): InboxChannelRecord | null {
   if (source !== undefined && (typeof source !== 'string' || !SOURCES.includes(source as InboxChannelSource))) return null
   if (!boundedText(name, 80)) return null
   if (!(chatId === undefined || chatId === null || (typeof chatId === 'string' && SAFE_CHAT_ID.test(chatId)))) return null
+  if (!(dropDirectory === undefined || dropDirectory === null || adoptablePath(dropDirectory))) return null
   if (!(credentialsRef === null || (typeof credentialsRef === 'string' && SAFE_CRED_REF.test(credentialsRef)))) return null
   const policy = parseWakePolicy(wakePolicy, type as InboxChannelType)
   if (policy === null) return null
@@ -124,6 +128,7 @@ function parseChannel(value: unknown): InboxChannelRecord | null {
     source: (source ?? 'file') as InboxChannelSource,
     name,
     chatId: (chatId ?? null) as string | null,
+    ...(dropDirectory === undefined ? {} : { dropDirectory: dropDirectory as string | null }),
     credentialsRef: credentialsRef as string | null, wakePolicy: policy,
     deliveryMode: (deliveryMode ?? 'silent') as InboxDeliveryMode,
     status: status as InboxChannelStatus,
@@ -147,7 +152,34 @@ function writeChannels(root: string, channels: readonly InboxChannelRecord[]): b
 
 const reject = (code: string, message: string): InboxChannelWriteOutcome => ({ state: 'rejected', code, message })
 
-export function mutateInboxChannels(root: string, request: InboxChannelWriteRequest): InboxChannelWriteOutcome {
+const channelChangeListeners = new Set<(normalizedRoot: string) => void>()
+
+export function subscribeInboxChannelChanges(root: string, listener: () => void): () => void {
+  const targetRoot = resolve(root)
+  const wrapped = (changedRoot: string): void => {
+    if (changedRoot === targetRoot) listener()
+  }
+  channelChangeListeners.add(wrapped)
+  return () => {
+    channelChangeListeners.delete(wrapped)
+  }
+}
+
+function notifyInboxChannelChanges(root: string): void {
+  const normalized = resolve(root)
+  for (const listener of [...channelChangeListeners]) {
+    try {
+      listener(normalized)
+    } catch {
+      // Isolate listener errors from channel store persistence.
+    }
+  }
+}
+
+export function mutateInboxChannels(
+  root: string,
+  request: InboxChannelWriteRequest & { readonly dropDirectory?: string | null },
+): InboxChannelWriteOutcome {
   const current = readInboxChannels(root)
   if (current.state !== 'read') return { state: 'unavailable' }
   const now = new Date().toISOString()
@@ -170,6 +202,10 @@ export function mutateInboxChannels(root: string, request: InboxChannelWriteRequ
       if (request.wakePolicy?.mode === 'websocket' && request.type !== 'feishu') {
         return reject('websocket-unsupported-channel', '仅飞书渠道支持出站长连接模式。')
       }
+      if (request.dropDirectory !== undefined && request.dropDirectory !== null
+        && !adoptablePath(request.dropDirectory, { sageRoot: root })) {
+        return reject('drop-directory-invalid', '文件投递监听目录无效或命中受保护路径。')
+      }
       const channelId = `INB-${randomUUID().replaceAll('-', '').slice(0, 8).toUpperCase()}`
       const defaultWake: InboxWakePolicy = (request.type === 'wecom' || request.type === 'dingtalk') && request.source === 'platform'
         ? { mode: 'webhook', intervalSec: 300 }
@@ -182,6 +218,7 @@ export function mutateInboxChannels(root: string, request: InboxChannelWriteRequ
         source: request.source ?? 'file',
         name: request.name.trim(),
         chatId: request.chatId ?? null,
+        ...(request.dropDirectory === undefined ? {} : { dropDirectory: request.dropDirectory }),
         credentialsRef: request.credentialsRef ?? null,
         wakePolicy: request.wakePolicy ?? defaultWake,
         deliveryMode: request.deliveryMode ?? 'silent',
@@ -192,7 +229,9 @@ export function mutateInboxChannels(root: string, request: InboxChannelWriteRequ
         updatedAt: now,
       }
       const failure = persist([...current.channels, channel])
-      return failure ?? { state: 'saved', entity: 'channel', id: channelId, savedAt: now }
+      if (failure !== null) return failure
+      notifyInboxChannelChanges(root)
+      return { state: 'saved', entity: 'channel', id: channelId, savedAt: now }
     }
     case 'channel-update': {
       const target = byId.get(request.channelId)
@@ -203,6 +242,10 @@ export function mutateInboxChannels(root: string, request: InboxChannelWriteRequ
       if (request.wakePolicy?.mode === 'websocket' && target.type !== 'feishu') {
         return reject('websocket-unsupported-channel', '仅飞书渠道支持出站长连接模式。')
       }
+      if (request.dropDirectory !== undefined && request.dropDirectory !== null
+        && !adoptablePath(request.dropDirectory, { sageRoot: root })) {
+        return reject('drop-directory-invalid', '文件投递监听目录无效或命中受保护路径。')
+      }
       const wakePolicy: InboxWakePolicy = request.wakePolicy === undefined
         ? target.wakePolicy
         : { mode: request.wakePolicy.mode, intervalSec: request.wakePolicy.intervalSec }
@@ -211,6 +254,7 @@ export function mutateInboxChannels(root: string, request: InboxChannelWriteRequ
         ...(request.name === undefined ? {} : { name: request.name.trim() }),
         ...(request.source === undefined ? {} : { source: request.source }),
         ...(request.chatId === undefined ? {} : { chatId: request.chatId }),
+        ...(request.dropDirectory === undefined ? {} : { dropDirectory: request.dropDirectory }),
         ...(request.credentialsRef === undefined ? {} : { credentialsRef: request.credentialsRef }),
         ...(request.status === undefined ? {} : { status: request.status }),
         ...(request.deliveryMode === undefined ? {} : { deliveryMode: request.deliveryMode }),
@@ -218,12 +262,16 @@ export function mutateInboxChannels(root: string, request: InboxChannelWriteRequ
         updatedAt: now,
       }
       const failure = persist(current.channels.map((channel) => channel.channelId === request.channelId ? updated : channel))
-      return failure ?? { state: 'saved', entity: 'channel', id: request.channelId, savedAt: now }
+      if (failure !== null) return failure
+      notifyInboxChannelChanges(root)
+      return { state: 'saved', entity: 'channel', id: request.channelId, savedAt: now }
     }
     case 'channel-remove': {
       if (!byId.has(request.channelId)) return reject('channel-not-found', '收件渠道不存在。')
       const failure = persist(current.channels.filter((channel) => channel.channelId !== request.channelId))
-      return failure ?? { state: 'saved', entity: 'channel', id: request.channelId, savedAt: now }
+      if (failure !== null) return failure
+      notifyInboxChannelChanges(root)
+      return { state: 'saved', entity: 'channel', id: request.channelId, savedAt: now }
     }
     case 'channel-poll-record': {
       // The poll runner reports an attempt outcome; the store only records it. A poll
@@ -238,7 +286,9 @@ export function mutateInboxChannels(root: string, request: InboxChannelWriteRequ
         updatedAt: now,
       }
       const failure = persist(current.channels.map((channel) => channel.channelId === request.channelId ? updated : channel))
-      return failure ?? { state: 'saved', entity: 'channel', id: request.channelId, savedAt: now }
+      if (failure !== null) return failure
+      notifyInboxChannelChanges(root)
+      return { state: 'saved', entity: 'channel', id: request.channelId, savedAt: now }
     }
     case 'remote-approver-arm': {
       // S054: arming writes NOTHING to inbox/channels.json — the grant lives only in the

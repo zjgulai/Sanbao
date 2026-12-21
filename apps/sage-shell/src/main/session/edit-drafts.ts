@@ -68,9 +68,9 @@ export interface EditDraftsDeps {
     readonly store: ActionConfirmationStore
     readonly facts: (intent: SageActionIntentV2) => ActionConfirmationFacts
   }
-  /** The only write path. Production leaves it unwired (the base exposes reads and one opaque
-   *  version token, no write verb), so a confirmed writeback answers not-ready there. Read at
-   *  call time so the port's presence is a per-dispatch fact, never burned into the store. */
+  /** The only write path. Production wires `executeGovernedEditDraftWriteback` (`main/index.ts`), while
+   *  unwired test harnesses answer `not-ready` without spending the confirmation. Read at call time
+   *  so the port's presence stays a per-dispatch fact, never burned into the store. */
   readonly executeWriteback?: (request: EditDraftWritebackRequest, meta?: { readonly draftId?: string }) => Promise<EditDraftWritebackAnswer>
   readonly undoWriteback?: (request: {
     readonly draftId: string

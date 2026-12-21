@@ -11,10 +11,15 @@
  */
 import { isRecord } from '../base/record.js'
 import type { InboxChannelType, InboxChannelRecord } from './inbox/inbox-channel-store.js'
-import { mutateInboxChannels, readInboxChannels } from './inbox/inbox-channel-store.js'
+import { mutateInboxChannels, readInboxChannels, subscribeInboxChannelChanges } from './inbox/inbox-channel-store.js'
 import { createInboxArrivalDelivery } from './inbox/inbox-delivery.js'
 import { mutateInboxMessages, readInboxMessages, recordInboxMessageReply, type InboxMessageWriteOutcome } from './inbox/inbox-message-store.js'
-import { createInboxFileDropProvider } from './inbox/inbox-provider-file.js'
+import {
+  createInboxFileDropProvider,
+  createInboxFileDropWatcher,
+  DEFAULT_SAGE_INBOX_DROP_DIR,
+  type InboxFileDropWatcher,
+} from './inbox/inbox-provider-file.js'
 import { createInboxPlatformProvider, sendPlatformMessageReply, type InboxPlatformFetch } from './inbox/inbox-provider-platform.js'
 import { createFeishuWsManager, type FeishuWsClientLike } from './inbox/inbox-provider-feishu-ws.js'
 import { createWecomWebhookReceiver, type WecomChannelBinding } from './inbox/inbox-provider-wecom-webhook.js'
@@ -49,6 +54,10 @@ export interface InboxWiringDeps {
   }
   /** Test seam: the poller's clock. Production passes nothing and uses Date.now. */
   readonly now?: () => number
+  /** Test seam: overrides `os.homedir()` when expanding `~/Documents/Sage-Inbox` for active `file` channels. */
+  readonly homeDir?: string
+  readonly fileDropDebounceMs?: number
+  readonly fileDropStabilityMs?: number
   /** Test seam: injectable HTTP/WebSocket factories for Feishu WSClient + reply. */
   readonly fetchImpl?: InboxPlatformFetch
   readonly createWebSocket?: (url: string) => FeishuWsClientLike
@@ -150,6 +159,74 @@ export function createInboxWiring(deps: InboxWiringDeps) {
     deliverArrival,
     ...(deps.now === undefined ? {} : { now: deps.now }),
   })
+  let wiringRunning = false
+  let unsubscribeChannels: (() => void) | null = null
+  const fileWatchers = new Map<string, { readonly directorySpec: string; readonly watcher: InboxFileDropWatcher }>()
+  const stopAllFileWatchers = (): void => {
+    for (const entry of fileWatchers.values()) entry.watcher.close()
+    fileWatchers.clear()
+  }
+  const resolveFileWatchDirSpec = (channel: InboxChannelRecord): string | null => {
+    if (typeof channel.dropDirectory === 'string' && channel.dropDirectory.trim() !== '') {
+      return channel.dropDirectory.trim()
+    }
+    // In production (or when tests inject an isolated homeDir), active file channels arm `~/Documents/Sage-Inbox`.
+    // Legacy unit tests without homeDir or explicit dropDirectory never touch the developer's real `~/Documents`.
+    if (deps.homeDir !== undefined || process.env.VITEST === undefined) {
+      return DEFAULT_SAGE_INBOX_DROP_DIR
+    }
+    return null
+  }
+  const syncFileWatchers = (): void => {
+    if (!wiringRunning) {
+      stopAllFileWatchers()
+      return
+    }
+    const snap = readInboxChannels(deps.root)
+    if (snap.state !== 'read') {
+      stopAllFileWatchers()
+      return
+    }
+    const desired = new Map<string, { readonly channel: InboxChannelRecord; readonly directorySpec: string }>()
+    for (const ch of snap.channels) {
+      if (ch.source !== 'file' || ch.status === 'paused') continue
+      const spec = resolveFileWatchDirSpec(ch)
+      if (spec !== null) desired.set(ch.channelId, { channel: ch, directorySpec: spec })
+    }
+    for (const [channelId, active] of [...fileWatchers.entries()]) {
+      const target = desired.get(channelId)
+      if (target === undefined || target.directorySpec !== active.directorySpec || !active.watcher.armed()) {
+        active.watcher.close()
+        fileWatchers.delete(channelId)
+      }
+    }
+    for (const [channelId, target] of desired.entries()) {
+      if (fileWatchers.has(channelId)) continue
+      const watcher = createInboxFileDropWatcher({
+        directory: target.directorySpec,
+        ...(deps.homeDir === undefined ? {} : { homeDir: deps.homeDir }),
+        root: deps.root,
+        channelId,
+        enabled: true,
+        createOnEnable: true,
+        ...(deps.fileDropDebounceMs === undefined ? {} : { debounceMs: deps.fileDropDebounceMs }),
+        ...(deps.fileDropStabilityMs === undefined ? {} : { stabilityMs: deps.fileDropStabilityMs }),
+        onArrival: (arrived) => {
+          const cur = readInboxChannels(deps.root)
+          const liveCh = cur.state === 'read' ? cur.channels.find((c) => c.channelId === channelId) : target.channel
+          if (liveCh !== undefined && liveCh.status !== 'paused') {
+            deliverArrival(liveCh, arrived)
+          }
+        },
+        onError: (code) => {
+          recordPoll(channelId, false, code)
+        },
+      })
+      if (watcher.start()) {
+        fileWatchers.set(channelId, { directorySpec: target.directorySpec, watcher })
+      }
+    }
+  }
   const receiver = createWecomWebhookReceiver({
     ...(deps.wecomWebhookPort === undefined ? {} : { port: deps.wecomWebhookPort }),
     ...(deps.now === undefined ? {} : { now: deps.now }),
@@ -225,9 +302,24 @@ export function createInboxWiring(deps: InboxWiringDeps) {
   return {
     ...poller,
     start: () => {
+      wiringRunning = true
+      if (unsubscribeChannels === null) {
+        unsubscribeChannels = subscribeInboxChannelChanges(deps.root, () => {
+          syncFileWatchers()
+          void feishuWs.sync()
+        })
+      }
       poller.start()
       feishuWs.start()
+      syncFileWatchers()
     },
+    tick: async () => {
+      syncFileWatchers()
+      await poller.tick()
+    },
+    syncFileWatchers,
+    activeFileWatchChannelIds: (): readonly string[] =>
+      [...fileWatchers.entries()].filter(([, e]) => e.watcher.armed()).map(([id]) => id),
     startWebhook: () => receiver.start(),
     stopWebhook: () => receiver.stop(),
     webhookPort: () => receiver.port(),
@@ -238,11 +330,19 @@ export function createInboxWiring(deps: InboxWiringDeps) {
     revokeRemoteApprovalMatter: (matterId: string): void => remoteApprovals?.revokeMatter(matterId),
     clearRemoteApprovals: (): void => remoteApprovals?.clear(),
     stop: () => {
+      wiringRunning = false
+      unsubscribeChannels?.()
+      unsubscribeChannels = null
+      stopAllFileWatchers()
       poller.stop()
       feishuWs.stop()
       void receiver.stop()
     },
     stopAsync: async (): Promise<void> => {
+      wiringRunning = false
+      unsubscribeChannels?.()
+      unsubscribeChannels = null
+      stopAllFileWatchers()
       poller.stop()
       feishuWs.stop()
       await receiver.stop()

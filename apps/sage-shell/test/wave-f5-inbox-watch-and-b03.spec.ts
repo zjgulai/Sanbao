@@ -52,6 +52,7 @@ import {
   isSupportedInboxBusinessFile,
 } from '../src/main/inbox/inbox-provider-file.js'
 import { createWecomWebhookReceiver } from '../src/main/inbox/inbox-provider-wecom-webhook.js'
+import { createInboxWiring } from '../src/main/main-inbox-wiring.js'
 import {
   createNotificationDelivery,
   DEFAULT_QUIET_HOURS_END,
@@ -348,6 +349,87 @@ describe('TKT-F5-01a (2): 48b Sage-Inbox live watcher -> 48 收件 pending 文�
     expect(res.messages).toHaveLength(2)
     expect(res.messages.some((m) => m.senderName === FILE_DROP_SENDER_LABEL && m.text.includes('packing-list.pdf'))).toBe(true)
     expect(res.messages.some((m) => m.externalId === 'm-1')).toBe(true)
+  })
+
+  it('wires createInboxWiring dynamically: cold boot with 0 file channels creates 0 dirs/watchers; enabling ~/... file channel arms 0o700 watcher, ingests .xlsx into 48 inbox, and closes cleanly on pause & stop()', { timeout: 15_000 }, async () => {
+    const fakeHome = makeTempDir('sage-f5-wiring-home-')
+    const sageRoot = makeTempDir('sage-f5-wiring-root-')
+    const delivered: Array<{ title: string; body: string }> = []
+
+    const wiring = createInboxWiring({
+      root: sageRoot,
+      homeDir: fakeHome,
+      fileDropDebounceMs: 35,
+      fileDropStabilityMs: 25,
+      credentialPresence: async () => 'missing',
+      deliver: (notice) => { delivered.push({ title: notice.title, body: notice.body }) },
+      messageDeps: {
+        knownChannel: (id) => {
+          const snap = readInboxChannels(sageRoot)
+          return snap.state === 'read' ? (snap.channels.find((c) => c.channelId === id)?.type ?? null) : null
+        },
+        knownMatter: () => false,
+      },
+    })
+    teardowns.push(() => wiring.stop())
+
+    // 1. Cold boot with zero active file channels: must NOT create ~/Documents/Sage-Inbox or arm fs.watch
+    wiring.start()
+    const expectedDropDir = join(fakeHome, 'Documents', 'Sage-Inbox')
+    expect(existsSync(expectedDropDir)).toBe(false)
+    expect(wiring.activeFileWatchChannelIds()).toEqual([])
+
+    // 2. Enable a file channel with ~/Documents/Sage-Inbox via mutateInboxChannels (same writer POST /.sage/inbox/channels calls)
+    //    -> subscription reconciles immediately without manual sync call!
+    const chOutcome = mutateInboxChannels(sageRoot, {
+      kind: 'channel-create',
+      type: 'feishu',
+      source: 'file',
+      name: '48b本地投递',
+      dropDirectory: '~/Documents/Sage-Inbox',
+      credentialsRef: null,
+      wakePolicy: { mode: 'poll', intervalSec: 300 },
+      deliveryMode: 'realtime',
+    })
+    expect(chOutcome.state).toBe('saved')
+    if (chOutcome.state !== 'saved') throw new Error('failed to create channel')
+
+    expect(existsSync(expectedDropDir)).toBe(true)
+    expect(statSync(expectedDropDir).mode & 0o777).toBe(0o700)
+    expect(wiring.activeFileWatchChannelIds()).toEqual([chOutcome.id])
+
+    // 3. Drop real .xlsx file -> lands immediately in 48 收件 queue + realtime arrival delivery
+    writeFileSync(join(expectedDropDir, 'Q4_SKU_Restock.xlsx'), Buffer.from('PK\x03\x04restock-sheet'))
+    const deadline = Date.now() + 8_000
+    while (Date.now() < deadline) {
+      const snap = readInboxMessages(sageRoot)
+      if (snap.state === 'read' && snap.messages.length >= 1) break
+      await new Promise((r) => setTimeout(r, 50))
+    }
+
+    const messages = readInboxMessages(sageRoot)
+    expect(messages.state).toBe('read')
+    if (messages.state !== 'read') throw new Error('messages unreadable')
+    expect(messages.messages).toHaveLength(1)
+    expect(messages.messages[0]).toMatchObject({
+      channelId: chOutcome.id,
+      senderName: FILE_DROP_SENDER_LABEL,
+      readAt: null,
+      matterRef: null,
+    })
+    expect(messages.messages[0]?.text).toContain('Q4_SKU_Restock.xlsx')
+    expect(delivered).toHaveLength(1)
+    expect(delivered[0]?.title).toContain('48b本地投递')
+
+    // 4. Pausing channel via mutateInboxChannels closes its fs.watch handle automatically
+    expect(mutateInboxChannels(sageRoot, { kind: 'channel-update', channelId: chOutcome.id, status: 'paused' }).state).toBe('saved')
+    expect(wiring.activeFileWatchChannelIds()).toEqual([])
+
+    // 5. Re-enabling arms again automatically, and stop() tears down all watchers & listeners cleanly
+    expect(mutateInboxChannels(sageRoot, { kind: 'channel-update', channelId: chOutcome.id, status: 'active' }).state).toBe('saved')
+    expect(wiring.activeFileWatchChannelIds()).toEqual([chOutcome.id])
+    wiring.stop()
+    expect(wiring.activeFileWatchChannelIds()).toEqual([])
   })
 })
 
