@@ -10,7 +10,7 @@
 import { chmodSync, closeSync, constants, existsSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
-import { sanitizeSellerOutputText } from '../seller-output-guard.js'
+import { sanitizeSellerOutputText } from '../domain/seller-output-guard.js'
 import { isRecord } from '../../base/record.js'
 import {
   normalizeBillingAccountKind,

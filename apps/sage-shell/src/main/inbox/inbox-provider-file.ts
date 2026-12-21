@@ -31,7 +31,7 @@ import { isRecord } from '../../base/record.js'
 import { sanitizeDisplayDataRoot } from '../../domain/security-display.js'
 import { isUnderRoot } from '../../profile/root-identity.js'
 import { expandAdoptablePath } from '../domain/declaration-fields.js'
-import { sanitizeSellerOutputText } from '../seller-output-guard.js'
+import { sanitizeSellerOutputText } from '../domain/seller-output-guard.js'
 
 import {
   mutateInboxChannels,

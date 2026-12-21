@@ -17,7 +17,7 @@ import {
   type C7PassiveNotificationPayload,
 } from './domain/headless-workflow-executor.js'
 import { createLocalPatrolWorkflowExecutor, LOCAL_PATROL_WORKFLOW_SLUG } from './domain/local-patrol-workflow.js'
-import { sanitizeSellerOutputText } from './seller-output-guard.js'
+import { sanitizeSellerOutputText } from './domain/seller-output-guard.js'
 import { createDomainEngine, type DomainNotifyInput } from './domain/engine.js'
 import { writeAtomicBytes0600 } from '../persistence/atomic-json-store.js'
 import { sha256Hex } from '../profile/digest.js'

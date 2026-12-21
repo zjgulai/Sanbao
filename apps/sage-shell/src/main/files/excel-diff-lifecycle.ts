@@ -4,7 +4,7 @@ import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import type { ExcelCanonicalResult } from '../../appservice/contracts.js'
 import { isRecord } from '../../base/record.js'
-import { loadPersistedArray, savePersistedArray } from '../../persistence/atomic-json-store.js'
+import { loadPersistedArray } from '../../persistence/atomic-json-store.js'
 import type { MatterLifecycleCommand, MatterLifecycleEvents } from '../matter/matter-lifecycle-events.js'
 import { assertSafePath } from '../security/path-jail.js'
 
@@ -37,8 +37,15 @@ function buildExcelLifecycleCommand(
   }
 }
 
+export type ExcelLedgerPersist = (safePath: string, records: readonly Record<string, unknown>[]) => boolean
+
 /** Persist the original revision and command in the same row as the local write or undo. */
-export function createExcelLifecycleLedger(ledgerPath: string, dataRoot: string, lifecycle?: MatterLifecycleEvents) {
+export function createExcelLifecycleLedger(
+  ledgerPath: string,
+  dataRoot: string,
+  lifecycle: MatterLifecycleEvents | undefined,
+  persistRecords: ExcelLedgerPersist,
+) {
   const readLedgerRecords = (): Record<string, unknown>[] => {
     try {
       const safe = assertSafePath(ledgerPath, { allowedRoots: [dataRoot] })
@@ -52,7 +59,7 @@ export function createExcelLifecycleLedger(ledgerPath: string, dataRoot: string,
     try {
       mkdirSync(dirname(ledgerPath), { recursive: true, mode: 0o700 })
       const safe = assertSafePath(ledgerPath, { allowedRoots: [dataRoot] })
-      return savePersistedArray(safe, 'records', records.slice(-MAX_LEDGER_RECORDS)).ok ? 'recorded' : 'unavailable'
+      return persistRecords(safe, records.slice(-MAX_LEDGER_RECORDS)) ? 'recorded' : 'unavailable'
     } catch {
       return 'unavailable'
     }

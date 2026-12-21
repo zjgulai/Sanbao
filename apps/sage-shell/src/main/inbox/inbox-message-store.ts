@@ -23,7 +23,7 @@ import { join } from 'node:path'
 
 import type { InboxMessageWriteRequest } from '../../appservice/contracts.js'
 import type { InboxChannelType } from './inbox-channel-store.js'
-import { sanitizeSellerOutputText } from '../seller-output-guard.js'
+import { sanitizeSellerOutputText } from '../domain/seller-output-guard.js'
 import { readEnvelope, writeEnvelope } from '../../persistence/atomic-json-store.js'
 import { isRecord } from '../../base/record.js'
 import { isIso } from '../../base/time.js'

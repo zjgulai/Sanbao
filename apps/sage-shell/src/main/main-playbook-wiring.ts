@@ -10,7 +10,7 @@ import type { SessionChannel } from './session/session-channel.js'
 import { DATA_FILES } from '../persistence/data-files.js'
 import { totalTokensOf } from './observability/run-telemetry.js'
 import { TOKEN_LIMIT_EXCEEDED_CODE, type TokenLimitStore } from './observability/token-limit-store.js'
-import { sanitizeSellerOutputText } from './seller-output-guard.js'
+import { sanitizeSellerOutputText } from './domain/seller-output-guard.js'
 
 const VERIFIER_PASS_LINE = /^\s*\[VERIFIER_PASS\]\s*$/mu
 const VERIFIER_REJECT_LINE = /^\s*\[VERIFIER_REJECT\]\s*$/mu

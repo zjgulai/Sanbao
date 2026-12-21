@@ -27981,6 +27981,48 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0704",
+      "title": "ADR-0704：Wave F7 Epoch 1.3 真接线与 RC 预演",
+      "status": "accepted",
+      "date": "2026-12-22",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "三仓使用同一 Epoch 1.3 soul commit，并逐项校验 36 项契约摘要。",
+          "constraints": [
+            "不得沿用早期工单的 26 项计数",
+            "契约校验不能只检查文件存在"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "主进程商业核算使用显式币种和 FX 的十进制定点算术，卖家可见出口共享脱敏管线。",
+          "constraints": [
+            "禁止隐式 Number 舍入",
+            "不得替换结构化内部 ID 和路由字段"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "事项生命周期通过同一持久化命令端口落库，SQLite 事件回放必须可重建当前状态。",
+          "constraints": [
+            "Excel 写回与回滚不得绕过生命周期账本",
+            "不得新建平行审计事实源"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "首次窗口默认 1440×900 并按工作区钳制，RC 预演只验证 packaging-sage 输入与资源。",
+          "constraints": [
+            "minWidth 保持 800",
+            "不得升迁 0.2.11 或翻转 unapproved",
+            "不得上传公证",
+            "desktop-bundle.js 回归预算不超过 3330000 字节"
+          ]
+        }
+      ]
     }
   ]
 }

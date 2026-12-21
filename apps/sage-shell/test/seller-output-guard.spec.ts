@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { D04_05_SELLER_SANITIZATION_RULES, scanSellerPayload } from '../src/domain/seller-sanitization-pipeline'
-import { createSellerStreamSanitizer, sanitizeSellerOutputPayload, sanitizeSellerOutputText } from '../src/main/seller-output-guard'
+import { createSellerStreamSanitizer, sanitizeSellerOutputPayload, sanitizeSellerOutputText } from '../src/main/domain/seller-output-guard'
 
 describe('seller output guard', () => {
   it('keeps the canonical 24 rules and redacts runtime paths and identifiers', () => {

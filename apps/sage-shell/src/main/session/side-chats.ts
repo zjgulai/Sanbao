@@ -30,7 +30,7 @@ import type {
 import { foldSessionFrames, liveChunkDeltaOf, turnProcessView, turnStreamsView } from './session-channel.js'
 import { isRecord } from '../../base/record.js'
 import { asBridgeAnswer, type BridgeCaller } from '../runtime/bridge-answer.js'
-import { sanitizeSellerOutputText } from '../seller-output-guard.js'
+import { sanitizeSellerOutputText } from '../domain/seller-output-guard.js'
 
 const MAX_TEXT = 65_536
 const MAX_SIDE_CHATS = 16

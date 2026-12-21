@@ -21,7 +21,7 @@ import { readRunList, readTargetRun } from './session-run-window.js'
 import { readSessionBindings } from './session-bindings.js'
 import { isRecord } from '../../base/record.js'
 import type { BridgeCaller } from '../runtime/bridge-answer.js'
-import { sanitizeSellerOutputText } from '../seller-output-guard.js'
+import { sanitizeSellerOutputText } from '../domain/seller-output-guard.js'
 
 const PAGE_MESSAGES = 400
 const MAX_OUTPUT_CHARS = 2000

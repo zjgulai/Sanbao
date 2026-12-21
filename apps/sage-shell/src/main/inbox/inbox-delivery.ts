@@ -13,7 +13,7 @@
  * `wakePolicy` (poll cadence) and `deliveryMode` (arrival delivery) stay orthogonal —
  * this file only owns the delivery half.
  */
-import { sanitizeSellerOutputText } from '../seller-output-guard.js'
+import { sanitizeSellerOutputText } from '../domain/seller-output-guard.js'
 
 import type { InboxChannelRecord } from './inbox-channel-store.js'
 import type { InboxInboundMessage } from './inbox-poller.js'

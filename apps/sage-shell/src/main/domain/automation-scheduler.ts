@@ -60,7 +60,7 @@ export {
 import { DATA_FILES } from '../../persistence/data-files.js'
 import { isMgtAdvisoryRef, MGT_ADVISORY_FORBIDDEN_CODE } from '../../product/experts/mgt-advisory.js'
 import { TOKEN_LIMIT_EXCEEDED_CODE, type TokenLimitStore } from '../observability/token-limit-store.js'
-import { sanitizeSellerOutputText } from '../seller-output-guard.js'
+import { sanitizeSellerOutputText } from './seller-output-guard.js'
 
 /** Production tick cadence. Minute schedules are the finest grain this batch admits. */
 const DEFAULT_INTERVAL_MS = 30_000

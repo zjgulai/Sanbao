@@ -9,7 +9,7 @@ import type { IdentitySessionManager } from '../authority/identity-session-manag
 import type { TokenVault, VaultLease } from '../authority/token-vault.js'
 import type { LocalOperationRecovery } from '../extensions/operation-receipt-store.js'
 import { readArtifactBuildStamp } from '../shell/build-stamp.js'
-import { sanitizeSellerOutputText } from '../seller-output-guard.js'
+import { sanitizeSellerOutputText } from '../domain/seller-output-guard.js'
 import type { AccessPlanSessionHandlers } from './access-plan-session-handlers.js'
 import {
   createBillingAccountStore,

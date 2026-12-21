@@ -11,7 +11,7 @@
  *   `Sage-2.0/backend/store_v2_access.py` (`access-plans/<plan_code>` & `.../receipt`).
  */
 import type { CloudCommerceStoreQuoteAction } from '../../appservice/cloud-commerce-contracts.js'
-import { sanitizeSellerOutputText } from '../seller-output-guard.js'
+import { sanitizeSellerOutputText } from '../domain/seller-output-guard.js'
 import { isRecord } from '../../base/record.js'
 import {
   STORE_APPEAL_MAX_ITEM_LENGTH,

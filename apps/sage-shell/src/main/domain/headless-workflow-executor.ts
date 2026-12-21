@@ -22,7 +22,7 @@ import {
 } from '../../domain/automation-workflow.js'
 import { writeAtomicBytes0600 } from '../../persistence/atomic-json-store.js'
 import { readArtifactBuildStamp } from '../shell/build-stamp.js'
-import { sanitizeSellerOutputText } from '../seller-output-guard.js'
+import { sanitizeSellerOutputText } from './seller-output-guard.js'
 
 const DEFAULT_TIMEOUT_MS = 20_000
 const DEFAULT_MAX_POLLS = 12

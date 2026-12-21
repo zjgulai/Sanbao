@@ -1,6 +1,6 @@
 import { collectStreamHints, EMPTY_TURN_PROCESS, appendUserMessages, eventOf, foldSessionFrames, foldSessionRecords, liveChunkDeltaOf, occurrencesFromInbox, queuePreviewFact, turnEndError, turnEndKind, turnProcessView, turnStreamsView, type QueueOccurrence, type SessionStreamHint } from './session-channel-fold.js'
 import { createSessionRouteFailover } from './session-route-failover.js'
-import { createSellerTurnSanitizer, sanitizeSellerOutputText } from '../seller-output-guard.js'
+import { createSellerTurnSanitizer, sanitizeSellerOutputText } from '../domain/seller-output-guard.js'
 import { isRuntimeFailoverFailure } from '../settings/model-routing.js'
 import { isRecord } from '../../base/record.js'
 import { asBridgeAnswer, type BridgeCaller } from '../runtime/bridge-answer.js'
@@ -857,8 +857,8 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
           const preset = lastSentPresetByMatter.get(input.matterRef) ?? deps.contextBindings?.get(input.matterRef)?.activePresetId ?? null
           await routeFailover.handleTurnError({ sessionId, preset, failure: detected.error, signature: `${detected.seq}:${detected.error.code}` })
         }
-        if (input.signal.aborted) return
-        if (sawTurnEnd) return output.flush()
+        if (sawTurnEnd && !input.signal.aborted) output.flush()
+        if (sawTurnEnd || input.signal.aborted) return
         // Breathe between bounded re-subscribes so a dead host is not hammered.
         await new Promise((resolve) => setTimeout(resolve, 250))
       }

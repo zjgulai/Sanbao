@@ -28,7 +28,7 @@ import type {
   DomainTrigger,
 } from './types.js'
 import { triggerKey } from './types.js'
-import { sanitizeSellerOutputText } from '../seller-output-guard.js'
+import { sanitizeSellerOutputText } from './seller-output-guard.js'
 
 import type { DomainTicketLedger, DomainTicketStore } from './ticket-store.js'
 

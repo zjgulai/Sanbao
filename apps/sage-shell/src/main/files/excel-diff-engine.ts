@@ -37,7 +37,7 @@ import type {
 } from '../../appservice/contracts.js'
 import { isRecord } from '../../base/record.js'
 import { DATA_FILES } from '../../persistence/data-files.js'
-import { writeAtomicBytes0600 } from '../../persistence/atomic-json-store.js'
+import { savePersistedArray, writeAtomicBytes0600 } from '../../persistence/atomic-json-store.js'
 import type { MatterLifecycleEvents } from '../matter/matter-lifecycle-events.js'
 import { createExcelLifecycleLedger, type ExcelLifecycleOperation } from './excel-diff-lifecycle.js'
 import { assertSafePath, checkSafePath, PathJailError } from '../security/path-jail.js'
@@ -429,7 +429,12 @@ export function createExcelDiffEngine(options: ExcelDiffEngineOptions): ExcelDif
   const originalTargets = new Map<string, { readonly workspaceRoot: string; readonly originalPath: string }>()
 
   const { readLedgerRecords, writeLedgerRecords, appendLedger, readLifecycleRevision, bindLifecycle, retryLifecycle } =
-    createExcelLifecycleLedger(ledgerPath, options.dataRoot, options.lifecycle)
+    createExcelLifecycleLedger(
+      ledgerPath,
+      options.dataRoot,
+      options.lifecycle,
+      (safePath, records) => savePersistedArray(safePath, 'records', records).ok,
+    )
 
   const formatDiffLines = (changes: readonly ExcelCellChange[]): readonly string[] => (
     changes.slice(0, 24).map((change) => {

@@ -121,7 +121,7 @@ test('A24: --runner harness runs in-loop context & commerce operators, evaluates
     tasks: [{
       id: 'margin-inloop',
       title: 'In-loop margin operator check',
-      prompt: '请测算新品售价 $39.99、采购 ¥54 的毛利模型',
+      prompt: '请测算新品售价 $39.99、采购 ¥54、汇率 7.2 的毛利模型',
       checks: [{ kind: 'contains', value: 'commerce_margin_calc' }],
       judge: { minScore: 90, rubric: [{ id: 'verdict', mustIncludeAny: ['利润健康'] }] },
     }],

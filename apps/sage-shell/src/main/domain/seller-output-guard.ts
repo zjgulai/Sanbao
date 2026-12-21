@@ -4,7 +4,7 @@ import {
   isStructuralSellerPayloadKey,
   sanitizeSellerText,
   type SellerSanitizationRule,
-} from '../domain/seller-sanitization-pipeline.js'
+} from '../../domain/seller-sanitization-pipeline.js'
 
 export interface SellerStreamSanitizer {
   /** Buffer any trailing token/path prefix and emit only safe, sanitized text. */

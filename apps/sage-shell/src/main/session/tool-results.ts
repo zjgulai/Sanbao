@@ -22,7 +22,7 @@ import { readExternalUrl } from '../shell/external-links.js'
 import type { ArtifactRecord } from '../matter/artifacts.js'
 import { isRecord } from '../../base/record.js'
 import { scrubSensitiveText } from './approval-summary.js'
-import { sanitizeSellerOutputText } from '../seller-output-guard.js'
+import { sanitizeSellerOutputText } from '../domain/seller-output-guard.js'
 import { isDeterministicCalculatorToolName } from '../commerce/deterministic-calculator-service.js'
 import {
   parseCommerceDiagnosticsDTO,

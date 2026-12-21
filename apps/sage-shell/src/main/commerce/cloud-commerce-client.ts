@@ -18,7 +18,7 @@
  *  - HTTP `429` (`PROVISIONING_RATE_LIMITED` or generic `cloud-rate-limited`) parses `Retry-After`
  *    into `retryAfterSeconds` without clearing cached balance snapshots upstream.
  */
-import { sanitizeSellerOutputText } from '../seller-output-guard.js'
+import { sanitizeSellerOutputText } from '../domain/seller-output-guard.js'
 import { isRecord } from '../../base/record.js'
 import {
   normalizeBillingAccountKind,
