@@ -47,8 +47,8 @@ describe('Epoch 1.3 pin and deterministic commerce', () => {
       contracts: { file: string; contract_version: string; sha256: string }[]
     }
     expect(pin.contract_epoch).toBe('1.3')
-    expect(pin.soul_commit).toBe('4c22a6a02e5e039a377bec34492d45c6e9a6ff1a')
-    expect(pin.soul_pin_sha256).toBe('69eb1c7c0f392fc32049cb66b77e22acdb7f73b22e59dabe798cfe438efb4d14')
+    expect(pin.soul_commit).toBe('049ea001141b409ede03a11242c32ca57ab09bc6')
+    expect(pin.soul_pin_sha256).toBe('71f2bad97411e2b581f97076f45f273c3c78aa4d4b71697354975ad5d8a85567')
     expect(pin.pin_state).toBe('pinned')
     expect(pin.contracts).toHaveLength(36)
     expect(new Set(pin.contracts.map(entry => entry.file)).size).toBe(36)

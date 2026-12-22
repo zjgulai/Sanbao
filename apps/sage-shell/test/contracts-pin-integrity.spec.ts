@@ -17,8 +17,8 @@ if (requireContracts && !soulAvailable) {
   throw new Error(`SOUL_CONTRACTS_REQUIRED_IN_CI: missing contracts-pin.json at ${SOUL_PIN_PATH}`)
 }
 
-const EXPECTED_SOUL_COMMIT = '4c22a6a02e5e039a377bec34492d45c6e9a6ff1a'
-const EXPECTED_SOUL_PIN_SHA256 = '69eb1c7c0f392fc32049cb66b77e22acdb7f73b22e59dabe798cfe438efb4d14'
+const EXPECTED_SOUL_COMMIT = '049ea001141b409ede03a11242c32ca57ab09bc6'
+const EXPECTED_SOUL_PIN_SHA256 = '71f2bad97411e2b581f97076f45f273c3c78aa4d4b71697354975ad5d8a85567'
 const EXPECTED_CONTRACT_EPOCH = '1.3'
 const HEX_64_RE = /^[0-9a-f]{64}$/u
 
