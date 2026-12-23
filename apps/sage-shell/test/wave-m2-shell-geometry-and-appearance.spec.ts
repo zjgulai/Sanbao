@@ -102,6 +102,15 @@ async function openChrome(allowedPort: number) {
     ws.close()
     child.kill('SIGTERM')
     await new Promise((r) => setTimeout(r, 200))
+    // Chrome helper processes may linger briefly after exit; retries absorb the rm race.
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        rmSync(udd, { recursive: true, force: true })
+        return
+      } catch {
+        await new Promise((r) => setTimeout(r, 500))
+      }
+    }
     rmSync(udd, { recursive: true, force: true })
   }
   return { nav, evalJson, waitFor, close, pageErrors }

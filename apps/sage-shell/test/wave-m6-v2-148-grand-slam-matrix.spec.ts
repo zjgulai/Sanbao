@@ -362,6 +362,15 @@ async function openChrome(allowedPort: number): Promise<CdpSession> {
           setTimeout(r, 1500)
         })
       }
+      // Chrome helper processes may linger briefly after exit; retries absorb the rm race.
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        try {
+          rmSync(udd, { recursive: true, force: true })
+          return
+        } catch {
+          await new Promise((r) => setTimeout(r, 500))
+        }
+      }
       rmSync(udd, { recursive: true, force: true })
     },
   }
