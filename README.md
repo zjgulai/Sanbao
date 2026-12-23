@@ -47,9 +47,9 @@ Sage 面向需要同时处理商品、供应链、营销、财务和合规的跨
 | 经营事项 | 以目标、交付结果和责任角色管理业务工作 |
 | Agent 会话 | 流式对话、计划、审批、澄清、侧聊与执行记录 |
 | 跨境专家 | 53 位岗位专家与三步标准交付模板 |
-| 垂类技能 | 202 项内置跨境 SOP，可按事项挂载 |
+| 垂类技能 | 94 份内置跨境技能（SKILL.md）与 53 席标准岗位专家，可按事项挂载 |
 | 确定性核算 | 毛利与保本 ROAS、头程材积重、Listing 合规、1688 阶梯报价 |
-| 本地知识库 | 六层归属：我的 → 组织 → 业务域 → 业务场景 → 公司 → Sage 知识包；本地资料登记、检索、引用与 Repo Wiki |
+| 本地知识库 | 六层归属：我的 → 组织 → 业务域 → 业务场景 → 公司 → Sage 知识包；本地资料登记、检索、引用与章节结构智能索引 |
 | 文件修改稿 | 基于文件版本生成 Diff（含 `.xlsx` 单元格级对比），经确认后原子回写 |
 | 扩展与连接器 | 市场 / 扩展包 / 连接器 / 技能；智能体归口专家目录，扩展分类不再保留「插件」页签 |
 | 数据与安全 | 本地数据根、OS 凭证加密、身份与授权校验、诊断导出 |
@@ -130,7 +130,7 @@ pnpm dev
 
 ### 使用打包版
 
-仓库内已有 `0.2.10` 的 Developer ID 签名与 Apple 公证批次证据。公开下载入口、自动更新分发渠道和商店上架尚未由本仓库确认，因此不要把历史 Releases 中的 DSH/LUTE 附件当作 Sage 安装包。
+仓库内已有 `0.2.11` 的 Developer ID 签名与 Apple 公证批次证据。公开下载入口、自动更新分发渠道和商店上架尚未由本仓库确认，因此不要把历史 Releases 中的 DSH/LUTE 附件当作 Sage 安装包。
 
 维护者的构建与验收入口见 [packaging-sage README](packaging-sage/README.md)。
 
@@ -178,7 +178,7 @@ pnpm dev
 
 根包的 `2.0.0` 是仓库工程版本。`apps/sage-shell/package.json` 的 `0.1.11` 是壳包版本。二者都不是 Sage 出货版本。
 
-发布证据见 [0.2.10 发布记录](docs/notes/implemented/packaging/2026-12-15-sage-0-2-10-root-gate-o-criteria-packaging.md)。
+发布证据见 [0.2.11 公证发布记录](docs/notes/implemented/packaging/2026-12-19-sage-0-2-11-notarized-release-and-dmg06-evidence.md) 与 [0.2.10 发布记录](docs/notes/implemented/packaging/2026-12-15-sage-0-2-10-root-gate-o-criteria-packaging.md)。
 
 ## 路线图、贡献方式与 License
 
