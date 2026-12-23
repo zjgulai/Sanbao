@@ -2,6 +2,12 @@ import assert from 'node:assert/strict'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import {
+  describeWriteRequest,
+  isAllowedPhaseWrite,
+  matchesBaselineSearch,
+  matchesSignedOutSendProbe,
+} from './desktop-live-check-write-policy.mjs'
 
 const arguments_ = process.argv.slice(2)
 const out = arguments_.shift()
@@ -52,15 +58,10 @@ const settingsChoiceLabels = {
   theme: { system: '跟随系统', light: '浅色', dark: '深色' },
   density: { follow: '跟随风格', comfortable: '舒适', compact: '紧凑' },
 }
-// Write-shaped requests each phase may legitimately observe. The list is per phase on purpose: a
-// phase that does not drive a write path must not tolerate it.
-const phaseWritePaths = {
-  // The shared prefix enters through the local-byok login, walks the S002 wizard (POST /.sage/settings)
-  // and checks attempt-status; baseline's search page issues the one POST /.sage/search, and the
-  // 8/8 sidebar traversal issues read-only model catalog / credential describe posts.
-  baseline: ['/.sage/search', '/.sage/settings', '/.sage/session/attempt-status', '/.sage/model-config', '/.sage/credentials'],
-  knowledge: ['/.sage/knowledge/bases', '/.sage/model-config', '/.sage/credentials', '/.sage/settings', '/.sage/session/attempt-status'],
-}
+// Non-GET request allowlisting lives in desktop-live-check-write-policy.mjs and matches exact
+// method + pathname + body discriminator. S002 onboarding settings writes are valid only inside
+// the S002 sequence window; knowledge has zero generic settings write whitelist (only its explicit
+// CreateKnowledgeDialog base-create request plus action-matched read-only POSTs are allowed).
 mkdirSync(out, { recursive: true })
 const pages = await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(5000) }).then(response => response.json())
 const productPages = pages.filter(page => page.type === 'page' && !page.url.startsWith('devtools:'))
@@ -649,7 +650,9 @@ try {
   // The gate swaps shell→wizard in the commit after state.kind flips to 'read'; give that
   // pending swap a beat to land before deciding which surface won.
   await new Promise(resolve => setTimeout(resolve, 300))
+  let onboardingSequenceRange = { start: requestSequence, end: requestSequence }
   if (await evaluate("document.querySelector('[data-sage-screen=\"S002\"]') !== null")) {
+    const onboardingStart = requestSequence
     const clickWizardButton = async (label) => {
       await waitFor(`[...document.querySelectorAll('.onboarding-actions button')].some(n => n.textContent.trim() === ${JSON.stringify(label)})`)
       const point = await evaluate(`(() => { const b = [...document.querySelectorAll('.onboarding-actions button')].find(n => n.textContent.trim() === ${JSON.stringify(label)}); b.scrollIntoView({block:'nearest'}); const r = b.getBoundingClientRect(); return {x:r.x+r.width/2, y:r.y+r.height/2} })()`)
@@ -662,6 +665,7 @@ try {
     await waitFor("document.querySelector('.onboarding-progress')?.textContent?.includes('第 3 步') === true")
     await clickWizardButton('跳过')
     await waitFor("document.querySelector('[data-sage-screen=\"S002\"]') === null")
+    onboardingSequenceRange = { start: onboardingStart, end: requestSequence }
   }
   await waitFor("['blocked', 'read'].includes(document.querySelector('[data-desktop-read]')?.dataset.desktopRead)")
   evidence.reads.initial = await evaluate(`({
@@ -1126,19 +1130,12 @@ try {
   await waitFor("document.querySelector('.composer-local-note')?.textContent.includes('草稿已保留')")
   assert.ok(evidence.reads.login !== undefined, 'baseline requires a fresh signed-out root to verify 01 login gate')
   assert.ok(evidence.reads.signedOutGate !== undefined, 'baseline must verify signed-out business route refusal')
-  const allowedWrites = phaseWritePaths[phase]
-  const searchPosts = requests.filter(request => request.method === 'POST' && request.pathname === '/.sage/search')
+  const searchPosts = requests.filter(matchesBaselineSearch)
   assert.equal(searchPosts.length, 1, 'V2 search page must issue exactly one POST /.sage/search')
-  const signedOutSendProbes = requests.filter(request => request.method === 'POST' && request.pathname === '/.sage/session/send'
-    && typeof request.postData === 'string' && request.postData.includes('matter:signed-out-probe'))
+  const signedOutSendProbes = requests.filter(matchesSignedOutSendProbe)
   assert.equal(signedOutSendProbes.length, 1, 'signed-out gate must exercise exactly one /.sage/session/send refusal')
-  const unexpectedWrites = requests.filter(request => {
-    if (request.method === 'GET' || request.method === 'HEAD') return false
-    if (allowedWrites.includes(request.pathname)) return false
-    if (signedOutSendProbes.includes(request)) return false
-    return true
-  })
-  assert.equal(unexpectedWrites.length, 0, `unexpected non-GET requests in baseline: ${JSON.stringify(unexpectedWrites.map(request => ({ method: request.method, pathname: request.pathname })))}`)
+  const unexpectedWrites = requests.filter(request => !isAllowedPhaseWrite('baseline', request, { onboardingSequenceRange }))
+  assert.equal(unexpectedWrites.length, 0, `unexpected non-GET requests in baseline: ${JSON.stringify(unexpectedWrites.map(describeWriteRequest))}`)
   evidence.reads.interactions = {
     settingsMounted: true,
     draftRetained: true,
@@ -1444,17 +1441,10 @@ try {
       assert.ok(geometry.scroll <= geometry.width + 1, `knowledge horizontal reflow at ${width}`)
       await screenshot(`knowledge-${width}.png`, true)
     }
-    const allowedKnowledgeWrites = phaseWritePaths.knowledge
-    const signedOutSendProbes = requests.filter(request => request.method === 'POST' && request.pathname === '/.sage/session/send'
-      && typeof request.postData === 'string' && request.postData.includes('matter:signed-out-probe'))
+    const signedOutSendProbes = requests.filter(matchesSignedOutSendProbe)
     assert.equal(signedOutSendProbes.length, 1, 'knowledge phase must exercise exactly one signed-out /.sage/session/send refusal')
-    const unexpectedKnowledgeWrites = requests.filter(request => {
-      if (request.method === 'GET' || request.method === 'HEAD') return false
-      if (allowedKnowledgeWrites.includes(request.pathname)) return false
-      if (signedOutSendProbes.includes(request)) return false
-      return true
-    })
-    assert.equal(unexpectedKnowledgeWrites.length, 0, `knowledge phase must not issue unplanned non-GET requests: ${JSON.stringify(unexpectedKnowledgeWrites.map(request => ({ method: request.method, pathname: request.pathname })))}`)
+    const unexpectedKnowledgeWrites = requests.filter(request => !isAllowedPhaseWrite('knowledge', request))
+    assert.equal(unexpectedKnowledgeWrites.length, 0, `knowledge phase must not issue unplanned non-GET requests: ${JSON.stringify(unexpectedKnowledgeWrites.map(describeWriteRequest))}`)
   }
 
   assert.deepEqual(exceptions, [])

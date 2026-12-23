@@ -53,14 +53,27 @@ test('Sage 资产从锁定来源重复生成，manifest 与目录双向一致', 
   }
   assert.deepEqual(hashes(first), hashes(second), 'two temporary builds must have identical artifact hashes')
   const manifest = JSON.parse(readFileSync(join(first, 'manifest.json'), 'utf8'))
+  const canonicalManifest = JSON.parse(readFileSync(join(repoRoot, 'assets', 'sage', 'manifest.json'), 'utf8'))
   assert.equal(manifest.releaseGate.status, 'unblocked')
   assert.equal(manifest.releaseGate.phase, 'P1 public release')
+  assert.deepEqual(manifest.approval, canonicalManifest.approval)
+  assert.deepEqual(manifest.releaseGate, canonicalManifest.releaseGate)
   assert.equal(manifest.approval.rights, 'approved')
   assert.equal(manifest.approval.trademark, 'approved')
   assert.equal(manifest.approval.visual, 'approved')
-  assert.equal(manifest.approval.approvedBy, 'Jian Zhou')
+  assert.equal(manifest.approval.approvedBy, canonicalManifest.approval.approvedBy)
   assert.match(manifest.approval.approvedAt, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/)
   assert.equal(manifest.outputs.length, 15)
+})
+
+test('Sage 资产生成器保留 canonical manifest 真值且不硬编码审计批准字面量', () => {
+  const scriptText = readFileSync(script, 'utf8')
+  const canonicalManifest = JSON.parse(readFileSync(join(repoRoot, 'assets', 'sage', 'manifest.json'), 'utf8'))
+  assert.equal(scriptText.includes(canonicalManifest.approval.approvedBy), false, 'approvedBy must come from assets/sage/manifest.json, not a script literal')
+  assert.equal(scriptText.includes(canonicalManifest.approval.approvedAt), false, 'approvedAt must come from assets/sage/manifest.json, not a script literal')
+  assert.equal(scriptText.includes("status: 'unblocked'"), false, 'releaseGate truth must come from assets/sage/manifest.json, not a script literal')
+  const checked = run(['--check'])
+  assert.equal(checked.status, 0, checked.stderr)
 })
 
 test('Sage asset verifier rejects source hash, Sage metadata, and asset-list drift', { skip: sourceUnavailable && 'UNVERIFIABLE: set SAGE_TEST_SOURCE to the audited upstream SVG' }, (t) => {

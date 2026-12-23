@@ -1,4 +1,5 @@
 # LUTE 发布清单（ADR-0058）—— 由 packaging/sign-and-dmg.sh 生成，勿手改
+# legacy=true：归档快照（DSH-Desktop LUTE 2.5.0），非 Sage 当前发布源；shasum -c 忽略本注释行
 # 校验（DMG 与本文件同目录时）：shasum -a 256 -c 2.5.0.sha256
 # version=2.5.0
 # dmg=DSH-Desktop-LUTE-2.5.0-mac-arm64.dmg

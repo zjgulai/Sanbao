@@ -1,15 +1,16 @@
 /**
- * T-09/T-10 离线证据合同。
+ * T-09/T-10 离线证据合同（HISTORICAL-DIGEST-ONLY：仅复核入库历史摘要与 PNG，不是实时截图回归）。
  *
  * 1. viewport manifest、基线索引与出货壳层 sweepPages 分母互相一致。
- * 2. 全量基准渲染 summary 必须覆盖 133 屏，且每屏源摘要等于索引 rawSha256、PNG 尺寸/摘要合法。
+ * 2. 全量基准渲染 summary 必须覆盖 158 屏，且每屏源摘要等于索引 rawSha256、PNG 尺寸/摘要合法。
  * 3. 试点 5 屏与十三页 summary 必须覆盖固定 suite 全量：每张基准/候选/对照 PNG 真实存在并重算
  *    尺寸、字节数与 sha256；compare 输出必须与 summary 逐项自洽，grid=12、threshold=0.9 冻结；
  *    baseline/comparison 摘要与全量渲染及索引绑定，createdAt 必须合法且不晚于当前时间。
  * 4. T-10：只有 appPageMatch=exact 的读数构成状态验收证据；page（导航同名）与 approximate
  *    只证明采集链路。verified 必须有最近有效读数 passed；waived 必须有 owner/reason 与已有
  *    decisionRef；contract.verdict 必须等于最近有效读数 verdict（无有效读数时为 null）。
- * 5. 不现场渲染、不调 Chrome/Electron；不把历史截图当作当前产品全部视觉状态的证明。
+ * 5. HISTORICAL-DIGEST-ONLY：不现场渲染、不调 Chrome/Electron；本项仅复核离线证据摘要，与
+ *    实时截图回归严格区分，不把历史截图当作当前产品全部视觉状态的证明。
  */
 import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
@@ -190,7 +191,7 @@ function validateEvidenceSummary(summary, { label, suite, summaryRel, manifest, 
   return violations.length === before ? readings : []
 }
 
-/** 校验 133 屏全量基准渲染读数与基线索引/manifest 对齐。 */
+/** 校验 158 屏全量基准渲染读数与基线索引/manifest 对齐。 */
 function validateBaselineRender(summary, { manifest, indexIds, screenList, violations }) {
   evidenceTime(summary, '全量基准渲染', violations)
   const indexById = new Map(screenList.map((s) => [s.screenId, s]))
@@ -475,7 +476,7 @@ export function checkStitchVisualParity(options) {
     passed,
     violations,
     note: passed
-      ? `viewport manifest 覆盖 ${screenList.length} 屏（与基线索引一致）；contract.status 状态桶守恒；全量基准渲染 ${baselineCount} 屏；试点证据 ${pilotCount} 屏与 compare 输出一致；十三页证据 ${appCount} 屏与 compare 输出一致；状态级验收读数覆盖 ${qualifying.size} 屏（verified ${actualStatus.verified} / waived ${actualStatus.waived}）`
+      ? `HISTORICAL-DIGEST-ONLY（仅复核离线历史摘要，非实时截图回归）：viewport manifest 覆盖 ${screenList.length} 屏（与基线索引一致）；contract.status 状态桶守恒；全量基准渲染 ${baselineCount} 屏；试点证据 ${pilotCount} 屏与 compare 输出一致；十三页证据 ${appCount} 屏与 compare 输出一致；状态级验收读数覆盖 ${qualifying.size} 屏（verified ${actualStatus.verified} / waived ${actualStatus.waived}）`
       : `stitch-visual-parity 发现 ${violations.length} 条违规`,
   }
 }

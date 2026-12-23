@@ -33,17 +33,42 @@ const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const DEFAULT_APP = 'packaging-sage/staging/Sage.app'
 const productConfig = JSON.parse(readFileSync(join(repoRoot, 'packaging-sage', 'product.json'), 'utf8'))
 const DEFAULT_DMG = resolveDefaultReleaseDmg(productConfig)
+const EXPECTED_CRITERIA_COUNT = 22
 let mockKeychainFlag = false
 
-function parseArgs(argv) {
+export function resolveKeychainMode(mockKeychain) {
+  if (typeof mockKeychain !== 'boolean') throw new TypeError('mockKeychain must be a boolean')
+  return mockKeychain ? 'mock' : 'system'
+}
+
+/** Split artifact validity from release verification; mock keychain or incomplete O criteria never pass. */
+export function deriveVerificationFlags({ oMatrix, mockKeychain, artifactValid, expectedCriteria = EXPECTED_CRITERIA_COUNT }) {
+  if (!Array.isArray(oMatrix)) throw new TypeError('oMatrix must be an array')
+  if (typeof mockKeychain !== 'boolean') throw new TypeError('mockKeychain must be a boolean')
+  if (typeof artifactValid !== 'boolean') throw new TypeError('artifactValid must be a boolean')
+  const verifiedCount = oMatrix.filter((row) => row?.status === 'verified').length
+  const allCriteriaVerified = oMatrix.length === expectedCriteria && verifiedCount === expectedCriteria
+  const releaseVerified = artifactValid && allCriteriaVerified && mockKeychain === false
+  return {
+    mockKeychain,
+    keychainMode: resolveKeychainMode(mockKeychain),
+    artifactValid,
+    allCriteriaVerified,
+    releaseVerified,
+    passed: releaseVerified,
+  }
+}
+
+export function parseArgs(argv) {
   let app = DEFAULT_APP
   let out
   let expectCommit = null
   let keepTemp = false
+  let useMockKeychain = false
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index]
     if (arg === '--keep-temp') { keepTemp = true; continue }
-    if (arg === '--use-mock-keychain') { mockKeychainFlag = true; continue }
+    if (arg === '--use-mock-keychain') { useMockKeychain = true; continue }
     if (arg === '-h' || arg === '--help') { console.log('usage: node scripts/acceptance/root-ownership-matrix.mjs [--app <Sage.app>] [--out <json>] --expect-source-commit <sha> [--use-mock-keychain] [--keep-temp]'); process.exit(0) }
     if (arg === '--app' || arg === '--out' || arg === '--expect-source-commit') {
       const value = argv[index + 1]
@@ -58,7 +83,14 @@ function parseArgs(argv) {
   }
   if (expectCommit === null) throw new Error('--expect-source-commit is required')
   if (!/^[a-f0-9]{40}$/u.test(expectCommit)) throw new Error('--expect-source-commit must be 40 lowercase hex characters')
-  return { app: resolve(repoRoot, app), out: out === undefined ? undefined : resolve(repoRoot, out), expectCommit, keepTemp }
+  return {
+    app: resolve(repoRoot, app),
+    out: out === undefined ? undefined : resolve(repoRoot, out),
+    expectCommit,
+    keepTemp,
+    mockKeychain: useMockKeychain,
+    keychainMode: resolveKeychainMode(useMockKeychain),
+  }
 }
 
 const sleep = (ms) => new Promise((resolvePromise) => setTimeout(resolvePromise, ms))
@@ -618,6 +650,7 @@ function matrix(legs) {
 
 async function main() {
   const options = parseArgs(process.argv.slice(2))
+  mockKeychainFlag = options.mockKeychain
   const app = options.app
   if (!existsSync(join(app, 'Contents', 'MacOS', 'Sage'))) throw new Error(`signed app executable missing: ${app}`)
   const artifact = await verifyArtifact(app, options.expectCommit)
@@ -714,6 +747,7 @@ async function main() {
       legacyRun.heldLockOnly ? null : { leg: 'legacyUnboundRefusal', createdEntries: legacyRun.delta.totalCreated, changedEntries: legacyRun.delta.totalChanged, removedEntries: legacyRun.delta.totalRemoved },
     ].filter((item) => item !== null)
     const artifactValid = artifact.sourceCommitMatches && artifact.codesignStrictVerified && artifact.staplerValidated
+    const verification = deriveVerificationFlags({ oMatrix, mockKeychain: mockKeychainFlag, artifactValid })
     const result = {
       schemaVersion: 1,
       kind: 'sage.root-ownership-matrix.v1',
@@ -740,15 +774,25 @@ async function main() {
           note: 'stale/malformed lock refusal must leave zero delta; startup-gate refusal paths hold only root-lock.json (0600) while the dialog is open and create no Sage-owned/Electron directories or files; pre-existing bytes are unchanged and releaseLock/cancel removes the lock',
         },
       },
-      artifactValid,
-      allCriteriaVerified: summary.verified === 22,
-      passed: artifactValid,
+      artifactValid: verification.artifactValid,
+      mockKeychain: verification.mockKeychain,
+      keychainMode: verification.keychainMode,
+      allCriteriaVerified: verification.allCriteriaVerified,
+      releaseVerified: verification.releaseVerified,
+      passed: verification.passed,
     }
     if (options.out !== undefined) {
       mkdirSync(dirname(options.out), { recursive: true })
       writeFileSync(options.out, `${JSON.stringify(result, null, 2)}\n`)
     }
-    process.stdout.write(`${JSON.stringify({ artifact: result.artifact, summary, keyFacts: {
+    process.stdout.write(`${JSON.stringify({ artifact: result.artifact, summary,
+      mockKeychain: result.mockKeychain,
+      keychainMode: result.keychainMode,
+      artifactValid: result.artifactValid,
+      allCriteriaVerified: result.allCriteriaVerified,
+      releaseVerified: result.releaseVerified,
+      passed: result.passed,
+      keyFacts: {
       freshReady: legs.freshLaunch.ready,
       ownerWritten: legs.freshLaunch.owner.exists,
       ownerMode: legs.freshLaunch.owner.mode,
@@ -783,7 +827,18 @@ async function main() {
   }
 }
 
-main().catch((error) => {
-  process.stderr.write(`${error instanceof Error ? error.stack ?? error.message : String(error)}\n`)
-  process.exitCode = 1
-})
+function isDirectEntrypoint() {
+  if (process.argv[1] === undefined) return false
+  try {
+    return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))
+  } catch {
+    return resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+  }
+}
+
+if (isDirectEntrypoint()) {
+  main().catch((error) => {
+    process.stderr.write(`${error instanceof Error ? error.stack ?? error.message : String(error)}\n`)
+    process.exitCode = 1
+  })
+}

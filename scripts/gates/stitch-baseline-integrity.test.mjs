@@ -103,6 +103,7 @@ function run(fixture) {
 test('完全合规的基线判绿', () => {
   const result = run(createFixture())
   assert.equal(result.passed, true, result.violations.join(' | '))
+  assert.match(result.note, /^HISTORICAL-DIGEST-ONLY/u)
 })
 
 test('索引读不到必须判红', () => {

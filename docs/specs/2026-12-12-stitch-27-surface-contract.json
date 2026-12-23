@@ -30,7 +30,7 @@
   },
   "authority": [
     "用户裁定（2026-12-12）：桌面壳层契约真源由 Figma `Sage App 设计` 转移为本地 Stitch SageOS 2.7 原型 `sage_evo_v5/stitch_sageos/`。",
-    "用户裁定（2026-12-16）：桌面视觉真源由本地仓外原型转移为线上 Stitch SageOS 项目（`projects/9802098687329149060`）；本地原型降级为 provenance 快照。ADR 编号待并行分支占用释放后单独补记，详见 [线上权威 Note](../notes/implemented/surface/2026-12-16-stitch-online-visual-authority.md)。",
+    "用户裁定（2026-12-16）：桌面视觉真源由本地仓外原型转移为线上 Stitch SageOS 项目（`projects/11167952065278097692`）；本地原型降级为 provenance 快照。ADR 编号待并行分支占用释放后单独补记，详见 [线上权威 Note](../notes/implemented/surface/2026-12-16-stitch-online-visual-authority.md)。",
     "ADR-0653（2026-12-12）：Stitch SageOS 2.7 成为唯一桌面视觉权威；承接 ADR-0631 的 sanbao_ui 彻底解耦成果与 runtimeDecoupling 守卫，只替换视觉真源这一条。",
     "ADR-0652 D2（2026-12-12）：SageOS 2.7 导航拓扑与三对象扩展生态；C1 裁定「工作流」置顶于「工作」组首位。",
     "docs/adr/ADR-0438.md（D3/D4 移除 运行模式 入口与 mode-tabs）",

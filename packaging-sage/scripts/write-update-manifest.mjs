@@ -54,9 +54,9 @@ export function buildUpdateManifest(input) {
   const releaseNotes = typeof input?.notes === 'string' ? input.notes : ''
 
   const dmgPath = resolveDmgPath(input, version, zipPath)
+  const rawDmgUrl = typeof input?.dmgUrl === 'string' ? input.dmgUrl.trim() : ''
   let dmgFields = {}
   if (dmgPath !== null) {
-    const rawDmgUrl = typeof input?.dmgUrl === 'string' ? input.dmgUrl.trim() : ''
     const dmgUrl = rawDmgUrl !== ''
       ? validateHttpsUrl(rawDmgUrl, 'dmgUrl').toString()
       : new URL(basename(dmgPath), parsed).toString()
@@ -67,6 +67,9 @@ export function buildUpdateManifest(input) {
       dmg_sha256: dmgSha256,
       dmg_size_mb: dmgSizeMb,
     }
+  } else if (rawDmgUrl !== '') {
+    validateHttpsUrl(rawDmgUrl, 'dmgUrl')
+    throw new Error('write-update-manifest: dmgUrl requires --dmg or a sibling Sage-<version>-arm64.dmg')
   }
 
   return {

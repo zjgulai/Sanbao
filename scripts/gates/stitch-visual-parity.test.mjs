@@ -131,6 +131,7 @@ function mutate(files, rel, change) {
 test('完全合规的 fixture 判绿', () => {
   const result = run(makeFiles())
   assert.equal(result.passed, true, result.violations.join(' | '))
+  assert.match(result.note, /^HISTORICAL-DIGEST-ONLY/u)
   assert.match(result.note, /viewport manifest 覆盖 2 屏/)
   assert.match(result.note, /全量基准渲染 2 屏/)
   assert.match(result.note, /试点证据 1 屏/)

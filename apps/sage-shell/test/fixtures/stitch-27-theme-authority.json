@@ -2,9 +2,9 @@
   "schema": "sage.stitch-27-theme-authority.v2",
   "kind": "stitch-sageos-2.7-theme-token-matrix",
   "source": {
-    "authority": "online Stitch SageOS project projects/9802098687329149060",
+    "authority": "online Stitch SageOS project projects/11167952065278097692",
     "designSystemAsset": "assets/canvas_node_node_7051428679362049440",
-    "readFrom": "线上 projects/9802098687329149060/screens/node_4377864920773457872 的 htmlCode（2026-12-16 实拉）",
+    "readFrom": "线上 projects/11167952065278097692/screens/node_4377864920773457872 的 htmlCode（2026-12-16 实拉）",
     "readAt": "2026-12-16",
     "transcription": "导出用 --sage-<role>-rgb: R G B 三元组（为 tailwind <alpha-value> 设计）；本表按 %02x 逐通道转 6 位 hex",
     "inheritance": "每表面权威值 = :root 基础 + 该主题块自身声明的键。合并后各表面键数可能不同（:root 现为 27 键，含 2026-12-16 补入的 action-pressed / tag-text / divider-hairline）。",

@@ -1,9 +1,9 @@
 /**
- * `stitch-baseline-integrity` —— Stitch SageOS 2.7 视觉基线的完整性门禁。
+ * `stitch-baseline-integrity` —— Stitch SageOS 2.7 视觉基线的完整性门禁（HISTORICAL-DIGEST-ONLY：仅核对离线历史指纹，不是实时截图回归）。
  *
  * ## 为什么需要它
  *
- * 基线索引 `docs/specs/stitch-27-baseline-index.json` 是**期望值的家**：它记着 135 屏
+ * 基线索引 `docs/specs/stitch-27-baseline-index.json` 是**期望值的家**：它记着 158 屏
  * 画板与线上 design system 的指纹。如果它自己漂了（被手改、资产被换、索引与目录
  * 不同步），下游任何「按基线比对」的仪器都会拿一个错的期望值去判别人——而**期望值出错
  * 时，仪器不会亮红灯，只会把对的判成错的**（P-01 / P-02）。
@@ -81,7 +81,7 @@ export function checkStitchBaselineIntegrity(options) {
   const repoRoot = options.repoRoot
   const readFile = options.readFile ?? ((path) => readFileSync(path, 'utf8'))
   const listDir = options.listDir ?? ((path) => readdirSync(path))
-  // PIN 可注入：生产调用用模块常量（135 屏），自测用小样本。**默认就是真 PIN**，
+  // PIN 可注入：生产调用用模块常量（158 屏），自测用小样本。**默认就是真 PIN**，
   // 注入只为让反向自测能造出「完全合规」的最小样本，不削弱生产判据。
   const pin = options.pin ?? PIN
   const violations = []
@@ -213,7 +213,7 @@ export function checkStitchBaselineIntegrity(options) {
   return {
     passed: violations.length === 0,
     violations,
-    note: `基线完整性：${index.screens.length} 屏，raw/归一化指纹逐条核对，幽灵文件双向核对，凭据与机器路径零残留`,
+    note: `HISTORICAL-DIGEST-ONLY：仅核对离线历史基线指纹，不等于实时截图回归。基线完整性：${index.screens.length} 屏，raw/归一化指纹逐条核对，幽灵文件双向核对，凭据与机器路径零残留`,
   }
 }
 

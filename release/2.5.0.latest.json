@@ -8,5 +8,7 @@
   "profile_snapshot": "5f6ca254d10a00d0",
   "min_os": "12.0",
   "channel": "stable",
-  "notes": "回填快照：机制引入（2026-09-21）时按 release/2.5.0.sha256 派生，内容与清单逐字段一致"
+  "notes": "回填快照：机制引入（2026-09-21）时按 release/2.5.0.sha256 派生，内容与清单逐字段一致",
+  "legacy": true,
+  "legacy_note": "归档快照：DSH-Desktop LUTE 2.5.0 历史发布清单，非 Sage 当前更新源；Sage v0.3.0 以最新 latest-mac.json 为准"
 }

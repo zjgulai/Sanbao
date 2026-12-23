@@ -4,9 +4,9 @@
  *
  * This intentionally has no connection to the legacy packaging asset paths.
  * It accepts exactly one audited external input, extracts path geometry only,
- * and writes an internally reviewable candidate set. The manifest records the
- * v0.3.0 GA rights, trademark, and visual approval and the unsealed P1 public
- * release gate.
+ * and writes an internally reviewable candidate set. The manifest reuses the
+ * existing audited approval and releaseGate truth from `assets/sage/manifest.json`
+ * instead of embedding an un-audited literal copy in this generator.
  */
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -239,7 +239,45 @@ function canonicalManifest(manifest) {
   return `${JSON.stringify(unsigned, null, 2)}\n`
 }
 
+function assertApprovalAndReleaseGate(manifest) {
+  if (manifest?.approval?.rights !== 'approved' || manifest?.approval?.trademark !== 'approved' || manifest?.approval?.visual !== 'approved') {
+    throw new Error('manifest rights, trademark, and visual approval must be approved')
+  }
+  if (typeof manifest.approval?.approvedBy !== 'string' || manifest.approval.approvedBy.trim().length === 0) {
+    throw new Error('manifest approval must record approvedBy')
+  }
+  if (
+    typeof manifest.approval?.approvedAt !== 'string'
+    || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(manifest.approval.approvedAt)
+    || Number.isNaN(Date.parse(manifest.approval.approvedAt))
+  ) {
+    throw new Error('manifest approval must record an ISO-8601 UTC approvedAt timestamp')
+  }
+  if (
+    manifest?.releaseGate?.status !== 'unblocked'
+    || manifest?.releaseGate?.phase !== 'P1 public release'
+    || typeof manifest.releaseGate?.reason !== 'string'
+    || manifest.releaseGate.reason.trim().length === 0
+  ) {
+    throw new Error('manifest P1 public release gate must be unblocked with approval')
+  }
+}
+
+/** Read the audited approval/releaseGate truth from the canonical manifest, fail closed when absent. */
+function loadCanonicalReleaseTruth() {
+  const canonicalManifestPath = join(outputRoot, 'manifest.json')
+  let canonical
+  try {
+    canonical = JSON.parse(readFileSync(canonicalManifestPath, 'utf8'))
+  } catch (error) {
+    throw new Error(`canonical Sage manifest approval truth is unavailable: ${canonicalManifestPath} (${error instanceof Error ? error.message : String(error)})`)
+  }
+  assertApprovalAndReleaseGate(canonical)
+  return { approval: canonical.approval, releaseGate: canonical.releaseGate }
+}
+
 function expectedManifest(root, geometry) {
+  const { approval, releaseGate } = loadCanonicalReleaseTruth()
   const outputs = expectedOutputs.map((assetPath) => ({
     path: assetPath,
     sha256: fileSha256(join(root, assetPath)),
@@ -260,18 +298,8 @@ function expectedManifest(root, geometry) {
       excluded: ['source title', 'source aria-label', 'source lockup', 'source wordmark'],
     },
     outputs,
-    approval: {
-      rights: 'approved',
-      trademark: 'approved',
-      visual: 'approved',
-      approvedBy: 'Jian Zhou',
-      approvedAt: '2026-12-23T10:01:16.772Z',
-    },
-    releaseGate: {
-      status: 'unblocked',
-      phase: 'P1 public release',
-      reason: 'rights, trademark, and visual approval granted for public release',
-    },
+    approval,
+    releaseGate,
   }
   return { ...manifest, manifestCanonicalSha256: sha256(canonicalManifest(manifest)) }
 }
@@ -299,27 +327,7 @@ function validateManifest(root, manifest, geometry) {
   if (manifest.geometryExtraction?.extractedPathCount !== expectedPathCount || manifest.geometryExtraction?.method !== expectedMethod) {
     throw new Error('manifest geometry extraction record drifted')
   }
-  if (manifest.approval?.rights !== 'approved' || manifest.approval?.trademark !== 'approved' || manifest.approval?.visual !== 'approved') {
-    throw new Error('manifest rights, trademark, and visual approval must be approved')
-  }
-  if (typeof manifest.approval?.approvedBy !== 'string' || manifest.approval.approvedBy.trim().length === 0) {
-    throw new Error('manifest approval must record approvedBy')
-  }
-  if (
-    typeof manifest.approval?.approvedAt !== 'string'
-    || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(manifest.approval.approvedAt)
-    || Number.isNaN(Date.parse(manifest.approval.approvedAt))
-  ) {
-    throw new Error('manifest approval must record an ISO-8601 UTC approvedAt timestamp')
-  }
-  if (
-    manifest.releaseGate?.status !== 'unblocked'
-    || manifest.releaseGate?.phase !== 'P1 public release'
-    || typeof manifest.releaseGate?.reason !== 'string'
-    || manifest.releaseGate.reason.trim().length === 0
-  ) {
-    throw new Error('manifest P1 public release gate must be unblocked with approval')
-  }
+  assertApprovalAndReleaseGate(manifest)
   if (manifest.manifestCanonicalSha256 !== sha256(canonicalManifest(manifest))) throw new Error('manifest canonical SHA-256 drifted')
 
   const outputPaths = manifest.outputs?.map((entry) => entry.path).sort()
