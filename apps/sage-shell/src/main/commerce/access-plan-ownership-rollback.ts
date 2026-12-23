@@ -7,19 +7,17 @@
  * this mount's additions. Built-in 53 seats are never deleted: seat rollback restores the
  * `profile-current.json` pointer and removes only the agents-layer row this mount added.
  */
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, rmdirSync } from 'node:fs'
+import { existsSync, lstatSync, readdirSync, readFileSync, rmSync, rmdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
 import type { ExpertKnowledgeBindingRecord } from '../../appservice/contracts.js'
 import { isRecord } from '../../base/record.js'
 import type { AccessPlanItemWire } from '../../domain/access-plan-contracts.js'
-import { writeAtomicBytes0600, writeAtomicJson0600, writeEnvelope } from '../../persistence/atomic-json-store.js'
 import type { SagePaths } from '../../profile/paths.js'
 import type { ConnectorRegistry } from '../extensions/connector-registry.js'
 import {
-  CUSTOM_EXPERTS_SCHEMA,
-  customExpertsPath,
   readExpertDirectory,
+  replaceCustomExperts,
   type CustomExpertRecord,
 } from '../extensions/expert-directory-store.js'
 import {
@@ -28,9 +26,8 @@ import {
 } from '../extensions/extensions.js'
 import { uninstallSkillFiles } from '../extensions/skill-install.js'
 import {
-  EXPERT_KB_BINDINGS_SCHEMA,
-  expertKbBindingsPath,
   readExpertKnowledgeBindings,
+  replaceExpertKnowledgeBindings,
 } from '../knowledge/expert-kb-bindings.js'
 import {
   deleteKnowledgeBase,
@@ -41,6 +38,7 @@ import {
   type KnowledgeBaseRecord,
 } from '../knowledge/knowledge-store.js'
 import type { PlaybookStore } from '../knowledge/playbook-store.js'
+import { writeControlledFile0600 } from './access-plan-write-guard.js'
 
 const SAFE_COMPONENT_SLUG_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/u
 const SAFE_SKILL_ID_RE = /^[a-z0-9][a-z0-9-]{0,62}$/u
@@ -236,8 +234,7 @@ function restoreRelativeFiles(baseDir: string, snapshots: readonly AccessPlanFil
     const target = join(baseDir, ...segments)
     try {
       if (existsSync(target) && lstatSync(target).isSymbolicLink()) continue
-      mkdirSync(dirname(target), { recursive: true, mode: 0o700 })
-      if (writeAtomicBytes0600(target, Buffer.from(snapshot.base64, 'base64')).ok) restored = true
+      if (writeControlledFile0600(baseDir, target, Buffer.from(snapshot.base64, 'base64'))) restored = true
     } catch {
       // Best-effort restore: keep rolling back remaining resources.
     }
@@ -476,7 +473,7 @@ function restoreKbBindings(
     changed = true
   }
   if (!changed) return false
-  return writeEnvelope(expertKbBindingsPath(root), EXPERT_KB_BINDINGS_SCHEMA, next)
+  return replaceExpertKnowledgeBindings(root, next)
 }
 
 function restoreCustomExpert(root: string, receipt: AccessPlanCustomExpertOwnershipReceipt): boolean {
@@ -485,14 +482,14 @@ function restoreCustomExpert(root: string, receipt: AccessPlanCustomExpertOwners
   if (receipt.createdNewExpert) {
     if (!current.experts.some((expert) => expert.expertId === receipt.expertId)) return false
     const next = current.experts.filter((expert) => expert.expertId !== receipt.expertId)
-    return writeEnvelope(customExpertsPath(root), CUSTOM_EXPERTS_SCHEMA, next)
+    return replaceCustomExperts(root, next)
   }
   if (receipt.priorExpertRecord === null) return false
   const idx = current.experts.findIndex((expert) => expert.expertId === receipt.expertId)
   const next = idx === -1
     ? [...current.experts, receipt.priorExpertRecord]
     : current.experts.map((expert, index) => (index === idx ? receipt.priorExpertRecord! : expert))
-  return writeEnvelope(customExpertsPath(root), CUSTOM_EXPERTS_SCHEMA, next)
+  return replaceCustomExperts(root, next)
 }
 
 function restoreSeatBinding(paths: SagePaths, receipt: AccessPlanSeatBindingOwnershipReceipt): boolean {
@@ -518,7 +515,8 @@ function restoreSeatBinding(paths: SagePaths, receipt: AccessPlanSeatBindingOwne
   else delete next.activeSeatId
   if (Object.keys(currentBindings).length > 0) next.seatBindings = currentBindings
   else delete next.seatBindings
-  return writeAtomicJson0600(file, next).ok || changed
+  const saved = writeControlledFile0600(paths.root, file, `${JSON.stringify(next, null, 2)}\n`)
+  return saved || changed
 }
 
 function restoreKnowledgeBase(

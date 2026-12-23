@@ -224,6 +224,18 @@ export function removeExpertKnowledgeBinding(
     : { state: 'unavailable', reason: 'knowledge-store-unavailable' }
 }
 
+/** ADR-0581: canonical writer entry for AccessPlan ownership rollback restore. */
+export function replaceExpertKnowledgeBindings(
+  root: string,
+  entries: readonly ExpertKnowledgeBindingRecord[],
+): boolean {
+  return writeAtomicJson0600(expertKbBindingsPath(root), {
+    schemaVersion: EXPERT_KB_BINDINGS_SCHEMA,
+    updatedAt: new Date().toISOString(),
+    entries,
+  }).ok
+}
+
 function findMatchingMcpBase(
   bases: readonly KnowledgeBaseSummary[],
   recommendedServerName: string,

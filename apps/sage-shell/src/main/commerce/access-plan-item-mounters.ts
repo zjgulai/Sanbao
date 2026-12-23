@@ -4,8 +4,8 @@
  * mount executors (`skill`, `workflow`, `knowledge_base`, `extension_package`,
  * `workbench` / `DutySlot`, `tool_service` / `connector`) for `AccessPlanCoordinator`.
  */
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
-import { dirname, join, resolve, sep } from 'node:path'
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 
 import type { AutomationSchedule } from '../../appservice/contracts.js'
 import { canonicalJson } from '../../base/canonical-json.js'
@@ -34,6 +34,8 @@ import { installSkillFiles, skillBodyExists, type SkillInstallFile } from '../ex
 import { readKnowledgeBases } from '../knowledge/knowledge-store.js'
 import type { PlaybookStore } from '../knowledge/playbook-store.js'
 import { importSagepack, type SagepackBundle } from '../knowledge/sagepack-bundle.js'
+import { writeControlledFile0600 } from './access-plan-write-guard.js'
+export { writeControlledFile0600 }
 import {
   cleanupExtensionOwnership,
   hasExtensionsLayerEntry,
@@ -51,8 +53,6 @@ const GENERATION_SLUG_RE = /^[a-z0-9][a-z0-9-]{0,63}$/u
 const SAFE_COMPONENT_SLUG_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/u
 const STORE_V2_ENGINE_INTERFACE_RE =
   /^(?:cordis|sage|mcp|desktop-wb|skill|sage-pack|ext|svc|storyboard-spec|remake-spec)(?:-[a-z0-9]+)*-v[12]$/u
-
-let atomicWriteCounter = 0
 
 export interface AccessPlanWorkflowBundleInput {
   readonly title?: string
@@ -174,25 +174,6 @@ export interface AccessPlanItemMounterContext {
     readonly version: string
     readonly bundle?: AccessPlanConnectorBundleInput
   }) => Promise<ConnectorMountAdapterOutcome> | ConnectorMountAdapterOutcome
-}
-
-export function writeControlledFile0600(rootBoundary: string, targetPath: string, payload: string | Uint8Array): boolean {
-  const resolvedRoot = resolve(rootBoundary)
-  const resolvedTarget = resolve(targetPath)
-  if (resolvedTarget !== resolvedRoot && !resolvedTarget.startsWith(resolvedRoot + sep)) return false
-  try {
-    const parentDir = dirname(resolvedTarget)
-    if (existsSync(parentDir) && lstatSync(parentDir).isSymbolicLink()) return false
-    mkdirSync(parentDir, { recursive: true, mode: 0o700 })
-    if (lstatSync(parentDir).isSymbolicLink()) return false
-    if (existsSync(resolvedTarget) && lstatSync(resolvedTarget).isSymbolicLink()) return false
-    const tmpPath = `${resolvedTarget}.tmp-${String(process.pid)}-${String(++atomicWriteCounter)}`
-    writeFileSync(tmpPath, payload, { mode: 0o600 })
-    renameSync(tmpPath, resolvedTarget)
-    return true
-  } catch {
-    return false
-  }
 }
 
 function isSafeRelativeSubpath(relPath: string): boolean {

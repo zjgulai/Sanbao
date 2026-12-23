@@ -330,3 +330,8 @@ export function upsertAccessPlanCustomExpert(
   if (!writeEnvelope(customExpertsPath(root), CUSTOM_EXPERTS_SCHEMA, next)) return { state: 'unavailable' }
   return { state: 'saved', id: expertId, reused: false, savedAt: now }
 }
+
+/** ADR-0581: canonical writer entry for AccessPlan ownership rollback restore. */
+export function replaceCustomExperts(root: string, next: readonly CustomExpertRecord[]): boolean {
+  return writeEnvelope(customExpertsPath(root), CUSTOM_EXPERTS_SCHEMA, next)
+}
