@@ -2,6 +2,11 @@ import type { LedgerSqliteStore } from '../../persistence/ledger-sqlite-store.js
 import type { PatrolSqliteStore, PatrolRunState } from '../../persistence/patrol-sqlite-store.js'
 
 export const PATROL_RECHECK_DELAYS_MS = [4, 24, 72].map(hours => hours * 3600_000)
+/** Orphaned patrol runs are reconciled every 30s; due rechecks use a dynamic timer. */
+export const PATROL_ORPHAN_RECONCILE_INTERVAL_MS = 30_000
+const PATROL_DUE_FALLBACK_MS = 60_000
+const PATROL_DUE_RETRY_MS = 30_000
+const MAX_TIMER_DELAY_MS = 2_147_483_647
 export interface CyberneticPatrolPlan {
   readonly planId: string
   readonly matterId: string
@@ -26,6 +31,8 @@ export interface CyberneticPatrolDeps {
   readonly store: PatrolSqliteStore
   readonly bootId: string
   readonly nowMs?: () => number
+  /** Test seam: source of timer jitter in [0, 1); production uses Math.random. */
+  readonly random?: () => number
   readonly authorizeMatter: (matterId: string) => Promise<boolean>
   readonly notify: (notice: PatrolNotice) => void | Promise<void>
   /** Prepares a human-decision request; it must not execute a model or an external mutation. */
@@ -60,7 +67,11 @@ function readVerifiedMetrics(deps: CyberneticPatrolDeps, plan: Pick<CyberneticPa
 /** Sense and Gate are deterministic. No default callback runs a model or changes a real store. */
 export function createCyberneticPatrolEngine(deps: CyberneticPatrolDeps) {
   const now = deps.nowMs ?? Date.now
-  const timers = new Set<ReturnType<typeof setInterval>>()
+  const random = deps.random ?? Math.random
+  const heartbeatTimers = new Set<ReturnType<typeof setInterval>>()
+  let dueTimer: ReturnType<typeof setTimeout> | null = null
+  let reconcileTimer: ReturnType<typeof setTimeout> | null = null
+  let started = false
   let stopped = false
   let verifying = false
   const authorized = async (matterId: string): Promise<boolean> => {
@@ -93,6 +104,69 @@ export function createCyberneticPatrolEngine(deps: CyberneticPatrolDeps) {
       }
     } finally { verifying = false }
   }
+  const clearDueTimer = (): void => {
+    if (dueTimer !== null) {
+      clearTimeout(dueTimer)
+      dueTimer = null
+    }
+  }
+  const clearReconcileTimer = (): void => {
+    if (reconcileTimer !== null) {
+      clearTimeout(reconcileTimer)
+      reconcileTimer = null
+    }
+  }
+  const withJitter = (delayMs: number): number => {
+    const span = Math.min(1_000, Math.floor(delayMs * 0.05))
+    return span > 0 ? delayMs + Math.floor(random() * (span + 1)) : delayMs
+  }
+  const scheduleDue = (overdueDelayMs: number): void => {
+    if (stopped) return
+    clearDueTimer()
+    let baseDelayMs: number
+    try {
+      const nextDueAtMs = deps.store.nextPendingRecheckDueAtMs()
+      if (nextDueAtMs === null) {
+        baseDelayMs = PATROL_DUE_FALLBACK_MS
+      } else {
+        const remaining = nextDueAtMs - now()
+        // SQL dueRechecks uses a strict `due_at_ms < nowMs` bound; +1ms guarantees a task
+        // scheduled at exactly its due instant is eligible when the timer fires.
+        baseDelayMs = remaining >= 0 ? remaining + 1 : overdueDelayMs
+      }
+    } catch {
+      baseDelayMs = PATROL_DUE_RETRY_MS
+    }
+    const delayMs = baseDelayMs > 0 ? withJitter(baseDelayMs) : 0
+    const waitMs = Number.isFinite(delayMs) ? Math.max(0, Math.min(delayMs, MAX_TIMER_DELAY_MS)) : PATROL_DUE_RETRY_MS
+    dueTimer = setTimeout(() => {
+      dueTimer = null
+      if (stopped) return
+      void verifyDue().catch(() => undefined).finally(() => {
+        if (!stopped) scheduleDue(PATROL_DUE_RETRY_MS)
+      })
+    }, waitMs)
+    dueTimer.unref()
+  }
+  const runReconcile = (): void => {
+    try {
+      deps.store.reconcileOrphans(deps.bootId, now())
+    } catch {
+      // Keep the scheduler alive; the next 30s reconcile tick retries.
+    }
+  }
+  const scheduleReconcile = (): void => {
+    if (stopped) return
+    clearReconcileTimer()
+    const waitMs = Math.min(withJitter(PATROL_ORPHAN_RECONCILE_INTERVAL_MS), MAX_TIMER_DELAY_MS)
+    reconcileTimer = setTimeout(() => {
+      reconcileTimer = null
+      if (stopped) return
+      runReconcile()
+      scheduleReconcile()
+    }, waitMs)
+    reconcileTimer.unref()
+  }
   const engine = {
     async run(plan: CyberneticPatrolPlan): Promise<CyberneticPatrolOutcome> {
       if (!validPlan(plan)) return { state: 'refused', code: 'patrol-plan-invalid' }
@@ -102,7 +176,7 @@ export function createCyberneticPatrolEngine(deps: CyberneticPatrolDeps) {
       if (claim.state === 'busy') return claim
       const heartbeat = setInterval(() => { if (!stopped) deps.store.heartbeat(plan.planId, claim.seq, deps.bootId, now()) }, 10_000)
       heartbeat.unref()
-      timers.add(heartbeat)
+      heartbeatTimers.add(heartbeat)
       const finish = (state: Exclude<PatrolRunState, 'RUNNING' | 'RECONCILING'>, result: object) =>
         !stopped && deps.store.finishRun(plan.planId, claim.seq, deps.bootId, state, JSON.stringify(result), now())
       try {
@@ -131,7 +205,7 @@ export function createCyberneticPatrolEngine(deps: CyberneticPatrolDeps) {
         return { state: 'healthy', costMicroUsd: 0, modelCalls: 0, seq: claim.seq }
       } finally {
         clearInterval(heartbeat)
-        timers.delete(heartbeat)
+        heartbeatTimers.delete(heartbeat)
       }
     },
     async registerExecutedPrescription(input: {
@@ -151,24 +225,24 @@ export function createCyberneticPatrolEngine(deps: CyberneticPatrolDeps) {
         matterId: input.plan.matterId, actionId: input.actionId, receiptId: input.receiptId,
         skuCode: input.plan.skuCode, market: input.plan.market, baseline, dueAtMs: scheduledAt + delay, state: 'PENDING',
       })))
+      if (started && !stopped) scheduleDue(PATROL_DUE_RETRY_MS)
       return { state: 'scheduled' as const, count: 3 }
     },
     verifyDue,
     start() {
-      if (stopped || timers.size > 0) return
-      deps.store.reconcileOrphans(deps.bootId, now())
-      const timer = setInterval(() => {
-        if (stopped) return
-        deps.store.reconcileOrphans(deps.bootId, now())
-        void verifyDue().catch(() => undefined)
-      }, 1000)
-      timer.unref()
-      timers.add(timer)
+      if (stopped || started) return
+      started = true
+      runReconcile()
+      scheduleDue(0)
+      scheduleReconcile()
     },
     stop() {
       stopped = true
-      for (const timer of timers) clearInterval(timer)
-      timers.clear()
+      started = false
+      clearDueTimer()
+      clearReconcileTimer()
+      for (const timer of heartbeatTimers) clearInterval(timer)
+      heartbeatTimers.clear()
     },
   }
   return engine

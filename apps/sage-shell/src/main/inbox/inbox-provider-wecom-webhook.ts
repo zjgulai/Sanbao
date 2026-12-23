@@ -26,6 +26,7 @@ export interface WecomSignatureParams {
   readonly nonce: string
   readonly signature: string
   readonly encrypt?: string
+  readonly nowMs?: number
 }
 
 export interface WecomChannelBinding {
@@ -42,6 +43,15 @@ export interface WecomWebhookReceiverDeps {
 }
 
 const DINGTALK_TS_WINDOW_MS = 3_600_000
+const WECOM_TS_WINDOW_MS = 3_600_000
+
+export function verifyWecomTimestamp(timestamp: string, nowMs: number): boolean {
+  if (!Number.isFinite(nowMs) || !/^\d{10,13}$/u.test(timestamp)) return false
+  const value = Number(timestamp)
+  if (!Number.isFinite(value)) return false
+  const tsMs = value < 10_000_000_000 ? value * 1000 : value
+  return Math.abs(nowMs - tsMs) <= WECOM_TS_WINDOW_MS
+}
 
 export function verifyDingtalkSignature(params: {
   readonly secret: string
@@ -93,6 +103,7 @@ export function verifyWecomSignature(params: WecomSignatureParams): boolean {
   if (token === '' || timestamp === '' || nonce === '' || !/^[a-fA-F0-9]{40}$/u.test(signature.trim())) {
     return false
   }
+  if (!verifyWecomTimestamp(timestamp, params.nowMs ?? Date.now())) return false
   const items = encrypt !== undefined && encrypt !== '' ? [token, timestamp, nonce, encrypt] : [token, timestamp, nonce]
   const digest = createHash('sha1').update(items.sort().join(''), 'utf8').digest('hex')
   return safeEqualUtf8(signature.trim().toLowerCase(), digest)
@@ -350,6 +361,7 @@ export function createWecomWebhookReceiver(deps: WecomWebhookReceiverDeps) {
         nonce,
         signature: sigParam,
         encrypt: echostr,
+        nowMs: deps.now?.() ?? Date.now(),
       })) {
         recordReceipt({ channelId: channel.channelId, kind: 'wecom', ok: false, httpStatus: 401, error: 'bad-signature', externalId: null })
         respond(res, 401, 'bad-signature')
@@ -382,6 +394,7 @@ export function createWecomWebhookReceiver(deps: WecomWebhookReceiverDeps) {
       timestamp,
       nonce,
       signature: sigParam,
+      nowMs: deps.now?.() ?? Date.now(),
     })
 
     if (!sha1Ok && !hmacOk) {

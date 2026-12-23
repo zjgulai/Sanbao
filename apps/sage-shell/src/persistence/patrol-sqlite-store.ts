@@ -145,6 +145,10 @@ export function createPatrolSqliteStore(ledger: LedgerSqliteStore) {
     finishRecheck(taskId: string, state: Exclude<PatrolRecheckTask['state'], 'PENDING'>): boolean {
       return db.prepare("UPDATE patrol_rechecks SET state=? WHERE task_id=? AND state='PENDING'").run(state, taskId).changes === 1
     },
+    nextPendingRecheckDueAtMs(): number | null {
+      const row = db.prepare("SELECT MIN(due_at_ms) AS due FROM patrol_rechecks WHERE state='PENDING'").get() as { due: number | null } | undefined
+      return row?.due ?? null
+    },
   }
 }
 export type PatrolSqliteStore = ReturnType<typeof createPatrolSqliteStore>
