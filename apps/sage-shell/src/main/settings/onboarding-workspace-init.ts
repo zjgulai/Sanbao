@@ -12,6 +12,8 @@ import { join } from 'node:path'
 import type { SettingsWriteRequest, WorkspaceAdoptOutcome, WorkspaceListStatus } from '../../appservice/contracts.js'
 import { DATA_FILES } from '../../persistence/data-files.js'
 import type { SagePaths } from '../../profile/paths.js'
+import type { TokenVault } from '../authority/token-vault.js'
+import { ownerIdentityFromVault } from '../commerce/owner-envelope.js'
 import { decideTrialWorkspace, overlapsDataRoot } from '../authority/trial-mode.js'
 import { asBridgeAnswer, type BridgeCaller } from '../runtime/bridge-answer.js'
 import { createTokenLimitStore, type TokenLimitStore } from '../observability/token-limit-store.js'
@@ -87,6 +89,8 @@ export function createMainPreferencesAndSettingsWiring(input: {
   readonly nativeTheme: OnboardingNativeThemePort
   readonly onRebindQuickLaunch: (shortcut: string | undefined) => void
   readonly onOnboardingCompleted?: () => Promise<unknown>
+  /** ADR-0709 (RT-028): live vault identity scopes inbox triage by ownerKey. */
+  readonly vault?: Pick<TokenVault, 'identitySession' | 'refreshMaterial'>
 }): {
   readonly preferences: ReturnType<typeof createPreferences>
   readonly preferenceWiring: {
@@ -127,10 +131,12 @@ export function createMainPreferencesAndSettingsWiring(input: {
   }
 
   const tokenLimits = createTokenLimitStore({ root: input.paths.root })
+  const vault = input.vault
   const settings = createSettings({
     file: join(input.paths.root, DATA_FILES.preferencesSettings),
     now: () => new Date().toISOString(),
     randomKey: () => randomBytes(32),
+    ...(vault === undefined ? {} : { resolveOwner: () => ownerIdentityFromVault(vault) }),
   })
   const settingsWiring = {
     settings: () => settings.snapshot(),

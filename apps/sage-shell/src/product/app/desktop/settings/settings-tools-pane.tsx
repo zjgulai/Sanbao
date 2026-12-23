@@ -52,20 +52,34 @@ function parameterText(entry: DesktopToolCatalogEntry): string {
   return `输入参数：${parts.join('、')}`
 }
 
-export function ToolsCatalogPane({ toolsCatalog }: { readonly toolsCatalog?: DesktopToolsCatalog | null }): ReactNode {
+export function ToolsCatalogPane({ toolsCatalog, onNavigatePage }: {
+  readonly toolsCatalog?: DesktopToolsCatalog | null
+  /** Reuses the settings shell's existing cross-page navigation (no new route). */
+  readonly onNavigatePage?: (page: '扩展' | '工作区') => void
+}): ReactNode {
   const copy = useDesktopCopy()
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<SourceFilter>('all')
   const [riskFilter, setRiskFilter] = useState<'all' | ToolRiskCategory>('all')
+  const extensionsJump = onNavigatePage === undefined
+    ? null
+    : <button type="button" className="text-button" aria-label="前往扩展"
+        onClick={() => onNavigatePage('扩展')}>前往扩展</button>
   if (toolsCatalog === undefined || toolsCatalog === null) {
     return <section className="settings-observed" aria-label={copy.settings.toolsTitle}>
-      <h2>{copy.settings.toolsTitle}</h2>
+      <header>
+        <h2>{copy.settings.toolsTitle}</h2>
+        {extensionsJump}
+      </header>
       <p className="settings-observed-note">还没加载到工具目录。</p>
     </section>
   }
   if (toolsCatalog.state === 'unavailable') {
     return <section className="settings-observed" aria-label={copy.settings.toolsTitle}>
-      <h2>{copy.settings.toolsTitle}</h2>
+      <header>
+        <h2>{copy.settings.toolsTitle}</h2>
+        {extensionsJump}
+      </header>
       <p className="settings-observed-note" role="status" data-reason={toolsCatalog.code}>
         {copy.common.unavailableFallback}
       </p>
@@ -87,6 +101,7 @@ export function ToolsCatalogPane({ toolsCatalog }: { readonly toolsCatalog?: Des
   return <section className="settings-observed" aria-label={copy.settings.toolsTitle}>
     <header>
       <h2>{copy.settings.toolsTitle}</h2>
+      {extensionsJump}
       <p>{`共有 ${String(toolsCatalog.entries.length)} 个可用工具（其中外部连接 ${String(mcpCount)} 个）。`}</p>
       <p className="page-note" data-tool-executability="not-implied">全局已注册 ≠ 当前任务可执行；实际执行还受任务范围、账号授权与审批限制。</p>
       <p className="page-note">每次任务按「组织授权 ∩ 专家/工作流声明 ∩ 本次选库边界」实时计算并记入审计账本。</p>

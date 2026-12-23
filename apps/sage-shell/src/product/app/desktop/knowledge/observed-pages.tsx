@@ -6,133 +6,34 @@ import { Icon } from '../ui/icons.js'
 import { createDesktopKnowledgeBase, type DesktopPlaybookRun, type DesktopReadoutKnowledge } from '../client/client.js'
 import { readDesktopKnowledgeBase, type DesktopAutomation, type DesktopAutomationDefinition, type DesktopDomain, type DesktopKnowledgeBaseDetail, type DesktopScheduleCatalog } from '../lifecycle-actions.js'
 import { AutomationRunsPanel } from '../automation/automation-runs-panel.js'
-import { KnowledgeOwnershipGroups, accessTierText, readableOnly } from './knowledge-ownership-view.js'
-import { DESKTOP_COPY } from '../ui/copy-catalog.js'
-import type { DesktopCopyCatalog } from '../ui/copy-catalog-en.js'
 import { useDesktopCopy } from '../ui/i18n.js'
 import { PageHeader } from '../ui/page-header.js'
 import { handleTablistKeyDown } from '../ui/tablist.js'
 import { TabPanel } from '../ui/tab-panel.js'
 import { explainRefusal } from '../ui/reason-copy.js'
-import { StatePanel } from '../ui/state-panel.js'
 import { DomainTicketsPanel } from '../matter/domain-tickets-panel.js'
 import { SchedulePanel } from '../session/schedule-panel.js'
 import { KnowledgeGraphView } from './knowledge-graph-view.js'
-import { KB_SCOPE_LABEL, KnowledgeBaseDetail, type KnowledgeBaseSessionPick } from './knowledge-base-detail.js'
+import { KnowledgeBaseDetail, type KnowledgeBaseSessionPick } from './knowledge-base-detail.js'
 import { KnowledgeAuthScopeView } from './knowledge-auth-scope-view.js'
-import { KnowledgeBaseActions } from './knowledge-base-actions.js'
-import { RepoWikiSection } from './repo-wiki-section.js'
 import { CreateMcpKnowledgeDialog } from './mcp-kb-create-dialog.js'
-import { ExtensionCard } from '../extensions/extension-items.js'
+import { KnowledgeBasesView, type KnowledgeWorkspaceOption } from './knowledge-bases-view.js'
 import {
   AppendKnowledgeCardDialog,
   AutomationPlaybookCard,
   CreateKnowledgeDialog,
-  knowledgeBaseCardFacts,
   KnowledgeToolbarAndFacets,
 } from './observed-pages-sections.js'
 
 export type { KnowledgeBaseSessionPick }
+export type { KnowledgeWorkspaceOption }
 
-export interface KnowledgeWorkspaceOption {
-  readonly workspaceId: string
-  readonly title: string
-}
-
-function knowledgeBasesView(
-  slot: DesktopReadoutKnowledge | undefined,
-  options: {
-    readonly query: string
-    readonly filter: string
-    readonly citationFacet: 'all' | 'enabled' | 'disabled'
-    readonly workspaces: readonly KnowledgeWorkspaceOption[]
-    readonly onOpenBase: (baseId: string) => void
-    readonly onUseKnowledgeBase?: (base: KnowledgeBaseSessionPick) => void
-    readonly onAppendDiskCard?: (baseId: string, baseName: string) => void
-    readonly onCreate?: () => void
-    readonly onToggleBaseCitation?: (baseId: string, nextEnabled: boolean) => void
-    readonly onKnowledgeChanged?: () => void
-    readonly onTopNote?: (text: string) => void
-    readonly copy?: DesktopCopyCatalog
-  },
-): ReactNode {
-  const copy = options.copy ?? DESKTOP_COPY
-  if (slot === undefined) {
-    return <div className="empty-card"><p className="page-note" role="status">知识库列表尚未读取。</p></div>
-  }
-  if (slot.state === 'unavailable') {
-    return <div className="empty-card"><p className="page-note" role="status" data-reason={slot.reason}>知识库暂时读不出来，这不代表没有知识库。</p></div>
-  }
-  const selectedWorkspaceId = options.filter === '全部工作区'
-    ? null
-    : options.workspaces.find((workspace) => workspace.title === options.filter)?.workspaceId ?? options.filter
-  const workspaceFiltered = selectedWorkspaceId === null
-    ? slot.bases
-    : slot.bases.filter((base) => base.scope === 'user' || base.workspaceRefs.includes(selectedWorkspaceId))
-  const citationFiltered = options.citationFacet === 'all'
-    ? workspaceFiltered
-    : workspaceFiltered.filter((base) => options.citationFacet === 'disabled' ? base.citationEnabled === false : base.citationEnabled !== false)
-  const needle = options.query.trim().toLowerCase()
-  const visibleBases = needle === ''
-    ? citationFiltered
-    : citationFiltered.filter((base) => base.name.toLowerCase().includes(needle) || base.path.toLowerCase().includes(needle))
-  const wikiSection = <RepoWikiSection projects={slot.repoWiki.projects}
-    {...(options.onKnowledgeChanged === undefined ? {} : { onGenerated: options.onKnowledgeChanged })} />
-  if (visibleBases.length === 0) {
-    const empty = slot.bases.length === 0
-      ? <StatePanel tone="empty" icon="book" title="还没有知识库"
-        detail="把产品资料、流程和经验整理成知识库，任务对话可以按需引用其中内容。"
-        {...(options.onCreate === undefined ? {} : { primary: { label: '创建知识库', ariaLabel: '创建知识库', onClick: options.onCreate } })} />
-      : <div className="empty-card"><p className="page-note" role="status">{needle !== '' && workspaceFiltered.length > 0 ? '没有匹配的知识库——换个关键词试试。' : '当前筛选下没有知识库——换个工作区或清除筛选试试。'}</p></div>
-    return <>{empty}{wikiSection}</>
-  }
-  return <>
-    <KnowledgeOwnershipGroups bases={visibleBases} renderBase={(base) => {
-        const isMcp = base.kind === 'mcp'
-        const disconnected = isMcp && base.mcpBinding?.connectorRemoved === true
-        return <li key={base.baseId} data-knowledge-base-id={base.baseId} data-kb-kind={isMcp ? 'mcp' : 'local'} data-citation={base.citationEnabled === false ? 'disabled' : 'enabled'}>
-          <ExtensionCard id={base.baseId} title={base.name}
-            badges={[
-              { label: isMcp ? copy.knowledge.kindMcp : copy.knowledge.kindLocal, badge: 'info' },
-              { label: KB_SCOPE_LABEL[base.scope] ?? base.scope, badge: 'origin' },
-              { label: accessTierText(base), badge: 'state' },
-              ...(disconnected ? [{ label: copy.knowledge.mcpDisconnected, badge: 'state' as const }] : []),
-              ...(base.citationEnabled === false ? [{ label: '引用关闭态', badge: 'state' as const }] : []),
-            ]}
-            note={isMcp && base.mcpBinding !== undefined ? `连接器：${base.mcpBinding.mcpServerName}` : base.path}
-            facts={knowledgeBaseCardFacts(base)}
-            onOpen={() => options.onOpenBase(base.baseId)}>
-            {options.onToggleBaseCitation !== undefined
-              ? <button type="button" className="text-button" aria-label={`${base.citationEnabled === false ? '开启引用' : '暂停引用'} ${base.name}`}
-                onClick={() => options.onToggleBaseCitation!(base.baseId, base.citationEnabled === false)}>
-                  {base.citationEnabled === false ? '开启引用' : '暂停引用'}
-                </button>
-              : null}
-            {!isMcp && !readableOnly(base) && options.onAppendDiskCard !== undefined
-              ? <button type="button" className="text-button" aria-label={`沉淀知识卡片 ${base.name}`}
-                onClick={() => options.onAppendDiskCard!(base.baseId, base.name)}>沉淀卡片</button>
-              : null}
-            {options.onUseKnowledgeBase !== undefined
-              ? <button type="button" className="text-button" aria-label={`带入知识库 ${base.name}`}
-                onClick={() => options.onUseKnowledgeBase!({
-                  baseId: base.baseId, kind: isMcp ? 'mcp' : 'local', name: base.name, path: base.path,
-                  notes: isMcp && base.mcpBinding !== undefined ? [`外部连接器：${base.mcpBinding.mcpServerName}`] : [`已落盘条目数：${String(base.documentCount)}`],
-                })}>带入会话</button>
-              : null}
-            <KnowledgeBaseActions baseId={base.baseId} baseName={base.name}
-              {...(options.onKnowledgeChanged === undefined ? {} : { onRenamed: options.onKnowledgeChanged, onDeleted: options.onKnowledgeChanged, onRefresh: options.onKnowledgeChanged })}
-              {...(options.onTopNote === undefined ? {} : { onStatus: options.onTopNote })} />
-          </ExtensionCard>
-        </li>
-    }} />
-    {wikiSection}
-  </>
-}
-
-export function KnowledgePage({ readoutKnowledge, sessionRedactedCount = null, workspaces = [], onKnowledgeChanged, onUseKnowledgeBase, onOpenConnectors }: {
+export function KnowledgePage({ readoutKnowledge, sessionRedactedCount = null, workspaces = [], singlePlayer = true, onKnowledgeChanged, onUseKnowledgeBase, onOpenConnectors }: {
   readonly readoutKnowledge?: DesktopReadoutKnowledge
   readonly sessionRedactedCount?: number | null
   readonly workspaces?: readonly KnowledgeWorkspaceOption[]
+  /** ADR-0709 (SANBAO-46): single-player default collapses org/company layers; enterprise passes false. */
+  readonly singlePlayer?: boolean
   readonly onKnowledgeChanged?: () => void
   readonly onUseKnowledgeBase?: (base: KnowledgeBaseSessionPick) => void
   readonly onOpenConnectors?: () => void
@@ -278,20 +179,22 @@ export function KnowledgePage({ readoutKnowledge, sessionRedactedCount = null, w
           onKnowledgeChanged?.()
         }} /></TabPanel>
       : (<TabPanel id="knowledge-view-panel" labelledBy="knowledge-view-tab-list"><>
-        {knowledgeBasesView(readoutKnowledge, {
-          query: kbQuery,
-          filter,
-          citationFacet,
-          workspaces,
-          onOpenBase: openBase,
-          onAppendDiskCard: (baseId, baseName) => setCardTarget({ baseId, name: baseName }),
-          onCreate: () => setCreating(true),
-          onToggleBaseCitation: toggleSingleBaseCitation,
-          onTopNote: setTopNote,
-          copy,
-          ...(onKnowledgeChanged === undefined ? {} : { onKnowledgeChanged }),
-          ...(onUseKnowledgeBase === undefined ? {} : { onUseKnowledgeBase }),
-        })}
+        <KnowledgeBasesView
+          readoutKnowledge={readoutKnowledge}
+          query={kbQuery}
+          filter={filter}
+          citationFacet={citationFacet}
+          workspaces={workspaces}
+          singlePlayer={singlePlayer}
+          onOpenBase={openBase}
+          onAppendDiskCard={(baseId, baseName) => setCardTarget({ baseId, name: baseName })}
+          onCreate={() => setCreating(true)}
+          onToggleBaseCitation={toggleSingleBaseCitation}
+          onTopNote={setTopNote}
+          copy={copy}
+          {...(onKnowledgeChanged === undefined ? {} : { onKnowledgeChanged })}
+          {...(onUseKnowledgeBase === undefined ? {} : { onUseKnowledgeBase })}
+        />
         {topNote !== '' ? <p className="page-note" role="status">{topNote}</p> : null}
         {creating ? <CreateKnowledgeDialog workspaces={workspaces} onClose={() => setCreating(false)}
           {...(onKnowledgeChanged === undefined ? {} : { onCreated: onKnowledgeChanged })} /> : null}

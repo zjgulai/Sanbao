@@ -630,3 +630,33 @@ describe('the accessibility Dynamic Type family round-trips through /.sage/setti
     expect(after.families?.usage?.planRemainingPercent).toBe(25)
   })
 })
+
+describe('RT-028 inbox triage rides the closed uiSession family at the route boundary', () => {
+  it('round-trips inboxTriage and rejects traversal ids with HTTP 400', async () => {
+    const root = await freshRoot()
+    const providers = assembleSettingsProviders(root)
+    const saved = await post(providers, {
+      family: 'uiSession',
+      patch: { inboxTriage: { ignoredIds: ['i-1', 'item:a'], handledIds: ['i-2'] } },
+    })
+    expect(saved.status).toBe(200)
+    expect(await saved.json()).toMatchObject({ state: 'saved', family: 'uiSession' })
+
+    const reread = await (await call(assembleSettingsProviders(root))).json() as {
+      families?: Record<string, Record<string, unknown>>
+    }
+    expect(reread.families?.uiSession?.inboxTriage).toEqual({
+      ignoredIds: ['i-1', 'item:a'], handledIds: ['i-2'],
+    })
+
+    for (const bad of [
+      { ignoredIds: ['../escape'], handledIds: [] },
+      { ignoredIds: ['a/b'], handledIds: [] },
+      { ignoredIds: ['a\\b'], handledIds: [] },
+      { ignoredIds: ['ok'], handledIds: [], extra: true },
+    ]) {
+      const response = await post(providers, { family: 'uiSession', patch: { inboxTriage: bad } })
+      expect(response.status, JSON.stringify(bad)).toBe(400)
+    }
+  })
+})

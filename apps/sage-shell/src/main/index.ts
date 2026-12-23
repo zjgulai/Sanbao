@@ -329,6 +329,7 @@ async function main(paths: SagePaths, trialScope: TrialScope, startup: ElectronS
   }
   let rebindQuickLaunchImpl: ((shortcut: string | undefined) => void) | undefined
   const { preferenceWiring, settings, tokenLimits, settingsWiring } = createMainPreferencesAndSettingsWiring({
+    vault,
     paths,
     nativeTheme,
     onRebindQuickLaunch: (shortcut) => { rebindQuickLaunchImpl?.(shortcut) },

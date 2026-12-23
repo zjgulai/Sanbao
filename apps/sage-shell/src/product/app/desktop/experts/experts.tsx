@@ -9,6 +9,7 @@ import { readDesktopMcpServers, type DesktopMcpServer } from '../extensions/mcp-
 import { fetchCustomExperts, fetchExpertTeams, type CustomExpertEntry } from './expert-directory.js'
 import { resolveActiveExpertKnowledgeBaseIds } from './expert-kb-bridge.js'
 import { ExpertProfileView, KIND_LABEL, type ProfileTab } from './expert-profile-view.js'
+import { fetchBusinessProfile, recommendExpertsForProfile, type BusinessProfile } from './expert-recommendations.js'
 import { EXPERT_RUNTIME_LABEL, expertRuntimeState, resolveExpertPresetMetric, type DesktopExpertRoster } from './expert-runtime-state.js'
 import { resolveExpertAvatarUrl, useActiveSageStyle } from '../ui/expert-avatar.js'
 import {
@@ -42,6 +43,8 @@ export interface ExpertsPageProps {
   readonly onOpenConnectorSetup?: (baseId: string) => void
   readonly initialExpertId?: string | null
   readonly onConsumedInitialExpert?: () => void
+  /** ADR-0709 (SANBAO-46): optional onboarding business profile; omitted -> read from settings. */
+  readonly businessProfile?: BusinessProfile | null
 }
 
 export function buildExpertAssignmentPrompt(expert: ExpertRecord): string {
@@ -53,7 +56,71 @@ export function buildExpertAssignmentPrompt(expert: ExpertRecord): string {
 }
 
 // Catalogue metadata is not an active Preset, organization membership or execution grant.
-export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTeams, onOpenNetwork, onCreateExpert, onAskAssistant, expertRoster, agentPresetMetrics, readoutKnowledge, mcpServers, matterList, onOpenMatter, onKnowledgeChanged, onOpenConnectorSetup, initialExpertId, onConsumedInitialExpert }: ExpertsPageProps = {}): ReactNode {
+function ExpertCard({
+  expert,
+  custom,
+  activeStyle,
+  agentPresetMetrics,
+  expertRoster,
+  readoutKnowledge,
+  onStartChat,
+  onSelect,
+}: {
+  readonly expert: ExpertRecord
+  readonly custom: boolean
+  readonly activeStyle: ReturnType<typeof useActiveSageStyle>
+  readonly agentPresetMetrics: DesktopAgentPresetMetrics | null | undefined
+  readonly expertRoster: DesktopExpertRoster | undefined
+  readonly readoutKnowledge: DesktopReadoutKnowledge | undefined
+  readonly onStartChat: ExpertsPageProps['onStartChat']
+  readonly onSelect: (expertId: string) => void
+}): ReactNode {
+  const presetMetric = resolveExpertPresetMetric(expert.id, agentPresetMetrics)
+  const traits = expert.traits ?? []
+  return <li className="expert-card sg-employee-card" data-expert-id={expert.id} data-role-kind={expert.roleKind}
+    onClick={(event) => {
+      if ((event.target as HTMLElement).closest('button, a, input, select, textarea, [role="button"], [role="link"]') !== null) return
+      onSelect(expert.id)
+    }}>
+    <div className="expert-card-main">
+      <div className="sg-identity">
+        <button type="button" className="sg-avatar expert-directory-avatar"
+          aria-label={`查看${expert.alias}资料`}
+          onClick={() => onSelect(expert.id)}>
+          {custom
+            ? <span className="expert-avatar-initial" aria-hidden="true">{expert.alias.slice(0, 1)}</span>
+            : <img className="expert-avatar" src={resolveExpertAvatarUrl(expert.id, activeStyle, expert.avatar)} alt="" width={32} height={32} decoding="async" />}
+        </button>
+        <div className="sg-identity-text">
+          <h3 className="expert-role-heading">{expert.alias}</h3>
+          <span className="expert-role-caption expert-alias sg-employee-name">{expert.title}</span>
+          <span className="expert-title sg-sr-only">{custom ? '自建专家' : KIND_LABEL[expert.roleKind]} · {expert.title}</span>
+        </div>
+      </div>
+      <p className="expert-mission sg-mission">{expert.mission}</p>
+      {traits.length === 0 ? null
+        : <div className="sg-traits expert-traits" role="group" aria-label={`${expert.alias}能力标签`}>
+          {traits.map(trait => <span key={trait} className="sg-trait">{trait}</span>)}
+        </div>}
+    </div>
+    <div className="expert-actions">
+      <span className="sg-tag expert-runtime-tag" data-runtime-state={expertRuntimeState(expert.id, expertRoster)}>{EXPERT_RUNTIME_LABEL[expertRuntimeState(expert.id, expertRoster)]}</span>
+      {presetMetric !== null && presetMetric.turns > 0 ? <span className="sg-tag expert-turn-tag">{`${String(presetMetric.turns)} 轮`}</span> : null}
+      <button type="button" className="sg-button expert-chat-button"
+        disabled={onStartChat === undefined}
+        aria-label={`与 ${expert.alias} 对话`}
+        aria-describedby="expert-catalogue-note"
+        onClick={() => {
+          const ids = resolveActiveExpertKnowledgeBaseIds(expert.id, readoutKnowledge)
+          onStartChat?.(expert, buildExpertAssignmentPrompt(expert), EXPERT_PRESET_BUNDLES[expert.id]?.presetId, ...(ids.length === 0 ? [] : [ids]))
+        }}>
+        <Icon name="chat" size={16} />对话
+      </button>
+    </div>
+  </li>
+}
+
+export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTeams, onOpenNetwork, onCreateExpert, onAskAssistant, expertRoster, agentPresetMetrics, readoutKnowledge, mcpServers, matterList, onOpenMatter, onKnowledgeChanged, onOpenConnectorSetup, initialExpertId, onConsumedInitialExpert, businessProfile }: ExpertsPageProps = {}): ReactNode {
   const locale = useDesktopLocale()
   const copy = useDesktopCopy()
   const activeStyle = useActiveSageStyle()
@@ -68,6 +135,7 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
   const [createNoticeOpen, setCreateNoticeOpen] = useState(false)
   const [customExperts, setCustomExperts] = useState<readonly CustomExpertEntry[]>([])
   const [loadedMcpServers, setLoadedMcpServers] = useState<readonly DesktopMcpServer[]>([])
+  const [loadedBusinessProfile, setLoadedBusinessProfile] = useState<BusinessProfile | null>(null)
   const createRootRef = useRef<HTMLDivElement>(null)
   const createTriggerRef = useRef<HTMLButtonElement>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
@@ -102,6 +170,15 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
     }
     return () => { live = false }
   }, [])
+
+  useEffect(() => {
+    if (businessProfile !== undefined) return
+    let live = true
+    void fetchBusinessProfile().then((profile) => {
+      if (live && profile !== null) setLoadedBusinessProfile(profile)
+    })
+    return () => { live = false }
+  }, [businessProfile])
 
   useEffect(() => {
     if (!createNoticeOpen) return
@@ -179,6 +256,11 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
       ? [...acc, { label, members: [expert] }]
       : acc.map((section) => section.label === label ? { ...section, members: [...section.members, expert] } : section)
   }, [])
+  const filtering = query.trim() !== '' || kind !== 'all' || domain !== 'all' || scenarioFilter !== 'all'
+  const activeBusinessProfile = businessProfile === undefined ? loadedBusinessProfile : businessProfile
+  const recommendedExperts = activeBusinessProfile === null || filtering
+    ? []
+    : recommendExpertsForProfile(activeBusinessProfile, directoryExperts.filter((expert) => !customIds.has(expert.id)))
   const filterNames = locale === 'en'
     ? { all: 'All', mgt: 'Management', agt: 'Specialists', custom: 'Created', teams: 'Teams' }
     : { all: '全部', mgt: '管理身份', agt: '岗位专家', custom: '我创建的', teams: '协作团队' }
@@ -223,8 +305,6 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
       onCustomExpertsChanged={setCustomExperts}
     />
   }
-
-  const filtering = query.trim() !== '' || kind !== 'all' || domain !== 'all' || scenarioFilter !== 'all'
 
   return <section className="experts-page" aria-label="专家">
     <div className="experts-header-block">
@@ -351,54 +431,24 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
             aria-label="清空搜索" onClick={() => { setQuery(''); setKind('all'); setDomain('all'); setScenarioFilter('all') }}>清空搜索</button>
         </div>
         : <div className="experts-sections" aria-label="专家目录">
+          {recommendedExperts.length > 0
+            ? <section className="experts-group experts-recommended" aria-label="推荐专家">
+              <h2 className="experts-group-title">推荐专家<span className="experts-group-count">{recommendedExperts.length} 位</span></h2>
+              <ul className="experts-grid" aria-label="推荐专家">
+                {recommendedExperts.map((expert) => <ExpertCard key={`recommended-${expert.id}`} expert={expert}
+                  custom={customIds.has(expert.id)} activeStyle={activeStyle} agentPresetMetrics={agentPresetMetrics}
+                  expertRoster={expertRoster} readoutKnowledge={readoutKnowledge} onStartChat={onStartChat}
+                  onSelect={(id) => { setProfileTab('overview'); setSelectedExpertId(id) }} />)}
+              </ul>
+            </section>
+            : null}
           {expertSections.map((section) => <section key={section.label} className="experts-group" aria-label={section.label}>
             <h2 className="experts-group-title">{section.label}<span className="experts-group-count">{section.members.length} 位</span></h2>
             <ul className="experts-grid" aria-label={`${section.label}专家`}>
-              {section.members.map(expert => {
-                const presetMetric = resolveExpertPresetMetric(expert.id, agentPresetMetrics)
-                const traits = expert.traits ?? []
-                return <li className="expert-card sg-employee-card" key={expert.id} data-expert-id={expert.id} data-role-kind={expert.roleKind}
-                  onClick={(event) => {
-                    if ((event.target as HTMLElement).closest('button, a, input, select, textarea, [role="button"], [role="link"]') !== null) return
-                    setProfileTab('overview'); setSelectedExpertId(expert.id)
-                  }}>
-                  <div className="expert-card-main">
-                    <div className="sg-identity">
-                      <button type="button" className="sg-avatar expert-directory-avatar"
-                        aria-label={`查看${expert.alias}资料`}
-                        onClick={() => { setProfileTab('overview'); setSelectedExpertId(expert.id) }}>
-                        {customIds.has(expert.id)
-                          ? <span className="expert-avatar-initial" aria-hidden="true">{expert.alias.slice(0, 1)}</span>
-                          : <img className="expert-avatar" src={resolveExpertAvatarUrl(expert.id, activeStyle, expert.avatar)} alt="" width={32} height={32} decoding="async" />}
-                      </button>
-                      <div className="sg-identity-text">
-                        <h3 className="expert-role-heading">{expert.alias}</h3>
-                        <span className="expert-role-caption expert-alias sg-employee-name">{expert.title}</span>
-                        <span className="expert-title sg-sr-only">{customIds.has(expert.id) ? '自建专家' : KIND_LABEL[expert.roleKind]} · {expert.title}</span>
-                      </div>
-                    </div>
-                    <p className="expert-mission sg-mission">{expert.mission}</p>
-                    {traits.length === 0 ? null
-                      : <div className="sg-traits expert-traits" role="group" aria-label={`${expert.alias}能力标签`}>
-                        {traits.map(trait => <span key={trait} className="sg-trait">{trait}</span>)}
-                      </div>}
-                  </div>
-                  <div className="expert-actions">
-                    <span className="sg-tag expert-runtime-tag" data-runtime-state={expertRuntimeState(expert.id, expertRoster)}>{EXPERT_RUNTIME_LABEL[expertRuntimeState(expert.id, expertRoster)]}</span>
-                    {presetMetric !== null && presetMetric.turns > 0 ? <span className="sg-tag expert-turn-tag">{`${String(presetMetric.turns)} 轮`}</span> : null}
-                    <button type="button" className="sg-button expert-chat-button"
-                      disabled={onStartChat === undefined}
-                      aria-label={`与 ${expert.alias} 对话`}
-                      aria-describedby="expert-catalogue-note"
-                      onClick={() => {
-                        const ids = resolveActiveExpertKnowledgeBaseIds(expert.id, readoutKnowledge)
-                        onStartChat?.(expert, buildExpertAssignmentPrompt(expert), EXPERT_PRESET_BUNDLES[expert.id]?.presetId, ...(ids.length === 0 ? [] : [ids]))
-                      }}>
-                      <Icon name="chat" size={16} />对话
-                    </button>
-                  </div>
-                </li>
-              })}
+              {section.members.map((expert) => <ExpertCard key={expert.id} expert={expert}
+                custom={customIds.has(expert.id)} activeStyle={activeStyle} agentPresetMetrics={agentPresetMetrics}
+                expertRoster={expertRoster} readoutKnowledge={readoutKnowledge} onStartChat={onStartChat}
+                onSelect={(id) => { setProfileTab('overview'); setSelectedExpertId(id) }} />)}
             </ul>
           </section>)}
         </div>}

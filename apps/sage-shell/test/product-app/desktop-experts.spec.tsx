@@ -197,8 +197,9 @@ describe('EP-1 compact expert catalogue', () => {
       expect(control.getAttribute('aria-describedby')).toBe('expert-catalogue-note')
       click(control)
     }
-    // 目录挂载会读 /.sage/experts 与 /.sage/teams（自建专家与团队计数）；交互控件本身不得发起任何请求。
-    expect(fetch.mock.calls.every(call => call[0] === '/.sage/experts' || call[0] === '/.sage/teams')).toBe(true)
+    // 目录挂载会读 /.sage/experts、/.sage/teams 与经营画像设置（自建专家、团队计数与推荐置顶）；交互控件本身不得发起任何请求。
+    expect(fetch.mock.calls.every(call =>
+      call[0] === '/.sage/experts' || call[0] === '/.sage/teams' || call[0] === '/.sage/settings')).toBe(true)
     expect(storage).not.toHaveBeenCalled()
 
     // Option B: wired onStartChat callback

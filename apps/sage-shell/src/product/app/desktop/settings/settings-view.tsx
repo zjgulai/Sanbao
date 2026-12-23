@@ -206,13 +206,15 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, route
                   {...(routeMetrics === undefined ? {} : { routeMetrics })}
                   {...(routing === undefined ? {} : { routing })}
                   {...(settings === undefined ? {} : { settings })}
-                  {...(runtimeCapabilities === undefined ? {} : { runtimeCapabilities })} />
+                  {...(runtimeCapabilities === undefined ? {} : { runtimeCapabilities })}
+                  {...(onNavigatePage === undefined ? {} : { onNavigatePage })} />
               : pane === 'notifications'
                 ? <NotificationsPane {...(settings === undefined ? {} : { settings })} />
                 : pane === 'memory'
                   ? <MemoryPane />
                   : pane === 'tools'
-                    ? <ToolsCatalogPane {...(toolsCatalog === undefined ? {} : { toolsCatalog })} />
+                    ? <ToolsCatalogPane {...(toolsCatalog === undefined ? {} : { toolsCatalog })}
+                        {...(onNavigatePage === undefined ? {} : { onNavigatePage })} />
                     : pane === 'enterprise'
                       ? <EnterprisePane
                           id={enterpriseTab}

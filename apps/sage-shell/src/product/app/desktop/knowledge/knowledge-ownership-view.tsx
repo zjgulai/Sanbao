@@ -21,6 +21,7 @@ import { useDesktopLocale } from '../ui/i18n.js'
 import type { KnowledgeOwnershipScope } from '../../../../domain/evo-contracts.js'
 import { KNOWLEDGE_OWNERSHIP_LAYERS, effectiveAccessTiers } from '../../../../domain/knowledge-access.js'
 import { OWNERSHIP_LABELS } from './knowledge-scope-copy.js'
+import { KnowledgeLayerSection } from './knowledge-layer-section.js'
 import type { KnowledgeAccessTier } from '../../../../domain/evo-registry.js'
 
 const TIER_LABELS: Readonly<Record<KnowledgeAccessTier, string>> = {
@@ -63,9 +64,11 @@ export function readableOnly(base: DesktopKnowledgeBase): boolean {
   return ownershipOf(base) === 'sage_pack'
 }
 
-export function KnowledgeOwnershipGroups({ bases, renderBase }: {
+export function KnowledgeOwnershipGroups({ bases, renderBase, collapsedByDefault = [] }: {
   readonly bases: readonly DesktopKnowledgeBase[]
   readonly renderBase: (base: DesktopKnowledgeBase) => ReactNode
+  /** ADR-0709 (SANBAO-46): layers that start collapsed but stay expandable from their header. */
+  readonly collapsedByDefault?: readonly KnowledgeOwnershipScope[]
 }): ReactNode {
   const locale = useDesktopLocale()
   const [activeLayer, setActiveLayer] = useState<'all' | KnowledgeOwnershipScope>('all')
@@ -122,17 +125,10 @@ export function KnowledgeOwnershipGroups({ bases, renderBase }: {
           base.name.includes(activeScenarioCategory.nameZh)
           || base.path.includes(activeScenarioCategory.id)
           || base.name.toLowerCase().includes(activeScenarioCategory.nameEn.toLowerCase()))
-      return <section key={layer} className="partition-group" data-ownership-layer={layer}
-        aria-label={`${OWNERSHIP_LABELS[layer]}知识库`}>
-        <h2 className="partition-group-title">
-          {OWNERSHIP_LABELS[layer]}
-          <span className="partition-group-count">{String(group.length)}</span>
-          <small className="kb-layer-hint">{LAYER_HINTS[layer]}</small>
-        </h2>
-        {group.length === 0
-          ? <p className="page-note">暂无</p>
-          : <ul className="knowledge-bases">{group.map((base) => renderBase(base))}</ul>}
-      </section>
+      return <KnowledgeLayerSection key={layer} layer={layer} bases={group} hint={LAYER_HINTS[layer]}
+        renderBase={renderBase}
+        {...(collapsedByDefault.includes(layer) ? { collapsible: true } : {})}
+        forceExpanded={activeLayer === layer} />
     })}
   </div>
 }

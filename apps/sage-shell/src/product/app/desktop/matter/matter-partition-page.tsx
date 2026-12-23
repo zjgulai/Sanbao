@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { DesktopArtifacts, DesktopMatterList, DesktopMatterListItem } from '../client/client.js'
 import type { DesktopAcceptanceDecideOutcome } from '../lifecycle-actions.js'
 import { DeliverablesAssetLibrarySection, type DeliverableAutomationModalContext } from '../session/deliverables-asset-library.js'
@@ -26,6 +26,10 @@ import { formatScenarioFocusBadge } from '../../../../domain/business-scenarios-
 import { useDesktopLocale } from '../ui/i18n.js'
 import { TaskRow, type TaskRowBadge } from '../ui/task-row.js'
 import { shouldIgnoreRowShortcut } from '../ui/keyboard-guards.js'
+import { fetchDesktopAttention, type DesktopAttentionSummary } from '../ui/sidebar-attention.js'
+import { SAGE_REQUEST_TIMEOUT_MS, SAGE_SETTINGS_PATH } from '../../../contracts.js'
+import { readUiSessionSettingsValues } from '../../../../appservice/contracts.js'
+import { isRecord } from '../../../../base/record.js'
 
 /** 收件 / 进行中 / 成果 三页的单一实现家（ADR-0438 D1）。
  *
@@ -211,6 +215,34 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
   const [inboxFocusTick, setInboxFocusTick] = useState(0)
   const [selectedInboxId, setSelectedInboxId] = useState<string | null>(null)
   const [inProgressFilter, setInProgressFilter] = useState<'all' | 'stalled' | 'attention'>('all')
+  const [attentionSummary, setAttentionSummary] = useState<DesktopAttentionSummary | null>(null)
+  const triageRef = useRef<{ ignoredIds: readonly string[]; handledIds: readonly string[] }>({ ignoredIds: [], handledIds: [] })
+  const triageTouchedRef = useRef(false)
+  const triageWriteChainRef = useRef<Promise<void>>(Promise.resolve())
+  useEffect(() => {
+    if (page !== 'action' || typeof fetch !== 'function') return
+    let active = true
+    Promise.resolve()
+      .then(() => fetch(SAGE_SETTINGS_PATH, { method: 'GET', cache: 'no-store', signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS) }))
+      .then((response) => (response.ok ? response.json() : null))
+      .then((body: unknown) => {
+        if (!active || triageTouchedRef.current) return
+        if (!isRecord(body) || body.state !== 'read' || !isRecord(body.families)) return
+        const triage = readUiSessionSettingsValues(body.families.uiSession).inboxTriage
+        if (triage === undefined) return
+        triageRef.current = { ignoredIds: triage.ignoredIds, handledIds: triage.handledIds }
+        setIgnoredIds(triage.ignoredIds)
+        setHandledIds(triage.handledIds)
+      })
+      .catch(() => undefined)
+    return () => { active = false }
+  }, [page])
+  useEffect(() => {
+    if (page !== 'action' || typeof fetch !== 'function') return
+    let active = true
+    void fetchDesktopAttention().then((summary) => { if (active) setAttentionSummary(summary) })
+    return () => { active = false }
+  }, [page, list])
   const partitionItems = list?.state === 'read' ? list.items.filter(item => item.partition === page && (item.terminal ?? null) === null) : []
   const baseItems = page === 'action'
     ? partitionItems.filter(item => inboxFilterMatch(item, filter))
@@ -246,18 +278,45 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
     const nextIdx = (activeInboxIndex + delta + items.length) % items.length
     setSelectedInboxId(items[nextIdx]!.itemId)
   }
+  const persistInboxTriage = (next: { readonly ignoredIds: readonly string[]; readonly handledIds: readonly string[] }): void => {
+    if (typeof fetch !== 'function') return
+    const body = JSON.stringify({ family: 'uiSession', patch: { inboxTriage: { ignoredIds: next.ignoredIds, handledIds: next.handledIds } } })
+    const write = (): Promise<void> => Promise.resolve()
+      .then(() => fetch(SAGE_SETTINGS_PATH, { method: 'POST', headers: { 'content-type': 'application/json' }, body, cache: 'no-store' }))
+      .then(() => undefined, () => undefined)
+    triageWriteChainRef.current = triageWriteChainRef.current.then(write, write)
+  }
+  const applyInboxTriage = (next: { readonly ignoredIds: readonly string[]; readonly handledIds: readonly string[] }): void => {
+    triageTouchedRef.current = true
+    triageRef.current = next
+    setIgnoredIds(next.ignoredIds)
+    setHandledIds(next.handledIds)
+    persistInboxTriage(next)
+  }
+  const restoreIgnoredInboxItems = (): void => {
+    if (triageRef.current.ignoredIds.length === 0) return
+    applyInboxTriage({ ignoredIds: [], handledIds: triageRef.current.handledIds })
+  }
   const ignoreInboxItemAndAdvance = (itemId: string): void => {
     const remaining = items.filter((entry) => entry.itemId !== itemId)
-    setIgnoredIds((prev) => prev.includes(itemId) ? prev : [...prev, itemId])
+    const current = triageRef.current
+    if (!current.ignoredIds.includes(itemId)) {
+      applyInboxTriage({ ignoredIds: [...current.ignoredIds, itemId], handledIds: current.handledIds })
+    }
     setSelectedInboxId(remaining[0]?.itemId ?? null)
     setInboxFocusTick((tick) => tick + 1)
   }
   const handleInboxItemAndAdvance = (itemId: string): void => {
     const remaining = items.filter((entry) => entry.itemId !== itemId)
-    setHandledIds((prev) => prev.includes(itemId) ? prev : [...prev, itemId])
+    const current = triageRef.current
+    if (!current.handledIds.includes(itemId)) {
+      applyInboxTriage({ ignoredIds: current.ignoredIds, handledIds: [...current.handledIds, itemId] })
+    }
     setSelectedInboxId(remaining[0]?.itemId ?? null)
     setInboxFocusTick((tick) => tick + 1)
   }
+  const approvalAttentionItems = attentionSummary === null ? [] : attentionSummary.items.filter((item) => item.kind === 'approval')
+  const approvalAttentionCount = attentionSummary?.counts.approval ?? 0
   const completedInboxCount = handledIds.length + ignoredIds.length
   const savedInboxMinutes = Math.max(5, completedInboxCount * 5)
   const filterCounts = page === 'action' && list?.state === 'read'
@@ -350,7 +409,29 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
         ? <div className="sg-toolbar">{viewTabs}</div>
         : null}
     {page === 'action' && ignoredIds.length > 0
-      ? <p className="workspace-note" role="status">已忽略 {String(ignoredIds.length)} 项收件事项。<button type="button" className="text-button" aria-label="恢复已忽略收件项" onClick={() => setIgnoredIds([])}>恢复显示</button></p>
+      ? <p className="workspace-note" role="status">已忽略 {String(ignoredIds.length)} 项收件事项。<button type="button" className="text-button" aria-label="恢复已忽略收件项" onClick={restoreIgnoredInboxItems}>恢复显示</button></p>
+      : null}
+    {page === 'action' && inboxMode === 'matters' && attentionSummary !== null && approvalAttentionCount > 0
+      ? <section className="inbox-attention-aggregate" aria-label="跨事项待审批">
+        <header>
+          <h2 className="partition-group-title">跨事项待审批
+            <span className="partition-group-count" data-attention-approval-count={String(approvalAttentionCount)}>{String(approvalAttentionCount)}</span>
+          </h2>
+        </header>
+        <ul className="workspace-list inbox-attention-list" aria-label="跨事项待审批列表">
+          {approvalAttentionItems.map((item, index) => (
+            <li key={`${item.matterRef}:${item.requestId ?? String(index)}`} className="partition-row" data-attention-kind="approval">
+              <span className="partition-row-main">
+                <strong>{item.matterTitle}</strong>
+                <small>{item.label}</small>
+              </span>
+              {onOpenMatter === undefined ? null
+                : <button type="button" className="text-button" aria-label={`查看待审批 ${item.matterTitle}`}
+                  onClick={() => onOpenMatter(item.matterRef)}>查看</button>}
+            </li>
+          ))}
+        </ul>
+      </section>
       : null}
     <div className="sg-tab-panel" {...(page === 'acceptance' ? {
       role: 'tabpanel' as const,
@@ -388,7 +469,7 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
             : page === 'action' && completedInboxCount > 0
               ? <StatePanel tone="empty" icon="check" title="今日待拍板已清零"
                 detail={`所有决定已同步至对应任务与自动化规则 · 已为你节省约 ${String(savedInboxMinutes)} 分钟整理时间`}
-                {...(ignoredIds.length > 0 ? { secondary: { label: '恢复已忽略项', ariaLabel: '恢复已忽略项', onClick: () => setIgnoredIds([]) } } : {})} />
+                {...(ignoredIds.length > 0 ? { secondary: { label: '恢复已忽略项', ariaLabel: '恢复已忽略项', onClick: restoreIgnoredInboxItems } } : {})} />
               : <StatePanel tone="empty" icon="grid" title={copy.empty} detail="新的待办会出现在这里；也可以先把目标写成一条新任务。"
                 secondary={{ label: '开始新任务', ariaLabel: '开始新任务', onClick: () => navigate('新任务') }} />
           : page === 'in-progress' && view === '看板'

@@ -3004,6 +3004,69 @@ export interface UiSessionSettingsValues {
   readonly securityIdleLock15m?: boolean
   readonly updateChannel?: UpdateChannel
   readonly globalQuickLaunchShortcut?: string
+  /** ADR-0709 (RT-028): owner-scoped inbox triage; only the current owner's slot is returned. */
+  readonly inboxTriage?: InboxTriageSettingsValues
+}
+
+/** RT-028: inbox triage ids are stored in owner-scoped JSON; reject path traversal/control bytes. */
+export interface InboxTriageSettingsValues {
+  readonly ignoredIds: readonly string[]
+  readonly handledIds: readonly string[]
+}
+
+export const MAX_INBOX_TRIAGE_IDS = 200
+export const MAX_INBOX_TRIAGE_ID_CHARS = 128
+
+export function isSafeInboxTriageId(value: unknown): value is string {
+  return typeof value === 'string'
+    && value.length > 0
+    && value.length <= MAX_INBOX_TRIAGE_ID_CHARS
+    && value.trim() === value
+    && !value.includes('..')
+    && !/[/\\\u0000-\u001f\u007f]/u.test(value)
+}
+
+function sanitizeInboxTriageIds(raw: unknown): readonly string[] {
+  if (!Array.isArray(raw)) return []
+  const out: string[] = []
+  const seen = new Set<string>()
+  for (const item of raw) {
+    if (!isSafeInboxTriageId(item) || seen.has(item)) continue
+    seen.add(item)
+    out.push(item)
+    if (out.length >= MAX_INBOX_TRIAGE_IDS) break
+  }
+  return out
+}
+
+/** Read side: sanitize a stored triage slot, dropping traversal ids and returning undefined on shape drift. */
+export function readInboxTriageSettingsValues(raw: unknown): InboxTriageSettingsValues | undefined {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return undefined
+  const record = raw as Record<string, unknown>
+  const keys = Object.keys(record)
+  if (keys.length !== 2 || !keys.includes('ignoredIds') || !keys.includes('handledIds')) return undefined
+  if (!Array.isArray(record.ignoredIds) || !Array.isArray(record.handledIds)) return undefined
+  return {
+    ignoredIds: sanitizeInboxTriageIds(record.ignoredIds),
+    handledIds: sanitizeInboxTriageIds(record.handledIds),
+  }
+}
+
+/** Closed write parser for `uiSession.inboxTriage`: rejects any unsafe id or shape whole. */
+export function parseInboxTriageSettingsPatch(raw: unknown): InboxTriageSettingsValues | undefined {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return undefined
+  const record = raw as Record<string, unknown>
+  const keys = Object.keys(record)
+  if (keys.length !== 2 || !keys.includes('ignoredIds') || !keys.includes('handledIds')) return undefined
+  const ignored = record.ignoredIds
+  const handled = record.handledIds
+  if (!Array.isArray(ignored) || !Array.isArray(handled)) return undefined
+  if (ignored.length > MAX_INBOX_TRIAGE_IDS || handled.length > MAX_INBOX_TRIAGE_IDS) return undefined
+  if (!ignored.every(isSafeInboxTriageId) || !handled.every(isSafeInboxTriageId)) return undefined
+  return {
+    ignoredIds: [...new Set(ignored)],
+    handledIds: [...new Set(handled)],
+  }
 }
 
 export const MAX_UI_SESSION_DRAFTS = 16
@@ -3077,6 +3140,7 @@ export function readUiSessionSettingsValues(value: unknown): UiSessionSettingsVa
     && record.globalQuickLaunchShortcut.trim() !== '' && record.globalQuickLaunchShortcut.length <= 40
     ? record.globalQuickLaunchShortcut.trim()
     : undefined
+  const inboxTriage = readInboxTriageSettingsValues(record.inboxTriage)
   return {
     draftsByMatter: sanitizeUiSessionDrafts(record.draftsByMatter),
     commandRecents: sanitizeUiSessionIdList(record.commandRecents, MAX_UI_SESSION_COMMAND_RECENTS, 64),
@@ -3089,6 +3153,7 @@ export function readUiSessionSettingsValues(value: unknown): UiSessionSettingsVa
     ...(typeof record.securityIdleLock15m === 'boolean' ? { securityIdleLock15m: record.securityIdleLock15m } : {}),
     ...(updateChannel === undefined ? {} : { updateChannel }),
     ...(globalQuickLaunchShortcut === undefined ? {} : { globalQuickLaunchShortcut }),
+    ...(inboxTriage === undefined ? {} : { inboxTriage }),
   }
 }
 
@@ -3109,6 +3174,7 @@ export function parseUiSessionPatch(value: unknown): Partial<UiSessionSettingsVa
     'securityIdleLock15m',
     'updateChannel',
     'globalQuickLaunchShortcut',
+    'inboxTriage',
   ])
   if (!keys.every((key) => allowed.has(key))) return undefined
   let draftsByMatter: Readonly<Record<string, string>> | undefined
@@ -3191,6 +3257,11 @@ export function parseUiSessionPatch(value: unknown): Partial<UiSessionSettingsVa
     if (typeof record.globalQuickLaunchShortcut !== 'string' || record.globalQuickLaunchShortcut.length > 40) return undefined
     globalQuickLaunchShortcut = record.globalQuickLaunchShortcut.trim()
   }
+  let inboxTriage: InboxTriageSettingsValues | undefined
+  if (Object.hasOwn(record, 'inboxTriage')) {
+    inboxTriage = parseInboxTriageSettingsPatch(record.inboxTriage)
+    if (inboxTriage === undefined) return undefined
+  }
   return {
     ...(draftsByMatter === undefined ? {} : { draftsByMatter }),
     ...(commandRecents === undefined ? {} : { commandRecents }),
@@ -3203,6 +3274,7 @@ export function parseUiSessionPatch(value: unknown): Partial<UiSessionSettingsVa
     ...(securityIdleLock15m === undefined ? {} : { securityIdleLock15m }),
     ...(updateChannel === undefined ? {} : { updateChannel }),
     ...(globalQuickLaunchShortcut === undefined ? {} : { globalQuickLaunchShortcut }),
+    ...(inboxTriage === undefined ? {} : { inboxTriage }),
   }
 }
 

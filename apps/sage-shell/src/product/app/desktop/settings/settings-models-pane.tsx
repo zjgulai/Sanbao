@@ -25,7 +25,7 @@ import {
 import { useDesktopCopy } from '../ui/i18n.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 
-export function ModelsPane({ credential, modelRoutes, routeMetrics, routing, settings, runtimeCapabilities }: {
+export function ModelsPane({ credential, modelRoutes, routeMetrics, routing, settings, runtimeCapabilities, onNavigatePage }: {
   readonly credential?: InstanceCredentialController
   readonly modelRoutes?: ModelRoutesController
   /** A17: the per-route aggregate; absent keeps the pane without that section. */
@@ -33,6 +33,8 @@ export function ModelsPane({ credential, modelRoutes, routeMetrics, routing, set
   readonly routing?: import('./route-metrics-parsers.js').DesktopRoutingPolicy
   readonly settings?: SettingsController
   readonly runtimeCapabilities?: import('../client/client.js').DesktopRuntimeCapabilities
+  /** Reuses the settings shell's existing cross-page navigation (no new route). */
+  readonly onNavigatePage?: (page: '扩展' | '工作区') => void
 }): ReactNode {
   const defaultProvider: ModelProviderId = 'deepseek'
   const [provider, setProvider] = useState<ModelProviderId>(defaultProvider)
@@ -357,6 +359,10 @@ export function ModelsPane({ credential, modelRoutes, routeMetrics, routing, set
         </div>
         <p>{copy.settings.modelsSubtitle}</p>
       </div>
+      {onNavigatePage === undefined
+        ? null
+        : <button type="button" className="text-button" aria-label="前往扩展"
+            onClick={() => onNavigatePage('扩展')}>前往扩展</button>}
       <button type="button" className="primary-button" aria-label="添加模型"
         onClick={() => { setProvider(defaultProvider); setPanel(null); setNotice(null); setFormOpen(true) }}><Icon name="plus" size={16} />添加模型</button>
     </header>

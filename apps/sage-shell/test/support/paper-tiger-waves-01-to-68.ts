@@ -448,7 +448,11 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
   })
 
   it('Wave 25-27 (Zero sageKnowledgeNotes Window Bag, Real Artifact/Plan Outcome Binding, Edit-Draft Compliance Alert & Manual-Code Bidirectional Guard): verifies disk-backed knowledge card wiring, outcome count binding, and 100% manual-code parity', () => {
-    const obsSrc = readFileSync(join(desktopDir, 'knowledge/observed-pages.tsx'), 'utf8')
+    const obsSrc = [
+      'knowledge/observed-pages.tsx',
+      'knowledge/knowledge-bases-view.tsx',
+      'knowledge/knowledge-layer-section.tsx',
+    ].map((rel) => readFileSync(join(desktopDir, rel), 'utf8')).join('\n')
     expect(obsSrc).not.toContain('sageKnowledgeNotes')
     expect(obsSrc).toContain('沉淀知识卡片')
 
