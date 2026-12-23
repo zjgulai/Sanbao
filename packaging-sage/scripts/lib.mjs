@@ -14,6 +14,9 @@ import {
 import { homedir } from 'node:os'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { assertProductVersion } from './version-policy.mjs'
+
+export { PRODUCT_VERSION_SEMVER, assertProductVersion } from './version-policy.mjs'
 
 export const packagingRoot = fileURLToPath(new URL('../', import.meta.url))
 export const configPath = join(packagingRoot, 'product.json')
@@ -67,8 +70,8 @@ function object(value, label) {
   return value
 }
 
-export function loadConfig() {
-  const value = object(JSON.parse(readFileSync(configPath, 'utf8')), 'product config')
+export function loadConfig(configFilePath = configPath) {
+  const value = object(JSON.parse(readFileSync(configFilePath, 'utf8')), 'product config')
   const signing = object(value.signing, 'product config signing')
   const dmg = object(value.dmg, 'product config dmg')
   const requiredStrings = [
@@ -97,7 +100,10 @@ export function loadConfig() {
   if (typeof value.trialBuild !== 'boolean') throw new Error('trialBuild must be a boolean')
   if (value.productName !== 'Sage') throw new Error('productName is fixed to Sage for this packaging namespace')
   if (value.bundleId !== 'com.lute.sage') throw new Error('bundleId is fixed to com.lute.sage')
-  if (value.version !== '0.2.11' || value.build !== '1') throw new Error('version/build are fixed to 0.2.11/1')
+  assertProductVersion(value.version)
+  if (typeof value.build !== 'string' || !/^\d+$/u.test(value.build)) {
+    throw new Error('build must be a numeric string')
+  }
   if (value.arch !== 'arm64') throw new Error('this batch is arm64 only')
   if (value.distribution !== 'release' && value.distribution !== 'internal') {
     throw new Error('distribution must be release or internal')

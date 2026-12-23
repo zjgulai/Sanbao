@@ -27,10 +27,12 @@ import { tmpdir } from 'node:os'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Cdp } from './cdp.mjs'
+import { resolveDefaultReleaseDmg } from './product-release.mjs'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const DEFAULT_APP = 'packaging-sage/staging/Sage.app'
-const DEFAULT_DMG = 'packaging-sage/release/Sage-0.2.11-arm64.dmg'
+const productConfig = JSON.parse(readFileSync(join(repoRoot, 'packaging-sage', 'product.json'), 'utf8'))
+const DEFAULT_DMG = resolveDefaultReleaseDmg(productConfig)
 
 function parseArgs(argv) {
   let app = DEFAULT_APP

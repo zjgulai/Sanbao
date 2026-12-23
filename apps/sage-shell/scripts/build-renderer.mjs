@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /** Build the retained renderer and default desktop as independently guarded, self-contained scripts. */
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, renameSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
@@ -12,6 +12,15 @@ import { assertFontContractCurrent, loadFontRendererAssets } from '../../../scri
 import { cssCommentStripPlugin, precompiledDesktopStylesPlugin } from './css-comment-strip.mjs'
 
 const shellRoot = fileURLToPath(new URL('..', import.meta.url))
+const productConfigPath = join(shellRoot, '..', '..', 'packaging-sage', 'product.json')
+const productVersion = (() => {
+  const parsed = JSON.parse(readFileSync(productConfigPath, 'utf8'))
+  const version = typeof parsed.version === 'string' ? parsed.version.trim() : ''
+  if (!/^\d+\.\d+\.\d+$/u.test(version)) {
+    throw new Error(`packaging-sage/product.json version must match SemVer (got ${JSON.stringify(parsed.version)})`)
+  }
+  return version
+})()
 /** ADR-0544 established the shipped renderer budget; ADR-0545 raised it for BR-40; ADR-0547 for X-C04/X-C05; ADR-0591 for CUX-01..04; ADR-0592 for MKB-09.
  *  ADR-0599 temporarily lifted the 5,495,000-byte cap pending Wave 2E/2F completion.
  *  ADR-0608 (Option C, 2026-12-03) shrank SAGE_EXPERT_AVATARS (256x256 WebP) and SAGE_FONT_FILES (Noto Sans SC wght=600 subset),
@@ -31,7 +40,7 @@ async function bundleRenderer(entry, output, exportName, assets, fontAssets) {
     minify: true,
     jsx: 'automatic',
     legalComments: 'none',
-    define: { 'process.env.NODE_ENV': '"production"' },
+    define: { 'process.env.NODE_ENV': '"production"', __SAGE_PRODUCT_VERSION__: JSON.stringify(productVersion) },
     logLevel: 'silent',
     plugins: [precompiledDesktopStylesPlugin(), cssCommentStripPlugin()],
   })

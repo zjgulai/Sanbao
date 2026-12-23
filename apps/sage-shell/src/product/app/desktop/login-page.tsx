@@ -11,6 +11,7 @@ import { SAGE_LOGIN_PATH, SAGE_LOGOUT_PATH, SAGE_REQUEST_TIMEOUT_MS } from '../.
 import { receiptCode } from './composer/desktop-composer.js'
 import { FirstRunFrame } from './first-run-frame.js'
 import { PRODUCT_CLAIMS } from './product-claims.js'
+import { resolveDocumentDisplayVersion } from '../../shipped-version.js'
 import { useDesktopCopy } from './ui/i18n.js'
 import { Icon } from './ui/icons.js'
 import { explainRefusal } from './ui/reason-copy.js'
@@ -111,7 +112,7 @@ export function LoginPage({ busy, notice, appVersion, onLogin, onLocalByok, onTr
   readonly trialAvailable?: boolean
 }): ReactNode {
   const copy = useDesktopCopy()
-  const displayVersion = (appVersion ?? '').trim() !== '' ? (appVersion ?? '').trim() : '0.2.11'
+  const displayVersion = resolveDocumentDisplayVersion(appVersion)
   return <FirstRunFrame
     screen="S001"
     className="login-page"

@@ -1,5 +1,18 @@
+import { readFileSync } from 'node:fs'
 import { cpus } from 'node:os'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitest/config'
+
+function readProductVersion(): string {
+  const configPath = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'packaging-sage', 'product.json')
+  const parsed = JSON.parse(readFileSync(configPath, 'utf8')) as { readonly version?: unknown }
+  const version = typeof parsed.version === 'string' ? parsed.version.trim() : ''
+  if (!/^\d+\.\d+\.\d+$/u.test(version)) {
+    throw new Error(`packaging-sage/product.json version must match SemVer (got ${JSON.stringify(parsed.version)})`)
+  }
+  return version
+}
 
 const ELECTRON_MAX_WORKERS = process.env.CI === 'true' || process.env.CI === '1'
   ? 1
@@ -34,6 +47,7 @@ export const ELECTRON_SPECS = [
 ] as const
 
 export default defineConfig({
+  define: { __SAGE_PRODUCT_VERSION__: JSON.stringify(readProductVersion()) },
   test: {
     environment: 'node',
     include: [...ELECTRON_SPECS],

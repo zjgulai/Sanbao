@@ -28071,6 +28071,47 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0706",
+      "title": "ADR-0706: Wave S3-Desktop Dynamic Version Single-Source, README Guard & DMG Rehearsal",
+      "status": "",
+      "date": "",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "根 README 经全历史法医核实无 117 行截断（恒为 212 行最长版本），不虚构恢复内容，改为用单测锁定关键章节、>=200 行基线、可达链接与内部 ID 卫生。",
+          "constraints": [
+            "不得编造不存在的 README 尾部章节",
+            "不得放松 docs-link 完整性门禁"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "桌面 UI 与版本请求头统一从 packaging-sage/product.json 单一真源动态联动：构建注入 __SAGE_PRODUCT_VERSION__、主进程注入 sage-app-version meta，01/25/78 与 web-harness 夹具移除 0.2.11 硬编码回退。",
+          "constraints": [
+            "当前 0.2.11 渲染结果逐字不变",
+            "模拟 0.3.0 与 0.2.12 时 UI 落款、版本解析与协议头必须动态联动"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "打包与验收脚本（lib.mjs、root-ownership-matrix.mjs）以 SemVer 正则 ^\\d+\\.\\d+\\.\\d+$ 校验 product.json.version 并动态派生 DMG 名，移除 0.2.11 硬锁。",
+          "constraints": [
+            "非合法 SemVer 必须 fail-closed",
+            "不得破坏既有 packaging-sage 合约"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "本波在 /private/tmp/sage-s3-dmg-rehearsal/ 执行真实 .dmg 与 -mac.zip 本地组装及验收彩排，严禁调用 xcrun notarytool submit，五项发版冻结文件保持零字节改动。",
+          "constraints": [
+            "不得提交 Apple 公证",
+            "收尾必须卸载临时卷并清理临时产物",
+            "冻结文件零改动"
+          ]
+        }
+      ]
     }
   ]
 }

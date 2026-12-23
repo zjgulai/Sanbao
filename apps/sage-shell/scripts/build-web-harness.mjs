@@ -4,7 +4,7 @@
  * Reuses `esbuild`, generates theme/font CSS from the single-source TypeScript modules,
  * rewrites `url(/assets/fonts/` to `url(./assets/fonts/`, and emits zero `.map` files.
  */
-import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
@@ -15,6 +15,15 @@ import { cssCommentStripPlugin, precompiledDesktopStylesPlugin } from './css-com
 
 const shellRoot = fileURLToPath(new URL('..', import.meta.url))
 export const DEFAULT_WEB_HARNESS_OUT_DIR = join(shellRoot, 'dist', 'web-harness')
+const productConfigPath = join(shellRoot, '..', '..', 'packaging-sage', 'product.json')
+const productVersion = (() => {
+  const parsed = JSON.parse(readFileSync(productConfigPath, 'utf8'))
+  const version = typeof parsed.version === 'string' ? parsed.version.trim() : ''
+  if (!/^\d+\.\d+\.\d+$/u.test(version)) {
+    throw new Error(`packaging-sage/product.json version must match SemVer (got ${JSON.stringify(parsed.version)})`)
+  }
+  return version
+})()
 
 async function compileHeadStyles() {
   const result = await build({
@@ -83,6 +92,7 @@ export async function buildWebHarness(options = {}) {
     legalComments: 'none',
     define: {
       'process.env.NODE_ENV': '"production"',
+      __SAGE_PRODUCT_VERSION__: JSON.stringify(productVersion),
       __SAGE_HARNESS_LOCK_OFFLINE__: lockOffline ? 'true' : 'false',
       __SAGE_HARNESS_BUNDLED_BASELINES__: withBaselines ? 'true' : 'false',
     },
@@ -102,6 +112,7 @@ export async function buildWebHarness(options = {}) {
     '  <meta charset="utf-8">',
     '  <meta name="viewport" content="width=device-width, initial-scale=1">',
     '  <meta name="robots" content="noindex, nofollow">',
+    `  <meta name="sage-app-version" content="${productVersion}">`,
     '  <link rel="icon" href="data:,">',
     '  <title>Sage Web Workbench</title>',
     `  <style>${headCss}</style>`,

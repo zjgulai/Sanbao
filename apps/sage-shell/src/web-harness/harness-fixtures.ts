@@ -3,6 +3,7 @@ import {
   type StoreAccessPlanConfirmRead,
 } from '../domain/access-plan-contracts.js'
 import { isRecord } from '../base/record.js'
+import { resolveSageDisplayVersion } from '../product/shipped-version.js'
 import {
   createDemoAccessPlanConfirm,
   createDemoAccessPlanPending,
@@ -207,7 +208,7 @@ export function createHarnessFixtureStore(options: {
       if (path === '/.sage/diagnostics/export') {
         return jsonResponse({
           generatedAt: FIXED_HARNESS_ISO,
-          appVersion: '0.2.11',
+          appVersion: resolveSageDisplayVersion(),
           platform: 'darwin-arm64',
           checks: [
             { checkId: 'db', label: '本地数据库', state: 'pass', detail: '0600 已封印' },

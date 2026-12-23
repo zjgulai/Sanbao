@@ -19,6 +19,7 @@ import {
 } from '../client/client.js'
 import { FeatureGateNotice } from '../ui/feature-gate-banner.js'
 import { explainRefusal } from '../ui/reason-copy.js'
+import { resolveDocumentDisplayVersion } from '../../../shipped-version.js'
 import { BILLING_ROLE_LABEL, BILLING_STATUS_LABEL } from './billing-account-modals.js'
 import { CloudAccountSection } from './cloud-account-section.js'
 import type { SettingsController } from './settings-controller.js'
@@ -86,6 +87,7 @@ export function ProfilePane({
   const scopeItems = onboarding === null
     ? []
     : [...onboarding.markets, ...onboarding.channels, ...onboarding.categories].filter((part) => part.trim() !== '')
+  const displayVersion = resolveDocumentDisplayVersion(diagnostics?.appVersion)
   const authLabel = account === undefined
     ? '身份状态未知'
     : ({ 'signed-in': '已登录', 'signed-out': '未登录', pending: '登录中' } as const)[account.auth]
@@ -523,11 +525,11 @@ export function ProfilePane({
           <div className="models-section-head">
             <h3>数据根归属门控与客户端公证</h3>
             <span className="settings-policy-badge" data-seal-state={diagnostics.dataRoot !== '' ? 'sealed' : 'pending'}>
-              {diagnostics.dataRoot !== '' ? `0600 已封印 · Sage v${diagnostics.appVersion ?? '0.2.11'}` : '待核验'}
+              {diagnostics.dataRoot !== '' ? `0600 已封印 · Sage v${displayVersion}` : '待核验'}
             </span>
           </div>
           <p className="settings-observed-note">
-            {`Sage v${diagnostics.appVersion ?? '0.2.11'} · ${diagnostics.build?.notarized === true ? '已公证正式发行版' : '本机权限与安全启动保护已启用'}`}
+            {`Sage v${displayVersion} · ${diagnostics.build?.notarized === true ? '已公证正式发行版' : '本机权限与安全启动保护已启用'}`}
           </p>
           <details className="matter-admin-details">
             <summary>查看归属回执</summary>

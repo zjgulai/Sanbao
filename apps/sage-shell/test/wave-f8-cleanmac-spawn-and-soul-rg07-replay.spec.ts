@@ -103,7 +103,7 @@ function cloudDeps(fetchImpl: CloudCommerceClientDeps['fetchImpl']): CloudCommer
 
 describe('Wave S2-Desktop protocol negotiation, revocation, voc_dataset & matter binding', () => {
   it('resolves desktop version from the single >= 0.2.11 source and Epoch 1.3', () => {
-    expect(PRODUCT_VERSION).toBe('0.2.11')
+    expect(PRODUCT_VERSION).toMatch(/^\d+\.\d+\.\d+$/u)
     expect(resolveSageDesktopVersion()).toBe(PRODUCT_VERSION)
     expect(resolveSageDesktopVersion('0.2.10')).toBe(PRODUCT_VERSION)
     expect(resolveSageDesktopVersion('0.2.12')).toBe('0.2.12')

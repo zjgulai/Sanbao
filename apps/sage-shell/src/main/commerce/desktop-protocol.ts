@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url'
 
 export const CURRENT_SAGE_CONTRACT_EPOCH = '1.3' as const
 const MINIMUM_DESKTOP_VERSION: readonly [number, number, number] = [0, 2, 11]
-const FALLBACK_DESKTOP_VERSION = '0.2.11'
+const FALLBACK_DESKTOP_VERSION = MINIMUM_DESKTOP_VERSION.join('.')
 
 function parseSemver(raw: unknown): readonly [number, number, number] | null {
   if (typeof raw !== 'string') return null
@@ -41,6 +41,17 @@ function readManifestVersion(path: string): string | null {
 
 let cachedDefaultVersion: string | null = null
 
+export function resolveDefaultDesktopVersionFrom(
+  manifestVersions: readonly (string | null | undefined)[],
+): string {
+  for (const candidate of manifestVersions) {
+    if (typeof candidate !== 'string') continue
+    const parsed = parseSemver(candidate)
+    if (parsed !== null && atLeastMinimum(parsed)) return candidate
+  }
+  return FALLBACK_DESKTOP_VERSION
+}
+
 function resolveDefaultDesktopVersion(): string {
   if (cachedDefaultVersion !== null) return cachedDefaultVersion
   const moduleDir = dirname(fileURLToPath(import.meta.url))
@@ -51,15 +62,7 @@ function resolveDefaultDesktopVersion(): string {
     readManifestVersion(join(moduleDir, '..', '..', '..', 'package.json')),
     readManifestVersion(join(moduleDir, '..', '..', '..', '..', '..', 'packaging-sage', 'product.json')),
   ]
-  for (const candidate of candidates) {
-    if (candidate === null) continue
-    const parsed = parseSemver(candidate)
-    if (parsed !== null && atLeastMinimum(parsed)) {
-      cachedDefaultVersion = candidate
-      return candidate
-    }
-  }
-  cachedDefaultVersion = FALLBACK_DESKTOP_VERSION
+  cachedDefaultVersion = resolveDefaultDesktopVersionFrom(candidates)
   return cachedDefaultVersion
 }
 

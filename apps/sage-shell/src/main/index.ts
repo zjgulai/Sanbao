@@ -84,7 +84,7 @@ import { createRuntimeInventoryReadiness } from './runtime/runtime-inventory-rea
 import { createActiveMatterContext } from './matter/active-matter-context.js'
 import { selectActiveMatter as selectActiveMatterContext } from './matter/active-matter-selection.js'
 import { projectionReadScope } from './authority/projection-read-scope.js'
-import { applyDesktopDocumentTextScale, assertDesktopBundleAvailable, serveDesktopDocument } from './shell/desktop-document.js'
+import { applyDesktopDocumentTextScale, assertDesktopBundleAvailable, serveDesktopDocument, setDesktopDocumentAppVersion } from './shell/desktop-document.js'
 import { createAcceptanceWiring, createKnowledgeReadWiring } from './matter/acceptance-wiring.js'
 import { createArtifactVersions } from './matter/artifact-versions.js'
 import { createAutomationPlaybookExecutor, createDomainAutomationWiring, runtimeEffectiveReader } from './main-domain-wiring.js'
@@ -1283,6 +1283,7 @@ async function main(paths: SagePaths, trialScope: TrialScope, startup: ElectronS
       return wrapStateResponseWithEtag(request, url.pathname, await handleSageServiceRequest(request, { callerBinding, providers, businessAvailability, sessionSendIdempotency }), rootLifecycle.currentRootGeneration())
     }
     const bootSettings = settings.snapshot().families
+    setDesktopDocumentAppVersion(app.getVersion())
     return (await applyDesktopDocumentTextScale(serveDesktopDocument(request), request, bootSettings.accessibility.textScale, bootSettings.uiSession)) ?? new Response(null, { status: 404 })
   })
 

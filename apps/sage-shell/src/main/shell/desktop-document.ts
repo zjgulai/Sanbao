@@ -30,7 +30,14 @@ export function assertDesktopBundleAvailable(): void {
   if (SAGE_DESKTOP_BUNDLE.length === 0) throw new Error('Sage desktop build is missing. Run the shell build before launch.')
 }
 
-export function serveDesktopDocument(request: Request): Response | null {
+let documentAppVersion: string | null = null
+
+export function setDesktopDocumentAppVersion(version: string | null | undefined): void {
+  const trimmed = typeof version === 'string' ? version.trim() : ''
+  documentAppVersion = trimmed !== '' ? trimmed : null
+}
+
+export function serveDesktopDocument(request: Request, appVersion?: string | null): Response | null {
   const url = new URL(request.url)
   const headers = { 'cache-control': 'no-store', 'content-security-policy': SAGE_DOCUMENT_CSP }
   if (!isExactSageAppUrl(url)) return new Response(null, { status: 403, headers })
@@ -77,7 +84,14 @@ export function serveDesktopDocument(request: Request): Response | null {
       headers: { ...headers, 'content-type': 'text/plain; charset=utf-8' },
     })
   }
-  const document = `${SAGE_DOCUMENT_HEAD_PREFIX}${SAGE_DESKTOP_BUNDLE}</script></body></html>`
+  const effectiveAppVersion = typeof appVersion === 'string' ? appVersion : documentAppVersion
+  const versionMeta = typeof effectiveAppVersion === 'string' && effectiveAppVersion.trim() !== ''
+    ? `<meta name="sage-app-version" content="${escapeHtmlAttr(effectiveAppVersion.trim())}">`
+    : ''
+  const headPrefix = versionMeta === ''
+    ? SAGE_DOCUMENT_HEAD_PREFIX
+    : SAGE_DOCUMENT_HEAD_PREFIX.replace('<head>', `<head>${versionMeta}`)
+  const document = `${headPrefix}${SAGE_DESKTOP_BUNDLE}</script></body></html>`
   return new Response(request.method === 'HEAD' ? null : document, {
     headers: { ...headers, 'content-type': 'text/html; charset=utf-8' },
   })

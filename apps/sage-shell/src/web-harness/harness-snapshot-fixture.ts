@@ -1,4 +1,5 @@
 import { buildScenarioWireState } from './harness-sse-scenarios.js'
+import { resolveSageDisplayVersion } from '../product/shipped-version.js'
 import { M4_DIAGNOSTICS_FIXTURE, M4_ENTERPRISE_ACCOUNTS, M4_TOOLS_CATALOG_FIXTURE } from './harness-scenario-presets-m4.js'
 import { M61_HOME_INACTIVE_SCENARIOS, M61_NOTIFICATIONS_FIXTURE } from './harness-scenario-presets-m61.js'
 import type { HarnessUrlState } from './url-state.js'
@@ -303,7 +304,7 @@ export function buildDesktopStateEnvelope(options: {
       diagnostics: urlState.scenario.startsWith('m4-')
         ? M4_DIAGNOSTICS_FIXTURE
         : {
-            appVersion: '0.2.11',
+            appVersion: resolveSageDisplayVersion(),
             build: { distribution: 'internal', trialBuild: false, signingMode: 'adhoc', notarized: false },
             harnessVersion: '1.0.0',
             protocolVersion: '2026-12',
@@ -315,7 +316,7 @@ export function buildDesktopStateEnvelope(options: {
               ? {
                   updater: {
                     state: 'downloaded',
-                    currentVersion: '0.2.11',
+                    currentVersion: resolveSageDisplayVersion(),
                     availableVersion: '0.2.12',
                     downloadPercent: 100,
                     message: '新版本 v0.2.12 已下载就绪，重启后完成安装。',

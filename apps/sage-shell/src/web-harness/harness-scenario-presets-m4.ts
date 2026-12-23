@@ -1,4 +1,5 @@
 import { SAGE_DSH_PEER_VERSION } from '../base/dsh-peer-version.js'
+import { resolveSageDisplayVersion } from '../product/shipped-version.js'
 import type { Page } from '../product/app/desktop/desktop-home-content.js'
 import type { SettingsPane } from '../product/app/desktop/settings/settings-view.js'
 import type { HarnessScenarioWireOverrides } from './harness-scenario-presets.js'
@@ -138,7 +139,7 @@ export const M4_ENTERPRISE_ACCOUNTS = {
 } as const
 
 export const M4_DIAGNOSTICS_FIXTURE = {
-  appVersion: '0.2.11',
+  appVersion: resolveSageDisplayVersion(),
   build: {
     distribution: 'release',
     trialBuild: false,
