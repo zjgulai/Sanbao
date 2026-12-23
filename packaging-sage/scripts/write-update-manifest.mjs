@@ -1,13 +1,39 @@
-#!/usr/bin/env node
 /**
  * BC-20: Generate Squirrel.Mac static JSON update feed manifest for notarized release builds.
  * Never consumes unnotarized / internal artifacts (ADR-0539) or non-HTTPS URLs.
+ *
+ * SANBAO-19 / XREPO-07: also records the sibling notarized DMG (`dmg_url`, `dmg_sha256`,
+ * `dmg_size_mb`) when `--dmg` is passed or `Sage-<version>-arm64.dmg` sits beside the zip, while
+ * keeping the legacy zip fields (`url`, `sha256`) intact for Squirrel.Mac compatibility.
  */
-import { readFileSync, renameSync, writeFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { existsSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
+import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { sha256File } from './lib.mjs'
+
+function validateHttpsUrl(rawUrl, label) {
+  let parsed
+  try {
+    parsed = new URL(rawUrl)
+  } catch {
+    throw new Error(`write-update-manifest: ${label} must be a valid https:// URL`)
+  }
+  if (parsed.protocol !== 'https:' || parsed.username !== '' || parsed.password !== '') {
+    throw new Error(`write-update-manifest: ${label} must use https:// with no embedded credentials`)
+  }
+  return parsed
+}
+
+function resolveDmgPath(input, version, zipPath) {
+  const explicit = typeof input?.dmgPath === 'string' ? input.dmgPath.trim() : ''
+  if (explicit !== '') {
+    if (!existsSync(explicit)) throw new Error(`write-update-manifest: dmgPath not found: ${explicit}`)
+    return explicit
+  }
+  const sibling = join(dirname(zipPath), `Sage-${version}-arm64.dmg`)
+  return existsSync(sibling) ? sibling : null
+}
 
 export function buildUpdateManifest(input) {
   const version = typeof input?.version === 'string' ? input.version.trim() : ''
@@ -16,15 +42,7 @@ export function buildUpdateManifest(input) {
     throw new Error('write-update-manifest: update feed requires distribution=release and notarized=true (ADR-0539)')
   }
   const rawUrl = typeof input?.releaseUrl === 'string' ? input.releaseUrl.trim() : ''
-  let parsed
-  try {
-    parsed = new URL(rawUrl)
-  } catch {
-    throw new Error('write-update-manifest: releaseUrl must be a valid https:// URL')
-  }
-  if (parsed.protocol !== 'https:' || parsed.username !== '' || parsed.password !== '') {
-    throw new Error('write-update-manifest: releaseUrl must use https:// with no embedded credentials')
-  }
+  const parsed = validateHttpsUrl(rawUrl, 'releaseUrl')
   const zipPath = typeof input?.zipPath === 'string' ? input.zipPath.trim() : ''
   if (zipPath === '') throw new Error('write-update-manifest: zipPath is required')
   const sha256 = sha256File(zipPath)
@@ -34,6 +52,23 @@ export function buildUpdateManifest(input) {
   const releaseUrl = parsed.toString()
   const releaseName = `Sage ${version}`
   const releaseNotes = typeof input?.notes === 'string' ? input.notes : ''
+
+  const dmgPath = resolveDmgPath(input, version, zipPath)
+  let dmgFields = {}
+  if (dmgPath !== null) {
+    const rawDmgUrl = typeof input?.dmgUrl === 'string' ? input.dmgUrl.trim() : ''
+    const dmgUrl = rawDmgUrl !== ''
+      ? validateHttpsUrl(rawDmgUrl, 'dmgUrl').toString()
+      : new URL(basename(dmgPath), parsed).toString()
+    const dmgSha256 = sha256File(dmgPath)
+    const dmgSizeMb = Number((statSync(dmgPath).size / (1024 * 1024)).toFixed(2))
+    dmgFields = {
+      dmg_url: dmgUrl,
+      dmg_sha256: dmgSha256,
+      dmg_size_mb: dmgSizeMb,
+    }
+  }
+
   return {
     currentRelease: version,
     releases: [
@@ -55,6 +90,7 @@ export function buildUpdateManifest(input) {
     notes: releaseNotes,
     pub_date: pubDate,
     sha256,
+    ...dmgFields,
   }
 }
 
@@ -64,7 +100,7 @@ function parseArgs(argv) {
     const key = argv[i]
     const value = argv[i + 1]
     if (!key?.startsWith('--') || value === undefined) {
-      throw new Error('usage: node write-update-manifest.mjs --version <v> --zip <app.zip> --url <https://...> --receipt <notarization-receipt.json> --out <feed.json> [--notes "..."]')
+      throw new Error('usage: node write-update-manifest.mjs --version <v> --zip <app.zip> --url <https://...> --receipt <notarization-receipt.json> --out <feed.json> [--notes "..."] [--dmg <Sage-arm64.dmg>] [--dmg-url <https://...>]')
     }
     flags.set(key.slice(2), value)
   }
@@ -86,6 +122,8 @@ if (isEntrypoint) {
   const manifest = buildUpdateManifest({
     version: args.get('version'),
     zipPath: args.get('zip'),
+    dmgPath: args.get('dmg'),
+    dmgUrl: args.get('dmg-url'),
     releaseUrl: args.get('url'),
     distribution: receipt.distribution ?? 'release',
     notarized: true,
@@ -94,5 +132,6 @@ if (isEntrypoint) {
   const tmpPath = `${outPath}.${process.pid}.tmp`
   writeFileSync(tmpPath, `${JSON.stringify(manifest, null, 2)}\n`, { mode: 0o644 })
   renameSync(tmpPath, outPath)
-  process.stdout.write(`write-update-manifest: wrote ${outPath} (version=${manifest.version}, sha256=${manifest.sha256})\n`)
+  const dmgSummary = manifest.dmg_sha256 === undefined ? '' : `, dmg_sha256=${manifest.dmg_sha256}`
+  process.stdout.write(`write-update-manifest: wrote ${outPath} (version=${manifest.version}, sha256=${manifest.sha256}${dmgSummary})\n`)
 }
