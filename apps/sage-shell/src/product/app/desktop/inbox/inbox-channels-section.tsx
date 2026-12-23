@@ -310,8 +310,8 @@ export function InboxChannelsSection({
               onChange={(event) => setWecomVerifyKey(event.currentTarget.value)} />
           </label>
           <label className="inbox-field">
-            <span>HMAC 签名密钥（可选）</span>
-            <input type="password" value={wecomHmacSecret} aria-label="HMAC 签名密钥" placeholder="用于验证 x-wecom-signature-256（可选）"
+            <span>签名密钥（可选）</span>
+            <input type="password" value={wecomHmacSecret} aria-label="企业微信签名密钥" placeholder="用于校验企业微信回调签名（可选）"
               onChange={(event) => setWecomHmacSecret(event.currentTarget.value)} />
           </label>
           <label className="inbox-field">
@@ -325,7 +325,7 @@ export function InboxChannelsSection({
             <button type="button" className="text-button" disabled={wecomCredBusy}
               aria-label="取消企业微信配置" onClick={() => setWecomCredOpen(false)}>取消</button>
           </div>
-          <p id="inbox-wecom-credential-note" className="page-note">校验密钥必填，HMAC 签名密钥可选。填好后才能保存企业微信密钥。密钥只保存在系统加密库中，供本机企业微信回调服务验签，不会明文回显。</p>
+          <p id="inbox-wecom-credential-note" className="page-note">校验密钥必填，签名密钥可选。填好后才能保存企业微信密钥。密钥只保存在系统加密库中，供本机企业微信回调服务核对签名，不会明文回显。</p>
           {wecomCredNotice !== null ? <p className="workspace-note" role="alert">{wecomCredNotice}</p> : null}
         </div>
         : null}

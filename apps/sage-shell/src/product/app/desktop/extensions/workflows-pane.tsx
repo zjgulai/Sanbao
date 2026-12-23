@@ -194,19 +194,12 @@ export function WorkflowsPane({
   }, [catalog, dynamicSnapshot, localSignups])
 
   const runnableWorkflowOptions = useMemo<readonly StoreRunnableWorkflowOption[]>(() => {
-    const liveOptions: StoreRunnableWorkflowOption[] = items
+    return items
       .filter((item) => item.status === 'live')
       .map((item) => ({
         slug: canonicalStoreWorkflowSlug(item.backendSlug ?? item.slug),
         title: item.title,
       }))
-    if (!liveOptions.some((opt) => opt.slug === 'content-review')) {
-      liveOptions.push({ slug: 'content-review', title: '商品内容合规预审' })
-    }
-    if (!liveOptions.some((opt) => opt.slug === 'user-sentiment-analysis')) {
-      liveOptions.unshift({ slug: 'user-sentiment-analysis', title: '用户情绪分析' })
-    }
-    return liveOptions
   }, [items])
 
   const scenarioOptions = useMemo(() => {

@@ -347,7 +347,7 @@ export function AutomationForm({
       onChange={(event) => setEnabled(event.target.checked)} />开启调度（关闭后保留定义但不会触发）</label>
     {scheduleKind !== 'manual'
       ? <label className="automation-check"><input type="checkbox" aria-label="应用关闭时后台定时唤醒" checked={wakeWhenClosed} disabled={busy}
-        onChange={(event) => setWakeWhenClosed(event.target.checked)} />应用关闭时由系统后台定时唤醒执行（macOS LaunchAgents）</label>
+        onChange={(event) => setWakeWhenClosed(event.target.checked)} />应用关闭时由系统后台定时唤醒执行</label>
       : null}
     <p className="page-note">保存后进入「规则」列表；到点或手动运行都会记入「运行记录」。</p>
     <FeatureGateNotice gateId="automation.computer-use" variant="inline" compact />

@@ -33,7 +33,7 @@ export const EXTENSION_ADD_MENUS: Partial<Record<ExtensionKind, { readonly trigg
     trigger: '添加技能',
     items: [
       ['通过对话创建', '在新任务中创建个性化技能，并保存在本地使用。'],
-      ['导入本地技能', '选择包含 SKILL.md 的技能文件夹，仅安装到本机。'],
+      ['导入本地技能', '选择包含技能说明文件的技能文件夹，仅安装到本机。'],
     ],
   },
 }
@@ -154,7 +154,7 @@ export function LocalExtensionRegisterSection({
     </div> : null}
     {kind === '技能' && localSkillNote !== '' ? <p className="page-note" role="status">{localSkillNote}</p> : null}
     {kind === '技能' && localSkillPick === null
-      ? <p className="page-note">安装技能需要文件夹——请选择包含 SKILL.md 的目录。</p>
+      ? <p className="page-note">安装技能需要文件夹——请选择包含技能说明文件的目录。</p>
       : null}
     <div className="page-tools">
       <input aria-label={`本机${kind}名称`} placeholder={`${kind}显示名称（如：跨境周报生成器）`} value={localName}

@@ -50,54 +50,54 @@ function writeLogBestEffort(input: RootLockRefusalSurfaceInput, line: string): v
   }
 }
 
+/** Seller-language refusal copy. Machine facts (lock file path, holder pid, acquire time) never
+ *  reach the dialog — they go to the diagnostic log only, so the surface stays free of
+ *  engineering identifiers (SANBAO-15 / SANBAO-35). */
 function refusalCopy(refusal: StartupLockRefusal): {
   readonly message: string
   readonly detail: string
   readonly buttons: readonly string[]
 } {
-  const pid = refusal.holder?.pid
-  const acquiredAt = refusal.holder?.acquiredAt ?? '未知'
-  if (refusal.code === 'holder-alive' && pid !== undefined) {
+  if (refusal.code === 'holder-alive') {
     return {
-      message: `检测到另一个 Sage 进程正在使用此数据目录（pid ${String(pid)}）`,
+      message: '另一个 Sage 正在使用此数据目录',
       detail: [
-        `锁文件：${refusal.lockPath}`,
-        `持有进程：pid ${String(pid)}`,
-        `获取时间：${acquiredAt}`,
-        '',
-        '同一数据目录同一时间只能运行一个 Sage 实例。',
-        '请先退出正在运行的 Sage 后重试，或重启 Mac 后再打开。',
+        '同一数据目录同一时间只能运行一个 Sage。',
+        '请先退出正在运行的 Sage 后重试，或重启电脑后再打开。',
+        '完整诊断信息已写入本机诊断日志。',
       ].join('\n'),
       buttons: ['打开数据目录', '退出'],
     }
   }
-  if (refusal.code === 'holder-stale' && pid !== undefined) {
+  if (refusal.code === 'holder-stale') {
     return {
-      message: `检测到上次异常退出残留的数据目录锁（pid ${String(pid)}）`,
+      message: '上次异常退出留下了数据目录占用标记',
       detail: [
-        `锁文件：${refusal.lockPath}`,
-        `持有进程：pid ${String(pid)}（进程已不存在）`,
-        `获取时间：${acquiredAt}`,
-        '',
-        '为防止两个 Sage 同时写入本地数据，Sage 不会自动删除残留锁。',
-        '请确认没有其他 Sage 进程正在运行：',
-        '• 点击「打开数据目录」，将 root-lock.json 移走后重新打开 Sage；',
+        '为防止两个 Sage 同时写入本地数据，Sage 不会自动清理该标记。',
+        '请确认没有其他 Sage 正在运行：',
+        '• 点击「打开数据目录」，移除其中的占用标记文件后重新打开 Sage；',
         '• 或点击「选择独立新空目录启动」，改用全新空数据目录启动（原目录保持零改动）。',
+        '完整诊断信息已写入本机诊断日志。',
       ].join('\n'),
       buttons: ['打开数据目录', '选择独立新空目录启动', '退出'],
     }
   }
   return {
-    message: '检测到不可读的数据目录锁残留记录',
+    message: '数据目录占用标记无法读取',
     detail: [
-      `锁文件：${refusal.lockPath}`,
-      '',
-      'Sage 不会自动删除残留锁记录。',
-      '• 点击「打开数据目录」检查并移走 root-lock.json 后重新打开 Sage；',
+      'Sage 不会自动清理该标记。',
+      '• 点击「打开数据目录」检查并移除占用标记文件后重新打开 Sage；',
       '• 或点击「选择独立新空目录启动」，改用全新空数据目录启动（原目录保持零改动）。',
+      '完整诊断信息已写入本机诊断日志。',
     ].join('\n'),
     buttons: ['打开数据目录', '选择独立新空目录启动', '退出'],
   }
+}
+
+/** Machine facts for the diagnostic log only — never rendered on the seller surface. */
+function refusalDiagnostics(refusal: StartupLockRefusal): string {
+  const holder = refusal.holder
+  return `sage shell: lock file ${refusal.lockPath}; holder pid ${holder === null ? 'none' : String(holder.pid)}; acquiredAt ${holder?.acquiredAt ?? 'unknown'}\n`
 }
 
 async function pickAndRelaunchCleanRoot(input: RootLockRefusalSurfaceInput): Promise<RootLockRefusalOutcome | null> {
@@ -152,6 +152,7 @@ async function pickAndRelaunchCleanRoot(input: RootLockRefusalSurfaceInput): Pro
 export async function surfaceRootLockRefusal(input: RootLockRefusalSurfaceInput): Promise<RootLockRefusalOutcome> {
   const { refusal } = input
   writeLogBestEffort(input, `sage shell: startup root lock refused (${refusal.code}: ${refusal.problem})\n`)
+  writeLogBestEffort(input, refusalDiagnostics(refusal))
   try {
     await input.whenReady()
   } catch {

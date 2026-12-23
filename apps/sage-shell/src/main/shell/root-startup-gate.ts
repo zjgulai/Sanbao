@@ -105,16 +105,15 @@ export type StartupRootGateOutcome =
 function formatLegacyMigrationDetail(summary: LegacyRootInspectionSummary): string {
   const lines = [
     `目录路径：${summary.canonicalRoot}`,
-    '目标模式：正式本地设备密封归属（formal，不可跨机拷贝直读）',
-    `当前运行代际：${summary.activeProfileGeneration ?? '未记录'}`,
-    `目录概况：顶层 ${String(summary.topLevelEntries.length)} 项（文件 ${String(summary.regularFileCount)}，子目录 ${String(summary.directoryCount)}）`,
-    `元数据摘要：${summary.metadataDigestSha256.slice(0, 16)}`,
+    `当前运行版本：${summary.activeProfileGeneration ?? '未记录'}`,
+    `目录概况：共 ${String(summary.topLevelEntries.length)} 项（文件 ${String(summary.regularFileCount)}，子目录 ${String(summary.directoryCount)}）`,
     '',
-    '安全承诺：确认绑定仅向系统钥匙串写入当前账号的目录归属签名，原数据零字节改动。',
+    '安全承诺：确认后只在本机登记此目录的归属，原有数据零改动。',
     '',
-    '• 选择「确认归属并绑定此目录」：先写入 0600 迁移元数据备份回执，再密封本机归属记录，不改动原业务文件。',
-    '• 选择「选择独立新空目录启动」：释放当前目录锁并改用全新空目录启动，原目录保持零改动。',
+    '• 选择「确认归属并绑定此目录」：先备份一份目录清单，再登记本机归属，不改动原业务文件。',
+    '• 选择「选择独立新空目录启动」：释放当前目录占用并改用全新空目录启动，原目录保持零改动。',
     '• 选择「取消并退出」：不做任何写入并安全退出。',
+    '完整诊断信息已写入本机诊断日志。',
   ]
   return lines.join('\n')
 }
@@ -126,22 +125,22 @@ function describeRefusalMessage(code: string, reason: string, rootPath: string):
         // The machine code stays in `data-reason` and the log; the headline states the fact the
         // user must act on. Stitch 01b: 无法验证此数据目录归属.
         message: '无法验证此数据目录归属',
-        detail: `目录：${rootPath}\n系统钥匙串未能解封该目录的本地归属凭证。为避免未授权账号读取历史会话与本地知识库，Sage 已中止自动加载并保持原目录只读封存。\n完整诊断信息已写入本机诊断日志。Sage 未改动任何既有文件。`,
+        detail: `目录：${rootPath}\n系统无法确认此数据目录的所属关系。为保护您的历史会话与数据安全，Sage 已中止自动加载。完整诊断信息已写入本机诊断日志，未改动任何既有文件。`,
       }
     case 'root-mixed-state':
       return {
-        message: '数据目录存在正式模式与试用模式混合状态',
-        detail: `目录：${rootPath}\n说明：当前目录同时包含正式模式与试用模式标记。为保护数据边界，Sage 拒绝在此目录启动。\n完整诊断信息已写入本机诊断日志。Sage 未改动任何既有文件。`,
+        message: '数据目录状态不一致',
+        detail: `目录：${rootPath}\n说明：当前目录状态无法被系统识别。为保护您的数据边界，Sage 拒绝在此目录启动。完整诊断信息已写入本机诊断日志，未改动任何既有文件。`,
       }
     case 'owner-seal-unavailable':
       return {
-        message: '系统安全存储不可用，无法密封或验证数据目录归属',
-        detail: `目录：${rootPath}\n请确认当前 macOS 登录钥匙串可用后重试，或切换至独立空数据目录。\n完整诊断信息已写入本机诊断日志。Sage 未改动任何既有文件。`,
+        message: '安全存储模块不可用',
+        detail: `目录：${rootPath}\n请确认当前系统安全组件可用后重试，或切换至新目录启动。完整诊断信息已写入本机诊断日志，未改动任何既有文件。`,
       }
     default:
       return {
-        message: '数据目录需要受控恢复或维护后才能启动',
-        detail: `目录：${rootPath}\nSage 未自动改写或认领此目录。\n完整诊断信息已写入本机诊断日志。Sage 未改动任何既有文件。`,
+        message: '数据目录启动条件受限',
+        detail: `目录：${rootPath}\nSage 未自动改写或认领此目录。完整诊断信息已写入本机诊断日志，未改动任何既有文件。`,
       }
   }
 }
