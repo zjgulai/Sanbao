@@ -9,8 +9,8 @@
  *
  * ## 判据（严格按 T-W0-04 票据的两条，不扩）
  *
- * 1. **写/删路径守卫**：射程内凡有写/删文件系统调用，所在模块必须 import
- *    `main/security/path-jail.js` 的 `assertSafePath`。
+ * 1. **写/删路径守卫**：射程内凡有写/删文件系统调用（含同步 fs 原语与 `node:fs/promises` 异步写/删原语），
+ *    所在模块必须 import `main/security/path-jail.js` 的 `assertSafePath`。
  * 2. **无未受控代理覆写**：触及代理环境变量的写操作必须经过 `resolveProxyForUrl` 或
  *    `parseChromiumProxyString`。
  *
@@ -51,8 +51,27 @@ const PATH_GUARD_NAME = /\bassertSafePath\b/u
 
 const PROXY_GUARD_NAME = /\b(?:resolveProxyForUrl|parseChromiumProxyString)\b/u
 
-/** 写/删文件系统调用。 */
-const WRITE_CALLS = /\b(?:unlinkSync|rmSync|writeFileSync|renameSync|copyFileSync|appendFileSync|truncateSync)\s*\(/gu
+/** 同步写/删文件系统调用。 */
+const SYNC_WRITE_CALLS = /\b(?:unlinkSync|rmSync|writeFileSync|renameSync|copyFileSync|appendFileSync|truncateSync)\s*\(/gu
+
+/** `fs/promises` 异步写/删原语（与同步原语对齐，另含 cp）。 */
+const ASYNC_WRITE_PRIMITIVES = Object.freeze([
+  'appendFile',
+  'copyFile',
+  'cp',
+  'rename',
+  'rm',
+  'truncate',
+  'unlink',
+  'writeFile',
+])
+const ASYNC_WRITE_PRIMITIVE_SET = new Set(ASYNC_WRITE_PRIMITIVES)
+const ASYNC_WRITE_PRIMITIVE_ALT = ASYNC_WRITE_PRIMITIVES.join('|')
+
+const FS_PROMISES_NAMED_IMPORT_RE = /import\s*(?:type\s+)?\{([^}]*)\}\s*from\s*['"](?:node:)?fs\/promises['"]/gu
+const FS_PROMISES_NAMESPACE_IMPORT_RE = /import\s+(?:\*\s+as\s+([A-Za-z_$][\w$]*)|([A-Za-z_$][\w$]*))\s+from\s*['"](?:node:)?fs\/promises['"]/gu
+const NODE_FS_NAMED_IMPORT_RE = /import\s*(?:type\s+)?\{([^}]*)\}\s*from\s*['"](?:node:)?fs['"]/gu
+const NODE_FS_DEFAULT_IMPORT_RE = /import\s+([A-Za-z_$][\w$]*)\s+from\s*['"](?:node:)?fs['"]/gu
 
 /** 代理环境变量写操作。 */
 const PROXY_ENV_WRITE = /\b(?:HTTPS_PROXY|HTTP_PROXY|ALL_PROXY|https_proxy|http_proxy|all_proxy)\b/u
@@ -93,6 +112,73 @@ function lineOf(text, index) {
   return text.slice(0, index).split('\n').length
 }
 
+function escapeRegExp(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')
+}
+
+/**
+ * 找出 `fs/promises` 异步写/删原语调用位置。
+ *
+ * 必须按 import 绑定识别具体原语，不能裸匹配 `rename(` / `unlink(`：IPC 边界文件里存在
+ * `options.rename(...)`、`matterLinks.unlink(...)` 等非文件系统方法调用，裸正则会把正常
+ * 业务方法误报成文件写/删（2026-12-12 同类噪声教训见文件头）。
+ */
+function collectAsyncWriteCallIndexes(clean) {
+  const namedLocals = new Set()
+  const namespaceLocals = new Set()
+  const fsDefaultLocals = new Set()
+
+  FS_PROMISES_NAMED_IMPORT_RE.lastIndex = 0
+  for (const match of clean.matchAll(FS_PROMISES_NAMED_IMPORT_RE)) {
+    for (const rawSpec of match[1].split(',')) {
+      const spec = rawSpec.trim().replace(/^type\s+/u, '')
+      if (spec === '') continue
+      const [imported, alias] = spec.split(/\s+as\s+/u).map((part) => part.trim())
+      const local = alias ?? imported
+      if (ASYNC_WRITE_PRIMITIVE_SET.has(imported) && local) namedLocals.add(local)
+    }
+  }
+
+  FS_PROMISES_NAMESPACE_IMPORT_RE.lastIndex = 0
+  for (const match of clean.matchAll(FS_PROMISES_NAMESPACE_IMPORT_RE)) {
+    const local = match[1] ?? match[2]
+    if (local) namespaceLocals.add(local)
+  }
+
+  NODE_FS_NAMED_IMPORT_RE.lastIndex = 0
+  for (const match of clean.matchAll(NODE_FS_NAMED_IMPORT_RE)) {
+    for (const rawSpec of match[1].split(',')) {
+      const spec = rawSpec.trim().replace(/^type\s+/u, '')
+      if (spec === '') continue
+      const [imported, alias] = spec.split(/\s+as\s+/u).map((part) => part.trim())
+      const local = alias ?? imported
+      if (imported === 'promises' && local) namespaceLocals.add(local)
+    }
+  }
+
+  NODE_FS_DEFAULT_IMPORT_RE.lastIndex = 0
+  for (const match of clean.matchAll(NODE_FS_DEFAULT_IMPORT_RE)) {
+    if (match[1]) fsDefaultLocals.add(match[1])
+  }
+
+  const indexes = new Set()
+  const collect = (pattern) => {
+    for (const match of clean.matchAll(pattern)) indexes.add(match.index ?? 0)
+  }
+  for (const local of namedLocals) {
+    collect(new RegExp(`(?<![.\\w$])${escapeRegExp(local)}\\s*\\(`, 'gu'))
+  }
+  if (namespaceLocals.size > 0) {
+    const aliases = [...namespaceLocals].map(escapeRegExp).join('|')
+    collect(new RegExp(`(?<![.\\w$])(?:${aliases})\\.(?:${ASYNC_WRITE_PRIMITIVE_ALT})\\s*\\(`, 'gu'))
+  }
+  if (fsDefaultLocals.size > 0) {
+    const aliases = [...fsDefaultLocals].map(escapeRegExp).join('|')
+    collect(new RegExp(`(?<![.\\w$])(?:${aliases})\\.promises\\.(?:${ASYNC_WRITE_PRIMITIVE_ALT})\\s*\\(`, 'gu'))
+  }
+  return [...indexes].sort((a, b) => a - b)
+}
+
 /**
  * @param {{files: Array<{path: string, text: string}>}} input
  * @returns {{passed: boolean, violations: string[], note: string}}
@@ -111,16 +197,21 @@ export function checkIpcSecurity({ files }) {
   for (const file of files) {
     const clean = stripComments(file.text)
 
-    WRITE_CALLS.lastIndex = 0
-    const writeMatches = [...clean.matchAll(WRITE_CALLS)]
-    if (writeMatches.length > 0) {
-      writeCallSites += writeMatches.length
+    SYNC_WRITE_CALLS.lastIndex = 0
+    const syncMatches = [...clean.matchAll(SYNC_WRITE_CALLS)]
+    const asyncIndexes = collectAsyncWriteCallIndexes(clean)
+    const writeCallCount = syncMatches.length + asyncIndexes.length
+    if (writeCallCount > 0) {
+      writeCallSites += writeCallCount
       const guarded = PATH_GUARD_IMPORT.test(clean) && PATH_GUARD_NAME.test(clean)
       if (!guarded) {
-        const first = writeMatches[0]
+        const firstIndex = syncMatches[0]?.index ?? asyncIndexes[0] ?? 0
+        const asyncNote = asyncIndexes.length > 0
+          ? `（含 ${String(asyncIndexes.length)} 处 fs/promises 异步写/删调用）`
+          : ''
         violations.push(
-          `写/删 IPC 路由未经 assertSafePath 保护：${file.path}:${String(lineOf(clean, first.index ?? 0))}`
-          + `（该文件有 ${String(writeMatches.length)} 处写/删调用，但未 import main/security/path-jail.js 的 assertSafePath）`
+          `写/删 IPC 路由未经 assertSafePath 保护：${file.path}:${String(lineOf(clean, firstIndex))}`
+          + `（该文件有 ${String(writeCallCount)} 处写/删调用${asyncNote}，但未 import main/security/path-jail.js 的 assertSafePath）`
           + '——路径删除必须过路径监狱（LobsterAI CVE-2026-108156）',
         )
       }

@@ -28216,6 +28216,63 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0709",
+      "title": "ADR-0709 · Wave H2-Desktop 27 项审计总收口：四切片安全/运行时/卖家体验/发布治理加固",
+      "status": "accepted（2026-12-23）",
+      "date": "2026-12-23",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "完成切片 A（SANBAO-10/11/12/13/14/16/41 + XREPO-08/09/12/18）：AccessPlan mounter 返回 ownership receipt，retainSafe=false 完整回滚本次新增未复用资源且不误删内置 53 席，partial_blocked/failed 不写禁用 automationStore，overallState 真实映射 pending 并删除不可达 unknown；配对抽屉 failed_terminal 禁用假重试、从 preview DTO 读真实 displayName/version，移除硬编码 mcp.sagegogo.com 与伪造 09:00 自动化；store-deeplink-intake 改 FIFO shift 逐条排空，use-access-plan-deeplink 消费返回值消除竞态，删除 workflow-detail-drawer 假 sage://workflows URI；cloud-commerce-session-service 在 store-start/cancel/accept/appeal 成功后失效并重刷 Credits 缓存，解除 account.kind==='personal' 硬锁并优先 activeBillingAccountId 支持 enterprise/business、多账户未选报 store-account-selection-required；移除 simulateFailureCode 生产后门与占位 SKILL.md 合成、移除幽灵 account_label、mcp-oauth isAllowedEndpointUrl 经 checkSsrfUrl 拦截私网并限定同源/受信任官方域名、reason-copy 补齐 14 个 AP/AR 错误码达成 27/27、426 upgrade_required 主按钮接通更新检查。",
+          "constraints": [
+            "retainSafe=false 回滚不得误删内置 53 席或复用资源",
+            "严禁生产类型保留 simulateFailureCode 后门或伪造 SKILL.md/09:00 自动化",
+            "多账户未选必须返回 store-account-selection-required，不得静默回落 personal",
+            "mcp-oauth 不得放行任意第三方 HTTPS 主机或私网端点"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "完成切片 B（SANBAO-17/33/34/39/40b/42/43/44/45 + SB-Q2 GATE-ADM-7D + bridge-endpoints Wave 2）：verifyWecomSignature 增加 ±1h 时间窗（过期 401）并复用持久去重；cybernetic-patrol-engine 废除 1000ms setInterval 轮询改为按 nextPendingRecheckDueAtMs 动态 setTimeout+抖动与 30s reconcileOrphans；diagnostics-bundle 注入真实 3 项计数、scrubMachinePath 补全局 /g/Windows 路径/e.name 脱敏并导出脱敏 detail，boot-host-hydration 记录水合失败码，--expose_gc 降为显式诊断环境变量开关，model-config 有界并发并 0600 持久化测通摘要；补齐 SANBAO-40a 边界单测并登记 bridge-endpoints Wave 2 拆分计划；refresh-continuity 双向 Set 等价，jws 校验 jwk.use==='sig' 与 key_ops 含 verify，window will-navigate URL 解析异常 fail-closed preventDefault 且保留 stage:identity HTTP 200，login-page 试用按钮 disabled={busy} 并补条款/隐私外链与失败提示；matter-replay-gate 空流或缺失 required_core_events fail-closed passed:false；formula-preserving-patcher 收敛检测上限 16 轮，watch-source 注释修正与热更新单测；SB-Q2 Option A 独立实装 CapabilityFactRecord 与 GATE-ADM-7D 静态供给准入七维校验器并与 GATE-RUN-7D 清晰分离。",
+          "constraints": [
+            "巡检不得保留 1000ms setInterval SQLite 轮询，stop/unref/防重入语义保持",
+            "不得导出原始日志正文，只导出脱敏 detail",
+            "重放空流与缺失 required_core_events 必须 fail-closed 且保持 HTTP 200 契约",
+            "GATE-ADM-7D 只做静态供给准入，不得冒称已签/已证或合并为运行态就绪"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "完成切片 C（SANBAO-15/18/35/36/46 + RT-028）：root-startup-gate/root-lock-recovery 原生弹窗及 inbox-channels-section/automation-form/扩展/设置页去除 PID/hash/root-lock.json/0600/Seatbelt/LaunchAgents/PKCE/HMAC/SKILL.md/read_only/partial_blocked/RFC 8707 等工程黑话改为卖家业务白话，技术参数移日志或折叠 data-tech-detail；首页 BYOK 卡改为结果导向次级「配置自有模型密钥（高级）」保留试试这些 token；gate-ui-terminology.mjs 扫描 src/product/commerce/、修复 scanSellerText 全局 /g 计数并扩充非契约警告词库且不动 24 条契约规则；workflows-pane 移除 content-review 硬注入、单一目录真源 live 置顶 + 仅看可试跑筛选 + 可折叠筹备中路线图；OnboardingPage workflowOptions 单源派生且第 2 步同屏切模型保持 step===2 不提前 completed；RT-028 收件 ignoredIds/handledIds 经既有设置/收件路由动作落盘按 ownerKey 隔离的 0600 本地存储；收件页复用 /.sage/attention 聚合、专家页按经营画像置顶、知识中心单人模式折叠组织/公司层（抽独立组件确保 observed-pages.tsx<=410L）、设置 tools/models 增加直达扩展跳转按钮。",
+          "constraints": [
+            "卖家可见界面不得出现工程黑话与内部标识符，技术参数折叠或入日志",
+            "RT-028 严禁新增第 107 条路由，必须按 ownerKey 隔离且重启不丢/换号隔离",
+            "observed-pages.tsx 保持 <=420L（本切片目标 <=410L），24 条 D04-05 契约脱敏规则文件不动"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "完成切片 D（SANBAO-19/20/21/22/37/38 + XREPO-07 + SB-Q3）：write-update-manifest.mjs 支持 --dmg 或自动探测同目录 Sage-<ver>-arm64.dmg 输出 dmg_url/dmg_sha256(64位hex)/dmg_size_mb 并兼容 zip 字段；root-ownership-matrix.mjs 显式输出 mockKeychain/keychainMode/artifactValid/releaseVerified（仅 22 条 O 准则全 verified 且 mockKeychain===false 时 releaseVerified=true）；apps/sage-shell/package.json 版本对齐 0.3.0，release/2.5.0* 标 legacy，AGENTS.md 与 stitch metadata 统一项目号 11167952065278097692，ADR-0687 补 36+ 契约演进注记，仅修 WP-D01-06/WP-D08-10 顶部 YAML 对齐 §7；desktop-live-check.mjs 写白名单收紧为精确 method+pathname+body.action（仅 S002 引导段允许单次 settings 写，knowledge 段零写），generate-sage-assets.mjs 保留既有 approval/releaseGate 真值；SB-Q3 对 origin/feat/store-workflows @ e9f9e6865 实测 47 文件 +4665/-49、两点分叉 2126 文件、旧路由 99→100 与基线 106/106 冲突后采用 Option A 归档不盲合；gate-zero-telemetry.mjs 保留 P-02 并扩充国内遥测域名/SDK 词库且扫描 packaging-sage/（跳过 staging/release）；gate-ipc-security.mjs 补齐 import 绑定级 fs/promises 异步写/删原语检测且不误报同名业务方法；完善 docs/security/macos-entitlements-allowlist.md 逐项登记 entitlements.plist 三键最小权限理由与禁止项并在 gate-scope.test.mjs 锁死双向一致性；stitch 门禁注释更新 158 屏并标 HISTORICAL-DIGEST-ONLY。",
+          "constraints": [
+            "releaseVerified 仅在 22 条 O 准则全 verified 且 mockKeychain===false 时为 true",
+            "gate-zero-telemetry 空射程/缺少或空运行时观察仍必须判红（P-02）",
+            "gate-ipc-security 不得把 .rename/.unlink 等非文件系统方法误报为写删调用",
+            "entitlements.plist 与 allowlist 文档必须逐项一致，禁止 get-task-allow/app-sandbox/allow-dyld-environment-variables",
+            "SB-Q3 不盲合旧分支，不改写历史分支"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "登记完整 ADR-0709 与过程 Note（docs/notes/implemented/process/2026-12-23-wave-h2-desktop-audit-closure.md）、分支归档 Note、entitlements allowlist 文档，更新 docs/adr/README.md 索引并运行 node scripts/gates/adr-agent-records.mjs --write 生成 docs/adr/decisions.json；四切片遵守文件正交与红线守恒：六个冻结文件零字节改动、路由 106/106 零新增、base pin 不改、无新增豁免；四大临界文件与 bundle 行数/体积护栏保持，四切片测试与合龙终审读数由 coordinator 复验。",
+          "constraints": [
+            "decisions.json 只能由 adr-agent-records.mjs --write 生成，禁止手改",
+            "ADR-0709 与过程 Note/分支归档 Note 必备四段并相互回引 ADR-0709",
+            "冻结文件零字节改动、路由 106/106 零新增、不虚构其他切片测试数字"
+          ]
+        }
+      ]
     }
   ]
 }

@@ -4,10 +4,11 @@
  * The product claim is narrow and testable: Sage ships no third-party analytics/telemetry SDK and
  * contacts no analytics host. Two layers:
  *
- *   A. Static scan of every shipped source file under `apps/sage-shell/src` and of the built
- *      renderer bundle when present (`lib/main/desktop-bundle.js`). Any analytics host string or
- *      analytics SDK import specifier is a violation. The scan refuses an empty file list (P-02),
- *      so a mis-rooted run cannot pass by scanning nothing.
+ *   A. Static scan of every shipped source file under `apps/sage-shell/src`, the packaging
+ *      scripts/definition under `packaging-sage/`, and the built renderer bundle when present
+ *      (`lib/main/desktop-bundle.js`). Any analytics host string or analytics SDK import specifier
+ *      is a violation. The scan refuses an empty file list (P-02), so a mis-rooted run cannot pass
+ *      by scanning nothing.
  *   B. `checkObservedLifecycleRequests(requests)`: accepts the URL hosts observed during a cold
  *      start (a 30s idle observation recorded by the Electron probe into the observation file)
  *      and fails on any analytics host. A missing, malformed, short, or empty observation is a
@@ -44,25 +45,50 @@ export const TELEMETRY_HOST_PATTERNS = Object.freeze([
   /fullstory\.com/iu,
   /appcenter\.ms/iu,
   /crashlytics\.com/iu,
+  // 国内遥测/统计分析/APM 域名（SANBAO-38）：按具体域名后缀匹配，避免误伤业务域名。
+  /hm\.baidu\.com/iu,
+  /tongji\.baidu\.com/iu,
+  /mta\.qq\.com/iu,
+  /pingjs\.qq\.com/iu,
+  /beacon\.qq\.com/iu,
+  /umeng(?:cloud)?\.com/iu,
+  /talkingdata\.(?:com|net)/iu,
+  /growingio\.com/iu,
+  /sensorsdata\.(?:cn|com)/iu,
+  /cnzz\.com/iu,
+  /analysys\.cn/iu,
+  /zhugeio\.com/iu,
+  /thinkingdata\.(?:cn|io)/iu,
+  /snssdk\.com/iu,
+  /bytedance\.net/iu,
+  /getui\.com/iu,
+  /igexin\.com/iu,
+  /jiguang\.cn/iu,
+  /fundebug\.(?:com|cn)/iu,
+  /oneapm\.com/iu,
+  /tingyun\.com/iu,
 ])
 
-export const TELEMETRY_SDK_IMPORT_RE = /(?:from\s+['"]|require\(\s*['"]|import\(\s*['"])(?:@sentry\/[a-z-]+|posthog-node|posthog-js|mixpanel-browser|amplitude-js|@amplitude\/analytics-browser|@segment\/analytics-node|bugsnag|@bugsnag\/js|firebase\/analytics)['"]/u
+export const TELEMETRY_SDK_IMPORT_RE = /(?:from\s+['"]|require\(\s*['"]|import\(\s*['"])(?:@sentry\/[a-z-]+|posthog-node|posthog-js|mixpanel-browser|amplitude-js|@amplitude\/analytics-browser|@segment\/analytics-node|bugsnag|@bugsnag\/js|firebase\/analytics|sa-sdk-javascript|@sensorsdata\/[a-z0-9-]+|growingio|@growingio\/[a-z0-9-]+|umeng-analytics|@umeng\/[a-z0-9-]+|talkingdata|@talkingdata\/[a-z0-9-]+|thinkingdata|@thinkingdata\/[a-z0-9-]+|zhugeio|fundebug|fundebug-js|oneapm|oneapm-js)['"]/u
 
-const SCAN_EXT_RE = /\.(?:ts|tsx|mjs|js)$/u
+const SCAN_EXT_RE = /\.(?:ts|tsx|mjs|js|sh)$/u
 const SKIP_DIR_NAMES = new Set(['node_modules', '.git', 'dist', 'coverage'])
+const PACKAGING_SKIP_DIR_NAMES = new Set([...SKIP_DIR_NAMES, 'staging', 'release'])
 
 export function collectTelemetryScanFiles(repoRoot) {
   const files = []
-  const walk = (dir) => {
+  const walk = (dir, skipDirNames = SKIP_DIR_NAMES) => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      if (SKIP_DIR_NAMES.has(entry.name)) continue
+      if (skipDirNames.has(entry.name)) continue
       const full = join(dir, entry.name)
-      if (entry.isDirectory()) walk(full)
+      if (entry.isDirectory()) walk(full, skipDirNames)
       else if (SCAN_EXT_RE.test(entry.name)) files.push({ path: relative(repoRoot, full), text: readFileSync(full, 'utf8') })
     }
   }
   const srcRoot = join(repoRoot, 'apps', 'sage-shell', 'src')
   if (existsSync(srcRoot)) walk(srcRoot)
+  const packagingRoot = join(repoRoot, 'packaging-sage')
+  if (existsSync(packagingRoot)) walk(packagingRoot, PACKAGING_SKIP_DIR_NAMES)
   const bundle = join(repoRoot, 'apps', 'sage-shell', 'lib', 'main', 'desktop-bundle.js')
   if (existsSync(bundle)) files.push({ path: relative(repoRoot, bundle), text: readFileSync(bundle, 'utf8') })
   return files
@@ -103,7 +129,7 @@ export function checkZeroTelemetry(input) {
   return {
     passed: violations.length === 0,
     violations,
-    note: `scanned ${String(files.length)} shipped source/bundle files; ${observationNote}`,
+    note: `scanned ${String(files.length)} shipped source/bundle + packaging-sage files; ${observationNote}`,
   }
 }
 

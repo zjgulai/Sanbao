@@ -204,3 +204,93 @@ test('仓库不跟踪任何 .scratch 文件，.gitignore 不保留 .scratch 白�
     .filter((line) => /^!\.scratch(?:\/|$)/u.test(line))
   assert.deepEqual(whitelistExceptions, [])
 })
+
+const DENIED_ENTITLEMENTS = new Set([
+  'com.apple.security.get-task-allow',
+  'com.apple.security.app-sandbox',
+  'com.apple.security.cs.allow-dyld-environment-variables',
+])
+
+function parseEntitlementsPlistRows(plistText) {
+  const rows = new Map()
+  const pattern = /<key>([^<]+)<\/key>\s*<(true|false)\s*\/>/gu
+  for (const match of plistText.matchAll(pattern)) {
+    const key = match[1].trim()
+    if (rows.has(key)) return { rows, duplicate: key }
+    rows.set(key, match[2])
+  }
+  return { rows, duplicate: null }
+}
+
+function parseEntitlementsAllowlistRows(docText) {
+  const rows = []
+  for (const line of docText.split('\n')) {
+    if (!line.startsWith('|')) continue
+    const cells = line.split('|').slice(1, -1).map((cell) => cell.trim())
+    if (cells.length < 3) continue
+    const keyMatch = /^`(com\.apple\.security\.[A-Za-z0-9.-]+)`$/u.exec(cells[0])
+    const valueMatch = /^`(true|false)`$/u.exec(cells[1])
+    if (keyMatch !== null && valueMatch !== null) {
+      rows.push({ key: keyMatch[1], value: valueMatch[1], rationale: cells[2] })
+    }
+  }
+  return rows
+}
+
+function checkEntitlementsAllowlist({ plistText, docText }) {
+  const violations = []
+  const { rows: plistRows, duplicate } = parseEntitlementsPlistRows(plistText)
+  const docRows = parseEntitlementsAllowlistRows(docText)
+  if (duplicate !== null) violations.push(`entitlements.plist 重复键：${duplicate}`)
+  if (plistRows.size === 0) violations.push('entitlements.plist 射程为空，不得真空判绿（P-02）')
+  if (docRows.length === 0) violations.push('allowlist 文档未解析到任何权限行，不得真空判绿（P-02）')
+  const docMap = new Map(docRows.map((row) => [row.key, row]))
+  for (const [key, value] of plistRows) {
+    const docRow = docMap.get(key)
+    if (docRow === undefined) {
+      violations.push(`entitlements.plist 的权限 ${key} 未在 allowlist 文档登记`)
+      continue
+    }
+    if (docRow.value !== value) {
+      violations.push(`entitlements.plist 中 ${key}=${value} 与 allowlist 文档登记值 ${docRow.value} 不一致`)
+    }
+    if (docRow.rationale.length < 8) violations.push(`allowlist 文档中 ${key} 缺少最小权限理由`)
+    if (DENIED_ENTITLEMENTS.has(key)) violations.push(`entitlements.plist 包含明确禁止的权限：${key}`)
+  }
+  for (const row of docRows) {
+    if (!plistRows.has(row.key)) violations.push(`allowlist 文档登记的 ${row.key} 不在 packaging-sage/entitlements.plist 中`)
+  }
+  return { passed: violations.length === 0, violations }
+}
+
+test('macOS entitlements allowlist 与 packaging-sage/entitlements.plist 逐项一致', () => {
+  const plistText = readFileSync(join(repoRoot, 'packaging-sage', 'entitlements.plist'), 'utf8')
+  const docText = readFileSync(join(repoRoot, 'docs', 'security', 'macos-entitlements-allowlist.md'), 'utf8')
+  const result = checkEntitlementsAllowlist({ plistText, docText })
+  assert.equal(result.passed, true, result.violations.join('\n'))
+  const { rows } = parseEntitlementsPlistRows(plistText)
+  assert.deepEqual([...rows.entries()], [
+    ['com.apple.security.cs.allow-jit', 'true'],
+    ['com.apple.security.cs.allow-unsigned-executable-memory', 'true'],
+    ['com.apple.security.cs.disable-library-validation', 'true'],
+  ])
+})
+
+test('entitlements allowlist 反向自测：缺项、多项、值漂移与禁止权限必判红', () => {
+  const plistText = readFileSync(join(repoRoot, 'packaging-sage', 'entitlements.plist'), 'utf8')
+  const docText = readFileSync(join(repoRoot, 'docs', 'security', 'macos-entitlements-allowlist.md'), 'utf8')
+
+  const missingDocKey = docText.replace(/^\| `com\.apple\.security\.cs\.allow-jit`.*$/mu, '')
+  assert.equal(checkEntitlementsAllowlist({ plistText, docText: missingDocKey }).passed, false)
+
+  const extraDocKey = `${docText}\n| \`com.apple.security.cs.allow-unsigned-executable-memory\` | \`true\` | x |\n| \`com.apple.security.cs.debugger\` | \`true\` | 未登记的额外权限 |\n`
+  assert.equal(checkEntitlementsAllowlist({ plistText, docText: extraDocKey }).passed, false)
+
+  const valueDrift = `${docText.replace(/`com\.apple\.security\.cs\.allow-jit` \| `true`/u, '`com.apple.security.cs.allow-jit` | `false`')}`
+  assert.equal(checkEntitlementsAllowlist({ plistText, docText: valueDrift }).passed, false)
+
+  const deniedPlist = plistText.replace('</dict>', '\t<key>com.apple.security.get-task-allow</key>\n\t<false/>\n</dict>')
+  assert.equal(checkEntitlementsAllowlist({ plistText: deniedPlist, docText }).passed, false)
+
+  assert.equal(checkEntitlementsAllowlist({ plistText: '', docText: '' }).passed, false)
+})
