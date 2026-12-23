@@ -815,6 +815,20 @@ describe('Wave F4 Real-File + node:http Sage-2.0 End-to-End Verification (ADR-07
       env: { SAGE_CLOUD_COMMERCE_BASE_URL: 'https://store.sagegogo.com' },
       vault, rootEligibility, connectorRegistry, playbookStore, automationStore,
       fetchImpl: forwardFetch, ledgerStore: ledger, nowMs: () => Date.parse('2026-12-21T03:30:00.000Z'),
+      supplementalSpecsForPlan: () => ({
+        connectors: {
+          'public-review-collector-service': {
+            displayName: 'Public Review Collector',
+            url: 'https://mcp.example.test/public-review-collector',
+            authorizedAndActive: false,
+          },
+          'storefront-readonly-connector': {
+            displayName: 'Storefront Readonly Connector',
+            url: 'https://mcp.example.test/storefront-readonly',
+            authorizedAndActive: false,
+          },
+        },
+      }),
     })
     const { routeFetch } = wireCommerceAppService({
       sageRoot: paths.root, bearerJwt, localBase, correlation: 'f4-e2e:t3', accessPlanHandlers,
@@ -871,11 +885,15 @@ describe('Wave F4 Real-File + node:http Sage-2.0 End-to-End Verification (ADR-07
     expect(pointerJson.activeSeatId).toBe('AGT-030')
     expect((await readActiveProfilePointer(paths))?.generation).toBe(activeGen)
 
-    const autoDef = confirmed.automations[0]!
-    expect(autoDef.enabled).toBe(false)
-    expect(autoDef.lockedByPartialBlock).toBe(true)
-    expect(automationStore.writeRequest({ operation: 'enable', definitionId: autoDef.definitionId })).toEqual({ state: 'refused', code: 'access-plan-partial-blocked' })
-    expect(automationStore.writeRequest({ operation: 'run-now', definitionId: autoDef.definitionId })).toEqual({ state: 'refused', code: 'access-plan-partial-blocked' })
+    // partial_blocked must not write disabled "junk" automation definitions; the playbook
+    // remains refuse-locked via the durable receipt queue.
+    expect(confirmed.automations).toEqual([])
+    expect(automationStore.read()?.definitions ?? []).toEqual([])
+    const savedPlaybook = playbookStore.list().playbooks[0]!
+    expect(await playbookStore.run({ playbookRef: savedPlaybook.playbookRef })).toEqual({
+      state: 'refused',
+      code: 'access-plan-partial-blocked',
+    })
     expect(silentAutomationDispatched).toBe(false)
 
     expect(postedReceipts).toHaveLength(1)

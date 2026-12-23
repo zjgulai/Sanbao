@@ -62,6 +62,7 @@ export interface DesktopGovernanceClientDeps {
   readonly baseUrl: string
   readonly accessToken: () => string | null
   readonly rootGeneration: () => number | null
+  readonly billingAccountId?: () => string | null
   readonly fetchImpl?: (url: string, init: RequestInit) => Promise<Response>
   readonly timeoutMs?: number
   readonly signal?: AbortSignal
@@ -82,14 +83,20 @@ const text = (value: unknown): value is string => typeof value === 'string' && v
 const stringArray = (value: unknown): value is readonly string[] =>
   Array.isArray(value) && value.length <= 64 && value.every((item) => typeof item === 'string' && item.length <= 512)
 
-function parseAccounts(value: unknown): readonly { readonly id: string; readonly kind: string; readonly role: string }[] | null {
+function parseAccounts(value: unknown): readonly { readonly id: string; readonly kind: string; readonly role: string; readonly status?: string }[] | null {
   if (!isRecord(value) || !Array.isArray(value.accounts) || value.accounts.length > 64) return null
-  const accounts: { id: string; kind: string; role: string }[] = []
+  const accounts: { id: string; kind: string; role: string; status?: string }[] = []
   for (const raw of value.accounts) {
     if (!isRecord(raw) || typeof raw.id !== 'string' || !UUID.test(raw.id)) return null
     if (typeof raw.role !== 'string' || raw.role.length > 40) return null
     if (raw.kind !== undefined && (typeof raw.kind !== 'string' || raw.kind.length > 40)) return null
-    accounts.push({ id: raw.id, kind: raw.kind ?? '', role: raw.role })
+    if (raw.status !== undefined && (typeof raw.status !== 'string' || raw.status.length > 40)) return null
+    accounts.push({
+      id: raw.id,
+      kind: raw.kind ?? '',
+      role: raw.role,
+      ...(typeof raw.status === 'string' ? { status: raw.status } : {}),
+    })
   }
   return accounts
 }
@@ -203,16 +210,17 @@ export function createDesktopGovernanceClient(deps: DesktopGovernanceClientDeps)
   }
 
   async function resolveAccount(): Promise<{ readonly id: string } | { readonly code: string }> {
+    const explicit = deps.billingAccountId?.()?.trim().toLowerCase() ?? null
+    if (explicit !== null && explicit !== '') {
+      return UUID.test(explicit) ? { id: explicit } : { code: 'cloud-request-invalid' }
+    }
     if (accountId !== undefined) return { id: accountId }
     const result = await call('/api/desktop/store/accounts', { method: 'GET' }, parseAccounts, false)
     if (result.state !== 'read') return { code: result.code }
-    // Same rule as the Store client: only the personal account is ever sent as X-Billing-Account,
-    // and more than one personal account without an explicit selection is refused (ADR-0679 D2).
-    const personal = result.data.filter((account) => account.kind === 'personal')
-    if (personal.length > 1) return { code: 'store-account-selection-required' }
-    const preferred = personal[0]
-    if (preferred === undefined) return { code: 'store-account-unavailable' }
-    accountId = preferred.id
+    const active = result.data.filter((account) => account.status === undefined || account.status === 'active')
+    if (active.length === 0) return { code: 'store-account-unavailable' }
+    if (active.length > 1) return { code: 'store-account-selection-required' }
+    accountId = active[0]!.id
     return { id: accountId }
   }
 

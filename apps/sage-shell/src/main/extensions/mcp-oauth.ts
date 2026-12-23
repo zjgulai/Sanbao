@@ -19,6 +19,7 @@ import { writeAtomicBytes0600 } from '../../persistence/atomic-json-store.js'
 import { DATA_FILES } from '../../persistence/data-files.js'
 import { isRecord } from '../../base/record.js'
 import { MCP_CREDENTIAL_NAME } from '../../protocol.js'
+import { checkSsrfUrl } from '../security/ssrf-guard.js'
 
 const SCHEMA_VERSION = 'sage.mcp.oauth.v1'
 const MAX_SEALED_BYTES = 256 * 1024
@@ -94,12 +95,58 @@ export function canonicalMcpResourceUri(rawUrl: string): string | null {
   const isLoopback = host === '127.0.0.1' || host === 'localhost'
   if (proto !== 'https:' && !(proto === 'http:' && isLoopback)) return null
   if (parsed.username !== '' || parsed.password !== '') return null
+  const verdict = checkSsrfUrl(parsed.href, {
+    allowedSchemes: proto === 'http:' ? ['http:'] : ['https:'],
+    allowLoopback: isLoopback,
+  })
+  if (!verdict.ok) return null
   parsed.hash = ''
   return parsed.toString()
 }
 
-function isAllowedEndpointUrl(raw: unknown): raw is string {
-  return typeof raw === 'string' && canonicalMcpResourceUri(raw) !== null
+interface McpEndpointPolicy {
+  readonly targetOrigin: string
+  readonly targetLoopback: boolean
+}
+
+const TRUSTED_OFFICIAL_DOMAINS = ['sagegogo.com', 'luteos.com'] as const
+
+function bareHostname(hostname: string): string {
+  return hostname.replace(/^\[|\]$/gu, '').toLowerCase()
+}
+
+function isLoopbackHostname(hostname: string): boolean {
+  const bare = bareHostname(hostname)
+  return bare === '127.0.0.1' || bare === 'localhost'
+}
+
+function isTrustedOfficialHost(hostname: string): boolean {
+  const bare = bareHostname(hostname)
+  return TRUSTED_OFFICIAL_DOMAINS.some((domain) => bare === domain || bare.endsWith(`.${domain}`))
+}
+
+function endpointPolicyForResource(resource: string): McpEndpointPolicy | null {
+  const canonical = canonicalMcpResourceUri(resource)
+  if (canonical === null) return null
+  const target = new URL(canonical)
+  return {
+    targetOrigin: target.origin,
+    targetLoopback: isLoopbackHostname(target.hostname),
+  }
+}
+
+function isAllowedEndpointUrl(raw: unknown, policy: McpEndpointPolicy): raw is string {
+  if (typeof raw !== 'string') return false
+  const canonical = canonicalMcpResourceUri(raw)
+  if (canonical === null) return false
+  const parsed = new URL(canonical)
+  if (policy.targetLoopback) {
+    if (!isLoopbackHostname(parsed.hostname)) return false
+    return checkSsrfUrl(canonical, { allowedSchemes: ['https:', 'http:'], allowLoopback: true }).ok
+  }
+  if (isLoopbackHostname(parsed.hostname)) return false
+  if (!checkSsrfUrl(canonical, { allowedSchemes: ['https:'], allowLoopback: false }).ok) return false
+  return parsed.origin === policy.targetOrigin || isTrustedOfficialHost(parsed.hostname)
 }
 
 async function fetchJsonSafe(fetcher: McpOAuthFetch, url: string): Promise<unknown | null> {
@@ -122,6 +169,8 @@ export async function discoverMcpOAuthMetadata(
 ): Promise<{ readonly ok: true; readonly metadata: McpOAuthMetadata } | { readonly ok: false; readonly code: string }> {
   const canonical = canonicalMcpResourceUri(serverUrl)
   if (canonical === null) return { ok: false, code: 'mcp-oauth-url-invalid' }
+  const policy = endpointPolicyForResource(canonical)
+  if (policy === null) return { ok: false, code: 'mcp-oauth-url-invalid' }
   const targetUrl = new URL(canonical)
   const pathnameSuffix = targetUrl.pathname !== '/' ? targetUrl.pathname.replace(/\/+$/u, '') : ''
   const prmCandidates = [
@@ -139,10 +188,10 @@ export async function discoverMcpOAuthMetadata(
     }
   }
   if (prm === null) return { ok: false, code: 'mcp-oauth-discovery-failed' }
-  const firstAs = asList.find((entry: unknown): entry is string => isAllowedEndpointUrl(entry))
+  const firstAs = asList.find((entry: unknown): entry is string => isAllowedEndpointUrl(entry, policy))
   if (firstAs === undefined) return { ok: false, code: 'mcp-oauth-as-missing' }
   const asUrl = new URL(firstAs)
-  const resource = isAllowedEndpointUrl(prm.resource) ? canonicalMcpResourceUri(prm.resource) ?? canonical : canonical
+  const resource = isAllowedEndpointUrl(prm.resource, policy) ? canonicalMcpResourceUri(prm.resource) ?? canonical : canonical
 
   const asCandidates = [
     `${asUrl.origin}/.well-known/oauth-authorization-server`,
@@ -151,7 +200,7 @@ export async function discoverMcpOAuthMetadata(
   let asMeta: Record<string, unknown> | null = null
   for (const url of asCandidates) {
     const doc = await fetchJsonSafe(fetcher, url)
-    if (isRecord(doc) && isAllowedEndpointUrl(doc.authorization_endpoint) && isAllowedEndpointUrl(doc.token_endpoint)) {
+    if (isRecord(doc) && isAllowedEndpointUrl(doc.authorization_endpoint, policy) && isAllowedEndpointUrl(doc.token_endpoint, policy)) {
       asMeta = doc
       break
     }
@@ -168,8 +217,8 @@ export async function discoverMcpOAuthMetadata(
       authorizationServer: firstAs,
       authorizationEndpoint: asMeta.authorization_endpoint as string,
       tokenEndpoint: asMeta.token_endpoint as string,
-      ...(isAllowedEndpointUrl(asMeta.registration_endpoint) ? { registrationEndpoint: asMeta.registration_endpoint } : {}),
-      ...(isAllowedEndpointUrl(asMeta.revocation_endpoint) ? { revocationEndpoint: asMeta.revocation_endpoint } : {}),
+      ...(isAllowedEndpointUrl(asMeta.registration_endpoint, policy) ? { registrationEndpoint: asMeta.registration_endpoint } : {}),
+      ...(isAllowedEndpointUrl(asMeta.revocation_endpoint, policy) ? { revocationEndpoint: asMeta.revocation_endpoint } : {}),
     },
   }
 }
@@ -207,7 +256,12 @@ async function postTokenEndpoint(
   fetcher: McpOAuthFetch,
   tokenEndpoint: string,
   params: URLSearchParams,
+  resource: string,
 ): Promise<{ readonly ok: true; readonly token: TokenEndpointResponse } | { readonly ok: false; readonly code: string }> {
+  const policy = endpointPolicyForResource(resource)
+  if (policy === null || !isAllowedEndpointUrl(tokenEndpoint, policy)) {
+    return { ok: false, code: 'mcp-oauth-url-invalid' }
+  }
   let body: unknown
   try {
     const response = await fetcher(tokenEndpoint, {
@@ -251,7 +305,7 @@ export function exchangeMcpOAuthCode(input: {
     code_verifier: input.codeVerifier,
     resource: input.resource,
   })
-  return postTokenEndpoint(input.fetcher ?? ((u, init) => fetch(u, init)), input.tokenEndpoint, params)
+  return postTokenEndpoint(input.fetcher ?? ((u, init) => fetch(u, init)), input.tokenEndpoint, params, input.resource)
 }
 
 export function refreshMcpOAuthToken(input: {
@@ -267,7 +321,7 @@ export function refreshMcpOAuthToken(input: {
     refresh_token: input.refreshToken,
     resource: input.resource,
   })
-  return postTokenEndpoint(input.fetcher ?? ((u, init) => fetch(u, init)), input.tokenEndpoint, params)
+  return postTokenEndpoint(input.fetcher ?? ((u, init) => fetch(u, init)), input.tokenEndpoint, params, input.resource)
 }
 
 interface StoredOAuthRefreshEntry {
@@ -498,6 +552,10 @@ export function createMcpOAuthCoordinator(deps: McpOAuthCoordinatorDeps) {
     if (stored === undefined) return { state: 'refused', code: 'mcp-oauth-refresh-missing' }
     const canonical = canonicalMcpResourceUri(input.url)
     const resource = canonical ?? stored.resource
+    const policy = endpointPolicyForResource(resource)
+    if (policy === null || !isAllowedEndpointUrl(stored.tokenEndpoint, policy)) {
+      return { state: 'refused', code: 'mcp-oauth-url-invalid' }
+    }
     const clientId = input.clientId?.trim() || stored.clientId
     const refreshed = await refreshMcpOAuthToken({
       tokenEndpoint: stored.tokenEndpoint,
@@ -536,6 +594,10 @@ export function createMcpOAuthCoordinator(deps: McpOAuthCoordinatorDeps) {
     }
 
     if (stored?.revocationEndpoint === undefined) {
+      return { state: 'revoked', remote: 'unavailable', local, code: 'remote-revoke-unavailable' }
+    }
+    const revokePolicy = endpointPolicyForResource(stored.resource)
+    if (revokePolicy === null || !isAllowedEndpointUrl(stored.revocationEndpoint, revokePolicy)) {
       return { state: 'revoked', remote: 'unavailable', local, code: 'remote-revoke-unavailable' }
     }
     try {

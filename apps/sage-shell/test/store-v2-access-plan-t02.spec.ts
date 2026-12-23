@@ -306,6 +306,15 @@ describe('AP-T02: 5-Category Coordinator, WP-D08-10 7-Dim Gate, partial_blocked 
         })
 
         const specs: AccessPlanComponentSupplementalSpecs = {
+          skills: {
+            'voc-taxonomy-skill': {
+              name: 'VOC 分类技能',
+              files: [{
+                path: 'SKILL.md',
+                content: '---\nname: voc-taxonomy-skill\nversion: 1.0.0\n---\n# VOC Taxonomy\nRead-only VOC taxonomy synthesis.',
+              }],
+            },
+          },
           connectors: { 'voc-readonly-mcp': { url: 'https://mcp.sagegogo.com/voc', authorizedAndActive: true } },
           knowledgeBases: {
             'kb-my-voc-notes': {
@@ -338,6 +347,14 @@ describe('AP-T02: 5-Category Coordinator, WP-D08-10 7-Dim Gate, partial_blocked 
               ],
             },
           },
+          automations: [
+            {
+              workflowSlug: 'wf-voc-weekly-digest',
+              name: 'VOC 周度洞察自动化',
+              schedule: { kind: 'daily', time: '10:15' },
+              requestedEnabled: true,
+            },
+          ],
         }
 
         const preview1 = coordinator.previewDiff(pulled.data, specs)
@@ -504,6 +521,15 @@ describe('AP-T02: 5-Category Coordinator, WP-D08-10 7-Dim Gate, partial_blocked 
           retainSafeComponents: true,
           enableAutomationsWhenReady: true,
           specs: {
+            skills: {
+              'safe-keeper-skill': {
+                name: '安全保留技能',
+                files: [{
+                  path: 'SKILL.md',
+                  content: '---\nname: safe-keeper-skill\nversion: 1.0.0\n---\n# Safe Keeper\nRead-only safe-keep skill.',
+                }],
+              },
+            },
             knowledgeBases: {
               'safe-org-kb': {
                 name: '安全保留组织知识库',
@@ -512,7 +538,7 @@ describe('AP-T02: 5-Category Coordinator, WP-D08-10 7-Dim Gate, partial_blocked 
               },
             },
             connectors: {
-              'broken-spapi-connector': { simulateFailureCode: 'connector-handshake-failed' },
+              'broken-spapi-connector': { displayName: 'broken-spapi-connector' },
             },
           },
         })
@@ -530,22 +556,14 @@ describe('AP-T02: 5-Category Coordinator, WP-D08-10 7-Dim Gate, partial_blocked 
         expect(bySlug.get('restart-needed-plugin')?.state).toBe('pending')
         expect(bySlug.get('restart-needed-plugin')?.sevenDim.observed).toBe(false)
         expect(bySlug.get('broken-spapi-connector')?.state).toBe('failed')
+        expect(bySlug.get('broken-spapi-connector')?.reasonCode).toBe('mcp-url-missing')
         expect(bySlug.get('wf-blocked-inventory')?.sevenDim.available).toBe(false)
 
-        const lockedDef = automationStore.read()?.definitions[0]!
-        expect(lockedDef.enabled).toBe(false)
-        expect(lockedDef.nextRunAt).toBeNull()
-
-        expect(automationStore.writeRequest({ operation: 'run-now', definitionId: lockedDef.definitionId })).toEqual({
-          state: 'refused',
-          code: 'access-plan-partial-blocked',
-        })
+        // partial_blocked must not write disabled "junk" automation definitions to automationStore.
+        expect(outcome.summary.automations).toEqual([])
+        expect(automationStore.read()?.definitions ?? []).toEqual([])
         expect(automationExecCount).toBe(0)
 
-        expect(automationStore.writeRequest({ operation: 'enable', definitionId: lockedDef.definitionId })).toEqual({
-          state: 'refused',
-          code: 'access-plan-partial-blocked',
-        })
         const pbRef = playbookStore.list().playbooks[0]!.playbookRef
         expect(await playbookStore.run({ playbookRef: pbRef })).toEqual({
           state: 'refused',

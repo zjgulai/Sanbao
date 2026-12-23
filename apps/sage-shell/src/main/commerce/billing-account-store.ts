@@ -70,6 +70,7 @@ export interface BillingAccountPersistenceStore {
     failedAccountId: string | null,
     refusalCode: string,
   ) => BillingAccountProjection | null
+  readonly invalidateSnapshot: (accountId?: string | null) => void
   readonly recordBillingSnapshot: (billing: CloudBilling) => CachedCloudBillingSnapshot
   readonly readCachedBilling: (accountId?: string | null) => CachedCloudBillingSnapshot | null
 }
@@ -248,12 +249,23 @@ export function createBillingAccountStore(deps: BillingAccountStoreDeps): Billin
     activeAccountId() {
       const { doc } = load()
       if (doc.accounts.length === 0) return doc.activeBillingAccountId
+      const active = doc.accounts.filter((entry) => entry.status === 'active')
+      if (active.length === 0) return null
+      const requested = doc.activeBillingAccountId === null
+        ? undefined
+        : doc.accounts.find((entry) => entry.accountId === doc.activeBillingAccountId)
+      if (requested?.status === 'active') return requested.accountId
+      if (active.length === 1) return active[0]!.accountId
       const derived = resolveBillingAccountState({
         accounts: doc.accounts,
         activeBillingAccountId: doc.activeBillingAccountId,
         initialAccountConfirmed: doc.initialAccountConfirmed,
       })
-      return derived.activeBillingAccountId ?? doc.activeBillingAccountId
+      if (derived.accountState === 'fallback_personal' && derived.activeBillingAccountId !== null) {
+        const fallback = doc.accounts.find((entry) => entry.accountId === derived.activeBillingAccountId)
+        if (fallback?.status === 'active') return fallback.accountId
+      }
+      return null
     },
 
     readProjection(options) {
@@ -346,7 +358,9 @@ export function createBillingAccountStore(deps: BillingAccountStoreDeps): Billin
       })
 
       const nextFallbackNotice = derived.fallbackNotice ?? doc.fallbackNotice
-      const nextActiveId = derived.activeBillingAccountId
+      const nextActiveId = derived.accountState === 'needs_initial_selection'
+        ? null
+        : derived.activeBillingAccountId
       const nextConfirmed = derived.accountState === 'fallback_personal' || mapped.filter((a) => a.status === 'active').length === 1
         ? true
         : doc.initialAccountConfirmed
@@ -369,9 +383,13 @@ export function createBillingAccountStore(deps: BillingAccountStoreDeps): Billin
       const targetId = failedAccountId ?? doc.activeBillingAccountId
       if (targetId === null) return null
       const failedEntry = doc.accounts.find((entry) => entry.accountId === targetId)
-      if (failedEntry === undefined || failedEntry.kind !== 'enterprise') return null
-      const personalFallback = doc.accounts.find((entry) => entry.kind === 'personal' && entry.status === 'active') ?? null
-      if (personalFallback === null) return null
+      if (failedEntry === undefined) return null
+      const alternatives = doc.accounts.filter((entry) => entry.accountId !== targetId && entry.status === 'active')
+      if (alternatives.length === 0) return null
+      const selectedFallback = doc.activeBillingAccountId !== null && doc.activeBillingAccountId !== targetId
+        ? alternatives.find((entry) => entry.accountId === doc.activeBillingAccountId) ?? null
+        : null
+      const fallback = selectedFallback ?? (alternatives.length === 1 ? alternatives[0]! : null)
 
       const nowIso = now()
       const updatedAccounts = doc.accounts.map((entry) => (
@@ -381,18 +399,47 @@ export function createBillingAccountStore(deps: BillingAccountStoreDeps): Billin
       ))
       const fallbackNotice: BillingFallbackNotice = {
         previousAccountName: failedEntry.displayName,
-        fallbackAccountName: `${personalFallback.displayName}（${personalFallback.planLabel.split(' ')[0] ?? '个人'}）`,
+        fallbackAccountName: fallback === null
+          ? '请重新选择可用计费账户'
+          : `${fallback.displayName}（${fallback.planLabel.split(' ')[0] ?? '个人'}）`,
         reason: '授权已失效',
       }
       const next = save({
         ...doc,
         updatedAt: nowIso,
         accounts: updatedAccounts,
-        activeBillingAccountId: personalFallback.accountId,
-        initialAccountConfirmed: true,
+        activeBillingAccountId: fallback?.accountId ?? null,
+        initialAccountConfirmed: fallback === null ? false : true,
         fallbackNotice,
       }, owner)
       return buildProjectionFromDoc(next)
+    },
+
+    invalidateSnapshot(accountId) {
+      const { doc, owner, exists } = load()
+      const explicit = typeof accountId === 'string' && accountId.trim() !== '' ? accountId.trim() : null
+      const singleActive = doc.accounts.filter((entry) => entry.status === 'active').length === 1
+        ? doc.accounts.find((entry) => entry.status === 'active')?.accountId ?? null
+        : null
+      const targetId = explicit ?? doc.activeBillingAccountId ?? singleActive
+      const hasCached = targetId !== null && Object.hasOwn(doc.cachedBillingByAccountId, targetId)
+      const hasAccount = targetId !== null && doc.accounts.some((entry) => entry.accountId === targetId)
+      if (!exists && !hasCached && !hasAccount) return
+      if (targetId === null && Object.keys(doc.cachedBillingByAccountId).length === 0) return
+      const nextCached = { ...doc.cachedBillingByAccountId }
+      if (targetId !== null) delete nextCached[targetId]
+      else for (const key of Object.keys(nextCached)) delete nextCached[key]
+      const accounts = targetId === null
+        ? doc.accounts
+        : doc.accounts.map((entry) => (entry.accountId === targetId && entry.availableCredits !== null
+            ? { ...entry, availableCredits: null }
+            : entry))
+      save({
+        ...doc,
+        updatedAt: now(),
+        accounts,
+        cachedBillingByAccountId: nextCached,
+      }, owner)
     },
 
     recordBillingSnapshot(billing) {

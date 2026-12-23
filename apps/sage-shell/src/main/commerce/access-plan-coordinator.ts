@@ -26,19 +26,25 @@ import {
   type CapabilitySevenDimVector,
 } from '../../security/capability-registry.js'
 import type { AutomationStore } from '../domain/automation-store.js'
-import { removeExtensionsCategoryEntry } from '../extensions/extensions.js'
-import { uninstallSkillFiles } from '../extensions/skill-install.js'
 import {
   ensurePendingConnectorPreRegistered,
   inspectExistingAccessPlanComponent,
   isAccessPlanItemCompatible,
   isConnectorAuthorizedAndActive,
   mapAssetKindToCategory,
-  mountSingleAccessPlanItem,
   type AccessPlanAutomationBundleInput,
   type AccessPlanComponentSupplementalSpecs,
   type AccessPlanItemMounterContext,
 } from './access-plan-item-mounters.js'
+import {
+  mountSingleAccessPlanItem,
+} from './access-plan-item-mount-executor.js'
+import {
+  rollbackAccessPlanOwnership,
+  type AccessPlanConnectorOwnershipReceipt,
+  type AccessPlanItemOwnershipReceipt,
+  type AccessPlanOwnershipRollbackResult,
+} from './access-plan-ownership-rollback.js'
 import {
   buildAccessReceiptIdempotencyKey,
   recordRedactedAccessPlanAudit,
@@ -112,6 +118,7 @@ export interface AccessPlanMountedItemOutcome {
   readonly sevenDimTuple: CapabilitySevenDimTuple
   readonly sevenDimPassed: boolean
   readonly unmetDimensions: readonly CapabilitySevenDimensionKey[]
+  readonly ownershipReceipt: AccessPlanItemOwnershipReceipt | null
 }
 
 export interface AccessPlanMountSummary {
@@ -121,6 +128,7 @@ export interface AccessPlanMountSummary {
   readonly retainSafeComponents: boolean
   readonly retainedSafeComponents: boolean
   readonly items: readonly AccessPlanMountedItemOutcome[]
+  readonly rollback: AccessPlanOwnershipRollbackResult | null
   readonly automations: readonly {
     readonly definitionId: string
     readonly workflowSlug: string
@@ -346,8 +354,8 @@ export function createAccessPlanCoordinator(deps: AccessPlanCoordinatorDeps) {
     const knowledgeBaseIdBySlug = new Map<string, string>()
     const mountedExpertIdsBySlug = new Map<string, string>()
     const playbookRefByWorkflowSlug = new Map<string, string>()
-    const newlyInstalledSkills: string[] = []
-    const newlyCreatedPlaybookRefs: string[] = []
+    const itemOwnershipReceipts: AccessPlanItemOwnershipReceipt[] = []
+    const preRegisteredConnectorReceipts: AccessPlanConnectorOwnershipReceipt[] = []
     const planItemSlugs = new Set(sortedItems.map((it) => it.slug))
 
     if (deps.connectorRegistry !== undefined) {
@@ -357,12 +365,15 @@ export function createAccessPlanCoordinator(deps: AccessPlanCoordinatorDeps) {
           const trimmed = connSlug.trim()
           if (trimmed !== '' && !planItemSlugs.has(trimmed) && !preRegConnectors.has(trimmed)) {
             preRegConnectors.add(trimmed)
-            ensurePendingConnectorPreRegistered(
+            const preReg = ensurePendingConnectorPreRegistered(
               deps,
               trimmed,
               item.pinned_version,
               input.specs?.connectors?.[trimmed],
             )
+            if (preReg.ok && preReg.ownershipReceipt !== undefined) {
+              preRegisteredConnectorReceipts.push(preReg.ownershipReceipt)
+            }
           }
         }
       }
@@ -384,15 +395,15 @@ export function createAccessPlanCoordinator(deps: AccessPlanCoordinatorDeps) {
         knowledgeBaseIdBySlug,
         mountedExpertIdsBySlug,
         planItems: input.pulledPlan.envelope.payload.items,
-        operatingScope: input.pulledPlan.envelope.payload.operating_scope,
         nowIso: tsIso,
       })
 
-      if (exec.newlyInstalledSkillSlug !== undefined) newlyInstalledSkills.push(exec.newlyInstalledSkillSlug)
-      if (exec.newlyCreatedPlaybookRef !== undefined) newlyCreatedPlaybookRefs.push(exec.newlyCreatedPlaybookRef)
       if (exec.mountedKnowledgeBaseId !== undefined) knowledgeBaseIdBySlug.set(item.slug, exec.mountedKnowledgeBaseId)
       if (exec.mountedExpertId !== undefined) mountedExpertIdsBySlug.set(item.slug, exec.mountedExpertId)
       if (exec.mountedPlaybookRef !== undefined) playbookRefByWorkflowSlug.set(item.slug, exec.mountedPlaybookRef)
+      if (exec.ownershipReceipt !== undefined && exec.ownershipReceipt !== null) {
+        itemOwnershipReceipts.push(exec.ownershipReceipt)
+      }
 
       const requiredConnectorsReady = item.required_connectors.every((connSlug) => {
         const mountedConn = mountedOutcomesBySlug.get(connSlug)
@@ -450,6 +461,7 @@ export function createAccessPlanCoordinator(deps: AccessPlanCoordinatorDeps) {
         sevenDimTuple: sevenDimEval.tuple,
         sevenDimPassed: sevenDimEval.allPassed,
         unmetDimensions: sevenDimEval.unmetDimensions,
+        ownershipReceipt: exec.ownershipReceipt ?? null,
       })
     }
 
@@ -460,26 +472,34 @@ export function createAccessPlanCoordinator(deps: AccessPlanCoordinatorDeps) {
     const anyRequiredUnready = itemOutcomes.some((it) => it.required && (it.state !== 'succeeded' || !it.sevenDimPassed))
     const anyItemUnready = itemOutcomes.some((it) => it.state !== 'succeeded' || !it.sevenDimPassed)
 
-    if (!retainSafe && anyRequiredUnready) {
-      for (const skillSlug of newlyInstalledSkills) {
-        uninstallSkillFiles(deps.paths.harnessHome, skillSlug)
-        removeExtensionsCategoryEntry(deps.paths, 'skills', skillSlug)
-      }
-      for (const pbRef of newlyCreatedPlaybookRefs) {
-        deps.playbookStore.delete({ playbookRef: pbRef })
-      }
+    let rollbackResult: AccessPlanOwnershipRollbackResult | null = null
+    if (!retainSafe && anyItemUnready) {
+      rollbackResult = rollbackAccessPlanOwnership(
+        {
+          paths: deps.paths,
+          playbookStore: deps.playbookStore,
+          ...(deps.connectorRegistry === undefined ? {} : { connectorRegistry: deps.connectorRegistry }),
+        },
+        itemOwnershipReceipts,
+        preRegisteredConnectorReceipts,
+      )
       itemOutcomes = itemOutcomes.map((it) => ({ ...it, retainedSafe: false }))
     }
 
     const retainedSafeAny = retainSafe && itemOutcomes.some((it) => it.retainedSafe)
-    let overallState: AccessReceiptOverallState
-    if (!anyRequiredUnready && !anyItemUnready) {
-      overallState = 'succeeded'
-    } else if (anyRequiredUnready || retainedSafeAny || anyItemUnready) {
-      overallState = !retainSafe && itemOutcomes.every((it) => it.state === 'failed') ? 'failed' : 'partial_blocked'
-    } else {
-      overallState = 'unknown'
-    }
+    const succeededCount = itemOutcomes.filter((it) => it.state === 'succeeded' && it.sevenDimPassed).length
+    const allFailed = itemOutcomes.length > 0 && itemOutcomes.every((it) => it.state === 'failed')
+    const anyPending = itemOutcomes.some((it) => it.state === 'pending')
+    const allReady = itemOutcomes.length > 0 && !anyRequiredUnready && !anyItemUnready
+    const overallState: AccessReceiptOverallState = allReady
+      ? 'succeeded'
+      : succeededCount > 0
+        ? 'partial_blocked'
+        : allFailed
+          ? 'failed'
+          : anyPending
+            ? 'pending'
+            : 'failed'
 
     const declaredAutomationSpecs: AccessPlanAutomationBundleInput[] = [...(input.specs?.automations ?? [])]
     for (const autoWfSlug of input.pulledPlan.envelope.payload.sanbao_resource_mapping['自动化']) {
@@ -487,7 +507,6 @@ export function createAccessPlanCoordinator(deps: AccessPlanCoordinatorDeps) {
         declaredAutomationSpecs.push({
           workflowSlug: autoWfSlug,
           name: `Store Plan · ${autoWfSlug}`,
-          schedule: { kind: 'daily', time: '09:00' },
           requestedEnabled: true,
         })
       }
@@ -502,23 +521,36 @@ export function createAccessPlanCoordinator(deps: AccessPlanCoordinatorDeps) {
       readonly enabled: boolean
       readonly lockedByPartialBlock: boolean
     }[] = []
+    const automationFailedReasonCodes: string[] = []
 
     for (const autoSpec of declaredAutomationSpecs) {
+      // Never write disabled "junk" definitions when the plan did not reach `succeeded`.
+      if (overallState !== 'succeeded') {
+        automationFailedReasonCodes.push('automation-plan-not-succeeded')
+        continue
+      }
+      if (autoSpec.schedule === undefined) {
+        automationFailedReasonCodes.push('automation-schedule-missing')
+        continue
+      }
       const targetPlaybookRef = playbookRefByWorkflowSlug.get(autoSpec.workflowSlug) ?? null
+      if (targetPlaybookRef === null) {
+        automationFailedReasonCodes.push('automation-playbook-unavailable')
+        continue
+      }
       const autoName = (autoSpec.name ?? `Store Plan · ${autoSpec.workflowSlug}`).slice(0, 200)
       const existingDef = existingLedger?.definitions.find(
-        (d) => (targetPlaybookRef !== null && d.playbookRef === targetPlaybookRef) || d.name === autoName,
+        (d) => d.playbookRef === targetPlaybookRef || d.name === autoName,
       )
       const allowEnable = !lockedByPartialBlock
         && input.enableAutomationsWhenReady === true
         && autoSpec.requestedEnabled === true
-        && targetPlaybookRef !== null
       const savedAuto = deps.automationStore.writeRequest({
         operation: 'save',
         definition: {
           ...(existingDef === undefined ? {} : { definitionId: existingDef.definitionId }),
           name: autoName,
-          schedule: autoSpec.schedule ?? { kind: 'daily', time: '09:00' },
+          schedule: autoSpec.schedule,
           playbookRef: targetPlaybookRef,
           enabled: allowEnable,
         },
@@ -531,6 +563,8 @@ export function createAccessPlanCoordinator(deps: AccessPlanCoordinatorDeps) {
           enabled: savedAuto.definition.enabled,
           lockedByPartialBlock,
         })
+      } else {
+        automationFailedReasonCodes.push(savedAuto.state === 'refused' ? savedAuto.code : 'automation-store-unavailable')
       }
     }
 
@@ -585,6 +619,7 @@ export function createAccessPlanCoordinator(deps: AccessPlanCoordinatorDeps) {
       toolOrAction: 'store.access_plan.mounted',
       artifactSha256: livePayloadDigest,
       details: {
+        automationSkippedReasonCodes: automationFailedReasonCodes,
         automationsLocked: lockedByPartialBlock,
         idempotencyKey,
         itemStates: itemOutcomes.map((i) => ({
@@ -597,6 +632,21 @@ export function createAccessPlanCoordinator(deps: AccessPlanCoordinatorDeps) {
         planCode: input.planCode,
         receiptSyncState: queueEntry.syncState,
         retainedSafeComponents: retainedSafeAny,
+        rolledBack: rollbackResult !== null,
+        rollback: rollbackResult === null
+          ? null
+          : {
+              errors: [...rollbackResult.errors],
+              removedConnectors: [...rollbackResult.removedConnectors],
+              removedExtensions: [...rollbackResult.removedExtensions],
+              removedKnowledgeBases: [...rollbackResult.removedKnowledgeBases],
+              removedPlaybooks: [...rollbackResult.removedPlaybooks],
+              removedSagepacks: [...rollbackResult.removedSagepacks],
+              removedSkills: [...rollbackResult.removedSkills],
+              restoredCustomExperts: [...rollbackResult.restoredCustomExperts],
+              restoredKbBindings: [...rollbackResult.restoredKbBindings],
+              restoredSeatBindings: [...rollbackResult.restoredSeatBindings],
+            },
       },
       recordedAt: new Date(nowMs()).toISOString(),
       knownSecrets: secrets,
@@ -611,6 +661,7 @@ export function createAccessPlanCoordinator(deps: AccessPlanCoordinatorDeps) {
         retainSafeComponents: retainSafe,
         retainedSafeComponents: retainedSafeAny,
         items: itemOutcomes,
+        rollback: rollbackResult,
         automations: mountedAutomations,
         receiptQueueEntry: queueEntry,
       },

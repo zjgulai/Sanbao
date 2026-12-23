@@ -300,9 +300,6 @@ export function createMainAccessPlanSessionHandlers(
         ...(extInput.bundle === undefined ? {} : { bundle: extInput.bundle }),
       }),
     mountConnector: (connInput) => {
-      if (connInput.bundle?.simulateFailureCode !== undefined) {
-        return { state: 'failed', code: connInput.bundle.simulateFailureCode }
-      }
       const reg = ensurePendingConnectorPreRegistered(
         { paths: deps.paths, connectorRegistry },
         connInput.slug,

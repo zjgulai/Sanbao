@@ -9,7 +9,7 @@
  *   exclusively on explicit user click of「确认执行装配」with `(code, frozenPlanDigest)` TOCTOU check.
  * - Zero forbidden engineering terms in seller-visible JSX text or attributes.
  */
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
 import {
   ACCESS_PLAN_CODE_RE,
@@ -32,6 +32,10 @@ import {
   previewStoreAccessPlan,
   type AccessPlanAuthIssue,
 } from './access-plan-client.js'
+import {
+  buildAccessPlanComponentLookup,
+  resolveAccessPlanItemView,
+} from './access-plan-display.js'
 
 const FIVE_BUCKETS: readonly AccessPlanSanbaoBucketLabel[] = [
   '工作流',
@@ -183,7 +187,7 @@ export function AccessPlanPairingDrawer({
   }
 
   const handleFlushReceipt = async (): Promise<void> => {
-    if (flushBusy) return
+    if (flushBusy || receiptSync?.syncState === 'failed_terminal') return
     const targetCode = mountResult?.planCode ?? preview?.planCode
     setFlushBusy(true)
     const outcome = await flushStoreAccessPlanReceipts(targetCode)
@@ -204,6 +208,16 @@ export function AccessPlanPairingDrawer({
 
   const addedByBucket = (bucket: AccessPlanSanbaoBucketLabel): readonly StoreAccessPlanPreviewComponentDTO[] =>
     preview === null ? [] : preview.addedComponents.filter((item) => item.bucketLabel === bucket)
+
+  const previewLookup = useMemo(
+    () => buildAccessPlanComponentLookup([
+      ...(preview?.reusedComponents ?? []),
+      ...(preview?.addedComponents ?? []),
+    ]),
+    [preview],
+  )
+  const receiptSyncState = receiptSync?.syncState ?? 'pending'
+  const receiptSyncTerminal = receiptSyncState === 'failed_terminal'
 
   const pullDisabled = pullBusy || confirmBusy
   const confirmDisabled = preview === null || confirmBusy || pullBusy
@@ -340,15 +354,23 @@ export function AccessPlanPairingDrawer({
                 <p className="page-note">本机暂无同版本既有组件可直接复用。</p>
               ) : (
                 <ul className="access-plan-list">
-                  {preview.reusedComponents.map((item) => (
-                    <li key={item.slug} className="access-plan-item-row" data-disposition="reused">
-                      <div>
-                        <strong>{item.slug}</strong>
-                        <span className="page-note">{`${item.bucketLabel} · 直接复用（零覆盖）`}</span>
-                      </div>
-                      <span className="access-plan-version access-plan-num">{`v${item.pinnedVersion}`}</span>
-                    </li>
-                  ))}
+                  {preview.reusedComponents.map((item) => {
+                    const view = resolveAccessPlanItemView(item, previewLookup)
+                    return (
+                      <li
+                        key={item.slug}
+                        className="access-plan-item-row"
+                        data-disposition="reused"
+                        data-component-slug={item.slug}
+                      >
+                        <div>
+                          <strong>{view.displayName}</strong>
+                          <span className="page-note">{`${item.bucketLabel} · 直接复用（零覆盖）`}</span>
+                        </div>
+                        <span className="access-plan-version access-plan-num">{view.versionLabel}</span>
+                      </li>
+                    )
+                  })}
                 </ul>
               )}
             </section>
@@ -373,15 +395,23 @@ export function AccessPlanPairingDrawer({
                           <p className="page-note">无新增自动化调度项</p>
                         ) : (
                           <ul className="access-plan-list">
-                            {preview.automationSlugs.map((slug) => (
-                              <li key={slug} className="access-plan-item-row" data-disposition="added">
-                                <div>
-                                  <strong>{slug}</strong>
-                                  <span className="page-note">默认安全停用，待 7 维门禁全过才允许启用</span>
-                                </div>
-                                <span className="access-plan-version access-plan-num">v1.0.0</span>
-                              </li>
-                            ))}
+                            {preview.automationSlugs.map((slug) => {
+                              const view = resolveAccessPlanItemView({ slug, bucketLabel: '自动化' }, previewLookup)
+                              return (
+                                <li
+                                  key={slug}
+                                  className="access-plan-item-row"
+                                  data-disposition="added"
+                                  data-component-slug={slug}
+                                >
+                                  <div>
+                                    <strong>{view.displayName}</strong>
+                                    <span className="page-note">默认安全停用，待 7 维门禁全过才允许启用</span>
+                                  </div>
+                                  <span className="access-plan-version access-plan-num">{view.versionLabel}</span>
+                                </li>
+                              )
+                            })}
                           </ul>
                         )}
                       </div>
@@ -398,15 +428,23 @@ export function AccessPlanPairingDrawer({
                         <p className="page-note">{`无新增${bucket}项`}</p>
                       ) : (
                         <ul className="access-plan-list">
-                          {bucketItems.map((item) => (
-                            <li key={item.slug} className="access-plan-item-row" data-disposition="added">
-                              <div>
-                                <strong>{item.slug}</strong>
-                                <span className="page-note">{item.required ? '必选依赖' : '可选组件'}</span>
-                              </div>
-                              <span className="access-plan-version access-plan-num">{`v${item.pinnedVersion}`}</span>
-                            </li>
-                          ))}
+                          {bucketItems.map((item) => {
+                            const view = resolveAccessPlanItemView(item, previewLookup)
+                            return (
+                              <li
+                                key={item.slug}
+                                className="access-plan-item-row"
+                                data-disposition="added"
+                                data-component-slug={item.slug}
+                              >
+                                <div>
+                                  <strong>{view.displayName}</strong>
+                                  <span className="page-note">{item.required ? '必选依赖' : '可选组件'}</span>
+                                </div>
+                                <span className="access-plan-version access-plan-num">{view.versionLabel}</span>
+                              </li>
+                            )
+                          })}
                         </ul>
                       )}
                     </div>
@@ -496,16 +534,33 @@ export function AccessPlanPairingDrawer({
                 </div>
               ) : null}
 
-              <div className="access-plan-sync-bar" role="status" data-receipt-sync={receiptSync?.syncState ?? 'pending'}>
+              {receiptSyncTerminal ? (
+                <div
+                  className="access-plan-notice access-plan-notice-warn"
+                  role="status"
+                  data-terminal-sync-guidance="true"
+                >
+                  <strong>回执已进入终态，系统不会再次自动重试</strong>
+                  <p className="page-note">
+                    该接入计划的回执已终止同步；请在官网 Store 核对回执状态，或联系管理员处理。
+                  </p>
+                </div>
+              ) : null}
+
+              <div className="access-plan-sync-bar" role="status" data-receipt-sync={receiptSyncState}>
                 <div>
                   <strong>
-                    {receiptSync?.syncState === 'synced' ? '已同步至 Store' : '离线队列待重试'}
+                    {receiptSyncState === 'synced'
+                      ? '已同步至 Store'
+                      : receiptSyncTerminal
+                        ? '回执同步已终止'
+                        : '离线队列待重试'}
                   </strong>
                   <span className="page-note access-plan-num">
                     {`回执上报尝试 ${String(receiptSync?.attemptCount ?? 1)} 次`}
                   </span>
                 </div>
-                {receiptSync?.syncState !== 'synced' ? (
+                {receiptSyncState !== 'synced' && !receiptSyncTerminal ? (
                   <button
                     type="button"
                     className={flushBusy ? 'plugin-uninstall-locked' : 'primary-button'}
@@ -524,6 +579,7 @@ export function AccessPlanPairingDrawer({
               <ul className="access-plan-list">
                 {mountResult.items.map((item) => {
                   const passedCount = countPassedDimensions(item.sevenDim)
+                  const view = resolveAccessPlanItemView(item, previewLookup)
                   return (
                     <li
                       key={item.slug}
@@ -533,7 +589,7 @@ export function AccessPlanPairingDrawer({
                       data-reason={item.reasonCode}
                     >
                       <div className="access-plan-section-head">
-                        <strong>{item.slug}</strong>
+                        <strong>{view.displayName}</strong>
                         <span className="access-plan-state-pill" data-item-state={item.state}>
                           {ITEM_STATE_LABEL[item.state]}
                         </span>
@@ -544,7 +600,7 @@ export function AccessPlanPairingDrawer({
                         </span>
                         <span className="access-plan-num page-note">{`门禁 ${String(passedCount)}/7`}</span>
                       </div>
-                      <div className="access-plan-seven-dims" aria-label={`${item.slug} 7 维门禁状态`}>
+                      <div className="access-plan-seven-dims" aria-label={`${view.displayName} 7 维门禁状态`}>
                         {ACCESS_PLAN_SEVEN_DIMENSIONS.map((dimKey) => {
                           const ok = item.sevenDim[dimKey]
                           return (

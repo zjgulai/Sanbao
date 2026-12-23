@@ -56,16 +56,42 @@ describe('desktop store main transport', () => {
     expect(requests[0]?.url).toContain('/api/desktop/store/accounts')
   })
 
-  it('bills the personal account even when a business account the user owns is listed first', async () => {
+  it('uses the selected activeBillingAccountId for personal or enterprise accounts', async () => {
+    const OTHER = '87654321-4321-4321-4321-cba987654321'
+    for (const selected of [ACCOUNT, OTHER]) {
+      const requests: Array<{ readonly url: string; readonly init: RequestInit }> = []
+      const client = createDesktopStoreClient({
+        baseUrl: 'https://store.example.test',
+        accessToken: () => 'test-token',
+        rootGeneration: () => 1,
+        billingAccountId: () => selected,
+        fetchImpl: async (url, init) => {
+          requests.push({ url, init })
+          return url.endsWith('/api/desktop/store/accounts')
+            ? Response.json({ accounts: [
+                { id: ACCOUNT, name: '公司', kind: 'business', role: 'owner', status: 'active' },
+                { id: OTHER, name: '我', kind: 'personal', role: 'owner', status: 'active' },
+              ] })
+            : Response.json({ items: [] })
+        },
+      })
+      expect(await client.runs()).toEqual({ state: 'read', data: [] })
+      expect(requests).toHaveLength(1)
+      expect((requests[0]?.init.headers as Record<string, string>)['x-billing-account']).toBe(selected)
+    }
+  })
+
+  it('refuses with store-account-selection-required when multiple active accounts (personal and business) exist and none is selected', async () => {
     const PERSONAL = '87654321-4321-4321-4321-cba987654321'
     const { client, requests } = clientWith(async (url) => url.endsWith('/api/desktop/store/accounts')
       ? Response.json({ accounts: [
-        { id: ACCOUNT, name: '公司', kind: 'business', role: 'owner' },
-        { id: PERSONAL, name: '我', kind: 'personal', role: 'owner' },
+        { id: ACCOUNT, name: '公司', kind: 'business', role: 'owner', status: 'active' },
+        { id: PERSONAL, name: '我', kind: 'personal', role: 'owner', status: 'active' },
       ] })
       : Response.json({ items: [] }))
-    expect(await client.runs()).toEqual({ state: 'read', data: [] })
-    expect((requests[1]?.init.headers as Record<string, string>)['x-billing-account']).toBe(PERSONAL)
+    expect(await client.runs()).toEqual({ state: 'refused', code: 'store-account-selection-required' })
+    expect(requests).toHaveLength(1)
+    expect(requests[0]?.url).toContain('/api/desktop/store/accounts')
   })
 
   it('refuses with store-account-selection-required when two personal accounts exist and none is selected', async () => {

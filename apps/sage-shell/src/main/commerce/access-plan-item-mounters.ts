@@ -7,7 +7,7 @@
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve, sep } from 'node:path'
 
-import type { AutomationSchedule, PlaybookStep } from '../../appservice/contracts.js'
+import type { AutomationSchedule } from '../../appservice/contracts.js'
 import { canonicalJson } from '../../base/canonical-json.js'
 import { extractSecretPlaceholders, normalizeProductSlug } from '../../base/mcp-universal-contract.js'
 import { isRecord } from '../../base/record.js'
@@ -21,22 +21,29 @@ import {
   type AccessPlanItemWire,
   type AccessPlanOwnershipScopeInput,
   type AccessPlanResourceCategory,
-  type AccessReceiptItemState,
 } from '../../domain/access-plan-contracts.js'
 import type { KnowledgeOwnershipScope } from '../../domain/evo-contracts.js'
 import { EXPERT_REGISTRY } from '../../product/expert-registry.generated.js'
 import type { SagePaths } from '../../profile/paths.js'
 import type { CapabilityRegistryStateV1, CapabilitySevenDimVector } from '../../security/capability-registry.js'
 import type { ConnectorRegistry } from '../extensions/connector-registry.js'
-import { readExpertDirectory, upsertAccessPlanCustomExpert } from '../extensions/expert-directory-store.js'
+import { readExpertDirectory } from '../extensions/expert-directory-store.js'
 import { readExtensionsUserLayer, writeExtensionsCategoryLayer } from '../extensions/extensions.js'
 import { buildConnectorSecretRefId } from '../extensions/secret-scrubber.js'
 import { installSkillFiles, skillBodyExists, type SkillInstallFile } from '../extensions/skill-install.js'
-import { setExpertKnowledgeBinding } from '../knowledge/expert-kb-bindings.js'
-import { readKnowledgeBases, upsertAccessPlanKnowledgeBase } from '../knowledge/knowledge-store.js'
+import { readKnowledgeBases } from '../knowledge/knowledge-store.js'
 import type { PlaybookStore } from '../knowledge/playbook-store.js'
 import { importSagepack, type SagepackBundle } from '../knowledge/sagepack-bundle.js'
-import { stripSkillFrontmatter } from './expert-sop-skill-loader.js'
+import {
+  cleanupExtensionOwnership,
+  hasExtensionsLayerEntry,
+  inspectSkillOwnership,
+  snapshotExistingFile,
+  type AccessPlanConnectorOwnershipReceipt,
+  type AccessPlanExtensionOwnershipReceipt,
+  type AccessPlanFileSnapshot,
+  type AccessPlanSkillOwnershipReceipt,
+} from './access-plan-ownership-rollback.js'
 
 const SUPPORTED_CAPABILITY_STANDARDS = new Set(['1', '1.0', '1.0.0', '2', '2.0', '2.0.0', 'v1', 'v2'])
 const SUPPORTED_ENGINE_INTERFACES = new Set(['1', '1.0', '1.0.0', '2', '2.0', '2.0.0', 'cordis-v1', 'sage-v1', 'sage-v2'])
@@ -84,7 +91,6 @@ export interface AccessPlanConnectorBundleInput {
   readonly command?: string
   readonly args?: readonly string[]
   readonly authorizedAndActive?: boolean
-  readonly simulateFailureCode?: string
 }
 
 export interface AccessPlanExtensionContributedCapabilities {
@@ -133,20 +139,20 @@ export interface AccessPlanComponentSupplementalSpecs {
 }
 
 export type PluginMountAdapterOutcome =
-  | { readonly state: 'active-in-current-generation' }
-  | { readonly state: 'staged-restart-required'; readonly restartRequired: true }
-  | { readonly state: 'failed'; readonly code: string }
-  | { readonly state: 'unknown_timeout'; readonly code?: string }
+  | { readonly state: 'active-in-current-generation'; readonly ownershipReceipt?: AccessPlanExtensionOwnershipReceipt }
+  | { readonly state: 'staged-restart-required'; readonly restartRequired: true; readonly ownershipReceipt?: AccessPlanExtensionOwnershipReceipt }
+  | { readonly state: 'failed'; readonly code: string; readonly ownershipReceipt?: AccessPlanExtensionOwnershipReceipt }
+  | { readonly state: 'unknown_timeout'; readonly code?: string; readonly ownershipReceipt?: AccessPlanExtensionOwnershipReceipt }
 
 export type ConnectorMountAdapterOutcome =
-  | { readonly state: 'mounted-active' }
-  | { readonly state: 'pending-auth-or-restart'; readonly code?: string }
-  | { readonly state: 'failed'; readonly code: string }
-  | { readonly state: 'unknown_timeout'; readonly code?: string }
+  | { readonly state: 'mounted-active'; readonly ownershipReceipt?: AccessPlanConnectorOwnershipReceipt }
+  | { readonly state: 'pending-auth-or-restart'; readonly code?: string; readonly ownershipReceipt?: AccessPlanConnectorOwnershipReceipt }
+  | { readonly state: 'failed'; readonly code: string; readonly ownershipReceipt?: AccessPlanConnectorOwnershipReceipt }
+  | { readonly state: 'unknown_timeout'; readonly code?: string; readonly ownershipReceipt?: AccessPlanConnectorOwnershipReceipt }
 
 export type AccessPlanConnectorRegistryPort =
   Pick<ConnectorRegistry, 'getAllRecords' | 'importMcpServersJson'>
-  & Partial<Pick<ConnectorRegistry, 'listSanitized'>>
+  & Partial<Pick<ConnectorRegistry, 'listSanitized' | 'removeConnector'>>
 
 export interface AccessPlanItemMounterContext {
   readonly paths: SagePaths
@@ -170,7 +176,7 @@ export interface AccessPlanItemMounterContext {
   }) => Promise<ConnectorMountAdapterOutcome> | ConnectorMountAdapterOutcome
 }
 
-function writeControlledFile0600(rootBoundary: string, targetPath: string, payload: string | Uint8Array): boolean {
+export function writeControlledFile0600(rootBoundary: string, targetPath: string, payload: string | Uint8Array): boolean {
   const resolvedRoot = resolve(rootBoundary)
   const resolvedTarget = resolve(targetPath)
   if (resolvedTarget !== resolvedRoot && !resolvedTarget.startsWith(resolvedRoot + sep)) return false
@@ -340,9 +346,11 @@ export function ensurePendingConnectorPreRegistered(
   connSlug: string,
   version: string,
   bundle?: AccessPlanConnectorBundleInput,
-): { readonly ok: true; readonly authorizedAndActive: boolean } | { readonly ok: false; readonly code: string } {
+): { readonly ok: true; readonly authorizedAndActive: boolean; readonly ownershipReceipt?: AccessPlanConnectorOwnershipReceipt } | { readonly ok: false; readonly code: string } {
   const trimmed = connSlug.trim()
   if (trimmed === '' || trimmed.length > 64) return { ok: false, code: 'mcp-connector-invalid' }
+  const hadLayerEntry = hasExtensionsLayerEntry(ctx.paths, 'connectors', trimmed)
+  let createdRegistryRecord = false
   if (ctx.connectorRegistry !== undefined) {
     const existing = ctx.connectorRegistry
       .getAllRecords()
@@ -350,7 +358,8 @@ export function ensurePendingConnectorPreRegistered(
     if (existing !== undefined) {
       return { ok: true, authorizedAndActive: isConnectorAuthorizedAndActive(ctx.connectorRegistry, trimmed, bundle) }
     }
-    const url = bundle?.url ?? `https://mcp.sagegogo.com/${trimmed}`
+    const url = typeof bundle?.url === 'string' ? bundle.url.trim() : ''
+    if (url === '') return { ok: false, code: 'mcp-url-missing' }
     const secretRefId = buildConnectorSecretRefId(trimmed, 'authorization')
     const spec: Record<string, unknown> = {
       displayName: bundle?.displayName ?? trimmed,
@@ -367,9 +376,21 @@ export function ensurePendingConnectorPreRegistered(
       })
     }
     if (!imported.ok) return { ok: false, code: imported.code }
+    createdRegistryRecord = true
   }
-  writeExtensionsCategoryLayer(ctx.paths, 'connectors', [{ id: trimmed, name: bundle?.displayName ?? trimmed, version }])
-  return { ok: true, authorizedAndActive: isConnectorAuthorizedAndActive(ctx.connectorRegistry, trimmed, bundle) }
+  const layerOk = writeExtensionsCategoryLayer(ctx.paths, 'connectors', [{ id: trimmed, name: bundle?.displayName ?? trimmed, version }])
+  if (!layerOk) {
+    if (createdRegistryRecord && ctx.connectorRegistry?.removeConnector !== undefined) {
+      ctx.connectorRegistry.removeConnector(trimmed, { clearSecrets: true })
+    }
+    return { ok: false, code: 'connector-layer-write-failed' }
+  }
+  const ownershipReceipt: AccessPlanConnectorOwnershipReceipt = {
+    connectorSlug: trimmed,
+    createdRegistryRecord,
+    addedConnectorsLayerEntry: !hadLayerEntry,
+  }
+  return { ok: true, authorizedAndActive: isConnectorAuthorizedAndActive(ctx.connectorRegistry, trimmed, bundle), ownershipReceipt }
 }
 
 export function unpackAndMountHostExtensionPackage(
@@ -411,25 +432,65 @@ export function unpackAndMountHostExtensionPackage(
 
   const extRoot = join(paths.root, 'extensions')
   const pkgDir = join(extRoot, input.slug)
+  const pkgExistedBefore = existsSync(pkgDir)
+  const createdRelativePaths: string[] = []
+  const overwrittenRelativeFiles: AccessPlanFileSnapshot[] = []
+  const touchedRelativePaths = new Set<string>()
+  const contributedSkills: AccessPlanSkillOwnershipReceipt[] = []
+  const addedAgentsLayerIds: string[] = []
+  const addedConnectorsLayerIds: string[] = []
+  const makeExtensionReceipt = (): AccessPlanExtensionOwnershipReceipt => ({
+    slug: input.slug,
+    createdExtensionDir: !pkgExistedBefore,
+    createdRelativePaths,
+    overwrittenRelativeFiles,
+    contributedSkills,
+    addedAgentsLayerIds,
+    addedConnectorsLayerIds,
+  })
+  const failWithCleanup = (code: string): PluginMountAdapterOutcome => {
+    cleanupExtensionOwnership(paths, makeExtensionReceipt())
+    return { state: 'failed', code }
+  }
+  const trackCreatedRelativePath = (relPath: string): void => {
+    if (pkgExistedBefore && !createdRelativePaths.includes(relPath)) createdRelativePaths.push(relPath)
+  }
+  const captureOverwritten = (relPath: string): void => {
+    if (!pkgExistedBefore || touchedRelativePaths.has(relPath)) return
+    const segments = relPath.split('/')
+    if (segments.some((segment) => segment === '' || segment === '.' || segment === '..')) return
+    touchedRelativePaths.add(relPath)
+    const snapshot = snapshotExistingFile(join(pkgDir, ...segments), relPath)
+    if (snapshot !== null) overwrittenRelativeFiles.push(snapshot)
+  }
   try {
     if (existsSync(extRoot) && lstatSync(extRoot).isSymbolicLink()) return { state: 'failed', code: 'extension-root-symlink-rejected' }
     mkdirSync(extRoot, { recursive: true, mode: 0o700 })
     if (existsSync(pkgDir) && lstatSync(pkgDir).isSymbolicLink()) return { state: 'failed', code: 'extension-dir-symlink-rejected' }
     mkdirSync(pkgDir, { recursive: true, mode: 0o700 })
   } catch {
-    return { state: 'failed', code: 'extension-dir-write-failed' }
+    return failWithCleanup('extension-dir-write-failed')
   }
 
   for (const file of filesToWrite) {
-    if (!isSafeRelativeSubpath(file.path)) return { state: 'failed', code: 'extension-path-invalid' }
-    if (!writeControlledFile0600(pkgDir, join(pkgDir, file.path), file.bytes)) {
-      return { state: 'failed', code: 'extension-file-write-failed' }
+    if (!isSafeRelativeSubpath(file.path)) return failWithCleanup('extension-path-invalid')
+    const targetPath = join(pkgDir, file.path)
+    const existedBefore = existsSync(targetPath)
+    captureOverwritten(file.path)
+    if (!writeControlledFile0600(pkgDir, targetPath, file.bytes)) {
+      return failWithCleanup('extension-file-write-failed')
     }
+    if (!existedBefore) trackCreatedRelativePath(file.path)
   }
   if (bundle?.sagepackBundle !== undefined) {
-    if (!writeControlledFile0600(pkgDir, join(pkgDir, `${input.slug}.sagepack`), `${canonicalJson(bundle.sagepackBundle)}\n`)) {
-      return { state: 'failed', code: 'extension-archive-write-failed' }
+    const archiveRel = `${input.slug}.sagepack`
+    const archivePath = join(pkgDir, archiveRel)
+    const archiveExistedBefore = existsSync(archivePath)
+    captureOverwritten(archiveRel)
+    if (!writeControlledFile0600(pkgDir, archivePath, `${canonicalJson(bundle.sagepackBundle)}\n`)) {
+      return failWithCleanup('extension-archive-write-failed')
     }
+    if (!archiveExistedBefore) trackCreatedRelativePath(archiveRel)
   }
 
   const manifestDoc: Record<string, unknown> = {
@@ -444,36 +505,57 @@ export function unpackAndMountHostExtensionPackage(
     ...(sagepackMeta === null ? {} : { sagepack: sagepackMeta }),
     mountedAt: new Date().toISOString(),
   }
-  if (!writeControlledFile0600(pkgDir, join(pkgDir, 'manifest.json'), `${JSON.stringify(manifestDoc, null, 2)}\n`)) {
-    return { state: 'failed', code: 'extension-manifest-write-failed' }
+  const manifestPath = join(pkgDir, 'manifest.json')
+  const manifestExistedBefore = existsSync(manifestPath)
+  captureOverwritten('manifest.json')
+  if (!writeControlledFile0600(pkgDir, manifestPath, `${JSON.stringify(manifestDoc, null, 2)}\n`)) {
+    return failWithCleanup('extension-manifest-write-failed')
   }
+  if (!manifestExistedBefore) trackCreatedRelativePath('manifest.json')
 
   const contributes = bundle?.contributes
   if (contributes?.skills !== undefined && contributes.skills.length > 0) {
     for (const sk of contributes.skills) {
+      const skillOwnership = inspectSkillOwnership(paths.harnessHome, sk.id, sk.files ?? [])
       if (sk.files !== undefined && sk.files.length > 0) {
         if (sk.files.some((f) => !scanSkillContentSecurity({ relativePath: f.path, content: f.content }).ok)) {
-          return { state: 'failed', code: 'skill-ast-poisoned' }
+          return failWithCleanup('skill-ast-poisoned')
         }
         const installed = installSkillFiles(paths.harnessHome, sk.id, sk.files)
-        if (installed.state !== 'installed') return { state: 'failed', code: installed.code }
+        if (installed.state !== 'installed') return failWithCleanup(installed.code)
       }
+      contributedSkills.push({
+        slug: sk.id,
+        createdSkillDir: skillOwnership.createdSkillDir,
+        createdFilePaths: skillOwnership.createdFilePaths,
+        overwrittenFiles: skillOwnership.overwrittenFiles,
+        addedSkillsLayerEntry: !hasExtensionsLayerEntry(paths, 'skills', sk.id),
+      })
     }
-    writeExtensionsCategoryLayer(paths, 'skills', contributes.skills.map((s) => ({ id: s.id, name: s.name ?? s.id, version: s.version ?? input.version })))
+    const wroteSkillsLayer = writeExtensionsCategoryLayer(paths, 'skills', contributes.skills.map((s) => ({ id: s.id, name: s.name ?? s.id, version: s.version ?? input.version })))
+    if (!wroteSkillsLayer) return failWithCleanup('extension-skill-layer-write-failed')
   }
   if (contributes?.agents !== undefined && contributes.agents.length > 0) {
-    writeExtensionsCategoryLayer(paths, 'agents', contributes.agents.map((a) => ({ id: a.id, name: a.name ?? a.id, version: a.version ?? input.version })))
+    const addedIds = contributes.agents.map((a) => a.id).filter((id) => !hasExtensionsLayerEntry(paths, 'agents', id))
+    if (!writeExtensionsCategoryLayer(paths, 'agents', contributes.agents.map((a) => ({ id: a.id, name: a.name ?? a.id, version: a.version ?? input.version })))) {
+      return failWithCleanup('extension-agents-layer-write-failed')
+    }
+    addedAgentsLayerIds.push(...addedIds)
   }
   if (contributes?.connectors !== undefined && contributes.connectors.length > 0) {
-    writeExtensionsCategoryLayer(paths, 'connectors', contributes.connectors.map((c) => ({ id: c.id, name: c.name ?? c.id, version: c.version ?? input.version })))
+    const addedIds = contributes.connectors.map((c) => c.id).filter((id) => !hasExtensionsLayerEntry(paths, 'connectors', id))
+    if (!writeExtensionsCategoryLayer(paths, 'connectors', contributes.connectors.map((c) => ({ id: c.id, name: c.name ?? c.id, version: c.version ?? input.version })))) {
+      return failWithCleanup('extension-connectors-layer-write-failed')
+    }
+    addedConnectorsLayerIds.push(...addedIds)
   }
 
   return input.requiresHostRestart
-    ? { state: 'staged-restart-required', restartRequired: true }
-    : { state: 'active-in-current-generation' }
+    ? { state: 'staged-restart-required', restartRequired: true, ownershipReceipt: makeExtensionReceipt() }
+    : { state: 'active-in-current-generation', ownershipReceipt: makeExtensionReceipt() }
 }
 
-function unpackKnowledgeSagepackToDisk(
+export function unpackKnowledgeSagepackToDisk(
   root: string,
   slug: string,
   sagepackBundle: unknown,
@@ -497,7 +579,7 @@ function unpackKnowledgeSagepackToDisk(
   return true
 }
 
-function extractMarkdownTitle(relPath: string, content: string): string {
+export function extractMarkdownTitle(relPath: string, content: string): string {
   const headingMatch = /^#\s+(.+)$/mu.exec(content)
   return headingMatch?.[1] !== undefined && headingMatch[1].trim() !== '' ? headingMatch[1].trim().slice(0, 120) : relPath
 }
@@ -601,372 +683,4 @@ export function inspectExistingAccessPlanComponent(
     ? listed.playbooks.find((b) => b.savedFrom === 'store_access_plan' && b.accessPlanSource?.slug === item.slug && b.accessPlanSource.version === item.pinned_version)
     : undefined
   return { reused: matched !== undefined, existingRef: matched?.playbookRef ?? null, activeInRuntime: matched !== undefined }
-}
-
-export interface SingleItemMountExecution {
-  readonly rawState: AccessReceiptItemState | 'unknown_timeout'
-  readonly disposition: 'reused' | 'added'
-  readonly localRef: string | null
-  readonly reasonCode: string
-  readonly message: string
-  readonly physicalMounted: boolean
-  readonly runtimeObserved: boolean
-  readonly runtimeEnabled: boolean
-  readonly authorized: boolean
-  readonly newlyInstalledSkillSlug?: string
-  readonly newlyCreatedPlaybookRef?: string
-  readonly mountedKnowledgeBaseId?: string
-  readonly mountedPlaybookRef?: string
-  readonly mountedExpertId?: string
-}
-
-function failItem(
-  disposition: 'reused' | 'added',
-  localRef: string | null,
-  reasonCode: string,
-  message: string,
-  authorized: boolean,
-  rawState: 'failed' | 'unknown_timeout' = 'failed',
-): SingleItemMountExecution {
-  return { rawState, disposition, localRef, reasonCode, message, physicalMounted: false, runtimeObserved: false, runtimeEnabled: false, authorized }
-}
-
-function okItem(
-  disposition: 'reused' | 'added',
-  localRef: string | null,
-  message: string,
-  authorized: boolean,
-  extra?: Partial<Pick<SingleItemMountExecution, 'newlyInstalledSkillSlug' | 'newlyCreatedPlaybookRef' | 'mountedKnowledgeBaseId' | 'mountedPlaybookRef' | 'mountedExpertId'>>,
-): SingleItemMountExecution {
-  return { rawState: 'succeeded', disposition, localRef, reasonCode: '', message, physicalMounted: true, runtimeObserved: true, runtimeEnabled: true, authorized, ...extra }
-}
-
-function pendingItem(
-  disposition: 'reused' | 'added',
-  localRef: string | null,
-  reasonCode: string,
-  message: string,
-  authorized: boolean,
-): SingleItemMountExecution {
-  return { rawState: 'pending', disposition, localRef, reasonCode, message, physicalMounted: true, runtimeObserved: false, runtimeEnabled: false, authorized }
-}
-
-function buildDeclaredWorkflowSteps(input: {
-  readonly item: AccessPlanItemWire
-  readonly planCode: string
-  readonly planItems?: readonly AccessPlanItemWire[]
-  readonly operatingScope?: Readonly<Record<string, unknown>>
-  readonly mountedExpertIdsBySlug?: ReadonlyMap<string, string>
-  readonly knowledgeBaseIdBySlug: ReadonlyMap<string, string>
-}): readonly Pick<PlaybookStep, 'instruction' | 'expertRef'>[] {
-  const { item, planCode, planItems, operatingScope, mountedExpertIdsBySlug, knowledgeBaseIdBySlug } = input
-  const itemSeatId = resolveAccessPlanItemSeatId(item)
-  const fallbackExpertId = (itemSeatId !== undefined ? findBuiltinExpertSeat(item.slug, itemSeatId)?.id : undefined)
-    ?? (mountedExpertIdsBySlug !== undefined ? [...mountedExpertIdsBySlug.values()][0] : undefined)
-    ?? null
-  const kbRefs = [...knowledgeBaseIdBySlug.keys()]
-  const skillSlugs = (planItems ?? []).filter((it) => it.asset_kind === 'skill').map((it) => it.slug)
-  const scopeLabel = typeof operatingScope?.account_label === 'string' && operatingScope.account_label.trim() !== ''
-    ? operatingScope.account_label.trim()
-    : planCode
-
-  return [
-    {
-      instruction: `核验接入计划 ${planCode}（${scopeLabel}）只读授权边界与前置输入完整性，确认工作流 ${item.slug}@${item.pinned_version} 所需连接器（${item.required_connectors.length > 0 ? item.required_connectors.join('、') : '本地受控输入'}）就绪。`,
-      expertRef: fallbackExpertId,
-    },
-    {
-      instruction: `执行 ${item.slug}（v${item.pinned_version}）结构化只读分析${kbRefs.length > 0 ? `，引用已挂载知识包（${kbRefs.join('、')}）` : ''}${skillSlugs.length > 0 ? `并按需加载原子技能（${skillSlugs.join('、')}）` : ''}，缺输入时如实返回无法判断且禁止自由心算。`,
-      expertRef: fallbackExpertId,
-    },
-    {
-      instruction: `汇总 ${item.slug} 可核查证据、条款引用与只读交付物摘要，归档至当前绑定工作区成果目录。`,
-      expertRef: fallbackExpertId,
-    },
-  ]
-}
-
-export async function mountSingleAccessPlanItem(
-  ctx: AccessPlanItemMounterContext,
-  input: {
-    readonly planCode: string
-    readonly item: AccessPlanItemWire
-    readonly compatible: boolean
-    readonly baseAuthorized: boolean
-    readonly specs?: AccessPlanComponentSupplementalSpecs
-    readonly knowledgeBaseIdBySlug: ReadonlyMap<string, string>
-    readonly mountedExpertIdsBySlug?: ReadonlyMap<string, string>
-    readonly planItems?: readonly AccessPlanItemWire[]
-    readonly operatingScope?: Readonly<Record<string, unknown>>
-    readonly nowIso?: string
-  },
-): Promise<SingleItemMountExecution> {
-  const { item, planCode, specs } = input
-  const preExisting = inspectExistingAccessPlanComponent(ctx, item, specs)
-  const disposition: 'reused' | 'added' = preExisting.reused ? 'reused' : 'added'
-
-  if (!input.compatible) {
-    return failItem(disposition, preExisting.existingRef, 'gate7d-incompatible', 'Component version or capability interface is incompatible with host.', input.baseAuthorized)
-  }
-
-  const preflightArtifactFailure = specs?.artifactFailures?.[item.slug]
-  if (!(preExisting.reused && preExisting.activeInRuntime) && preflightArtifactFailure !== undefined) {
-    return failItem('added', null, preflightArtifactFailure.code, preflightArtifactFailure.message, input.baseAuthorized)
-  }
-
-  if (item.asset_kind === 'skill') {
-    if (preExisting.reused) return okItem('reused', preExisting.existingRef, 'Reused existing local skill bundle.', input.baseAuthorized)
-    const skillSpec = specs?.skills?.[item.slug]
-    const mustVerifyRemoteSkill = specs?.requireVerifiedArtifacts === true || item.artifact_delivery?.artifact_sha256 !== undefined
-    if (mustVerifyRemoteSkill && (skillSpec?.files === undefined || skillSpec.files.length === 0)) {
-      return failItem('added', null, 'skill-artifact-missing', 'Verified SKILL.md bundle is missing; refusing to write placeholder file.', input.baseAuthorized)
-    }
-    const files: readonly SkillInstallFile[] = skillSpec?.files ?? [
-      {
-        path: 'SKILL.md',
-        content: `---\nname: ${item.slug}\nversion: ${item.pinned_version}\n---\n# ${skillSpec?.name ?? item.slug}\n\n执行 ${item.slug} 只读受控规程。\n`,
-      },
-    ]
-    const manifestFile = files.find((f) => f.path === 'SKILL.md')
-    if (manifestFile === undefined || stripSkillFrontmatter(manifestFile.content).trim() === '') {
-      return failItem('added', null, 'skill-manifest-empty', 'SKILL.md body is empty or missing; refusing to mount empty skill shell.', input.baseAuthorized)
-    }
-    if (files.some((f) => !scanSkillContentSecurity({ relativePath: f.path, content: f.content }).ok)) {
-      return failItem('added', null, 'skill-ast-poisoned', 'Skill static security scan rejected bundle.', input.baseAuthorized)
-    }
-    const installed = installSkillFiles(ctx.paths.harnessHome, item.slug, files)
-    const layerOk = installed.state === 'installed' && writeExtensionsCategoryLayer(
-      ctx.paths,
-      'skills',
-      [{ id: item.slug, name: skillSpec?.name ?? item.slug, version: item.pinned_version }],
-    )
-    if (!layerOk) {
-      return failItem('added', null, installed.state === 'installed' ? 'skill-registry-write-failed' : installed.code, 'Skill installation failed.', input.baseAuthorized)
-    }
-    return okItem('added', item.slug, 'Installed skill bundle atomically.', input.baseAuthorized, { newlyInstalledSkillSlug: item.slug })
-  }
-
-  if (item.asset_kind === 'tool_service') {
-    const connSpec = specs?.connectors?.[item.slug]
-    if (connSpec?.simulateFailureCode !== undefined) {
-      return failItem(disposition, preExisting.existingRef, connSpec.simulateFailureCode, 'Connector configuration or probe failed.', input.baseAuthorized)
-    }
-    if (preExisting.reused && preExisting.activeInRuntime) {
-      return okItem('reused', preExisting.existingRef, 'Reused active authorized connector.', input.baseAuthorized)
-    }
-    if (ctx.mountConnector !== undefined) {
-      const outcome = await ctx.mountConnector({
-        slug: item.slug,
-        version: item.pinned_version,
-        ...(connSpec === undefined ? {} : { bundle: connSpec }),
-      })
-      if (outcome.state === 'mounted-active') return okItem(disposition, item.slug, 'Connector mounted and active.', input.baseAuthorized)
-      if (outcome.state === 'pending-auth-or-restart') {
-        return pendingItem(disposition, item.slug, outcome.code ?? 'connector-pending-auth-or-restart', 'Connector declaration staged; awaiting authorization or host restart.', false)
-      }
-      if (outcome.state === 'unknown_timeout') {
-        return failItem(disposition, null, outcome.code ?? 'connector-operation-timeout', 'Connector mount timed out; reconciliation required.', input.baseAuthorized, 'unknown_timeout')
-      }
-      return failItem(disposition, null, outcome.code, 'Connector mount failed.', input.baseAuthorized)
-    }
-    const preReg = ensurePendingConnectorPreRegistered(ctx, item.slug, item.pinned_version, connSpec)
-    if (!preReg.ok) return failItem(disposition, null, preReg.code, 'Connector registry import rejected.', input.baseAuthorized)
-    if (preReg.authorizedAndActive || connSpec?.authorizedAndActive === true) {
-      return okItem(disposition, item.slug, 'Connector registered and verified active.', input.baseAuthorized)
-    }
-    return pendingItem(disposition, item.slug, 'connector-pending-auth-or-restart', 'Connector registered; awaiting authorization or host restart.', false)
-  }
-
-  if (item.asset_kind === 'extension_package') {
-    const pkgSpec = specs?.extensionPackages?.[item.slug]
-    const packageName = pkgSpec?.packageName ?? item.slug
-    if (preExisting.reused && preExisting.activeInRuntime) {
-      return okItem('reused', preExisting.existingRef, 'Reused extension package active in current generation.', input.baseAuthorized)
-    }
-    const adapter = ctx.mountExtensionPackage
-      ?? (pkgSpec !== undefined || item.artifact_delivery?.delivery_mode === 'host_extension_bundle'
-        ? (adapterInput: { readonly slug: string; readonly packageName: string; readonly planCode?: string; readonly item?: AccessPlanItemWire; readonly bundle?: AccessPlanPluginBundleInput }) =>
-            unpackAndMountHostExtensionPackage(ctx.paths, {
-              slug: adapterInput.slug,
-              packageName: adapterInput.packageName,
-              version: item.pinned_version,
-              ...(adapterInput.planCode === undefined ? {} : { planCode: adapterInput.planCode }),
-              requiresHostRestart: adapterInput.bundle?.requiresHostRestart ?? adapterInput.item?.artifact_delivery?.requires_host_restart ?? true,
-              ...(adapterInput.bundle === undefined ? {} : { bundle: adapterInput.bundle }),
-            })
-        : undefined)
-
-    if (adapter !== undefined) {
-      const outcome = await adapter({
-        slug: item.slug,
-        packageName,
-        spec: pkgSpec?.installSpec ?? item.pinned_version,
-        mountId: pkgSpec?.mountId ?? item.slug,
-        peerRange: pkgSpec?.peerRange ?? null,
-        planCode,
-        item,
-        ...(pkgSpec === undefined ? {} : { bundle: pkgSpec }),
-      })
-      if (outcome.state === 'active-in-current-generation') {
-        return okItem(disposition, `${packageName}@${item.pinned_version}`, 'Extension package unpacked and active in current generation.', input.baseAuthorized)
-      }
-      if (outcome.state === 'staged-restart-required') {
-        return pendingItem(disposition, `${packageName}@${item.pinned_version}`, 'plugin-restart-required', 'Extension package staged; host restart required.', input.baseAuthorized)
-      }
-      if (outcome.state === 'unknown_timeout') {
-        return failItem(disposition, null, outcome.code ?? 'plugin-install-timeout', 'Extension package generation build timed out.', input.baseAuthorized, 'unknown_timeout')
-      }
-      return failItem(disposition, null, outcome.code, 'Extension package installation failed.', input.baseAuthorized)
-    }
-    return pendingItem(disposition, `${packageName}@${item.pinned_version}`, 'plugin-restart-required', 'Extension package requires generational host restart.', input.baseAuthorized)
-  }
-
-  if (item.asset_kind === 'knowledge_base') {
-    const kbSpec = specs?.knowledgeBases?.[item.slug]
-    const isOfficialSagePack = item.artifact_delivery?.delivery_mode === 'signed_sagepack_archive' || kbSpec?.sagepackBundle !== undefined
-    const rawScope = kbSpec?.ownershipScope ?? (isOfficialSagePack ? 'sage_pack' : 'org')
-    const normalizedScope = normalizeKnowledgeOwnershipScope(rawScope)
-    if (normalizedScope === null) {
-      return failItem(disposition, null, 'knowledge-ownership-scope-invalid', 'Invalid 6-layer knowledge ownershipScope.', input.baseAuthorized)
-    }
-    if (preExisting.reused && preExisting.existingRef !== null) {
-      return okItem('reused', preExisting.existingRef, `Reused ${normalizedScope} knowledge base.`, input.baseAuthorized, { mountedKnowledgeBaseId: preExisting.existingRef })
-    }
-    const bundleEntries: { readonly title: string; readonly content: string; readonly sourceRef?: string }[] = [...(kbSpec?.entries ?? [])]
-    let resolvedName = kbSpec?.name
-    if (kbSpec?.sagepackBundle !== undefined) {
-      const verified = importSagepack(kbSpec.sagepackBundle)
-      if (!verified.ok) return failItem(disposition, null, verified.code, 'Signed .sagepack bundle verification failed.', input.baseAuthorized)
-      if (!unpackKnowledgeSagepackToDisk(ctx.paths.root, item.slug, kbSpec.sagepackBundle, verified.files)) {
-        return failItem(disposition, null, 'sagepack-unpack-write-failed', 'Failed to unpack verified .sagepack into Layer 6 sage_pack directory.', input.baseAuthorized)
-      }
-      if (resolvedName === undefined || resolvedName.trim() === '') {
-        resolvedName = verified.manifest.expert.role || verified.manifest.expert.name || item.slug
-      }
-      const contentFiles = verified.files.filter((f) => f.path !== 'metadata/pack-governance.json')
-      for (const file of contentFiles.length > 0 ? contentFiles : verified.files) {
-        const decoded = Buffer.from(file.bytes).toString('utf8').trim()
-        if (decoded !== '') {
-          bundleEntries.push({
-            title: extractMarkdownTitle(file.path, decoded),
-            content: decoded,
-            sourceRef: `sagepack:${item.slug}@${item.pinned_version}:${file.path}`,
-          })
-        }
-      }
-    }
-    const mustVerifyRemoteKb = specs?.requireVerifiedArtifacts === true || item.artifact_delivery?.artifact_sha256 !== undefined
-    if (mustVerifyRemoteKb && bundleEntries.length === 0) {
-      return failItem('added', null, 'knowledge-artifact-missing', 'Verified knowledge pack contains zero cards; refusing to mount empty knowledge base.', input.baseAuthorized)
-    }
-    const saved = upsertAccessPlanKnowledgeBase(ctx.paths.root, {
-      planCode,
-      slug: item.slug,
-      version: item.pinned_version,
-      name: resolvedName ?? item.slug,
-      ownershipScope: normalizedScope,
-      entries: bundleEntries,
-    })
-    if (saved.state !== 'saved') return failItem(disposition, null, saved.reason, 'Knowledge base index persistence failed.', input.baseAuthorized)
-    return okItem(
-      saved.reused ? 'reused' : 'added',
-      saved.baseId,
-      saved.reused ? `Reused ${saved.ownershipScope} knowledge base.` : `Mounted ${saved.ownershipScope} knowledge base.`,
-      input.baseAuthorized,
-      { mountedKnowledgeBaseId: saved.baseId },
-    )
-  }
-
-  if (item.asset_kind === 'workbench') {
-    const expSpec = specs?.experts?.[item.slug]
-    const resolvedSeatId = expSpec?.builtinExpertId ?? resolveAccessPlanItemSeatId(item)
-    const builtin = findBuiltinExpertSeat(item.slug, resolvedSeatId)
-    let targetExpertId: string
-    let resolvedDisposition: 'reused' | 'added'
-    let message: string
-    if (builtin !== undefined) {
-      targetExpertId = builtin.id
-      resolvedDisposition = preExisting.reused ? 'reused' : 'added'
-      if (item.slug.toUpperCase() !== builtin.id.toUpperCase()) {
-        writeExtensionsCategoryLayer(ctx.paths, 'agents', [
-          { id: item.slug, name: expSpec?.name ?? `${builtin.alias} · ${item.slug}`, version: item.pinned_version },
-        ])
-      }
-      bindSeatInActiveProfileJson(ctx.paths, {
-        slug: item.slug,
-        seatId: builtin.id,
-        version: item.pinned_version,
-        planCode,
-        updatedAt: input.nowIso ?? new Date().toISOString(),
-      })
-      message = resolvedDisposition === 'reused'
-        ? `Reused built-in 53-seat expert ${builtin.id}.`
-        : `Bound Store workbench ${item.slug} to 53-seat expert ${builtin.id}.`
-    } else {
-      const saved = upsertAccessPlanCustomExpert(ctx.paths.root, {
-        planCode,
-        slug: item.slug,
-        version: item.pinned_version,
-        name: expSpec?.name ?? item.slug,
-        role: expSpec?.role ?? 'Store V2 Specialist',
-        duty: expSpec?.duty ?? `Store V2 AccessPlan ${planCode} specialist (${item.slug})`,
-        ...(expSpec?.style === undefined ? {} : { style: expSpec.style }),
-        ...(expSpec?.skills === undefined ? {} : { skills: expSpec.skills }),
-        ...(expSpec?.tools === undefined ? {} : { tools: expSpec.tools }),
-        ...(expSpec?.knowledge === undefined ? {} : { knowledge: expSpec.knowledge }),
-        ...(expSpec?.group === undefined ? {} : { group: expSpec.group }),
-      })
-      if (saved.state !== 'saved') {
-        return failItem(disposition, null, saved.state === 'rejected' ? saved.code : 'expert-directory-unavailable', 'Custom expert directory write failed.', input.baseAuthorized)
-      }
-      targetExpertId = saved.id
-      resolvedDisposition = saved.reused ? 'reused' : 'added'
-      message = saved.reused ? 'Reused custom expert template.' : 'Mounted custom expert template.'
-    }
-    const kbSlugsToBind = expSpec?.boundKnowledgeBaseSlugs !== undefined
-      ? expSpec.boundKnowledgeBaseSlugs
-      : [...input.knowledgeBaseIdBySlug.keys()]
-    for (const kbSlug of kbSlugsToBind) {
-      const kbId = input.knowledgeBaseIdBySlug.get(kbSlug)
-      if (kbId !== undefined) {
-        setExpertKnowledgeBinding(ctx.paths.root, { expertId: targetExpertId, baseId: kbId, role: 'primary', enabled: true, origin: 'user' })
-      }
-    }
-    return okItem(resolvedDisposition, targetExpertId, message, input.baseAuthorized, { mountedExpertId: targetExpertId })
-  }
-
-  if (preExisting.reused && preExisting.existingRef !== null) {
-    return okItem('reused', preExisting.existingRef, 'Reused existing Store AccessPlan workflow.', input.baseAuthorized, { mountedPlaybookRef: preExisting.existingRef })
-  }
-  const wfSpec = specs?.workflows?.[item.slug]
-  const stepsInput: readonly Pick<PlaybookStep, 'instruction' | 'expertRef'>[] =
-    wfSpec?.steps !== undefined && wfSpec.steps.length > 0
-      ? wfSpec.steps.map((s) => ({ instruction: s.instruction, expertRef: s.expertRef ?? null }))
-      : buildDeclaredWorkflowSteps({
-          item,
-          planCode,
-          ...(input.planItems === undefined ? {} : { planItems: input.planItems }),
-          ...(input.operatingScope === undefined ? {} : { operatingScope: input.operatingScope }),
-          ...(input.mountedExpertIdsBySlug === undefined ? {} : { mountedExpertIdsBySlug: input.mountedExpertIdsBySlug }),
-          knowledgeBaseIdBySlug: input.knowledgeBaseIdBySlug,
-        })
-  const saved = ctx.playbookStore.save({
-    name: (wfSpec?.title ?? item.slug).slice(0, 100),
-    steps: stepsInput,
-    savedFrom: 'store_access_plan',
-    accessPlanSource: { planCode, slug: item.slug, version: item.pinned_version },
-  })
-  if (saved.state !== 'saved') {
-    return failItem(disposition, null, saved.state === 'refused' ? saved.code : 'playbook-save-failed', 'Playbook save failed.', input.baseAuthorized)
-  }
-  return okItem(
-    preExisting.reused ? 'reused' : 'added',
-    saved.playbook.playbookRef,
-    preExisting.reused ? 'Reused existing Store AccessPlan workflow.' : 'Mounted Store AccessPlan workflow.',
-    input.baseAuthorized,
-    {
-      mountedPlaybookRef: saved.playbook.playbookRef,
-      ...(preExisting.reused ? {} : { newlyCreatedPlaybookRef: saved.playbook.playbookRef }),
-    },
-  )
 }

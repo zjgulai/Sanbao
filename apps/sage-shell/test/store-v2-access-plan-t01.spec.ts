@@ -376,4 +376,57 @@ describe('AP-T01: sage:// Deep Link Firewall, OIDC desktop.store Alignment & fro
       }
     }),
   )
+
+  it('⓪ drains pending deep-link triggers FIFO via head peek, shift consume, and ordered cold-start replay', () => {
+    let clockMs = 1_760_000_000_000
+    const notified: string[] = []
+    const focusSpy = vi.fn()
+    const intake = createStoreDeepLinkIntake({
+      isPackaged: false,
+      nowMs: () => clockMs,
+    })
+    const codes = [
+      'AP-20261218-AAAA',
+      'AP-20261218-BBBB',
+      'AP-20261218-CCCC',
+      'AP-20261218-DDDD',
+      'AP-20261218-EEEE',
+    ]
+    for (const code of codes) {
+      const outcome = intake.acceptUrl(`sage://store/access-plan?code=${code}`, 'open-url')
+      expect(outcome.accepted).toBe(true)
+      clockMs += 1_000
+    }
+
+    // Capacity 4 evicts oldest; peek/list preserve FIFO head-first order.
+    expect(intake.peekPendingTrigger()?.planCode).toBe(codes[1])
+    expect(intake.listPendingTriggers().map((trigger) => trigger.planCode)).toEqual(codes.slice(1))
+
+    intake.bindRuntime({
+      focusPrimaryWindow: focusSpy,
+      onAcceptedTrigger: (trigger) => {
+        notified.push(trigger.planCode)
+      },
+    })
+    expect(notified).toEqual(codes.slice(1))
+    expect(focusSpy).toHaveBeenCalledTimes(1)
+    expect(intake.listPendingTriggers()).toEqual([])
+    expect(intake.peekPendingTrigger()).toBeNull()
+    expect(intake.consumePendingTrigger()).toBeNull()
+
+    const warmIntake = createStoreDeepLinkIntake({
+      isPackaged: false,
+      nowMs: () => clockMs,
+    })
+    for (const code of codes.slice(0, 3)) {
+      expect(warmIntake.acceptUrl(`sage://store/access-plan?code=${code}`, 'open-url').accepted).toBe(true)
+      clockMs += 1_000
+    }
+    expect(warmIntake.peekPendingTrigger()?.planCode).toBe(codes[0])
+    expect(warmIntake.consumePendingTrigger()?.planCode).toBe(codes[0])
+    expect(warmIntake.peekPendingTrigger()?.planCode).toBe(codes[1])
+    expect(warmIntake.consumePendingTrigger()?.planCode).toBe(codes[1])
+    expect(warmIntake.consumePendingTrigger()?.planCode).toBe(codes[2])
+    expect(warmIntake.consumePendingTrigger()).toBeNull()
+  })
 })

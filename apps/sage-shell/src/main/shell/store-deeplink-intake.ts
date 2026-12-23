@@ -278,7 +278,10 @@ export function createStoreDeepLinkIntake(deps: StoreDeepLinkIntakeDeps): StoreD
       }
       if (pendingQueue.length > 0) {
         focusPrimaryWindow?.()
-        onAcceptedTrigger?.(pendingQueue[pendingQueue.length - 1]!)
+        if (onAcceptedTrigger !== undefined) {
+          const pending = pendingQueue.splice(0, pendingQueue.length)
+          for (const trigger of pending) onAcceptedTrigger(trigger)
+        }
       }
     },
     acceptUrl,
@@ -287,10 +290,10 @@ export function createStoreDeepLinkIntake(deps: StoreDeepLinkIntakeDeps): StoreD
       return candidates.map((candidate) => acceptUrl(candidate, source))
     },
     peekPendingTrigger() {
-      return pendingQueue.length === 0 ? null : pendingQueue[pendingQueue.length - 1]!
+      return pendingQueue.length === 0 ? null : pendingQueue[0]!
     },
     consumePendingTrigger() {
-      return pendingQueue.length === 0 ? null : (pendingQueue.pop() ?? null)
+      return pendingQueue.shift() ?? null
     },
     listPendingTriggers() {
       return [...pendingQueue]

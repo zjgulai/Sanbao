@@ -504,6 +504,20 @@ describe('Wave F4 (TKT-F4-03 / B-04): Zero-write preview, /artifacts/<slug> veri
         fetchImpl: localFetch,
         ledgerStore: ledger,
         nowMs: () => clockMs,
+        supplementalSpecsForPlan: () => ({
+          connectors: {
+            'public-review-collector-service': {
+              displayName: 'Public Review Collector',
+              url: 'https://mcp.example.test/public-review-collector',
+              authorizedAndActive: false,
+            },
+            'shopify-orders-readonly': {
+              displayName: 'Shopify Orders Readonly',
+              url: 'https://mcp.example.test/shopify-orders-readonly',
+              authorizedAndActive: false,
+            },
+          },
+        }),
       })
 
       const sessionService = createCloudCommerceSessionService({
@@ -683,18 +697,15 @@ describe('Wave F4 (TKT-F4-03 / B-04): Zero-write preview, /artifacts/<slug> veri
       expect(playbooks[0]?.steps[0]?.expertRef).toBe('AGT-030')
       expect(playbooks[0]?.steps[1]?.instruction).toContain('platform-general-compliance-pack')
 
-      // (g) 7-Dim Readiness Gate & `partial_blocked` automation hard-lock!
+      // (g) 7-Dim Readiness Gate & `partial_blocked` dispatch lock!
       expect(itemBySlug.get('content-review')?.sevenDim.available).toBe(false)
       expect(itemBySlug.get('content-review')?.state).toBe('pending')
-      expect(confirmBody.automations).toHaveLength(1)
-      expect(confirmBody.automations[0]?.enabled).toBe(false)
-      expect(confirmBody.automations[0]?.lockedByPartialBlock).toBe(true)
-      const autoDefId = confirmBody.automations[0]!.definitionId
-      expect(automationStore.writeRequest({ operation: 'enable', definitionId: autoDefId })).toEqual({
-        state: 'refused',
-        code: 'access-plan-partial-blocked',
-      })
-      expect(automationStore.writeRequest({ operation: 'run-now', definitionId: autoDefId })).toEqual({
+      // partial_blocked must not write disabled "junk" automation definitions; the saved
+      // workflow playbook stays refuse-locked via the durable receipt queue.
+      expect(confirmBody.automations).toEqual([])
+      expect(automationStore.read()?.definitions ?? []).toEqual([])
+      const savedPlaybook = playbookStore.list().playbooks[0]!
+      expect(await playbookStore.run({ playbookRef: savedPlaybook.playbookRef })).toEqual({
         state: 'refused',
         code: 'access-plan-partial-blocked',
       })

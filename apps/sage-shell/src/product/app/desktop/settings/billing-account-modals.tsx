@@ -7,6 +7,9 @@ import type {
   BillingFallbackNotice,
 } from '../../../../domain/billing-account-state.js'
 import { formatDesktopCreditDisplay, type DesktopCloudBillingSnapshot } from '../client/client-commerce-settings-parsers.js'
+import { runDesktopUpdaterAction } from '../session/governance.js'
+import { Button } from '../ui/button.js'
+import { Icon } from '../ui/icons.js'
 import { StatePanel } from '../ui/state-panel.js'
 
 export const BILLING_ROLE_LABEL: Readonly<Record<BillingAccountEntry['role'], string>> = {
@@ -231,13 +234,60 @@ export function BillingAccountStatusView({
   onRefresh,
   onOpenWebsite,
   onRelogin,
+  checkForUpdates = () => runDesktopUpdaterAction({ action: 'check' }),
 }: {
   readonly projection: BillingAccountProjection
   readonly onSwitchPersonal: () => void
   readonly onRefresh: () => void
   readonly onOpenWebsite?: () => void
   readonly onRelogin?: () => void
+  readonly checkForUpdates?: () => Promise<{
+    readonly state: 'ok' | 'refused'
+    readonly code?: string
+    readonly status?: {
+      readonly state: string
+      readonly currentVersion: string
+      readonly availableVersion: string | null
+      readonly reason: string | null
+    }
+  }>
 }): ReactNode {
+  const [updateBusy, setUpdateBusy] = useState(false)
+  const [updateMessage, setUpdateMessage] = useState<string | null>(null)
+  const handleCheckForUpdates = (): void => {
+    if (updateBusy) return
+    setUpdateBusy(true)
+    setUpdateMessage(null)
+    void checkForUpdates().then((outcome) => {
+      if (outcome.state === 'refused') {
+        setUpdateMessage(outcome.code === 'updater-disabled-unnotarized' || outcome.code === 'updater-unsupported-platform' || outcome.code === 'updater-unconfigured'
+          ? '当前构建不支持应用内自动更新，请使用下方「前往官网下载」。'
+          : '暂时没能检查更新，请稍后重试，或使用下方「前往官网下载」。')
+        return
+      }
+      const status = outcome.status
+      if (status === undefined) {
+        setUpdateMessage('已发起更新检查，请稍后在设置中查看状态，或使用下方「前往官网下载」。')
+        return
+      }
+      if (status.state === 'available' || status.state === 'downloading' || status.state === 'downloaded') {
+        const version = status.availableVersion ? ` v${status.availableVersion}` : ''
+        setUpdateMessage(status.state === 'downloaded'
+          ? `最新版本${version} 已下载完成，请前往设置 · 关于安装并重启。`
+          : `发现新版本${version}，正在应用内下载；也可以使用下方「前往官网下载」。`)
+        return
+      }
+      if (status.state === 'up-to-date') {
+        setUpdateMessage(`当前已是最新版本（v${status.currentVersion}）；如仍提示需升级，请前往官网下载。`)
+        return
+      }
+      setUpdateMessage('当前未发现可用的应用内更新，请使用下方「前往官网下载」。')
+    }).catch(() => {
+      setUpdateMessage('暂时没能检查更新，请稍后重试，或使用下方「前往官网下载」。')
+    }).finally(() => {
+      setUpdateBusy(false)
+    })
+  }
   if (projection.syncState === 'auth_error') {
     const needsUpgrade = projection.syncErrorKind === 'upgrade_required'
     const title = projection.syncErrorKind === 'signed_out'
@@ -252,14 +302,43 @@ export function BillingAccountStatusView({
       : '本机任务、草稿与已下载成果均不受影响；重新登录后即可同步余额与账单。'
     return (
       <div className="ds1-state-wrap" data-ds1-screen="ds1-b3a">
-        <StatePanel
-          tone="denied"
-          icon="user"
-          title={title}
-          detail={detail}
-          primary={{ label: needsUpgrade ? '刷新状态' : '重新登录 Sage 账号', onClick: () => (needsUpgrade ? onRefresh() : onRelogin?.()) }}
-          secondary={{ label: needsUpgrade ? '前往官网下载' : '重试同步', onClick: needsUpgrade ? () => onOpenWebsite?.() : onRefresh }}
-        />
+        {needsUpgrade ? (
+          <>
+            <div className="state-panel" role="status" data-tone="denied">
+              <span className="state-panel-icon" aria-hidden="true"><Icon name="user" size={18} /></span>
+              <h3>{title}</h3>
+              <p>{detail}</p>
+              <div className="state-panel-actions">
+                <Button variant="primary" busy={updateBusy} disabled={updateBusy} onClick={handleCheckForUpdates}>
+                  {updateBusy ? '正在检查更新…' : '检查更新'}
+                </Button>
+                <Button variant="secondary" disabled={updateBusy} onClick={() => onOpenWebsite?.()}>
+                  前往官网下载
+                </Button>
+              </div>
+            </div>
+            {updateMessage !== null ? (
+              <p role="status" data-updater-check-status="true" className="page-note">
+                {updateMessage}
+                {updateMessage.includes('当前已是最新版本') ? (
+                  <>
+                    {' '}
+                    <Button variant="secondary" disabled={updateBusy} onClick={onRefresh}>刷新状态</Button>
+                  </>
+                ) : null}
+              </p>
+            ) : null}
+          </>
+        ) : (
+          <StatePanel
+            tone="denied"
+            icon="user"
+            title={title}
+            detail={detail}
+            primary={{ label: '重新登录 Sage 账号', onClick: () => onRelogin?.() }}
+            secondary={{ label: '重试同步', onClick: onRefresh }}
+          />
+        )}
       </div>
     )
   }

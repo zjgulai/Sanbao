@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type {
   StoreAccessPlanConfirmRead,
+  StoreAccessPlanPreviewComponentDTO,
   StoreAccessPlanPreviewRead,
   StoreAccessPlanReceiptsRead,
 } from '../../src/domain/access-plan-contracts.js'
@@ -121,7 +122,7 @@ function samplePreview(): StoreAccessPlanPreviewRead {
   }
 }
 
-function samplePartialBlockedConfirm(syncState: 'pending' | 'synced'): StoreAccessPlanConfirmRead {
+function samplePartialBlockedConfirm(syncState: 'pending' | 'synced' | 'failed_terminal'): StoreAccessPlanConfirmRead {
   return {
     state: 'mounted',
     planCode: PLAN_CODE,
@@ -189,8 +190,8 @@ function samplePartialBlockedConfirm(syncState: 'pending' | 'synced'): StoreAcce
       planCode: PLAN_CODE,
       overallState: 'partial_blocked',
       syncState,
-      attemptCount: syncState === 'synced' ? 2 : 1,
-      lastErrorCode: syncState === 'synced' ? null : 'store-http-503',
+      attemptCount: syncState === 'synced' ? 2 : syncState === 'failed_terminal' ? 3 : 1,
+      lastErrorCode: syncState === 'synced' ? null : syncState === 'failed_terminal' ? 'store-http-400' : 'store-http-503',
       remoteReceiptId: syncState === 'synced' ? 'rcpt-ui-01' : null,
       updatedAt: '2026-12-18T03:00:00Z',
     },
@@ -283,7 +284,14 @@ describe('AP-T03: Store AccessPlan pairing drawer & market deep-link focus', () 
     expect(container.textContent).toContain('快照已冻结，确认前不写入本地数据根')
     expect(container.textContent).toContain('跨境主计费账户')
     expect(container.textContent).toContain('可直接复用的本地既有组件')
-    expect(container.textContent).toContain('AGT-001')
+    expect(container.textContent).toContain('衡远 · 经营目标与资源统筹')
+    expect(container.textContent).not.toContain('AGT-001')
+    expect(container.textContent).not.toContain('return-triage-workflow')
+    expect(container.textContent).not.toContain('return-policy-kb')
+    expect(container.textContent).not.toContain('modlens-bridge')
+    expect(container.textContent).toContain('v1.2.0')
+    expect(container.textContent).toContain('v1.0.1')
+    expect(container.textContent).toContain('v2.1.0')
     expect(container.textContent).toContain('80 点')
     for (const bucket of ['工作流', '专家', '知识中心', '扩展', '自动化']) {
       expect(container.querySelector(`[data-bucket="${bucket}"]`)).not.toBeNull()
@@ -313,6 +321,8 @@ describe('AP-T03: Store AccessPlan pairing drawer & market deep-link focus', () 
     )
     expect(container.querySelector('[data-receipt-item="return-policy-kb"]')?.getAttribute('data-receipt-state')).toBe('succeeded')
     expect(container.querySelector('[data-receipt-item="modlens-bridge"]')?.getAttribute('data-receipt-state')).toBe('pending')
+    expect(container.textContent).not.toContain('return-policy-kb')
+    expect(container.textContent).not.toContain('modlens-bridge')
     expect(container.textContent).toContain('门禁 7/7')
     expect(container.textContent).toContain('门禁 4/7')
     expect(container.textContent).toContain('离线队列待重试')
@@ -418,5 +428,108 @@ describe('AP-T03: Store AccessPlan pairing drawer & market deep-link focus', () 
     expect(drawer).not.toBeNull()
     expect(drawer?.textContent).toContain(PLAN_CODE)
     expect(drawer?.textContent).toContain('快照已冻结，确认前不写入本地数据根')
+  })
+
+  it('renders terminal-state guidance without a fake retry button for failed_terminal receipt sync', async () => {
+    const postBodies: Array<Record<string, unknown>> = []
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url.includes('resource=store-access-plan-preview')) {
+        return Response.json(samplePreview())
+      }
+      if (url === '/.sage/cloud-commerce' && init?.method === 'POST') {
+        const parsed = JSON.parse(String(init.body)) as Record<string, unknown>
+        postBodies.push(parsed)
+        if (parsed.action === 'store-access-plan-confirm') {
+          return Response.json(samplePartialBlockedConfirm('failed_terminal'))
+        }
+      }
+      return Response.json({ state: 'refused', code: 'unexpected-call' }, { status: 400 })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    const container = mountElement(
+      createElement(AccessPlanPairingDrawer, {
+        initialPlanCode: PLAN_CODE,
+        triggerSeq: 1,
+        onClose: () => {},
+      }),
+    )
+    await flushMicrotasks()
+    const confirmBtn = container.querySelector<HTMLButtonElement>('button[aria-label="确认执行装配"]')!
+    await act(async () => {
+      confirmBtn.click()
+    })
+    await flushMicrotasks()
+
+    expect(container.querySelector('[data-receipt-sync="failed_terminal"]')).not.toBeNull()
+    expect(container.querySelector('[data-terminal-sync-guidance="true"]')).not.toBeNull()
+    expect(container.textContent).toContain('回执同步已终止')
+    expect(container.textContent).toContain('回执已进入终态')
+    expect(container.textContent).not.toContain('离线队列待重试')
+    expect(container.querySelector('button[aria-label="立即重试回执同步"]')).toBeNull()
+    expect(postBodies).toHaveLength(1)
+    expect(postBodies[0]?.action).toBe('store-access-plan-confirm')
+  })
+
+  it('never displays bare component slugs or fabricated versions and explicitly marks missing Chinese names/versions', async () => {
+    const basePreview = samplePreview()
+    const sevenDim = basePreview.reusedComponents[0]!.preflightSevenDim
+    const missingNameItem: StoreAccessPlanPreviewComponentDTO = {
+      slug: 'mystery-widget',
+      assetKind: 'extension_package',
+      category: 'extension',
+      bucketLabel: '扩展',
+      pinnedVersion: '',
+      required: true,
+      disposition: 'added',
+      existingRef: null,
+      requiredConnectors: [],
+      preflightSevenDim: sevenDim,
+      unmetDimensions: [],
+    }
+    const namedItem = {
+      slug: 'refund-audit-helper',
+      assetKind: 'tool_service',
+      category: 'extension',
+      bucketLabel: '扩展',
+      pinnedVersion: '3.4.5',
+      displayName: '退款核查助手',
+      required: true,
+      disposition: 'added',
+      existingRef: null,
+      requiredConnectors: [],
+      preflightSevenDim: sevenDim,
+      unmetDimensions: [],
+    } as unknown as StoreAccessPlanPreviewComponentDTO
+    const preview: StoreAccessPlanPreviewRead = {
+      ...basePreview,
+      reusedComponents: [],
+      addedComponents: [missingNameItem, namedItem],
+      automationSlugs: ['mystery-auto-schedule'],
+      quotaSummary: { reservedCredits: null, addedCount: 3, reusedCount: 0, requiredCount: 2 },
+    }
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json(preview)))
+
+    const container = mountElement(
+      createElement(AccessPlanPairingDrawer, {
+        initialPlanCode: PLAN_CODE,
+        triggerSeq: 1,
+        onClose: () => {},
+      }),
+    )
+    await flushMicrotasks()
+
+    const visibleText = container.textContent ?? ''
+    expect(visibleText).toContain('未提供中文名称')
+    expect(visibleText).toContain('版本信息未提供')
+    expect(visibleText).toContain('退款核查助手')
+    expect(visibleText).toContain('v3.4.5')
+    expect(visibleText).not.toContain('mystery-widget')
+    expect(visibleText).not.toContain('mystery-auto-schedule')
+    expect(visibleText).not.toContain('refund-audit-helper')
+    expect(visibleText).not.toContain('v1.0.0')
+    expect(container.querySelector('[data-component-slug="mystery-widget"]')).not.toBeNull()
+    expect(container.querySelector('[data-component-slug="mystery-auto-schedule"]')).not.toBeNull()
   })
 })

@@ -543,17 +543,10 @@ describe('AP-T03 + AP-T04: Store V2 AccessPlan full closed-loop over Mock Store 
         expect(mountedKb?.ownershipScope).toBe('business_scenario')
       }
 
-      // Automation is forced disabled and hard-locked against both `enable` and `run-now`.
-      expect(confirmBody.automations).toHaveLength(1)
-      const autoDefId = confirmBody.automations[0]!.definitionId
-      expect(confirmBody.automations[0]!.enabled).toBe(false)
-      expect(confirmBody.automations[0]!.lockedByPartialBlock).toBe(true)
-
-      const runNowAttempt = await automationStore.writeRequest({
-        operation: 'run-now',
-        definitionId: autoDefId,
-      })
-      expect(runNowAttempt).toEqual({ state: 'refused', code: 'access-plan-partial-blocked' })
+      // partial_blocked must not write disabled "junk" definitions into automationStore;
+      // the workflow playbook remains hard-blocked against manual runs via the receipt queue.
+      expect(confirmBody.automations).toEqual([])
+      expect(automationStore.read()?.definitions ?? []).toEqual([])
       expect(automationExecuted).toBe(false)
 
       const savedPlaybook = playbookStore.list().playbooks[0]!

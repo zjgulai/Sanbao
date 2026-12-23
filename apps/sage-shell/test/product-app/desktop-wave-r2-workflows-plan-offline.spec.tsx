@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { WorkflowsPane, type WorkflowCatalogItem } from '../../src/product/app/desktop/extensions/workflows-pane.js'
+import { WorkflowDetailDrawer } from '../../src/product/app/desktop/extensions/workflow-detail-drawer.js'
 import { SessionPlanCard } from '../../src/product/app/desktop/session/session-plan-card.js'
 import { DesktopSessionView, type DesktopSessionViewProps } from '../../src/product/app/desktop/session/session-view.js'
 import type { DesktopPlans } from '../../src/product/app/desktop/session/session.js'
@@ -138,11 +139,12 @@ describe('Wave R2 Stitch 2.7 alignment (A01-A03, A06, A12)', () => {
     expect(liveDrawer.getAttribute('data-workflow-status')).toBe('live')
 
     const copyBtn = [...liveDrawer.querySelectorAll('button')].find((el) => el.textContent === '接入其他 AI 工具')!
+    expect(liveDrawer.textContent).toContain('暂未提供外部直连地址')
+    expect(liveDrawer.textContent).not.toContain('sage://workflows/')
     await click(copyBtn)
     await flush()
-    expect(writeText).toHaveBeenCalledTimes(1)
-    expect(String((writeText.mock.calls as unknown[][])[0]![0])).toContain('sage://workflows/user-sentiment-analysis')
-    expect(liveDrawer.textContent).toContain('✓ 已复制')
+    expect(writeText).not.toHaveBeenCalled()
+    expect(liveDrawer.textContent).not.toContain('sage://workflows/')
 
     const toggleBtn = liveDrawer.querySelector<HTMLButtonElement>('.wf-drawer-spec-toggle')!
     expect(toggleBtn.getAttribute('aria-expanded')).toBe('true')
@@ -155,6 +157,28 @@ describe('Wave R2 Stitch 2.7 alignment (A01-A03, A06, A12)', () => {
     expect(container.querySelector('.wf-empty-search')).not.toBeNull()
     await click(container.querySelector('.wf-empty-search button')!)
     expect(container.querySelectorAll('.wf-card').length).toBe(2)
+  })
+
+  it('copies only an explicitly provided connectUri and keeps missing-address guidance visible', async () => {
+    const writeText = vi.fn(async () => undefined)
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    })
+    const explicitUri = 'https://sagegogo.com/connect/user-sentiment-analysis'
+    const container = mountElement(createElement(WorkflowDetailDrawer, {
+      item: { ...SAMPLE_CATALOG[0]!, connectUri: explicitUri },
+      onClose: vi.fn(),
+      onUse: vi.fn(),
+    }))
+    const copyBtn = [...container.querySelectorAll('button')].find((el) => el.textContent === '接入其他 AI 工具')!
+    await click(copyBtn)
+    await flush()
+    expect(writeText).toHaveBeenCalledTimes(1)
+    expect(String((writeText.mock.calls as unknown[][])[0]![0])).toContain(explicitUri)
+    expect(container.textContent).toContain('标准工具连接：' + explicitUri)
+    expect(container.textContent).toContain('✓ 已复制')
+    expect(container.textContent).not.toContain('sage://workflows/')
   })
 
   it('supports A06 SessionPlanCard step add, reorder, delete, persist, and replan', async () => {

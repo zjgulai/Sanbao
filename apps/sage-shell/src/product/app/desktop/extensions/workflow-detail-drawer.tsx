@@ -81,9 +81,11 @@ export function WorkflowDetailDrawer({
 
   if (item === null) return null
 
-  const connectUri = item.connectUri ?? `sage://workflows/${item.slug}`
+  const rawConnectUri = typeof item.connectUri === 'string' ? item.connectUri.trim() : ''
+  const connectUri = rawConnectUri !== '' ? rawConnectUri : null
 
   const copyConnectPrompt = (): void => {
+    if (connectUri === null) return
     const prompt = `请接入 Sage 标准工具连接工作流：${connectUri}`
     const writer = typeof navigator !== 'undefined' ? navigator.clipboard?.writeText : undefined
     if (typeof writer === 'function') {
@@ -143,11 +145,14 @@ export function WorkflowDetailDrawer({
             ? <button type="button" className="sg-button" onClick={() => onOpenDocs(item.docsUrl!)}>官网详情</button>
             : null}
         </div>
-        {copied
+        {connectUri !== null && copied
           ? <>
             <div className="wf-drawer-connect-box">标准工具连接：{connectUri}</div>
             <p className="wf-drawer-copy-note" role="status">{copyNotice}</p>
           </>
+          : null}
+        {connectUri === null
+          ? <div className="wf-drawer-connect-box" data-connect-uri-missing="true">暂未提供外部直连地址</div>
           : null}
       </div>
       : <div className="wf-drawer-actions">

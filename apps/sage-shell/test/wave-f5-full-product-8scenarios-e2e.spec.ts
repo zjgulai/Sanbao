@@ -605,8 +605,30 @@ describe('Wave F5 (ADR-0702 / TKT-F5-02): Full-Product 8-Scenario Local 127.0.0.
       env: { SAGE_CLOUD_COMMERCE_BASE_URL: 'https://store.sagegogo.com' },
       vault: baseWired.vault, rootEligibility: baseWired.rootEligibility, connectorRegistry, playbookStore, automationStore,
       fetchImpl: baseWired.forwardFetch, ledgerStore: ledger, nowMs: () => Date.parse('2026-12-21T04:30:00.000Z'),
+      supplementalSpecsForPlan: () => ({
+        connectors: {
+          'public-review-collector-service': {
+            displayName: 'Public Review Collector',
+            url: 'https://mcp.example.test/public-review-collector',
+            authorizedAndActive: false,
+          },
+          'storefront-readonly-connector': {
+            displayName: 'Storefront Readonly Connector',
+            url: 'https://mcp.example.test/storefront-readonly',
+            authorizedAndActive: false,
+          },
+        },
+      }),
     })
     const wired = wireF5CommerceAppService({ sageRoot: env.paths.root, bearerJwt, localBase: sage20.baseUrl, correlation: 'f5:s6', realFetch: REAL_NODE_FETCH, accessPlanHandlers })
+    const accountsSynced = await wired.routeFetch('/.sage/cloud-commerce?resource=billing-accounts')
+    expect(accountsSynced.status).toBe(200)
+    const selectedAccount = await wired.routeFetch('/.sage/cloud-commerce', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action: 'billing-account-select', accountId: F5_PERSONAL_ACCOUNT_ID, confirmInitial: true }),
+    })
+    expect(selectedAccount.status).toBe(200)
+    expect((await selectedAccount.json()) as { state: string }).toMatchObject({ state: 'read' })
 
     const previewRes = await wired.routeFetch(`/.sage/cloud-commerce?resource=store-access-plan-preview&code=${consumedCode}`)
     expect(previewRes.status).toBe(200)
@@ -640,7 +662,9 @@ describe('Wave F5 (ADR-0702 / TKT-F5-02): Full-Product 8-Scenario Local 127.0.0.
     expect(readFileSync(join(env.paths.root, 'extensions', 'na-claim-lexicon-ext', 'lexicon', 'terms.json'), 'utf8')).toBe(sage20.apFixture.extLexiconJson)
     expect(playbookStore.list().playbooks[0]?.steps[0]?.expertRef).toBe('AGT-030')
     expect((await readActiveProfilePointer(env.paths))?.generation).toBe(activeGen)
-    expect(automationStore.writeRequest({ operation: 'run-now', definitionId: confirmed.automations[0]!.definitionId }))
+    expect(confirmed.automations).toEqual([])
+    expect(automationStore.read()?.definitions ?? []).toEqual([])
+    expect(await playbookStore.run({ playbookRef: playbookStore.list().playbooks[0]!.playbookRef }))
       .toEqual({ state: 'refused', code: 'access-plan-partial-blocked' })
 
     writeExtensionsCategoryLayer(env.paths, 'skills', [{ id: 'claim-margin-auditor', name: '商品画面安全边距核查技能', version: '1.0.0' }])

@@ -424,25 +424,9 @@ describe.skipIf(!available)('access-plan / access-receipt v1 shared fixtures (Sa
       expect(mounted.ok).toBe(true)
       if (!mounted.ok) return
       expect(mounted.summary.overallState).toBe('partial_blocked')
-      expect(mounted.summary.automations).toHaveLength(1)
-      expect(mounted.summary.automations[0]).toMatchObject({
-        workflowSlug: 'content-review',
-        enabled: false,
-        lockedByPartialBlock: true,
-      })
-
-      const savedDef = automationStore.read()?.definitions[0]
-      expect(savedDef).toBeDefined()
-      expect(savedDef!.enabled).toBe(false)
-      expect(savedDef!.nextRunAt).toBeNull()
-      expect(automationStore.writeRequest({ operation: 'run-now', definitionId: savedDef!.definitionId })).toEqual({
-        state: 'refused',
-        code: 'access-plan-partial-blocked',
-      })
-      expect(automationStore.writeRequest({ operation: 'enable', definitionId: savedDef!.definitionId })).toEqual({
-        state: 'refused',
-        code: 'access-plan-partial-blocked',
-      })
+      // partial_blocked must not write disabled garbage definitions into automationStore.
+      expect(mounted.summary.automations).toEqual([])
+      expect(automationStore.read()?.definitions ?? []).toEqual([])
       expect(executedCount).toBe(0)
     } finally {
       rmSync(baseTmp, { recursive: true, force: true })

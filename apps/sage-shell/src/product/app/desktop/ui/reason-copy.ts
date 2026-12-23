@@ -22,7 +22,7 @@ export function describeRosterUnavailable(code: string | null | undefined): Reas
 /** The advisory kickoff plan on the confirmation card. It never blocks 开始执行. */
 export function describeKickoffPlanUnavailable(code: string): string {
   if (code === 'kickoff-plan-timeout') return '计划草稿生成超时了。可以直接开始，Sage 会在对话里边做边确认。'
-  if (code === 'kickoff-plan-turn-error') return '这次没能生成计划草稿，常见原因是模型还没接通（例如没有填 API Key）。可以直接开始，或接通模型后重试。'
+  if (code === 'kickoff-plan-turn-error') return '这次没能生成计划草稿，常见原因是模型还没接通（例如没有填模型密钥）。可以直接开始，或接通模型后重试。'
   if (code === 'kickoff-plan-goal-invalid') return '任务描述太短或太长，没能生成计划草稿。可以直接开始，或改写后重新发送。'
   return '这次没能生成计划草稿。可以直接开始，Sage 会在对话里边做边确认。'
 }
@@ -78,14 +78,14 @@ const REASON_FAMILIES: readonly { readonly match: RegExp, readonly cause: string
   { match: /not-found|absent|missing|no-such|unreadable|unknown-(?:matter|workspace|item|ref)/u, cause: '找不到对应内容，可能已经删掉' },
   { match: /already|busy|running|in-progress|locked/u, cause: '上一项操作还在执行，请稍后再试' },
   { match: /token-limit-exceeded/u, cause: '已达到本机 token 上限，本次后台执行已停止' },
-  { match: /launch-agent-schedule-unsupported/u, cause: '当前 Cron 调度展开超过系统后台唤醒上限（512 个时间点），请改用「按间隔」或精简表达式' },
-  { match: /launch-agent-sync-failed/u, cause: '系统后台唤醒（LaunchAgent）同步未成功，请检查 ~/Library/LaunchAgents 权限后重试' },
+  { match: /launch-agent-schedule-unsupported/u, cause: '这个定时计划的执行时间点过多（超过 512 个），本机无法按时自动运行；请改用「按间隔」或减少时间点后重试' },
+  { match: /launch-agent-sync-failed/u, cause: '定时任务没有成功写入本机计划，可能是系统权限受限；请检查本机后台运行权限后重试，或联系管理员协助处理' },
   { match: /source-unsupported-binary/u, cause: '暂不支持该二进制文件格式，请导入 PDF、DOCX、XLSX 或 UTF-8 纯文本文档' },
   { match: /document-parse-failed/u, cause: '文档内容解析失败，请确认文件未损坏且未加密后重试' },
   { match: /limit|exceed|quota|too-many/u, cause: '已经达到数量上限，请精简后再试' },
   { match: /cloud-not-configured|cloud-website-not-configured/u, cause: '云端 Store 地址尚未配置；请在已配置的环境中重试' },
   { match: /store-account-unavailable/u, cause: '这个账号还没有可用的计费账户；请先在网站上建立或选择账户' },
-  { match: /store-account-selection-required/u, cause: '这个账号有多个个人计费账户，当前版本暂不支持选择账户；请联系管理员处理' },
+  { match: /store-account-selection-required/u, cause: '这个账号有多个可用计费账户，请先选择要使用的计费账户后再试' },
   { match: /desktop-token-scope-denied/u, cause: '当前账号没有 Store 权限，请使用已授权账号或联系管理员' },
   { match: /PLAN_SNAPSHOT_MISMATCH/u, cause: '接入计划快照摘要不一致或已被更新，请重新拉取最新快照后再确认' },
   { match: /ACCESS_PLAN_NOT_FOUND/u, cause: '找不到对应的 Store 接入计划，请核对引用码是否正确' },
@@ -110,7 +110,40 @@ const REASON_FAMILIES: readonly { readonly match: RegExp, readonly cause: string
   { match: /unavailable|unreachable|offline|provider-failed|failed/u, cause: '服务暂时连不上，请稍后重试' },
 ]
 
+/** Exact seller-facing copy for the 27 authoritative AccessPlan/Receipt refusal codes.
+ *  Kept ahead of the broad regex families so specific codes never fall into a generic bucket. */
+const ACCESS_PLAN_REFUSAL_COPY: Readonly<Record<string, string>> = {
+  ACCESS_PLAN_EXPIRED_OR_SUPERSEDED: '该接入计划已过期或已被新版本替代，请在 Store 重新生成引用码',
+  ACCESS_PLAN_NOT_FOUND: '找不到对应的 Store 接入计划，请核对引用码是否正确',
+  ACCOUNT_CONTEXT_REQUIRED: '这次请求没有带上计费账户信息；请先选择计费账户后再试',
+  ACCOUNT_FORBIDDEN: '当前登录账号无权使用这个计费账户；请切换到有权限的账户，或联系管理员',
+  ACCOUNT_MISMATCH: '该接入计划归属其他计费账户，请切换到对应账号后再试',
+  ACCOUNT_REQUIRED: '还没有选定计费账户；请先选择要使用的计费账户后再试',
+  CLAIM_TICKET_EXPIRED: '这次打开的接入确认入口已过有效期；请回到 Store 重新生成并打开',
+  EXPLICIT_GAP_NOT_MOUNTABLE: '这个接入项还是占位缺口，暂时不能安装；请等待 Store 上架可安装版本，或联系管理员确认',
+  IDEMPOTENCY_CONFLICT: '这次确认和之前提交的内容不一致；请刷新接入计划后重新确认',
+  INCOMPLETE_RECEIPT_ITEMS: '接入结果缺少部分条目的回执；请重新打开接入计划并确认最新状态',
+  INVALID_CLAIM_TICKET: '这个接入确认入口无效；请回到 Store 重新生成引用码后再打开',
+  INVALID_RECEIPT_ITEM: '接入回执里有条目的内容不完整或格式不对；请重新执行接入确认',
+  INVALID_REQUEST: '请求内容格式不正确；请检查填写内容后重试',
+  METHOD_NOT_ALLOWED: '这个页面发起操作的方式不被支持；请回到页面重新操作',
+  PERMISSION_TIER_EXCEEDS_STORE_BOUNDARY: '这个接入项要求的权限超出了 Store 允许的范围；请选择只读版本或联系管理员调整权限',
+  PLAN_ALREADY_FINALIZED: '这个接入计划已经确认完成了，不能重复提交；请直接查看现有结果',
+  PLAN_DIGEST_MISMATCH: '接入计划内容校验没有通过，可能已被改动；请重新从 Store 获取最新计划',
+  PLAN_SNAPSHOT_MISMATCH: '接入计划快照摘要不一致或已被更新，请重新拉取最新快照后再确认',
+  PROVISIONING_RATE_LIMITED: '刚发起得太频繁，已被暂时限流；请稍等一会儿再试',
+  'access-plan-partial-blocked': '关联的 Store 接入计划尚未全部通过 7 维门禁，当前运行已安全锁定',
+  'desktop-account-ambiguous': '当前登录账号对应了多个账户，无法判断该用哪一个；请联系管理员处理账号关联',
+  'desktop-account-disabled': '当前登录账号已被停用；请联系管理员重新启用后再试',
+  'desktop-account-not-linked': '这个 Sage 账号还没和网站关联；请先在浏览器用同一个账号登录一次网站，再回来重试',
+  'desktop-auth-unconfigured': '云端登录验证服务还没配置好；请稍后再试，或联系管理员检查服务配置',
+  'desktop-bearer-required': '缺少有效的登录凭据；请重新登录 Sage 账号后再试',
+  'desktop-request-invalid': '这次请求的内容或格式不对；请刷新页面后重新操作',
+  'desktop-token-scope-denied': '当前账号没有 Store 权限，请使用已授权账号或联系管理员',
+} as const
+
 export function describeReasonFamily(code: string): string {
+  if (Object.hasOwn(ACCESS_PLAN_REFUSAL_COPY, code)) return ACCESS_PLAN_REFUSAL_COPY[code]!
   return REASON_FAMILIES.find((family) => family.match.test(code))?.cause ?? '这次操作没成功，请重试'
 }
 

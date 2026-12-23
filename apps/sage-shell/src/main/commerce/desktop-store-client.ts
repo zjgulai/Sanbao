@@ -819,13 +819,8 @@ export function createDesktopStoreClient(deps: DesktopStoreClientDeps): DesktopS
     if (result.state !== 'read') return { code: result.code }
     const active = result.data.accounts.filter((account) => account.status === undefined || account.status === 'active')
     if (active.length === 0) return { code: 'store-account-unavailable' }
-    if (active.length === 1) {
-      discoveredAccountId = active[0]!.id
-      return { id: discoveredAccountId }
-    }
-    const personal = active.filter((account) => account.kind === 'personal')
-    if (personal.length > 1 || personal.length === 0) return { code: 'store-account-selection-required' }
-    discoveredAccountId = personal[0]!.id
+    if (active.length > 1) return { code: 'store-account-selection-required' }
+    discoveredAccountId = active[0]!.id
     return { id: discoveredAccountId }
   }
 

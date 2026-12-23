@@ -44,16 +44,16 @@ describe('T-W2-02: local-first revocation port', () => {
     const vaultFile = seedVault(root, {
       'amazon-seller': {
         clientId: 'client-1',
-        tokenEndpoint: 'https://auth.example/token',
+        tokenEndpoint: 'https://api.example/token',
         resource: 'https://api.example/mcp',
         refreshToken: 'refresh-1',
-        revocationEndpoint: 'https://auth.example/revoke',
+        revocationEndpoint: 'https://api.example/revoke',
       },
     })
     const credentials = new Map([[ACCESS, 'Bearer access'], [REFRESH, 'refresh-1']])
     const unset: string[] = []
     const fetcher: McpOAuthFetch = async (url, init) => {
-      expect(url).toBe('https://auth.example/revoke')
+      expect(url).toBe('https://api.example/revoke')
       const body = new URLSearchParams(String(init?.body))
       expect(body.get('token')).toBe('refresh-1')
       expect(body.get('token_type_hint')).toBe('refresh_token')
@@ -85,7 +85,7 @@ describe('T-W2-02: local-first revocation port', () => {
     seedVault(root, {
       'amazon-seller': {
         clientId: 'client-1',
-        tokenEndpoint: 'https://auth.example/token',
+        tokenEndpoint: 'https://api.example/token',
         resource: 'https://api.example/mcp',
         refreshToken: 'refresh-1',
       },
@@ -109,10 +109,10 @@ describe('T-W2-02: local-first revocation port', () => {
     seedVault(root, {
       'amazon-seller': {
         clientId: 'client-1',
-        tokenEndpoint: 'https://auth.example/token',
+        tokenEndpoint: 'https://api.example/token',
         resource: 'https://api.example/mcp',
         refreshToken: 'refresh-1',
-        revocationEndpoint: 'https://auth.example/revoke',
+        revocationEndpoint: 'https://api.example/revoke',
       },
     })
     const coordinator = createMcpOAuthCoordinator({
@@ -132,10 +132,10 @@ describe('T-W2-02: local-first revocation port', () => {
     seedVault(root, {
       'amazon-seller': {
         clientId: 'client-1',
-        tokenEndpoint: 'https://auth.example/token',
+        tokenEndpoint: 'https://api.example/token',
         resource: 'https://api.example/mcp',
         refreshToken: 'refresh-1',
-        revocationEndpoint: 'https://auth.example/revoke',
+        revocationEndpoint: 'https://api.example/revoke',
       },
     })
     let remoteCalls = 0
@@ -174,8 +174,8 @@ describe('T-W2-02: local-first revocation port', () => {
           ok: true,
           status: 200,
           json: async () => ({
-            resource: 'https://api.example/mcp',
-            authorization_servers: ['https://auth.example'],
+            resource: 'https://api.sagegogo.com/mcp',
+            authorization_servers: ['https://auth.sagegogo.com'],
           }),
         }
       }
@@ -184,19 +184,20 @@ describe('T-W2-02: local-first revocation port', () => {
           ok: true,
           status: 200,
           json: async () => ({
-            authorization_endpoint: 'https://auth.example/authorize',
-            token_endpoint: 'https://auth.example/token',
-            revocation_endpoint: 'https://auth.example/revoke',
+            authorization_endpoint: 'https://auth.sagegogo.com/authorize',
+            token_endpoint: 'https://auth.sagegogo.com/token',
+            revocation_endpoint: 'https://auth.sagegogo.com/revoke',
             code_challenge_methods_supported: ['S256'],
           }),
         }
       }
       return { ok: false, status: 404, json: async () => ({}) }
     }
-    const discovered = await discoverMcpOAuthMetadata('https://api.example/mcp', fetcher)
+    const discovered = await discoverMcpOAuthMetadata('https://api.sagegogo.com/mcp', fetcher)
     expect(discovered.ok).toBe(true)
     if (!discovered.ok) return
-    expect(discovered.metadata.revocationEndpoint).toBe('https://auth.example/revoke')
+    expect(discovered.metadata.authorizationServer).toBe('https://auth.sagegogo.com')
+    expect(discovered.metadata.revocationEndpoint).toBe('https://auth.sagegogo.com/revoke')
   })
 
   it('renderer: parses the revoked outcome and sends the oauth-revoke action', async () => {

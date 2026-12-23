@@ -416,6 +416,17 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
         if (!sameLease(lease) || deps.vault.identitySession()?.identityHandle !== identity || controller.signal.aborted) return cloudRefusal('cloud-session-stale')
         const depsForCloud = clientDeps(config.baseUrl, controller.signal, lease)
         const store = createDesktopStoreClient(depsForCloud)
+        const refreshCreditsAfterMutation = async (): Promise<void> => {
+          if (billingStore === undefined) return
+          try {
+            billingStore.invalidateSnapshot(billingStore.activeAccountId())
+            const billingClient = createCloudCommerceClient(depsForCloud)
+            const refreshed = await billingClient.billing()
+            if (refreshed.state === 'read') billingStore.recordBillingSnapshot(refreshed.data)
+          } catch {
+            // The store action already succeeded; a failed credits refresh leaves the cache invalidated.
+          }
+        }
         let result: unknown
         if (action.action === 'store-access-plan-confirm' || action.action === 'store-access-plan-receipt-flush') {
           if (deps.accessPlanHandlers === undefined) return cloudRefusal('cloud-not-configured')
@@ -434,7 +445,7 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
         } else if (action.action === 'store-signup') {
           result = await performStoreSignup(store, billingStore, catalogStore, action)
         } else {
-          result = await performCustomOrStoreAction(store, billingStore, storeFilesHelper, action, controller.signal)
+          result = await performCustomOrStoreAction(store, billingStore, storeFilesHelper, action, controller.signal, refreshCreditsAfterMutation)
         }
         if (deps.rootEligibility.admit(root.generation).state !== 'admitted') return cloudRefusal('cloud-generation-stale')
         if (!sameLease(lease) || controller.signal.aborted) return cloudRefusal('cloud-session-stale')
@@ -726,6 +737,7 @@ async function performCustomOrStoreAction(
   storeFilesHelper: ReturnType<typeof createStoreFilesAndDeliverablesRuntime>,
   action: CloudCommerceAction,
   signal: AbortSignal,
+  refreshCredits?: () => Promise<void>,
 ) {
   const attempted = billingStore?.activeAccountId() ?? null
   const custom = await storeFilesHelper.handleCustomStoreAction(store, action, signal)
@@ -745,6 +757,11 @@ async function performCustomOrStoreAction(
   }
   const outcome = await performStoreAction(store, billingStore, action as DesktopStoreAction)
   if (outcome.state !== 'read') return outcome
+  const creditsMutating = action.action === 'store-start'
+    || action.action === 'store-cancel'
+    || action.action === 'store-accept'
+    || action.action === 'store-appeal'
+  if (creditsMutating && refreshCredits !== undefined) await refreshCredits()
   if (action.action === 'store-start') {
     return projectRunReadOutcome(await storeFilesHelper.autoSyncRunReadOutcome(
       outcome as { readonly state: 'read'; readonly data: DesktopStoreRunSummary },
