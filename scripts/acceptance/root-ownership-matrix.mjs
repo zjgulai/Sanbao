@@ -33,6 +33,7 @@ const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const DEFAULT_APP = 'packaging-sage/staging/Sage.app'
 const productConfig = JSON.parse(readFileSync(join(repoRoot, 'packaging-sage', 'product.json'), 'utf8'))
 const DEFAULT_DMG = resolveDefaultReleaseDmg(productConfig)
+let mockKeychainFlag = false
 
 function parseArgs(argv) {
   let app = DEFAULT_APP
@@ -42,7 +43,8 @@ function parseArgs(argv) {
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index]
     if (arg === '--keep-temp') { keepTemp = true; continue }
-    if (arg === '-h' || arg === '--help') { console.log('usage: node scripts/acceptance/root-ownership-matrix.mjs [--app <Sage.app>] [--out <json>] --expect-source-commit <sha> [--keep-temp]'); process.exit(0) }
+    if (arg === '--use-mock-keychain') { mockKeychainFlag = true; continue }
+    if (arg === '-h' || arg === '--help') { console.log('usage: node scripts/acceptance/root-ownership-matrix.mjs [--app <Sage.app>] [--out <json>] --expect-source-commit <sha> [--use-mock-keychain] [--keep-temp]'); process.exit(0) }
     if (arg === '--app' || arg === '--out' || arg === '--expect-source-commit') {
       const value = argv[index + 1]
       if (value === undefined || value.startsWith('--')) throw new Error(`${arg} requires a value`)
@@ -184,9 +186,12 @@ function spawnPackaged(app, root, phaseDir, extraArgs = []) {
   const stdout = openSync(stdoutPath, 'wx', 0o600)
   const stderr = openSync(stderrPath, 'wx', 0o600)
   const executable = join(app, 'Contents', 'MacOS', 'Sage')
+  const launchArgs = mockKeychainFlag && !extraArgs.includes('--use-mock-keychain')
+    ? [...extraArgs, '--use-mock-keychain']
+    : extraArgs
   let child
   try {
-    child = spawn(executable, [...extraArgs], {
+    child = spawn(executable, [...launchArgs], {
       cwd: dirname(executable),
       detached: true,
       env: buildEnvironment(process.env, root),

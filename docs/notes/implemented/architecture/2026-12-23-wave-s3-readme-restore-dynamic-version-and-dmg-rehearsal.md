@@ -41,4 +41,11 @@ source: docs/adr/ADR-0706.md
 
 ## Verification
 
-（待本机 DMG 彩排完成后回填实测读数。）
+- 本机彩排基于提交 `9a7c38e4b7d774ae83f9f98c66682c0fa60843f5`，发版冻结文件相对 `6193a9939794da73eb613c97a9ee4b63d8d7b9da` 均为 0 字节改动。
+- `Sage-0.2.11-arm64.dmg`：470,417,240 字节，SHA-256 `213c30543cccf6b0ef0c0d4058f0f838cc98c9ad9f14465a9d7d7538724bc5e7`；`Sage-0.2.11-mac.zip`：324,629,628 字节，SHA-256 `0d4e797c6ae59231eeb6da588f977299e30573283300ff354942dfd8138c57b8`。
+- 本地签名：`codesign --verify --deep --strict` 输出 `valid on disk` 与 `satisfies its Designated Requirement`；`xcrun stapler validate` 退出 65（`does not have a ticket stapled to it`，本波禁止调用 `xcrun notarytool submit`，属预期边界）。
+- 真机 UI 探针：S001 登录页 1440×900 落款为 `Sage v0.2.11 · 数据只保存在这台电脑上，不会上传。`；侧栏 8 导航（工作流、进行中、收件、成果、专家、知识中心、扩展、自动化）切换 `8/8`；离线字体加载 2 个族（Manrope、Noto Sans SC）；专家 `.webp` 头像 `53/53` 加载，样例 `naturalWidth=256`。
+- `desktop-live-check.mjs --phase baseline` 在挂载 DMG 上退出 1：脚本先卡在已退役选择器 `.welcome-heading .tree-stamp`（注释自述已退役，与前置 `treeStamp=false` 断言冲突）；临时修正选择器后通过登录/设置/主页几何，再卡在旧发送按钮禁用断言（`false !== true`）。当前源码已无 `先接入工作区并创建事项`、`发送尚未接通`、`工作区文件尚未接通`、`搜索不可用` 等旧文案，属既有脚本漂移，本波未改写该验收脚本。
+- `root-ownership-matrix.mjs --use-mock-keychain` 退出 0：`sourceCommitMatches=true`、`worktreeClean=true`、`codesignStrictVerified=true`、`staplerValidated=false`、`spctl=not-confirmed`；新根冷启动 `profileMarker=installed`、`hostReady=true`、`root-owner.json` 0600/`sage.root-owner.v1`/`formal`/`sealedIdentityLength=68`/无明文身份；干净退出移除 `root-lock.json`；二次热启动 `profileMarker=existing`、`ownerUnchanged=true`；重复实例拒绝且锁令牌保留；stale/malformed/mixed 拒绝对旧根零改动；tampered/legacy 仅创建 0600 `root-lock.json`（`heldLockOnly=true`）；signed-out 业务门控 `state`/`sessionSend` 均返回 `identity-refresh-unavailable` 且凭据库/业务配置缺失；O01–O22 计 6 verified / 16 partial / 0 gap，`preLockZeroWriteGapObserved=false`。`artifactValid=false` 与 `passed=false` 仅因本波未公证导致 `staplerValidated=false`（且 DMG 彩排产物位于 `/private/tmp`）。
+- 全尺寸更新彩排：本地 `127.0.0.1` HTTP 托管 `Sage-0.2.11-mac.zip`（324,629,628 字节）并模拟 `0.2.99` 清单；`outcomeState=ok`、`statusState=downloaded`、`downloadPercent=100`、流式 SHA-256 与清单一致、`verifiedLocalFeedSha256` 一致、`auditEntries=1`、`elapsedMs=578`、RSS `96MB -> 100MB`。
+- 未运行边界：未调用 `xcrun notarytool submit`；`dmg.sh`/`write-update-manifest.mjs`/`accept-dmg.mjs` 因公证回执门控未通过；彩排 DMG 以 `hdiutil create -srcfolder` 直出，不含自定义 Finder `.DS_Store`/背景图布局。
