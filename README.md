@@ -132,8 +132,8 @@ pnpm dev
 
 正式版 `0.3.0` 面向 macOS Apple Silicon（`arm64`），采用 Developer ID 签名与 Apple 公证。安装包为 `Sage-0.3.0-arm64.dmg`，自动更新包为 `Sage-0.3.0-mac.zip` 与 `latest-mac.json`。
 
-- 官方下载页：https://sagegogo.com/pages/download.html
-- 自动更新源：https://sagegogo.com/releases/latest-mac.json
+- [官方下载页](https://sagegogo.com/pages/download.html)
+- [自动更新源](https://sagegogo.com/releases/latest-mac.json)
 
 历史 Releases 中的 DSH/LUTE 附件不属于 Sage 安装包。维护者的构建与验收入口见 [packaging-sage README](packaging-sage/README.md)。
 
@@ -158,7 +158,7 @@ pnpm dev
 | 业务数据根 | 默认 `~/Library/Application Support/Sage`，可通过 `$SAGE_ROOT` 指定 |
 | 本地配置与记录 | Sage-owned JSON 文件，目录 `0700`、文件 `0600`，原子写 |
 | 凭证 | Electron `safeStorage` 与 main-owned vault；不进入 renderer、日志或事件账本 |
-| 身份 | 自托管 Logto，OIDC Authorization Code + PKCE |
+| 身份 | 统一云端账号（OIDC Authorization Code + PKCE / Desktop Bearer）与本地离线主权只读会话 |
 | 业务事件与召回索引 | SQLite 仅用于业务事件账本和评测召回索引 |
 | 文件回写 | 基于版本生成修改稿，用户确认后原子替换 |
 | 生产数据根 | 打包版启用启动根封印与解封核验 |
@@ -177,11 +177,11 @@ pnpm dev
 | 公证 | `signing.notarized: true` |
 | 安装包 | `Sage-0.3.0-arm64.dmg` |
 | 更新包 | `Sage-0.3.0-mac.zip` + `latest-mac.json` |
-| 公开发布 | 官方下载页 https://sagegogo.com/pages/download.html；自动更新源 https://sagegogo.com/releases/latest-mac.json |
+| 公开发布 | [官方下载页](https://sagegogo.com/pages/download.html)；[自动更新源](https://sagegogo.com/releases/latest-mac.json) |
 
 根包的 `2.0.0` 是仓库工程版本。`apps/sage-shell/package.json` 的 `0.1.11` 是壳包版本。二者都不是 Sage 出货版本。
 
-历史公证发布证据见 [0.2.11 公证发布记录](docs/notes/implemented/packaging/2026-12-19-sage-0-2-11-notarized-release-and-dmg06-evidence.md) 与 [0.2.10 发布记录](docs/notes/implemented/packaging/2026-12-15-sage-0-2-10-root-gate-o-criteria-packaging.md)。
+当前与历史公证发布证据见 [0.3.0 公证发布记录](docs/notes/implemented/packaging/2026-12-23-sage-0-3-0-notarized-ga-release.md)、[0.2.11 公证发布记录](docs/notes/implemented/packaging/2026-12-19-sage-0-2-11-notarized-release-and-dmg06-evidence.md) 与 [0.2.10 发布记录](docs/notes/implemented/packaging/2026-12-15-sage-0-2-10-root-gate-o-criteria-packaging.md)。
 
 ## 路线图、贡献方式与 License
 
@@ -189,11 +189,11 @@ pnpm dev
 
 | 方向 | 目标 |
 | --- | --- |
-| 云商务 | 完成真实账号、订单、刷新与生产环境验收 |
-| 知识与检索 | 补齐知识条目管理、真实文档计数与检索体验 |
-| 自动化 | 将草稿升级为可持久化、可恢复的执行计划 |
-| 站点 | 在模板能力之外接通可用的建站服务 |
-| 发布 | 维护正式版公证发布、官方下载页与自动更新源 |
+| 端云深度协同 | 打通桌面事项与云端账本、Store 工作流及 AccessPlan 的真实账号、订单与生产环境验收（Wave 2） |
+| 多岗位技能扩充 | 在 53 席岗位专家与 94 份内置跨境技能之上扩充多岗位技能与评测基线，保持按事项挂载与证据可核 |
+| 企业工作区治理 | 补齐多计费主体、企业工作区授权与组织策略的一致性治理、审计与最小权限边界 |
+| 知识与检索 | 补齐知识条目管理、真实文档计数与六层知识权限检索体验 |
+| 发布与更新 | 维护 v0.3.x 公证发布、官方下载页与 SHA-256 防篡改自动更新源 |
 
 执行票据见 [后端闭环票据](docs/plans/2026-12-07-backend-closure-knowledge-rag-tickets.md) 和 [用户手册路线图](docs/product/product-manual-sage-user-guide-and-closure-roadmap-stable.md)。
 

@@ -28162,6 +28162,60 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0708",
+      "title": "ADR-0708 · Wave H1-Desktop 22 项审计总收口：四切片安全加固、不丢盘修复与仓库门面清理",
+      "status": "accepted（2026-12-23）",
+      "date": "2026-12-23",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "完成切片 A（SANBAO-01/02/08/23/24/25/29/31/32/40a）：保险箱与离线主权区分 absent/read/corrupt 与钥匙串瞬态错误，瞬态失败保留密封文件、仅物理损坏隔离 .corrupt-*，封堵 refreshToken===null 旁路并仅在 refresh-rejected/fail-closed/显式 logout 清盘；引入 ownerKey=sha256(issuer|subject) 版本化信封与 legacy-unowned 隔离，purgeCommerceSessionResidue 接线 logout/切换/401 吊销；OIDC signIn 以已验签 access_token.exp 与合法正数 expires_in 最小值计算 expiresAt 并忽略 id_token.exp；删除 bundle.pinnedPublicKeyPem 读取与自签退化，改用编译期 Ed25519 信任环与 kid 轮换（测试固定公钥与 Sage-2.0 对齐）；完善 IPv6 全段/:: 解析与 NAT64/::ffff 拦截、model-http-probe 逐跳 SSRF 最多 3 跳、sage-fs 边界校验；LAN 只绑 RFC1918 IPv4、/pair 限流 10/60s 与 5 次错误焚毁 OTP、设置页明示明文 HTTP 风险；sage-subprocess 默认 fail-closed Seatbelt 并校验既有 profile 的保护根 deny 规则。",
+          "constraints": [
+            "safeStorage 瞬态拒绝或解密失败不得删除合法密封会话文件",
+            "历史无主账本严禁静默划归新登录账号",
+            "不得从远程响应读取 bundle.pinnedPublicKeyPem 或退化为自签自验",
+            "保护根沙箱校验必须 fail-closed"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "完成切片 B（SANBAO-03/04/05/06/28/30）：为 read-only-advisory 与 workspace-authoring 放行 4 个只读确定性核算器且仍拒绝 write/edit/bash；commerce-operator-service 删除默认成本率与 999 哨兵，缺必填项返回 INDETERMINATE_MISSING_INPUT 与 missing_fields、无可行 ROAS 返回 null 与 hasFeasibleBreakEvenRoas:false，MCP schema 改为 8 项必填并保护弃权判空；runtime-capabilities-store 增加三态读取、add-only 幂等回填、withLocalPatchMutex 写前快照与 remint 失败双文件回滚；新增 host-supervisor 实现 readyTimeout、指数退避上限 30s 自动重启与重启前 root-lock/generation 复验，host-process 帧间 10s idle+30min 绝对上限，host/index dispatchBridgeAnswer 结构化 bridge-internal-error。",
+          "constraints": [
+            "不得为缺参场景保留默认成本率或 999 哨兵",
+            "runtime-capabilities 回填只增不删并尊重显式 false",
+            "Host 主动 stop 不得自动重启，意外退出重启前必须复验 root-lock"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "完成切片 C（SANBAO-07/09/26/27）：excel-diff-lifecycle readLedgerRecords 升级 absent/read/corrupt 三态，损坏时复制隔离 .corrupt-<uuid>(0600)并保留原损坏文件，写入返回 ledger-corrupt、retryLifecycle 返回 blocked；excel-diff-engine confirm 预检 ~$<basename>，获取 O_CREAT|O_EXCL|O_NOFOLLOW 0600 排他锁并在 finally 释放，单 fd O_NOFOLLOW 复核 ino/mtime/sha256，两阶段事务先写 pending 台账并 fsync，替换 .xlsx 后台账失败即以 backupBytes 原子恢复原文件并返回 refused，绝不无台账返 written；auto-updater 支持最多 3 跳 301/302/307/308 逐跳重验 validateUpdateFeedUrl，校验顶层与 releases[].updateTo 的 url/version/sha256 及 currentRelease 一致性，stageVerifiedArchive 以 once 监听并在 finally 清理且 update-not-available 以错误结算防挂起。",
+          "constraints": [
+            "台账损坏时不得重置为空的覆盖写",
+            "任何失败路径不得返回 written 或遗留未释放锁",
+            "更新重定向每跳必须重新通过 SSRF/HTTPS/private-host/credential 校验"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "完成切片 D（SANBAO-47）：README 公开发布与快速开始下载/更新源改为显式 Markdown 链接并禁止裸 URL 紧邻全角标点，身份行升级为统一云端账号（OIDC Authorization Code + PKCE / Desktop Bearer）与本地离线主权只读会话，发布证据补齐 0.3.0 公证发布记录，当前重点表删除退役站点行并重写为端云深度协同/多岗位技能扩充/企业工作区治理等 v0.3.x Wave 2 方向，保持 215 行（>=210）与章节完整；git rm .scratch/sidebar-research/scanrow.swift，移除 .gitignore 的 .scratch 白名单例外与旧忽略规则，清理本地未跟踪 .scratch/ 残留，更新 pitfalls-playbook P-51 已落地机制为 gate:stitch-visual-parity 与 script:scripts/visual-fidelity/compare.mjs，并在 wave-s3 单测增加裸 URL 全角标点断言、在 scripts/gate-scope.test.mjs 增加 git ls-files '.scratch/**' 恒空与无白名单门禁断言。",
+          "constraints": [
+            "保持 README.md >= 210 行且既有章节标题完整",
+            "git ls-files '.scratch/**' 必须恒为空且 .gitignore 不含 !.scratch 白名单",
+            "pitfalls-playbook 已落地机制只能点名真实存在的 gate: 或 script:"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "登记 ADR-0708 与配套过程 Note（含 SANBAO-47 细节）、更新 docs/adr/README.md 索引并运行 node scripts/gates/adr-agent-records.mjs --write 生成 docs/adr/decisions.json；四切片遵守冻结文件零改动、106/106 路由零新增、base pin 不改与 legacy 不回流；历史 ADR-0124/0125 与既有 Notes 的 .scratch provenance 保持只读。",
+          "constraints": [
+            "decisions.json 只能由 adr-agent-records.mjs --write 生成",
+            "Note 必备 Problem / Decision / Alternatives considered / Consequences 四段并回引 ADR-0708",
+            "冻结文件零字节改动且不新增路由"
+          ]
+        }
+      ]
     }
   ]
 }

@@ -13,6 +13,7 @@ import { createBillingAccountStore } from '../src/main/commerce/billing-account-
 import { createCloudCommerceRunners } from '../src/main/commerce/cloud-commerce-runner.js'
 import { createCloudCommerceSessionService } from '../src/main/commerce/cloud-commerce-session-service.js'
 import { createStoreWorkflowCatalogStore } from '../src/main/commerce/store-catalog-and-signups.js'
+import { ownerIdentityFromVault } from '../src/main/commerce/owner-envelope.js'
 
 const PERSONAL_ID = '11111111-1111-4111-8111-000000000001'
 const ENTERPRISE_ID = '22222222-2222-4222-8222-000000000002'
@@ -206,6 +207,7 @@ describe('Wave F3 Cloud Commerce & Store Transport E2E (real node:http loopback)
         issuer: 'https://auth.sagegogo.com',
         authenticatedAt: '2026-12-21T00:00:00Z',
         expiresAt: '2099-01-01T00:00:00Z',
+        verifiedClaims: { issuer: 'https://auth.sagegogo.com', subject: 'subject-cloud-1', audience: [] },
       })
       const loginLocalByok = () => vault.signIn(vault.beginPending()!, {
         accessToken: '',
@@ -217,6 +219,7 @@ describe('Wave F3 Cloud Commerce & Store Transport E2E (real node:http loopback)
         expiresAt: '2099-01-01T00:00:00Z',
       })
       loginCloud()
+      const resolveOwner = () => ownerIdentityFromVault(vault)
 
       const rootEligibility = createRootEligibility()
       rootEligibility.activate('root-1')
@@ -338,7 +341,7 @@ describe('Wave F3 Cloud Commerce & Store Transport E2E (real node:http loopback)
           credits: { available: '320' },
         },
       })
-      const reloadedStore = createBillingAccountStore({ sageRoot })
+      const reloadedStore = createBillingAccountStore({ sageRoot, resolveOwner })
       const projAfterFallback = reloadedStore.readProjection()
       expect(projAfterFallback).toMatchObject({
         activeBillingAccountId: PERSONAL_ID,
@@ -357,9 +360,10 @@ describe('Wave F3 Cloud Commerce & Store Transport E2E (real node:http loopback)
         },
       })
 
-      // 6) Offline / local-byok signup queues locally, then flushes on cloud reconnect + workflow cache fallback
+      // 6) Offline / local-byok signup queues locally under its OWN owner; cloud reconnect must not read/flush it
       vault.signOut()
       loginLocalByok()
+      const localOwner = ownerIdentityFromVault(vault)
       const localSignup = await dispatchRoute('', 'POST', {
         action: 'store-signup',
         workflow: 'product-storyboard',
@@ -376,7 +380,7 @@ describe('Wave F3 Cloud Commerce & Store Transport E2E (real node:http loopback)
         },
       })
 
-      // Re-login to cloud -> GET store-workflows flushes queued signup and caches live catalog
+      // Re-login to cloud -> GET store-workflows caches live catalog but MUST NOT read or flush local-byok's queue
       vault.signOut()
       loginCloud()
       const liveWf = await dispatchRoute('?resource=store-workflows', 'GET')
@@ -386,16 +390,12 @@ describe('Wave F3 Cloud Commerce & Store Transport E2E (real node:http loopback)
           cacheState: 'live',
           items: [
             { slug: 'user-sentiment-analysis', uiSlug: 'user-sentiment-analysis', status: 'listed' },
-            {
-              slug: 'storyboard',
-              uiSlug: 'product-storyboard',
-              status: 'preparing',
-              signup: { notify: true, syncState: 'synced', receiptText: '已登记需求 · 上架时通知你' },
-            },
+            { slug: 'storyboard', uiSlug: 'product-storyboard', status: 'preparing', signup: null },
           ],
         },
       })
-      expect(createStoreWorkflowCatalogStore({ sageRoot }).readSignups()[0]?.syncState).toBe('synced')
+      expect(createStoreWorkflowCatalogStore({ sageRoot, resolveOwner }).readSignups()).toEqual([])
+      expect(createStoreWorkflowCatalogStore({ sageRoot, resolveOwner: () => localOwner }).readSignups()[0]?.syncState).toBe('queued_local')
 
       // Network outage after cache -> stale cache returned
       failWorkflows = true

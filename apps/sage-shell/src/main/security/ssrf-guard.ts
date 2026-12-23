@@ -44,11 +44,16 @@ const REFUSED_HOSTNAMES = new Set([
 
 const REFUSED_HOST_SUFFIXES = ['.localhost', '.local', '.internal'] as const
 
-/** `127.0.0.0/8`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `169.254.0.0/16`, CGNAT, and above. */
-function isPrivateIpv4(host: string): boolean {
-  const parts = host.split('.').map((part) => Number.parseInt(part, 10))
-  if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return false
-  const [a = -1, b = -1] = parts
+function parseIpv4Octets(host: string): readonly [number, number, number, number] | null {
+  const match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/u.exec(host.trim())
+  if (match === null) return null
+  const octets = match.slice(1).map((part) => Number.parseInt(part, 10))
+  if (octets.length !== 4 || octets.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return null
+  return [octets[0]!, octets[1]!, octets[2]!, octets[3]!]
+}
+
+function isPrivateIpv4Octets(octets: readonly [number, number, number, number]): boolean {
+  const [a = -1, b = -1] = octets
   if (a === 0 || a === 10 || a === 127) return true
   if (a === 169 && b === 254) return true
   if (a === 172 && b >= 16 && b <= 31) return true
@@ -59,14 +64,82 @@ function isPrivateIpv4(host: string): boolean {
   return false
 }
 
-/** `::1`, `::`, unique-local `fc00::/7`, link-local `fe80::/10`, and IPv4-mapped private literals. */
+/** `127.0.0.0/8`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `169.254.0.0/16`, CGNAT, and above. */
+function isPrivateIpv4(host: string): boolean {
+  const octets = parseIpv4Octets(host)
+  return octets !== null && isPrivateIpv4Octets(octets)
+}
+
+function ipv4OctetsFromHextets(high: number, low: number): readonly [number, number, number, number] {
+  return [(high >> 8) & 0xff, high & 0xff, (low >> 8) & 0xff, low & 0xff]
+}
+
+/** Parse any valid IPv6 literal into its eight 16-bit hextets, handling `::` and embedded IPv4. */
+function parseIpv6Hextets(rawHost: string): number[] | null {
+  let host = rawHost.trim().toLowerCase()
+  if (host === '') return null
+  const embeddedV4 = /^(.*:)(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})$/u.exec(host)
+  if (embeddedV4 !== null) {
+    const octets = parseIpv4Octets(embeddedV4[2]!)
+    if (octets === null) return null
+    const high = ((octets[0] << 8) | octets[1]).toString(16)
+    const low = ((octets[2] << 8) | octets[3]).toString(16)
+    host = `${embeddedV4[1]}${high}:${low}`
+  }
+  const parseGroups = (part: string): number[] | null => {
+    if (part === '') return []
+    const groups: number[] = []
+    for (const piece of part.split(':')) {
+      if (!/^[0-9a-f]{1,4}$/u.test(piece)) return null
+      groups.push(Number.parseInt(piece, 16))
+    }
+    return groups
+  }
+  const halves = host.split('::')
+  if (halves.length > 2) return null
+  const left = parseGroups(halves[0] ?? '')
+  if (left === null) return null
+  if (halves.length === 1) return left.length === 8 ? left : null
+  const right = parseGroups(halves[1] ?? '')
+  if (right === null) return null
+  const missing = 8 - left.length - right.length
+  if (missing < 1) return null
+  return [...left, ...Array<number>(missing).fill(0), ...right]
+}
+
+/** `::1`, `::`, unique-local `fc00::/7`, link-local `fe80::/10`, multicast `ff00::/8`, and embedded private IPv4. */
 function isPrivateIpv6(rawHost: string): boolean {
   const host = rawHost.replace(/^\[|\]$/gu, '').toLowerCase()
-  if (host === '::1' || host === '::' || host === '0:0:0:0:0:0:0:1' || host === '0:0:0:0:0:0:0:0') return true
-  if (host.startsWith('fc') || host.startsWith('fd')) return true
-  if (host.startsWith('fe8') || host.startsWith('fe9') || host.startsWith('fea') || host.startsWith('feb')) return true
-  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/u.exec(host)
-  if (mapped !== null && mapped[1] !== undefined) return isPrivateIpv4(mapped[1])
+  // Any scoped address (`fe80::1%en0`) is link-local by construction.
+  if (host.includes('%')) return true
+  const groups = parseIpv6Hextets(host)
+  // `isPrivateIpv6` only sees values classified as IPv6 by `isIP`; refuse to classify an unknown shape as public.
+  if (groups === null) return true
+  const [g0 = 0, g1 = 0, g2 = 0, g3 = 0, g4 = 0, g5 = 0, g6 = 0, g7 = 0] = groups
+  if (groups.every((group) => group === 0)) return true
+  if (g0 === 0 && g1 === 0 && g2 === 0 && g3 === 0 && g4 === 0 && g5 === 0 && g6 === 0 && g7 === 1) return true
+  // IPv4-mapped `::ffff:0:0/96` (Node URL normalizes `[::ffff:169.254.169.254]` to `[::ffff:a9fe:a9fe]`).
+  if (g0 === 0 && g1 === 0 && g2 === 0 && g3 === 0 && g4 === 0 && g5 === 0xffff) {
+    return isPrivateIpv4Octets(ipv4OctetsFromHextets(g6, g7))
+  }
+  // Deprecated IPv4-compatible `::/96` (excluding `::` and `::1`, handled above).
+  if (g0 === 0 && g1 === 0 && g2 === 0 && g3 === 0 && g4 === 0 && g5 === 0) {
+    return isPrivateIpv4Octets(ipv4OctetsFromHextets(g6, g7))
+  }
+  // NAT64 well-known prefix `64:ff9b::/96`: the trailing 32 bits carry the IPv4 destination.
+  if (g0 === 0x0064 && g1 === 0xff9b && g2 === 0 && g3 === 0 && g4 === 0 && g5 === 0) {
+    return isPrivateIpv4Octets(ipv4OctetsFromHextets(g6, g7))
+  }
+  // 6to4 `2002::/16`: bits 16..47 embed the IPv4 destination.
+  if (g0 === 0x2002) {
+    return isPrivateIpv4Octets(ipv4OctetsFromHextets(g1, g2))
+  }
+  // Unique-local `fc00::/7` (`fc00::`..`fdff::`).
+  if ((g0 & 0xfe00) === 0xfc00) return true
+  // Link-local `fe80::/10` and deprecated site-local `fec0::/10`.
+  if ((g0 & 0xffc0) === 0xfe80 || (g0 & 0xffc0) === 0xfec0) return true
+  // Multicast `ff00::/8`.
+  if ((g0 & 0xff00) === 0xff00) return true
   return false
 }
 

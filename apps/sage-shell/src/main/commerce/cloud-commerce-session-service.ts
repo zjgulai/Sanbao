@@ -36,6 +36,9 @@ import {
   type StoreWorkflowCatalogStore,
 } from './store-catalog-and-signups.js'
 import { createStoreFilesAndDeliverablesRuntime } from './store-files-and-deliverables.js'
+import { ownerIdentityFromVault } from './owner-envelope.js'
+import { purgeCommerceSessionResidue } from './session-residue.js'
+import type { PurgeReason, PurgeSessionResidueResult } from '../security/session-purge.js'
 
 function projectRunReadOutcome(outcome: { readonly state: 'read'; readonly data: unknown } | { readonly state: 'refused'; readonly code: string; readonly retryAfterSeconds?: number | null }) {
   if (outcome.state !== 'read') return outcome
@@ -79,6 +82,7 @@ export interface CloudCommerceSessionDeps {
   readonly resolveWorkspaceRoot?: () => string | null
   readonly desktopVersion?: string
   readonly onCloudSessionInvalidated?: (reason: 'identity-lost' | 'sign-out') => void
+  readonly onSessionResiduePurged?: (result: PurgeSessionResidueResult) => void
 }
 
 const SESSION_AUTH_REFUSAL_CODES: ReadonlySet<string> = new Set([
@@ -127,10 +131,11 @@ function isTransientOfflineStoreCode(code: string): boolean {
 
 export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps) {
   const pending = new Set<AbortController>()
+  const resolveOwner = () => ownerIdentityFromVault(deps.vault)
   const billingStore = deps.billingAccountStore
-    ?? (deps.sageRoot !== undefined ? createBillingAccountStore({ sageRoot: deps.sageRoot }) : undefined)
+    ?? (deps.sageRoot !== undefined ? createBillingAccountStore({ sageRoot: deps.sageRoot, resolveOwner }) : undefined)
   const catalogStore = deps.storeCatalogStore
-    ?? (deps.sageRoot !== undefined ? createStoreWorkflowCatalogStore({ sageRoot: deps.sageRoot }) : undefined)
+    ?? (deps.sageRoot !== undefined ? createStoreWorkflowCatalogStore({ sageRoot: deps.sageRoot, resolveOwner }) : undefined)
   const storeFilesHelper = createStoreFilesAndDeliverablesRuntime({
     ...(deps.sageRoot === undefined ? {} : { sageRoot: deps.sageRoot }),
     ...(deps.resolveWorkspaceRoot === undefined ? {} : { resolveWorkspaceRoot: deps.resolveWorkspaceRoot }),
@@ -173,9 +178,28 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
     const current = deps.vault.sessionLease()
     return current?.epoch === lease.epoch && current.sessionRef === lease.sessionRef
   }
-  const invalidateCloudSession = (lease: VaultLease): void => {
+  const abortPending = (): void => {
+    for (const controller of pending) controller.abort()
+    pending.clear()
+    deps.accessPlanHandlers?.clearCachedPlans()
+  }
+  const clearSessionMemory = (): boolean => {
+    abortPending()
+    storeFilesHelper.clearEphemeralState()
+    return true
+  }
+  const purgeResidueNow = (reason: PurgeReason): PurgeSessionResidueResult | null =>
+    purgeCommerceSessionResidue({
+      reason,
+      ...(deps.sageRoot === undefined ? {} : { sageRoot: deps.sageRoot }),
+      clearMemory: clearSessionMemory,
+      ...(deps.onSessionResiduePurged === undefined ? {} : { onPurged: deps.onSessionResiduePurged }),
+    })
+  const invalidateCloudSession = (lease: VaultLease, purgeReason?: PurgeReason): void => {
     // Never clear a lease a concurrent sign-out or relogin already replaced.
-    if (deps.vault.clearIfCurrent(lease)) deps.onCloudSessionInvalidated?.('identity-lost')
+    if (!deps.vault.clearIfCurrent(lease)) return
+    if (purgeReason !== undefined) purgeResidueNow(purgeReason)
+    deps.onCloudSessionInvalidated?.('identity-lost')
   }
   const clientDeps = (baseUrl: string, signal: AbortSignal, lease: VaultLease) => ({
     baseUrl,
@@ -190,9 +214,11 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
 
   return {
     cancelPending() {
-      for (const controller of pending) controller.abort()
-      pending.clear()
-      deps.accessPlanHandlers?.clearCachedPlans()
+      abortPending()
+    },
+    clearSessionMemory,
+    purgeSessionResidue(reason: PurgeReason) {
+      return purgeResidueNow(reason)
     },
     async read(request: CloudCommerceRequest): Promise<Response> {
       if (request.resource === 'store-access-plan-pending') {
@@ -298,7 +324,7 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
           const honest = request.resource === 'billing-accounts' && billingStore !== undefined
             ? { state: 'read' as const, data: billingStore.readProjection({ syncState: 'auth_error', syncErrorKind: 'token_expired' }) }
             : result
-          invalidateCloudSession(lease)
+          invalidateCloudSession(lease, refusal === 'desktop-token-revoked' ? 'token-revoked' : undefined)
           return Response.json(honest)
         }
         if (refusal !== null && isUpgradeRequiredRefusal(refusal) && request.resource === 'billing-accounts' && billingStore !== undefined) {
@@ -413,7 +439,9 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
         if (deps.rootEligibility.admit(root.generation).state !== 'admitted') return cloudRefusal('cloud-generation-stale')
         if (!sameLease(lease) || controller.signal.aborted) return cloudRefusal('cloud-session-stale')
         const refusal = refusalCodeOfOutcome(result)
-        if (refusal !== null && isDesktopSessionAuthRefusal(refusal)) invalidateCloudSession(lease)
+        if (refusal !== null && isDesktopSessionAuthRefusal(refusal)) {
+          invalidateCloudSession(lease, refusal === 'desktop-token-revoked' ? 'token-revoked' : undefined)
+        }
         return Response.json(result)
       } catch {
         if (action.action === 'store-signup' && catalogStore !== undefined) {

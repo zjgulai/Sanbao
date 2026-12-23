@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
@@ -52,7 +52,7 @@ describe('ADR-0670 T1 offline local sovereign session', () => {
     expect(offlineSovereignFacts(new Date(NOW * 1000))).toMatchObject({ issuer: OFFLINE_SOVEREIGN_ISSUER })
   })
 
-  it('never seals the offline session to the persistent vault file', () => {
+  it('keeps the sealed session file intact and restores it on an online restart', () => {
     const root = mkdtempSync(join(tmpdir(), 'sage-offline-vault-'))
     try {
       const cipher = {
@@ -65,16 +65,55 @@ describe('ADR-0670 T1 offline local sovereign session', () => {
         cipher,
         resolveIdentity: () => ({ identityHandle: 'handle-1' }),
         mintSessionRef: (() => { let n = 0; return () => `persist-ref-${String(++n)}` })(),
+        nowMs: () => NOW * 1000,
       })
       const flow = persistent.vault.beginPending()
       expect(persistent.vault.signIn(flow!, SESSION)).toBe(true)
+      const sealedBefore = readFileSync(authoritySessionVaultPath(root), 'utf8')
       expect(existsSync(authoritySessionVaultPath(root))).toBe(true)
+
       const ref = enterOfflineSovereignSession(persistent.vault, new Date(NOW * 1000))
       expect(ref).toBeTruthy()
-      expect(existsSync(authoritySessionVaultPath(root))).toBe(false)
+      expect(isOfflineSovereignSession(persistent.vault.identitySession())).toBe(true)
+      // The offline session is memory-only: the sealed file is neither deleted nor overwritten.
+      expect(existsSync(authoritySessionVaultPath(root))).toBe(true)
+      expect(readFileSync(authoritySessionVaultPath(root), 'utf8')).toBe(sealedBefore)
+
+      // Online restart later hydrates the original sealed session and refresh material.
+      const restarted = createPersistentTokenVault({
+        sageRoot: root,
+        cipher,
+        resolveIdentity: () => ({ identityHandle: 'handle-1' }),
+        mintSessionRef: () => 'persist-ref-restart',
+        nowMs: () => (NOW + 7200) * 1000,
+      })
+      expect(restarted.hydration).toEqual({ state: 'hydrated', displayName: 'Alice' })
+      expect(restarted.vault.refreshMaterial()).toMatchObject({ refreshToken: 'rt-1', accessToken: 'at-1' })
     } finally {
       rmSync(root, { recursive: true, force: true })
     }
+  })
+
+  it('blocks the refreshToken === null bypass into offline sovereignty and fails closed', async () => {
+    const { vault } = signedInVault()
+    // Replace the session with one lacking a refresh token while expired.
+    vault.signOut()
+    const flow = vault.beginPending()
+    const { refreshToken: _omit, ...withoutRefresh } = SESSION
+    expect(vault.signIn(flow!, { ...withoutRefresh, expiresAt: iso(NOW + 3600) })).toBe(true)
+    const enterOfflineSovereign = vi.fn(() => 'offline-must-not-be-used')
+    const invalidate = vi.fn()
+    const manager = createIdentitySessionManager({
+      vault,
+      refresh: vi.fn(async () => ({ ok: false as const, code: 'identity-refresh-unavailable' as const })),
+      now: () => NOW + 7200,
+      invalidate,
+      enterOfflineSovereign,
+    })
+    await expect(manager.ensureFresh()).resolves.toEqual({ state: 'signed-out', code: 'identity-refresh-unavailable' })
+    expect(enterOfflineSovereign).not.toHaveBeenCalled()
+    expect(vault.status()).toBe('signed-out')
+    expect(invalidate).toHaveBeenCalledWith('lost')
   })
 
   it('degrades to offline sovereignty only when refresh is UNREACHABLE, not when rejected', async () => {

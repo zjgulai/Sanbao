@@ -28,7 +28,7 @@ import type { AttachmentAdoptRequest, DraftConversionRequest, ForkSource, InputS
 import { toDraftStatus } from './matter/draft-view.js'
 import type { SageActionIntentV2, SageDispatchIntent } from '../appservice/command-contracts.js'
 import { handleSageServiceRequest, isSageServicePath } from '../appservice/route-skeleton.js'; import { createSessionSendIdempotencyLedger } from '../appservice/session-send-idempotency.js'; import { runStartupOrphanRecovery } from './session/startup-orphan-recovery.js'
-import { ShellHostProcess } from './runtime/host-process.js'
+import { createHostSupervisor, type HostSupervisor } from './runtime/host-supervisor.js'
 import { MATTER_STORE_BUSY_TIMEOUT_MS, MATTER_STORE_MAX_PAYLOAD_BYTES, MATTER_STORE_MAX_STREAM_EVENTS, createMatterRehydratePort } from './matter/matter-rehydrate-port.js'
 import { createSessionPromptAttemptStore } from './session/session-prompt-attempt-store.js'; import { projectBusinessMatter } from '../domain/business-matter.js'; import { sessionRequestIdForAttempt } from './session/session-prompt-dispatch.js'
 import type { SessionAttemptStatus } from '../appservice/contracts.js'
@@ -126,7 +126,7 @@ async function main(paths: SagePaths, trialScope: TrialScope, startup: ElectronS
   const runtime = hostEnv === null
     ? await prepareResilientHostRuntime({ execPath: process.execPath, paths, activeProfile, env: process.env })
     : resolveResilientHostRuntime({ execPath: process.execPath, paths, activeProfile, env: process.env, environment: hostEnv }); if (startup.isQuitRequested()) return
-  const host = new ShellHostProcess(runtime)
+  const host = createHostSupervisor({ paths, runtime, onLog: (line) => { process.stdout.write(`${line}\n`) } })
   activeHostForShutdown = host
   const mainSafeStorageCipher = createMainSafeStorageCipher(safeStorage)
   const connectorSecretCipher = mainSafeStorageCipher
@@ -1033,6 +1033,7 @@ async function main(paths: SagePaths, trialScope: TrialScope, startup: ElectronS
     activeMatterContext,
     rootEligibility,
     onSessionEnded: (reason) => { cloudCommerce.cancelPending(); void rootLifecycle.onSessionEnded(reason) },
+    clearSessionMemory: cloudCommerce.clearSessionMemory,
     onSessionStarted: () => rootLifecycle.onSessionStarted(paths.root),
     framePolicySnapshot: () => framePolicy.snapshot(),
     selectActiveMatter: async (candidate) => {
@@ -1188,7 +1189,7 @@ async function main(paths: SagePaths, trialScope: TrialScope, startup: ElectronS
       return outcome
     },
     ...createMainReadoutAndCapabilitiesPorts({
-      paths, sealedStore, activePolicyPath,
+      paths, sealedStore, activePolicyPath, vault,
       readHostSnapshot: () => host.readSnapshot(),
       readInventoryReadiness: () => runtimeInventoryReadiness.snapshot(),
       readMobileBridgeStatus, readRepoWikiProjects,
@@ -1333,7 +1334,7 @@ async function main(paths: SagePaths, trialScope: TrialScope, startup: ElectronS
 }
 
 let sageBootPaths: SagePaths | null = null
-let activeHostForShutdown: ShellHostProcess | null = null; let startupQuitGuard: ElectronStartupQuitGuard | null = null
+let activeHostForShutdown: HostSupervisor | null = null; let startupQuitGuard: ElectronStartupQuitGuard | null = null
 let dispatchAutomationWakeImpl: ((argv: readonly string[]) => void) | null = null
 const storeDeepLinkIntake = createStoreDeepLinkIntake({ isPackaged: app.isPackaged, registerDefaultProtocolClient: (scheme) => app.setAsDefaultProtocolClient(scheme) })
 app.on('open-url', (event, rawUrl) => { event.preventDefault(); storeDeepLinkIntake.acceptUrl(rawUrl, 'open-url') })

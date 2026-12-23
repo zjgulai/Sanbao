@@ -7,7 +7,7 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { isReservedSystemPatchId, readExtensionsUserLayer, writeExtensionsCategoryLayer } from '../src/main/extensions/extensions.js'
-import { applyRuntimeCapabilitiesSync } from '../src/main/runtime/runtime-capabilities-store.js'
+import { updateRuntimeCapabilities } from '../src/main/runtime/runtime-capabilities-store.js'
 import { buildPluginInventoryProjection } from '../src/product/plugin-inventory-projection.js'
 import { ExtensionsPage } from '../src/product/app/desktop/page.js'
 import type { ExtensionsController, ExtensionsRead } from '../src/product/app/desktop/extensions/extensions-controller.js'
@@ -35,7 +35,7 @@ function stubController(read: ExtensionsRead): ExtensionsController {
 }
 
 describe('Wave M1 (PM01–PM03, ADR-0531): patch namespace isolation + three-layer plugin projection + rebuilt UI', () => {
-  it('PM01: filters mcp-client-* and runtime capability rows out of readExtensionsUserLayer().entries.plugins while preserving coexistence', () => {
+  it('PM01: filters mcp-client-* and runtime capability rows out of readExtensionsUserLayer().entries.plugins while preserving coexistence', async () => {
     const base = mkdtempSync(join(tmpdir(), 'sage-m1-pm01-'))
     tempDirs.push(base)
     const paths = resolveSagePaths({ home: join(base, 'home'), platform: 'darwin', root: join(base, 'root') })
@@ -73,7 +73,8 @@ describe('Wave M1 (PM01–PM03, ADR-0531): patch namespace isolation + three-lay
     expect(rawAfterPlugin).toContain('browser-skill')
 
     // Updating runtime capabilities preserves both community plugins and MCP rows
-    const applied = applyRuntimeCapabilitiesSync(paths, { worktreeIsolationEnabled: true })
+    const applied = await updateRuntimeCapabilities(paths, { worktreeIsolationEnabled: true }, async ({ writePatch }) =>
+      (writePatch() ? { kind: 'applied' as const, generation: 'gen-pm01' } : { kind: 'refused' as const, code: 'remint-patch-write-failed' }))
     expect(applied.ok).toBe(true)
     const rawAfterCap = readFileSync(join(paths.root, LOCAL_PATCH_FILE), 'utf8')
     expect(rawAfterCap).toContain('mcp-client-github')

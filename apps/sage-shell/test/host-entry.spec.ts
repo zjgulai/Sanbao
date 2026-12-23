@@ -2,7 +2,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeF
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { routeRequest, runShellHost } from '../src/host/index.js'
+import { dispatchBridgeAnswer, routeRequest, runShellHost } from '../src/host/index.js'
 
 const fixtureProfile = join(import.meta.dirname, 'fixtures', 'profile')
 const overlay = join(import.meta.dirname, '..', 'config', 'shell.cordis.patch.yml')
@@ -158,5 +158,36 @@ describe('runShellHost lifecycle', () => {
     })
 
     await controller.dispose()
+  })
+})
+
+describe('dispatchBridgeAnswer rejection containment', () => {
+  it('converts a rejected bridge promise into bridge-internal-error without an unhandled rejection', async () => {
+    const sent: unknown[] = []
+    let unhandled = 0
+    const onUnhandled = (): void => { unhandled += 1 }
+    process.on('unhandledRejection', onUnhandled)
+    try {
+      await dispatchBridgeAnswer(
+        Promise.reject(new Error('provider exploded')),
+        'call-reject-1',
+        (event) => { sent.push(event) },
+      )
+      await new Promise<void>((resolve) => { setImmediate(resolve) })
+    } finally {
+      process.off('unhandledRejection', onUnhandled)
+    }
+    expect(unhandled).toBe(0)
+    expect(sent).toEqual([{ type: 'bridge-result', callId: 'call-reject-1', ok: false, code: 'bridge-internal-error' }])
+  })
+
+  it('delivers successful and structured-refusal outcomes unchanged', async () => {
+    const sent: unknown[] = []
+    await dispatchBridgeAnswer(Promise.resolve({ ok: true, result: { answer: 42 } }), 'call-ok', (event) => { sent.push(event) })
+    await dispatchBridgeAnswer(Promise.resolve({ ok: false, code: 'bridge-provider-unavailable' }), 'call-refused', (event) => { sent.push(event) })
+    expect(sent).toEqual([
+      { type: 'bridge-result', callId: 'call-ok', ok: true, result: { answer: 42 } },
+      { type: 'bridge-result', callId: 'call-refused', ok: false, code: 'bridge-provider-unavailable' },
+    ])
   })
 })

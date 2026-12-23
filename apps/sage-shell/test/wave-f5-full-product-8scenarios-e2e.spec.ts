@@ -15,7 +15,7 @@ import { unzipSync } from 'fflate'
 import { JSDOM } from 'jsdom'
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('electron', () => ({
   app: { isPackaged: false, getPath: () => tmpdir() },
@@ -40,6 +40,7 @@ import { createMainSealedCredentialWiring } from '../src/main/authority/sealed-c
 import { createTokenVault } from '../src/main/authority/token-vault.js'
 import { createAccessPlanReceiptQueue } from '../src/main/commerce/access-plan-receipt-queue.js'
 import { createBillingAccountStore } from '../src/main/commerce/billing-account-store.js'
+import { ownerIdentityFromVault } from '../src/main/commerce/owner-envelope.js'
 import { ALL_53_SEAT_IDS, SEAT_DUTY_SLOT_CATALOG, buildBuiltinSeatPromptAssembly, loadOnDemandSkillBody } from '../src/main/commerce/expert-sop-skill-loader.js'
 import { createMainAccessPlanSessionHandlers } from '../src/main/commerce/main-access-plan-wiring.js'
 import { SYNTHETIC_BENCHMARK_URL, computeDocumentRevisionId } from '../src/main/commerce/store-files-and-deliverables.js'
@@ -90,6 +91,8 @@ import { createModelRoutesController } from '../src/product/app/desktop/settings
 import { WorkspaceDetailView } from '../src/product/app/desktop/workspace/workspace-detail-view.js'
 import { F5_ENTERPRISE_ACCOUNT_ID, F5_PERSONAL_ACCOUNT_ID, F5_PLAN_CODE, F5_RUN_AUDIT_XLSX_ID, F5_RUN_CANCEL_ID, F5_RUN_SENTIMENT_OK_ID, F5_SENTIMENT_DRAFT_ID, buildOoxmlTestWorkbook, createIsolatedF5Sandbox, makeDesktopStoreBearerJwt, makeDeterministicPngBytes, makeMockSafeStorageCipher, readRawBody, scanDirForPlaintext, sha256Prefixed, startF5LocalCommerceMcpServer, startF5LocalLlmAndProbeServer, startF5MockSage20Server, startLoopbackServer, wireF5CommerceAppService, writeJson } from './helpers/wave-f5-local-servers.js'
 import { createProtocolStackRig } from './support/wave-f2-mock-llm-rig.js'
+import { setSagepackTrustRingForTests } from '../src/main/knowledge/sagepack-trust-ring.js'
+import { SAGEPACK_TEST_KEY_V1 } from './helpers/sagepack-trust.js'
 
 const REAL_NODE_FETCH = globalThis.fetch.bind(globalThis)
 const cleanups: Array<() => void | Promise<void>> = []
@@ -109,9 +112,14 @@ async function mountJSDOMReact(node: ReturnType<typeof createElement>): Promise<
   return host
 }
 
+beforeEach(() => {
+  setSagepackTrustRingForTests([SAGEPACK_TEST_KEY_V1.trustKey])
+})
+
 afterEach(async () => {
   globalThis.fetch = REAL_NODE_FETCH
   for (const fn of cleanups.splice(0).reverse()) await fn()
+  setSagepackTrustRingForTests(null)
   vi.unstubAllGlobals()
 })
 
@@ -217,7 +225,7 @@ describe('Wave F5 (ADR-0702 / TKT-F5-02): Full-Product 8-Scenario Local 127.0.0.
     })
     const credentialsPort = createCredentials(async () => ({ ok: true, result: { saved: true } }), () => vault.identitySession(), { sealedStore, harnessHome: env.paths.harnessHome })
     const modelRoutesPort = createModelConfig(async () => ({ ok: false, code: 'bridge-offline' }), () => vault.identitySession(), () => '2026-12-21T05:01:00.000Z', {
-      sealedStore, baseUrlOverrides: { 'deepseek-official': llm.baseUrl }, probeTimeoutMs: 5_000,
+      sealedStore, baseUrlOverrides: { 'deepseek-official': llm.baseUrl }, probeTimeoutMs: 5_000, allowLoopbackProbe: true,
     })
     const probeFetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
       const url = String(input)
@@ -428,7 +436,7 @@ describe('Wave F5 (ADR-0702 / TKT-F5-02): Full-Product 8-Scenario Local 127.0.0.
     expect((await fetchDesktopBillingAccounts()).kind).toBe('read')
     expect((await selectDesktopBillingAccount({ accountId: F5_PERSONAL_ACCOUNT_ID, confirmInitial: true })).ok).toBe(true)
     expect((await selectDesktopBillingAccount({ accountId: F5_ENTERPRISE_ACCOUNT_ID })).ok).toBe(true)
-    expect(createBillingAccountStore({ sageRoot: env.root }).activeAccountId()).toBe(F5_ENTERPRISE_ACCOUNT_ID)
+    expect(createBillingAccountStore({ sageRoot: env.root, resolveOwner: () => ownerIdentityFromVault(wired.vault) }).activeAccountId()).toBe(F5_ENTERPRISE_ACCOUNT_ID)
 
     sage20.state.seenBillingHeaders.length = 0
     const entBilling = await fetchDesktopCloudBilling()

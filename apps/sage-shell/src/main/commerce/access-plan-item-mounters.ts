@@ -69,7 +69,6 @@ export interface AccessPlanKnowledgeBundleInput {
   readonly name?: string
   readonly ownershipScope?: AccessPlanOwnershipScopeInput
   readonly sagepackBundle?: SagepackBundle | unknown
-  readonly pinnedPublicKeyPem?: string
   readonly entries?: readonly { readonly title: string; readonly content: string; readonly sourceRef?: string }[]
 }
 
@@ -102,7 +101,6 @@ export interface AccessPlanPluginBundleInput {
   readonly peerRange?: string | null
   readonly requiresHostRestart?: boolean
   readonly sagepackBundle?: SagepackBundle | unknown
-  readonly pinnedPublicKeyPem?: string
   readonly manifest?: Readonly<Record<string, unknown>>
   readonly files?: readonly { readonly path: string; readonly content: string | Uint8Array }[]
   readonly contributes?: AccessPlanExtensionContributedCapabilities
@@ -391,10 +389,7 @@ export function unpackAndMountHostExtensionPackage(
   let sagepackMeta: Readonly<Record<string, unknown>> | null = null
 
   if (bundle?.sagepackBundle !== undefined) {
-    const verified = importSagepack(
-      bundle.sagepackBundle,
-      bundle.pinnedPublicKeyPem === undefined ? undefined : { pinnedPublicKeyPem: bundle.pinnedPublicKeyPem },
-    )
+    const verified = importSagepack(bundle.sagepackBundle)
     if (!verified.ok) return { state: 'failed', code: verified.code }
     for (const file of verified.files) filesToWrite.push({ path: file.path, bytes: file.bytes })
     sagepackMeta = {
@@ -840,10 +835,7 @@ export async function mountSingleAccessPlanItem(
     const bundleEntries: { readonly title: string; readonly content: string; readonly sourceRef?: string }[] = [...(kbSpec?.entries ?? [])]
     let resolvedName = kbSpec?.name
     if (kbSpec?.sagepackBundle !== undefined) {
-      const verified = importSagepack(
-        kbSpec.sagepackBundle,
-        kbSpec.pinnedPublicKeyPem === undefined ? undefined : { pinnedPublicKeyPem: kbSpec.pinnedPublicKeyPem },
-      )
+      const verified = importSagepack(kbSpec.sagepackBundle)
       if (!verified.ok) return failItem(disposition, null, verified.code, 'Signed .sagepack bundle verification failed.', input.baseAuthorized)
       if (!unpackKnowledgeSagepackToDisk(ctx.paths.root, item.slug, kbSpec.sagepackBundle, verified.files)) {
         return failItem(disposition, null, 'sagepack-unpack-write-failed', 'Failed to unpack verified .sagepack into Layer 6 sage_pack directory.', input.baseAuthorized)

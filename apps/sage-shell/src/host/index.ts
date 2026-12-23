@@ -384,6 +384,29 @@ export async function runShellHost(input: {
   }
 }
 
+/** Deliver one bridge answer to the parent; an unexpected rejection becomes a structured
+ *  `bridge-internal-error` frame so an uncaught rejection can never terminate the Host process. */
+export async function dispatchBridgeAnswer(
+  answer: Promise<BridgeOutcome>,
+  callId: string,
+  send: (event: HostEvent) => void,
+): Promise<void> {
+  let outcome: BridgeOutcome
+  try {
+    outcome = await answer
+  } catch {
+    try {
+      send({ type: 'bridge-result', callId, ok: false, code: 'bridge-internal-error' })
+    } catch { /* parent IPC channel already closed */ }
+    return
+  }
+  try {
+    send(outcome.ok === true
+      ? { type: 'bridge-result', callId, ok: true, result: outcome.result }
+      : { type: 'bridge-result', callId, ok: false, code: outcome.code })
+  } catch { /* parent IPC channel already closed */ }
+}
+
 /**
  * Run the pipe/IPC lifecycle around one booted profile until shutdown.
  * @param argv - full process argv; `argv[2]` is the Sage root and `argv[3]` is the active profile directory.
@@ -685,19 +708,21 @@ export async function startHostProcess(argv: readonly string[]): Promise<void> {
     }
     if (message.type === 'bridge-call') {
       let seq = 0
-      const answer = BRIDGE_ENDPOINTS[message.endpoint] === 'stream'
-        ? controller.bridgeStream(message.endpoint, message.payload, (frame) => {
-          send({ type: 'bridge-frame', callId: message.callId, seq, frame })
-          seq += 1
-          // Main's bound is the same constant, so one extra frame is always refused there first.
-          return seq < MAX_BRIDGE_STREAM_FRAMES
-        })
-        : controller.bridgeCall(message.endpoint, message.payload)
-      void answer.then((outcome) => {
-        send(outcome.ok === true
-          ? { type: 'bridge-result', callId: message.callId, ok: true, result: outcome.result }
-          : { type: 'bridge-result', callId: message.callId, ok: false, code: outcome.code })
-      })
+      let answer: Promise<BridgeOutcome>
+      try {
+        answer = BRIDGE_ENDPOINTS[message.endpoint] === 'stream'
+          ? controller.bridgeStream(message.endpoint, message.payload, (frame) => {
+            send({ type: 'bridge-frame', callId: message.callId, seq, frame })
+            seq += 1
+            // Main's bound is the same constant, so one extra frame is always refused there first.
+            return seq < MAX_BRIDGE_STREAM_FRAMES
+          })
+          : controller.bridgeCall(message.endpoint, message.payload)
+      } catch {
+        send({ type: 'bridge-result', callId: message.callId, ok: false, code: 'bridge-internal-error' })
+        return
+      }
+      void dispatchBridgeAnswer(answer, message.callId, send)
       return
     }
     void stop()

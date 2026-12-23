@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto'
-import { chmod, mkdtemp, mkdir, readFile, realpath, rm, stat, symlink, writeFile } from 'node:fs/promises'
-import { existsSync, readFileSync } from 'node:fs'
+import { chmod, mkdtemp, mkdir, readFile, realpath, rename, rm, stat, symlink, writeFile } from 'node:fs/promises'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 
 import { strToU8, zipSync } from 'fflate'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -200,6 +200,109 @@ describe('the isolated review and its atomic writeback', () => {
       await writeFile(originalPath, concurrent)
       expect(engine.confirm(prepared.review.reviewId)).toEqual({ state: 'refused', code: 'excel-original-changed' })
       expect(await readFile(originalPath)).toEqual(concurrent)
+    } finally {
+      await fixture.cleanup()
+    }
+  })
+
+  it('re-verifies inode and mtime through O_NOFOLLOW and refuses a same-byte external replacement', async () => {
+    const fixture = await workspace()
+    try {
+      await writePair(fixture.root, originalBytes(), draftBytes())
+      const originalPath = join(fixture.root, 'quote.xlsx')
+      const engine = createExcelDiffEngine({ dataRoot: fixture.dataRoot })
+      const prepared = engine.prepare({ matterRef: 'matter:1', workspaceRoot: fixture.root, path: 'quote.xlsx' })
+      expect(prepared.state).toBe('opened')
+      if (prepared.state !== 'opened') return
+
+      const replacement = join(fixture.root, 'quote.replacement.xlsx')
+      await writeFile(replacement, originalBytes())
+      await rename(replacement, originalPath)
+      expect(engine.confirm(prepared.review.reviewId)).toEqual({ state: 'refused', code: 'excel-original-changed' })
+      expect(await readFile(originalPath)).toEqual(originalBytes())
+    } finally {
+      await fixture.cleanup()
+    }
+  })
+
+  it('refuses confirm while the Excel ~$ owner lock exists and leaves the workbook untouched', async () => {
+    const fixture = await workspace()
+    try {
+      await writePair(fixture.root, originalBytes(), draftBytes())
+      await writeFile(join(fixture.root, '~$quote.xlsx'), 'excel-open-lock')
+      const originalPath = join(fixture.root, 'quote.xlsx')
+      const lockPath = join(fixture.root, 'quote.xlsx.sage-writeback.lock')
+      const engine = createExcelDiffEngine({ dataRoot: fixture.dataRoot })
+      const prepared = engine.prepare({ matterRef: 'matter:1', workspaceRoot: fixture.root, path: 'quote.xlsx' })
+      expect(prepared.state).toBe('opened')
+      if (prepared.state !== 'opened') return
+      expect(engine.confirm(prepared.review.reviewId)).toEqual({ state: 'refused', code: 'excel-file-open-in-excel' })
+      expect(await readFile(originalPath)).toEqual(originalBytes())
+      expect(existsSync(lockPath)).toBe(false)
+    } finally {
+      await fixture.cleanup()
+    }
+  })
+
+  it('refuses a held writeback lock and creates/releases its own 0600 wx lock around a normal confirm', async () => {
+    const fixture = await workspace()
+    try {
+      await writePair(fixture.root, originalBytes(), draftBytes())
+      const originalPath = join(fixture.root, 'quote.xlsx')
+      const lockPath = join(fixture.root, 'quote.xlsx.sage-writeback.lock')
+      await writeFile(lockPath, 'another-writer', { mode: 0o600 })
+      const blockedEngine = createExcelDiffEngine({ dataRoot: fixture.dataRoot })
+      const blocked = blockedEngine.prepare({ matterRef: 'matter:1', workspaceRoot: fixture.root, path: 'quote.xlsx' })
+      expect(blocked.state).toBe('opened')
+      if (blocked.state !== 'opened') return
+      expect(blockedEngine.confirm(blocked.review.reviewId)).toEqual({ state: 'refused', code: 'excel-writeback-lock-conflict' })
+      expect(await readFile(originalPath)).toEqual(originalBytes())
+
+      await rm(lockPath)
+      let lockModeDuringCommit: number | null = null
+      const engine = createExcelDiffEngine({
+        dataRoot: fixture.dataRoot,
+        onWritebackSnapshot: () => {
+          try { lockModeDuringCommit = statSync(lockPath).mode & 0o777 } catch { lockModeDuringCommit = null }
+        },
+      })
+      const prepared = engine.prepare({ matterRef: 'matter:1', workspaceRoot: fixture.root, path: 'quote.xlsx' })
+      expect(prepared.state).toBe('opened')
+      if (prepared.state !== 'opened') return
+      expect(engine.confirm(prepared.review.reviewId)).toMatchObject({ state: 'written', ledger: 'recorded' })
+      expect(lockModeDuringCommit).toBe(0o600)
+      expect(existsSync(lockPath)).toBe(false)
+      expect(await readFile(originalPath)).toEqual(draftBytes())
+    } finally {
+      await fixture.cleanup()
+    }
+  })
+
+  it('refuses corrupt ledger across confirm/list/read/rollback, quarantines a copy, and never overwrites history', async () => {
+    const fixture = await workspace()
+    try {
+      await writePair(fixture.root, originalBytes(), draftBytes())
+      const ledgerPath = join(fixture.dataRoot, 'matters/excel-writeback.json')
+      await mkdir(dirname(ledgerPath), { recursive: true })
+      const corruptBytes = Buffer.from('{not-valid-json', 'utf8')
+      await writeFile(ledgerPath, corruptBytes)
+      const engine = createExcelDiffEngine({ dataRoot: fixture.dataRoot })
+      const prepared = engine.prepare({ matterRef: 'matter:1', workspaceRoot: fixture.root, path: 'quote.xlsx' })
+      expect(prepared.state).toBe('opened')
+      if (prepared.state !== 'opened') return
+
+      expect(engine.confirm(prepared.review.reviewId)).toEqual({ state: 'refused', code: 'ledger-corrupt' })
+      expect(await readFile(join(fixture.root, 'quote.xlsx'))).toEqual(originalBytes())
+      expect(engine.listWorkspaceSnapshots({ workspaceRoot: fixture.root })).toEqual({ state: 'refused', code: 'ledger-corrupt' })
+      expect(engine.readSnapshotDiff('any-snapshot')).toEqual({ state: 'refused', code: 'ledger-corrupt' })
+      expect(engine.rollbackWritebackSnapshot('any-snapshot')).toEqual({ state: 'refused', code: 'ledger-corrupt' })
+      // Repeated reads keep refusing; the corrupt ledger is not reset into an empty appendable file.
+      expect(engine.listWorkspaceSnapshots({ workspaceRoot: fixture.root })).toEqual({ state: 'refused', code: 'ledger-corrupt' })
+      expect(readFileSync(ledgerPath).equals(corruptBytes)).toBe(true)
+      const backups = readdirSync(dirname(ledgerPath)).filter((name) => name.startsWith('excel-writeback.json.corrupt-'))
+      expect(backups).toHaveLength(1)
+      expect(readFileSync(join(dirname(ledgerPath), backups[0]!)).equals(corruptBytes)).toBe(true)
+      expect(existsSync(join(fixture.root, 'quote.xlsx.sage-writeback.lock'))).toBe(false)
     } finally {
       await fixture.cleanup()
     }
@@ -587,20 +690,74 @@ describe('Excel writeback lifecycle', () => {
     } finally { vi.restoreAllMocks(); await fixture.cleanup() }
   })
 
-  it('does not record canonical facts when the ledger is unavailable', async () => {
+  it('restores the original workbook and refuses when ledger commit fails after replacement', async () => {
     const fixture = await workspace()
     try {
       await writePair(fixture.root, originalBytes(), draftBytes())
-      const save = vi.spyOn(atomicStore, 'savePersistedArray').mockReturnValue({ ok: false, code: 'persistence-unavailable' })
+      const targetPath = join(fixture.root, 'quote.xlsx')
+      const ledgerPath = join(fixture.dataRoot, 'matters/excel-writeback.json')
+      let workbookAtCommit: Buffer | null = null
+      let pendingOnDiskAtCommit: boolean | null = null
+      const save = vi.spyOn(atomicStore, 'savePersistedArray').mockImplementation(() => {
+        workbookAtCommit = readFileSync(targetPath)
+        const ledgerDoc = JSON.parse(readFileSync(ledgerPath, 'utf8')) as { readonly records: readonly Record<string, unknown>[] }
+        pendingOnDiskAtCommit = ledgerDoc.records[0]?.pending === true
+        return { ok: false, code: 'persistence-unavailable' }
+      })
       const lifecycle = lifecycleMock()
       const engine = createExcelDiffEngine({ dataRoot: fixture.dataRoot, now: () => at, lifecycle })
       const opened = engine.prepare({ matterRef: 'matter:1', workspaceRoot: fixture.root, path: 'quote.xlsx' })
       if (opened.state !== 'opened') throw new Error('expected a review')
       const written = engine.confirm(opened.review.reviewId)
-      expect(written).toMatchObject({ state: 'written', ledger: 'unavailable', canonical: { kind: 'pending' } })
+      expect(workbookAtCommit?.equals(draftBytes())).toBe(true)
+      expect(pendingOnDiskAtCommit).toBe(true)
+      expect(written).toMatchObject({ state: 'refused', code: 'excel-ledger-write-failed' })
       expect(lifecycle.record).not.toHaveBeenCalled()
-      expect(await readFile(join(fixture.root, 'quote.xlsx'))).toEqual(draftBytes())
+      expect(await readFile(targetPath)).toEqual(originalBytes())
+      expect(engine.listSnapshots('matter:1')).toEqual([])
+      expect(existsSync(join(fixture.root, 'quote.xlsx.sage-writeback.lock'))).toBe(false)
       save.mockRestore()
+    } finally { vi.restoreAllMocks(); await fixture.cleanup() }
+  })
+
+  it('refuses before touching the workbook when the phase-1 pending ledger fsync fails', async () => {
+    const fixture = await workspace()
+    try {
+      await writePair(fixture.root, originalBytes(), draftBytes())
+      const fsyncSpy = vi.spyOn(atomicStore, 'writeAtomicJson0600Fsync').mockReturnValue({ ok: false, code: 'persistence-unavailable' })
+      const engine = createExcelDiffEngine({ dataRoot: fixture.dataRoot, now: () => at })
+      const opened = engine.prepare({ matterRef: 'matter:1', workspaceRoot: fixture.root, path: 'quote.xlsx' })
+      if (opened.state !== 'opened') throw new Error('expected a review')
+      expect(engine.confirm(opened.review.reviewId)).toEqual({ state: 'refused', code: 'excel-ledger-write-failed' })
+      expect(await readFile(join(fixture.root, 'quote.xlsx'))).toEqual(originalBytes())
+      expect(existsSync(join(fixture.dataRoot, 'matters/excel-writeback.json'))).toBe(false)
+      expect(existsSync(join(fixture.root, 'quote.xlsx.sage-writeback.lock'))).toBe(false)
+      fsyncSpy.mockRestore()
+    } finally { vi.restoreAllMocks(); await fixture.cleanup() }
+  })
+
+  it('keeps prior ledger history intact when a second confirm fails ledger commit and restores its original', async () => {
+    const fixture = await workspace()
+    try {
+      await writePair(fixture.root, originalBytes(), draftBytes())
+      const targetPath = join(fixture.root, 'quote.xlsx')
+      const engine = createExcelDiffEngine({ dataRoot: fixture.dataRoot, now: () => at })
+      const first = engine.prepare({ matterRef: 'matter:1', workspaceRoot: fixture.root, path: 'quote.xlsx' })
+      if (first.state !== 'opened') throw new Error('expected first review')
+      expect(engine.confirm(first.review.reviewId)).toMatchObject({ state: 'written', ledger: 'recorded' })
+      expect(await readFile(targetPath)).toEqual(draftBytes())
+
+      const secondDraft = workbook(DRAFT_SHEET.replace('<v>120</v>', '<v>125</v>'), SHARED)
+      await writeFile(join(fixture.root, 'quote.draft.xlsx'), secondDraft)
+      const second = engine.prepare({ matterRef: 'matter:1', workspaceRoot: fixture.root, path: 'quote.xlsx' })
+      if (second.state !== 'opened') throw new Error('expected second review')
+      const save = vi.spyOn(atomicStore, 'savePersistedArray').mockReturnValue({ ok: false, code: 'persistence-unavailable' })
+      expect(engine.confirm(second.review.reviewId)).toMatchObject({ state: 'refused', code: 'excel-ledger-write-failed' })
+      save.mockRestore()
+      expect(await readFile(targetPath)).toEqual(draftBytes())
+      const snapshots = engine.listSnapshots('matter:1')
+      expect(snapshots).toHaveLength(1)
+      expect(snapshots[0]?.reviewId).toBe(first.review.reviewId)
     } finally { vi.restoreAllMocks(); await fixture.cleanup() }
   })
 

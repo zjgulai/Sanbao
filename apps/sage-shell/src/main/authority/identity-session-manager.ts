@@ -59,31 +59,32 @@ export function createIdentitySessionManager(deps: IdentitySessionManagerDeps): 
     const lease = deps.vault.sessionLease()
     const material = deps.vault.refreshMaterial()
     if (lease === null || material === null) return { state: 'signed-out', code: failure?.code ?? null }
-    // No local refresh token: this session cannot auto-recover; clear it and say so.
+    // No local refresh token: this session cannot auto-recover; fail closed and clear it.
+    // Never enter offline sovereignty without an actual unreachable-provider answer (XREPO-10/15).
     if (material.refreshToken === null) {
-      const offlineRef = deps.enterOfflineSovereign?.()
-      if (offlineRef !== null && offlineRef !== undefined) {
-        failure = { code: 'identity-refresh-unavailable', sessionRef: offlineRef }
-        deps.invalidate('refreshed')
-        return { state: 'fresh' }
-      }
       return fail(lease, 'identity-refresh-unavailable')
     }
 
     const outcome = await deps.refresh(material)
     if (!outcome.ok) {
-      // A logout or newer sign-in happened during the grant: the answer is stale, not a failure.
-      if (!deps.vault.clearIfCurrent(lease)) return { state: 'signed-out', code: 'identity-refresh-superseded' }
       // ADR-0670 T1: an unreachable identity service degrades into the memory-only local offline
-      // session instead of locking the owner out. A rejection above never enters this branch.
+      // session instead of locking the owner out. The sealed on-disk session file is preserved so
+      // a later online restart can hydrate and refresh again.
       if (outcome.code === 'identity-refresh-unavailable') {
+        const current = deps.vault.sessionLease()
+        if (current === null || current.epoch !== lease.epoch || current.sessionRef !== lease.sessionRef) {
+          return { state: 'signed-out', code: 'identity-refresh-superseded' }
+        }
         const offlineRef = deps.enterOfflineSovereign?.()
         if (offlineRef !== null && offlineRef !== undefined) {
           failure = { code: outcome.code, sessionRef: offlineRef }
           deps.invalidate('refreshed')
           return { state: 'fresh' }
         }
+        return fail(lease, outcome.code)
       }
+      // A logout or newer sign-in happened during the grant: the answer is stale, not a failure.
+      if (!deps.vault.clearIfCurrent(lease)) return { state: 'signed-out', code: 'identity-refresh-superseded' }
       failure = { code: outcome.code, sessionRef: lease.sessionRef }
       deps.invalidate('lost')
       return { state: 'signed-out', code: outcome.code }

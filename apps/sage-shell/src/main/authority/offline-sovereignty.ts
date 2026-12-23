@@ -13,7 +13,7 @@
  *   `organization-policy.json`; this module only supplies a session window so the existing
  *   evaluators can run.
  */
-import type { TokenVault, VaultIdentitySession } from './token-vault.js'
+import type { TokenVault, VaultIdentitySession, VaultSession } from './token-vault.js'
 
 export const OFFLINE_SOVEREIGN_ISSUER = 'urn:sage:offline-sovereignty'
 export const OFFLINE_SOVEREIGN_IDENTITY = 'identity:offline-local-operator'
@@ -41,16 +41,13 @@ export function isOfflineSovereignSession(session: Pick<VaultIdentitySession, 'i
 }
 
 /**
- * Replaces any residual session with a memory-only local operator session and returns its new
- * `sessionRef`. Returns null when the vault cannot open a pending flow (e.g. an external flow
- * already took it) — the caller must then keep the original fail-closed behaviour.
+ * Replaces any residual in-memory session with a memory-only local operator session and returns its
+ * new `sessionRef`. The persistent vault's sealed file is preserved (`identity-refresh-unavailable`
+ * must not delete valid credentials); a restart with network can hydrate and refresh again.
  */
 export function enterOfflineSovereignSession(vault: TokenVault, now: Date): string | null {
-  if (vault.status() !== 'signed-out') vault.signOut()
-  const flow = vault.beginPending()
-  if (flow === null) return null
   const facts = offlineSovereignFacts(now)
-  const signedIn = vault.signIn(flow, {
+  const next: VaultSession = {
     accessToken: '',
     idToken: '',
     displayName: facts.displayName,
@@ -59,7 +56,15 @@ export function enterOfflineSovereignSession(vault: TokenVault, now: Date): stri
     authenticatedAt: facts.authenticatedAt,
     expiresAt: facts.expiresAt,
     // No verifiedClaims: the persistent vault's seal function refuses to write this session.
-  })
+  }
+  if (typeof vault.replaceSessionInMemory === 'function') {
+    return vault.replaceSessionInMemory(next)
+  }
+  // Minimal test doubles without the memory-only swap keep the pending-flow path.
+  if (vault.status() !== 'signed-out') vault.signOut()
+  const flow = vault.beginPending()
+  if (flow === null) return null
+  const signedIn = vault.signIn(flow, next)
   if (!signedIn) return null
   return vault.identitySession()?.sessionRef ?? null
 }

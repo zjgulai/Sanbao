@@ -314,7 +314,11 @@ describe('runtime-capabilities-update receipt honesty (CDP walkthrough finding)'
   it('commits the patch AND reports saved — the write must not be reported unavailable after it lands', async () => {
     const root = await freshRoot()
     const paths = { root, extensionsDir: join(root, 'extensions') } as never
-    const wiring = createKnowledgeAndCollaborationWiring(paths)
+    const wiring = createKnowledgeAndCollaborationWiring(paths, {
+      remintLocalPatch: async ({ writePatch }) => (writePatch()
+        ? { kind: 'applied' as const, generation: 'gen-route-test' }
+        : { kind: 'refused' as const, code: 'remint-patch-write-failed' }),
+    })
     const providers = createSageAppServiceProviders({
       viewState: { status: 'ready', message: 'ok', retryable: false },
       vault: {

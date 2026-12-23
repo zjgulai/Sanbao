@@ -26,6 +26,8 @@ import { readExtensionsUserLayer } from './extensions/extensions.js'
 import { createMcpConnectorLinkPorts } from './extensions/session-mcp-connector-links.js'
 import { createFeedback } from './session/feedback.js'
 import type { ShellHostProcess } from './runtime/host-process.js'
+/** Structural port shared by `ShellHostProcess` and `HostSupervisor`. */
+type SessionHostPort = Pick<ShellHostProcess, 'bridgeCall' | 'bridgeStream' | 'readSnapshot' | 'readRuntimeEffective'>
 import { readSessionBindings } from './session/session-bindings.js'
 import { createSessionTurnClose } from './session/session-turn-close.js'
 import { createSessionControlCloseRecorder } from './session/session-control-close.js'
@@ -117,7 +119,7 @@ import { createAutoGoldenEvalHarvester } from './domain/auto-golden-eval-harvest
 
 export interface SessionSatellitesDeps {
   readonly paths: SagePaths
-  readonly host: ShellHostProcess
+  readonly host: SessionHostPort
   readonly runtimeInventoryReadiness: ReturnType<typeof createRuntimeInventoryReadiness>
   readonly pendingInputs: ReturnType<typeof createPendingInputs>
   readonly sessionChannel: SessionChannel
@@ -1486,7 +1488,7 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
  *  history/clarification/anchor/flag stores extracted from `main/index.ts`. */
 export function createMainSessionUxAndTurnDelivery(input: {
   readonly paths: import('../profile/paths.js').SagePaths
-  readonly host: ShellHostProcess
+  readonly host: SessionHostPort
   readonly scopedMatterRef: () => string
   readonly selectedMatterRef: () => string | undefined
   readonly sessionChannel: SessionChannel

@@ -42,7 +42,7 @@ describe('Phase 2 runtime wiring: A22+ Commerce Stdio MCP Server + B03d+ Mobile 
       })
       child.once('error', rejectAll)
       child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' })}\n`)
-      child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'commerce_margin_calc', arguments: { salePriceUsd: 39.99, unitCostCny: 54, fxUsdToCny: 7.2 } } })}\n`)
+      child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'commerce_margin_calc', arguments: { salePriceUsd: 39.99, unitCostCny: 54, fxUsdToCny: 7.2, firstLegFreightUsd: 1.8, fbaFeeUsd: 4.5, platformReferralRate: 0.15, adAcosRate: 0.15, returnAllowanceRate: 0.04 } } })}\n`)
       child.stdin.end()
     })
 

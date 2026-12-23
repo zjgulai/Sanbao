@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createRootEligibility } from '../src/base/root-eligibility.js'
 import { createTokenVault } from '../src/main/authority/token-vault.js'
 import { createBillingAccountStore } from '../src/main/commerce/billing-account-store.js'
+import { computeCommerceOwnerKey, ownerIdentityFromVault } from '../src/main/commerce/owner-envelope.js'
 import { createCloudCommerceSessionService } from '../src/main/commerce/cloud-commerce-session-service.js'
 
 const sensitive = '可见文本 /Users/alice/secret AGT-005 D04-05 A3'
@@ -33,6 +34,7 @@ describe('seller-facing commerce projections over HTTP', () => {
   let server: Server
   let root: string
   let service: ReturnType<typeof createCloudCommerceSessionService>
+  let vault: ReturnType<typeof createTokenVault>
   let status = 200
   const calls: string[] = []
   const requestBodies = new Map<string, unknown>()
@@ -73,7 +75,7 @@ describe('seller-facing commerce projections over HTTP', () => {
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
     const address = server.address()
     if (address === null || typeof address === 'string') throw new Error('missing HTTP port')
-    const vault = createTokenVault({ mintSessionRef: () => 'session-1' })
+    vault = createTokenVault({ mintSessionRef: () => 'session-1' })
     vault.signIn(vault.beginPending()!, { accessToken: 'test-token', idToken: 'test-id', displayName: null, identityHandle: 'identity', issuer: 'issuer', authenticatedAt: '2026-01-01T00:00:00Z', expiresAt: '2099-01-01T00:00:00Z' })
     const rootEligibility = createRootEligibility()
     rootEligibility.activate('test-root')
@@ -103,9 +105,12 @@ describe('seller-facing commerce projections over HTTP', () => {
     const account = result.data.accounts[0]
     for (const field of ['displayName', 'planLabel', 'disabledReason']) expectSafe(account[field])
     expect(account).toMatchObject({ accountId, availableCredits: 123, status: 'active' })
+    const owner = ownerIdentityFromVault(vault)!
+    const ownerKey = computeCommerceOwnerKey(owner)
     const disk = JSON.parse(readFileSync(join(root, 'commerce', 'billing-account-state.v1.json'), 'utf8'))
-    expect(disk.accounts[0]).toMatchObject({ accountId, displayName: sensitive, planLabel: sensitive, disabledReason: sensitive })
-    expectSafe(createBillingAccountStore({ sageRoot: root }).readProjection()!.accounts[0]!.displayName)
+    const payload = disk.owners[ownerKey].payload
+    expect(payload.accounts[0]).toMatchObject({ accountId, displayName: sensitive, planLabel: sensitive, disabledReason: sensitive })
+    expectSafe(createBillingAccountStore({ sageRoot: root, resolveOwner: () => ownerIdentityFromVault(vault) }).readProjection()!.accounts[0]!.displayName)
   })
 
   it('filters live and rate-limited cached billing while storing original text', async () => {
@@ -116,10 +121,12 @@ describe('seller-facing commerce projections over HTTP', () => {
     expect(result.data.account.id).toBe('A3')
     expect(result.data.accountContext.accountId).toBe(accountId)
     expect(result.data.credits.available).toBe('123')
+    const ownerKey = computeCommerceOwnerKey(ownerIdentityFromVault(vault)!)
     const disk = JSON.parse(readFileSync(join(root, 'commerce', 'billing-account-state.v1.json'), 'utf8'))
-    expect(disk.cachedBillingByAccountId[accountId].account.displayName).toBe(sensitive)
-    expect(disk.cachedBillingByAccountId[accountId].accountContext.tenantName).toBe(sensitive)
-    const cached = createBillingAccountStore({ sageRoot: root }).readCachedBilling(accountId)!
+    const payload = disk.owners[ownerKey].payload
+    expect(payload.cachedBillingByAccountId[accountId].account.displayName).toBe(sensitive)
+    expect(payload.cachedBillingByAccountId[accountId].accountContext.tenantName).toBe(sensitive)
+    const cached = createBillingAccountStore({ sageRoot: root, resolveOwner: () => ownerIdentityFromVault(vault) }).readCachedBilling(accountId)!
     expectSafe(cached.account.displayName)
     expectSafe(cached.accountContext!.tenantName)
     status = 429
@@ -138,8 +145,9 @@ describe('seller-facing commerce projections over HTTP', () => {
     expectSafe(live.data.items[0].name_zh)
     expectSafe(live.data.items[0].name_en)
     expect(live.data.items[0]).toMatchObject({ slug: 'user-sentiment-analysis', unit_price: 200 })
+    const ownerKey = computeCommerceOwnerKey(ownerIdentityFromVault(vault)!)
     const disk = JSON.parse(readFileSync(join(root, 'commerce', 'store-workflows-cache.v1.json'), 'utf8'))
-    expect(disk.items[0]).toMatchObject({ name_zh: sensitive, name_en: sensitive })
+    expect(disk.owners[ownerKey].payload.items[0]).toMatchObject({ name_zh: sensitive, name_en: sensitive })
     status = 503
     const stale = await (await service.read({ resource: 'store-workflows' })).json()
     expect(stale.data.cacheState).toBe('stale')

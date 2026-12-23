@@ -27,6 +27,11 @@ const READONLY_BRIDGE_TIMEOUT_MS = 10_000
 /** Ticket 014: one attachment commit runs the base's own `uploadStream`, which lasts as long as the
  *  whole file takes to reach the store; the read-only window would cut every real upload short. */
 const ATTACHMENT_COMMIT_TIMEOUT_MS = 120_000
+/** `bridgeStream` is bounded by the gap between consecutive frames rather than total duration: a
+ *  live stream that keeps emitting heartbeats/progress frames may run far longer than 10 seconds. */
+const BRIDGE_STREAM_IDLE_TIMEOUT_MS = READONLY_BRIDGE_TIMEOUT_MS
+/** Safety ceiling for a stream that keeps emitting frames forever. */
+const BRIDGE_STREAM_MAX_DURATION_MS = 30 * 60_000
 
 /** Rejection that carries a stable machine code instead of a prose-only message. */
 export class BridgeCallError extends Error {
@@ -123,8 +128,11 @@ export class ShellHostProcess {
     readonly reject: (error: Error) => void
     /** Present only for stream calls: frames arrive here, in order, before the terminal result. */
     readonly onFrame?: (frame: unknown) => void
+    /** Present only for stream calls: bumps the inter-frame idle deadline on every new frame. */
+    resetIdleTimer?: () => void
     lastSeq: number
   }>()
+  private readonly unavailableListeners = new Set<(reason: ShellHostUnavailableReason) => void>()
   private readyResolve!: (ready: HostReady) => void
   private readyReject!: (error: Error) => void
   private readonly readyPromise = new Promise<HostReady>((resolve, reject) => {
@@ -167,6 +175,12 @@ export class ShellHostProcess {
   /** Read the runtime-effective observation of the live Host epoch; undefined once the epoch is gone. */
   readRuntimeEffective(): unknown {
     return this.runtimeEffective
+  }
+
+  /** Observe the one-way transition from live epoch to unavailable (unexpected exit/fatal/invalidation/stop). */
+  onUnavailable(listener: (reason: ShellHostUnavailableReason) => void): () => void {
+    this.unavailableListeners.add(listener)
+    return () => { this.unavailableListeners.delete(listener) }
   }
 
   /**
@@ -573,6 +587,8 @@ export class ShellHostProcess {
         // ignored rather than merged, so a replay can never resurrect a stale workspace.
         if (message.seq <= pending.lastSeq) return
         pending.lastSeq = message.seq
+        // Every new ordered frame proves the stream is still alive; push out the idle deadline.
+        pending.resetIdleTimer?.()
         try {
           pending.onFrame(message.frame)
         } catch {
@@ -639,6 +655,9 @@ export class ShellHostProcess {
       runtimeGeneration: this.runtimeGeneration,
       reason,
     })
+    for (const listener of [...this.unavailableListeners]) {
+      try { listener(reason) } catch { /* observers must never break lifecycle transition */ }
+    }
   }
 
   private rejectReady(error: Error): void {
@@ -733,8 +752,31 @@ export class ShellHostProcess {
       throw new BridgeCallError('bridge-host-not-ready', 'sage shell: bridge requires an active Host')
     }
     const callId = randomUUID()
+    let idleTimer: ReturnType<typeof setTimeout> | undefined
+    let maxDurationTimer: ReturnType<typeof setTimeout> | undefined
+    const clearTimers = (): void => {
+      if (idleTimer !== undefined) clearTimeout(idleTimer)
+      if (maxDurationTimer !== undefined) clearTimeout(maxDurationTimer)
+      idleTimer = undefined
+      maxDurationTimer = undefined
+    }
+    const failStream = (message: string): void => {
+      const pending = this.bridgePending.get(callId)
+      if (pending === undefined) return
+      this.bridgePending.delete(callId)
+      clearTimers()
+      pending.reject(new BridgeCallError('bridge-result-unknown', message))
+    }
+    const resetIdleTimer = (): void => {
+      if (idleTimer !== undefined) clearTimeout(idleTimer)
+      idleTimer = setTimeout(
+        () => { failStream('sage shell: bridge stream idle timeout') },
+        BRIDGE_STREAM_IDLE_TIMEOUT_MS,
+      )
+      ;(idleTimer as { unref?: () => void }).unref?.()
+    }
     const answer = new Promise<unknown>((resolve, reject) => {
-      this.bridgePending.set(callId, { resolve, reject, onFrame, lastSeq: -1 })
+      this.bridgePending.set(callId, { resolve, reject, onFrame, lastSeq: -1, resetIdleTimer })
     })
     try {
       this.send({ type: 'bridge-call', callId, endpoint, payload })
@@ -742,16 +784,16 @@ export class ShellHostProcess {
       this.bridgePending.delete(callId)
       throw new BridgeCallError('bridge-send-failed', error instanceof Error ? error.message : String(error))
     }
-    const timeout = setTimeout(() => {
-      const pending = this.bridgePending.get(callId)
-      if (pending === undefined) return
-      this.bridgePending.delete(callId)
-      pending.reject(new BridgeCallError('bridge-result-unknown', 'sage shell: bridge stream did not answer in time'))
-    }, READONLY_BRIDGE_TIMEOUT_MS)
+    resetIdleTimer()
+    maxDurationTimer = setTimeout(
+      () => { failStream('sage shell: bridge stream exceeded maximum duration') },
+      BRIDGE_STREAM_MAX_DURATION_MS,
+    )
+    ;(maxDurationTimer as { unref?: () => void }).unref?.()
     try {
       return await answer
     } finally {
-      clearTimeout(timeout)
+      clearTimers()
       this.bridgePending.delete(callId)
     }
   }

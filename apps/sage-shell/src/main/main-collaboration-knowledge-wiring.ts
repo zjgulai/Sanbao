@@ -35,13 +35,18 @@ import { adoptablePath } from './domain/declaration-fields.js'
 import { removeExpertKnowledgeBinding, setExpertKnowledgeBinding } from './knowledge/expert-kb-bindings.js'
 import { createSourcePickWiring } from './source/source-pick-wiring.js'
 import { createMobileApprovalBridge, type MobileApprovalBridgeDeps } from './session/mobile-approval-bridge.js'
-import { applyRuntimeCapabilitiesSync } from './runtime/runtime-capabilities-store.js'
+import { updateRuntimeCapabilities } from './runtime/runtime-capabilities-store.js'
+import { withLocalPatchMutex, type LocalPatchWriteOutcome } from './runtime/generation-remint.js'
 
 export function createKnowledgeAndCollaborationWiring(
   paths: SagePaths,
   options?: {
     readonly resolveActiveWorkspaceDir?: () => string | undefined
     readonly lifecycle?: MatterLifecycleEvents
+    readonly remintLocalPatch?: (input: {
+      readonly patchBytes: Buffer | undefined
+      readonly writePatch: () => boolean
+    }) => Promise<LocalPatchWriteOutcome>
   } | undefined,
 ) {
   // BR-65: canonical protected root for source admission — same root the sandbox
@@ -128,8 +133,14 @@ export function createKnowledgeAndCollaborationWiring(
       }
       if (request.kind === 'runtime-capabilities-update') {
         return (async () => {
-          const applied = applyRuntimeCapabilitiesSync(paths, request)
-          if (!applied.ok) return { state: 'unavailable' as const, reason: 'knowledge-store-unavailable' as const }
+          // Mutex serializes patch write + generation remint + capability config commit; update rolls
+          // back both files together if the remint refuses or throws.
+          const applied = await withLocalPatchMutex(paths.root, () =>
+            updateRuntimeCapabilities(paths, request, options?.remintLocalPatch, { skipMutex: true }))
+          if (!applied.ok) {
+            // Preserve the explicit remint/rollback failure code for callers and diagnostics.
+            return { state: 'unavailable' as const, reason: applied.code as 'knowledge-store-unavailable' }
+          }
           const allowLan = applied.config.mobilePairing.allowLan === true
           let pairing: { readonly url: string | null; readonly expiresAt: string | null; readonly lanEnabled: boolean } | undefined
           if (request.mobilePairingAction === 'mint' && applied.config.mobilePairing.pairingCode !== null) {

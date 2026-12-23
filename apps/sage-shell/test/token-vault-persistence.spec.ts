@@ -7,9 +7,11 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { createIdentityRegistry } from '../src/main/authority/identity-registry.js'
 import { createIdentitySessionManager } from '../src/main/authority/identity-session-manager.js'
 import {
+  SESSION_VAULT_KEYCHAIN_NOTICE,
   authoritySessionVaultPath,
   createMainAuthorityVault,
   createPersistentTokenVault,
+  sessionVaultHydrationNotice,
   type SafeStorageCipherPort,
 } from '../src/main/authority/token-vault-persistence.js'
 import type { VaultSession } from '../src/main/authority/token-vault.js'
@@ -74,6 +76,16 @@ describe('TokenVault safeStorage sealed persistence', () => {
   it('registers authoritySessionVault in DATA_FILES and DATA_FILE_WRITERS', () => {
     expect(DATA_FILES.authoritySessionVault).toBe('authority/session-vault.sealed.v1')
     expect(DATA_FILE_WRITERS.authoritySessionVault).toBe('main/authority/token-vault-persistence.ts')
+  })
+
+  it('returns a keychain retry notice only for cipher-unavailable and cipher-decrypt-failed hydration', () => {
+    expect(SESSION_VAULT_KEYCHAIN_NOTICE).toBe('钥匙串暂不可用，请重试授权')
+    expect(sessionVaultHydrationNotice({ state: 'cipher-unavailable' })).toBe(SESSION_VAULT_KEYCHAIN_NOTICE)
+    expect(sessionVaultHydrationNotice({ state: 'cipher-decrypt-failed' })).toBe(SESSION_VAULT_KEYCHAIN_NOTICE)
+    expect(sessionVaultHydrationNotice({ state: 'hydrated', displayName: null })).toBeNull()
+    expect(sessionVaultHydrationNotice({ state: 'absent' })).toBeNull()
+    expect(sessionVaultHydrationNotice({ state: 'corrupt' })).toBeNull()
+    expect(sessionVaultHydrationNotice({ state: 'expired-unrefreshable' })).toBeNull()
   })
 
   it('seals OIDC tokens on sign-in with mode 0600, zero plaintext on disk, hydrates on restart, and preserves IdentityRegistry continuity across token refresh', async () => {
@@ -257,12 +269,42 @@ describe('TokenVault safeStorage sealed persistence', () => {
     expect(revocable.vault.status()).toBe('signed-out')
     expect(existsSync(vaultFile)).toBe(false)
 
-    // 5. Corrupt ciphertext -> quarantined and starts signed-out cleanly
-    writeFileSync(vaultFile, JSON.stringify({
-      schemaVersion: 'sage.authority.session-vault.sealed.v1',
-      sealedAt: '2026-12-07T10:00:00.000Z',
-      ciphertextBase64: Buffer.from('corrupt-bytes-not-valid-gcm').toString('base64'),
-    }))
+    // 5. Corrupt ciphertext that fails decryption -> sealed file is preserved (keychain may be
+    // locked/transiently unavailable); only physical JSON/structure corruption is quarantined.
+    const sealedSource = createPersistentTokenVault({
+      sageRoot: root,
+      cipher: makeAesGcmCipher(randomBytes(32)),
+      resolveIdentity: () => ({ identityHandle: 'h-sealed' }),
+      mintSessionRef: () => 'sref-sealed',
+      nowMs: () => Date.parse('2026-12-07T12:00:00.000Z'),
+    })
+    expect(sealedSource.vault.signIn(sealedSource.vault.beginPending()!, VERIFIED_SESSION)).toBe(true)
+    const sealedBytes = readFileSync(vaultFile, 'utf8')
+    const decryptFailedBoot = createPersistentTokenVault({
+      sageRoot: root,
+      cipher,
+      resolveIdentity: () => ({ identityHandle: 'h-corrupt' }),
+      mintSessionRef: () => 'sref-corrupt',
+    })
+    expect(decryptFailedBoot.hydration.state).toBe('cipher-decrypt-failed')
+    expect(decryptFailedBoot.vault.status()).toBe('signed-out')
+    expect(existsSync(vaultFile)).toBe(true)
+    expect(readFileSync(vaultFile, 'utf8')).toBe(sealedBytes)
+    expect(readdirSync(dirname(vaultFile)).filter((name) => name.includes('.corrupt-'))).toHaveLength(0)
+
+    // Cipher unavailable (locked keychain) keeps the same sealed file intact.
+    const unavailableBoot = createPersistentTokenVault({
+      sageRoot: root,
+      cipher: unavailableCipher,
+      resolveIdentity: () => ({ identityHandle: 'h-unavail' }),
+      mintSessionRef: () => 'sref-unavail',
+    })
+    expect(unavailableBoot.hydration.state).toBe('cipher-unavailable')
+    expect(existsSync(vaultFile)).toBe(true)
+    expect(readFileSync(vaultFile, 'utf8')).toBe(sealedBytes)
+
+    // Physical JSON corruption -> quarantined and starts signed-out cleanly.
+    writeFileSync(vaultFile, '{not-json')
     const corruptBoot = createPersistentTokenVault({
       sageRoot: root,
       cipher,

@@ -507,6 +507,7 @@ describe('Wave F1 (ADR-0698) fixture-free runtime closure', () => {
         sealedStore,
         baseUrlOverrides: { 'deepseek-official': baseUrl },
         probeTimeoutMs: 8_000,
+        allowLoopbackProbe: true,
       },
     )
 

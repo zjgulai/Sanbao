@@ -10,6 +10,11 @@ import { createRootEligibility } from '../src/base/root-eligibility.js'
 import type { SageAppServiceOptions } from '../src/main/app-service-options.js'
 import { createTokenVault, type TokenVault } from '../src/main/authority/token-vault.js'
 import { createBillingAccountStore } from '../src/main/commerce/billing-account-store.js'
+import {
+  COMMERCE_OWNER_ENVELOPE_SCHEMA,
+  computeCommerceOwnerKey,
+  ownerIdentityFromVault,
+} from '../src/main/commerce/owner-envelope.js'
 import { createCloudCommerceRunners } from '../src/main/commerce/cloud-commerce-runner.js'
 import { createCloudCommerceSessionService } from '../src/main/commerce/cloud-commerce-session-service.js'
 import {
@@ -717,6 +722,7 @@ describe('Wave F3 Real node:http Sage-2.0 Protocol-Stack E2E (B-01 / B-06 / B-07
     try {
       const stack = createCommerceTestStack({ sageRoot, apiBaseUrl: rig.baseUrl, websiteBaseUrl: rig.baseUrl })
       installAppServiceBridgeFetch(stack.dispatchAppService)
+      const resolveOwner = () => ownerIdentityFromVault(stack.vault)
 
       // 1) Sync multi-account roster (personal + business/billing_admin preserved) & switch personal <-> enterprise
       const initialAccounts = await fetchDesktopBillingAccounts()
@@ -730,7 +736,7 @@ describe('Wave F3 Real node:http Sage-2.0 Protocol-Stack E2E (B-01 / B-06 / B-07
 
       const selectPersonal = await selectDesktopBillingAccount({ accountId: PERSONAL_ACCOUNT_ID, confirmInitial: true })
       expect(selectPersonal.ok).toBe(true)
-      expect(createBillingAccountStore({ sageRoot }).activeAccountId()).toBe(PERSONAL_ACCOUNT_ID)
+      expect(createBillingAccountStore({ sageRoot, resolveOwner }).activeAccountId()).toBe(PERSONAL_ACCOUNT_ID)
 
       rig.state.seenRequests.length = 0
       await fetchDesktopCloudBilling()
@@ -740,7 +746,7 @@ describe('Wave F3 Real node:http Sage-2.0 Protocol-Stack E2E (B-01 / B-06 / B-07
 
       const selectEnterprise = await selectDesktopBillingAccount({ accountId: ENTERPRISE_ACCOUNT_ID })
       expect(selectEnterprise.ok).toBe(true)
-      expect(createBillingAccountStore({ sageRoot }).activeAccountId()).toBe(ENTERPRISE_ACCOUNT_ID)
+      expect(createBillingAccountStore({ sageRoot, resolveOwner }).activeAccountId()).toBe(ENTERPRISE_ACCOUNT_ID)
 
       rig.state.seenRequests.length = 0
       const entBilling = await fetchDesktopCloudBilling()
@@ -776,13 +782,13 @@ describe('Wave F3 Real node:http Sage-2.0 Protocol-Stack E2E (B-01 / B-06 / B-07
           fallbackNotice: { previousAccountName: '远航跨境企业组' },
         })
       }
-      expect(createBillingAccountStore({ sageRoot }).readProjection()?.fallbackNotice).not.toBeNull()
+      expect(createBillingAccountStore({ sageRoot, resolveOwner }).readProjection()?.fallbackNotice).not.toBeNull()
 
       const dismissed = await dismissDesktopBillingFallback()
       expect(dismissed.ok).toBe(true)
       expect(dismissed.ok && dismissed.projection?.fallbackNotice).toBeNull()
       expect(dismissed.ok && dismissed.projection?.accountState).toBe('ready')
-      expect(createBillingAccountStore({ sageRoot }).readProjection()?.fallbackNotice).toBeNull()
+      expect(createBillingAccountStore({ sageRoot, resolveOwner }).readProjection()?.fallbackNotice).toBeNull()
 
       // 3) [登记需求] online POST /.sage/cloud-commerce { action: 'store-signup', workflow: 'product-storyboard', notify: true } -> POST /api/desktop/store/signups + store-signups.v1
       rig.state.seenRequests.length = 0
@@ -803,12 +809,21 @@ describe('Wave F3 Real node:http Sage-2.0 Protocol-Stack E2E (B-01 / B-06 / B-07
 
       const signupsFilePath = join(sageRoot, 'commerce', 'store-signups.v1.json')
       expect(existsSync(signupsFilePath)).toBe(true)
-      const onlineSignupsDoc = JSON.parse(readFileSync(signupsFilePath, 'utf8')) as {
+      const onlineSignupsEnvelope = JSON.parse(readFileSync(signupsFilePath, 'utf8')) as {
         schemaVersion: string
-        entries: Array<{ workflow: string; uiSlug: string; syncState: string; receiptText: string }>
+        owners: Record<string, {
+          schemaVersion: string
+          payload?: {
+            schemaVersion: string
+            entries: Array<{ workflow: string; uiSlug: string; syncState: string; receiptText: string }>
+          }
+        }>
       }
-      expect(onlineSignupsDoc.schemaVersion).toBe(STORE_SIGNUPS_LEDGER_SCHEMA)
-      expect(onlineSignupsDoc.entries).toContainEqual(
+      expect(onlineSignupsEnvelope.schemaVersion).toBe(COMMERCE_OWNER_ENVELOPE_SCHEMA)
+      const cloudOwnerKey = computeCommerceOwnerKey(ownerIdentityFromVault(stack.vault)!)
+      const onlineSignupsDoc = onlineSignupsEnvelope.owners[cloudOwnerKey]?.payload
+      expect(onlineSignupsDoc?.schemaVersion).toBe(STORE_SIGNUPS_LEDGER_SCHEMA)
+      expect(onlineSignupsDoc?.entries).toContainEqual(
         expect.objectContaining({
           workflow: 'storyboard', uiSlug: 'product-storyboard', syncState: 'synced', receiptText: '已登记需求 · 上架时通知你',
         }),
@@ -826,7 +841,7 @@ describe('Wave F3 Real node:http Sage-2.0 Protocol-Stack E2E (B-01 / B-06 / B-07
         }),
       })
       expect(rig.state.seenRequests).toHaveLength(0)
-      expect(createStoreWorkflowCatalogStore({ sageRoot }).readSignups()).toContainEqual(
+      expect(createStoreWorkflowCatalogStore({ sageRoot, resolveOwner }).readSignups()).toContainEqual(
         expect.objectContaining({ workflow: 'data-collect', syncState: 'queued_local', receiptText: '已记录需求（登录云端账号后自动同步）' }),
       )
 

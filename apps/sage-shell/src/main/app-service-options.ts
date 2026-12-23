@@ -73,6 +73,8 @@ export interface SageAppServiceOptions {
   readonly revokeCloudToken?: (accessToken: string, reason?: string) => Promise<void>
   /** BR-71: a completed device-level sign-in re-arms business availability. */
   readonly onSessionStarted?: () => void
+  /** SANBAO-02: clears in-memory pending/resident commerce state during logout/switch residue purge. */
+  readonly clearSessionMemory?: () => boolean
   /** BR-72: root eligibility + access-generation gate shared across projection reads and SSE. */
   readonly rootEligibility?: RootEligibility
   /** CTX-01B: the only path that may replace the active matter tuple. */

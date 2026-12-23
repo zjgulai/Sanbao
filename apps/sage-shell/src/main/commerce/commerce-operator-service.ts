@@ -59,14 +59,47 @@ export type CommerceOperatorCall =
 export interface CommerceOperatorSuccess {
   readonly ok: true
   readonly operator: CommerceOperatorName
-  readonly metrics: Readonly<Record<string, number | string | boolean>>
+  readonly metrics: Readonly<Record<string, number | string | boolean | null>>
   readonly verdict: string
+  readonly warnings: readonly string[]
+}
+
+export interface CommerceOperatorIndeterminate {
+  readonly ok: true
+  readonly operator: CommerceOperatorName
+  readonly verdict: 'INDETERMINATE_MISSING_INPUT'
+  readonly reason_code: 'NEED_INPUT'
+  readonly missing_fields: readonly string[]
+  readonly outputs: null
+  readonly metrics: null
   readonly warnings: readonly string[]
 }
 
 export type CommerceOperatorOutcome =
   | CommerceOperatorSuccess
+  | CommerceOperatorIndeterminate
   | { readonly ok: false; readonly code: 'invalid-operator-input'; readonly message: string }
+
+export function isCommerceOperatorIndeterminate(
+  outcome: CommerceOperatorOutcome,
+): outcome is CommerceOperatorIndeterminate {
+  return outcome.ok && outcome.verdict === 'INDETERMINATE_MISSING_INPUT'
+}
+
+const MARGIN_REQUIRED_INPUTS = [
+  'salePriceUsd',
+  'unitCostCny',
+  'fxUsdToCny',
+  'firstLegFreightUsd',
+  'fbaFeeUsd',
+  'platformReferralRate',
+  'returnAllowanceRate',
+  'adAcosRate',
+] as const
+
+function isMissingInput(value: unknown): boolean {
+  return value === undefined || value === null || (typeof value === 'string' && value.trim() === '')
+}
 
 function decimal(value: DecimalInput | undefined, requirePositive = false): bigint {
   const parsed = parseExactDecimal(typeof value === 'number' ? String(value) : value, { requirePositive })
@@ -106,6 +139,33 @@ export const COMMERCE_GOVERNED_TOOL_SCHEMAS = [
 ] as const
 
 export function executeCommerceOperatorCall(call: CommerceOperatorCall): CommerceOperatorOutcome {
+  if (call.operator === 'commerce_margin_calc') {
+    // Validate every supplied value even when abstaining so malformed input never sneaks past as "just missing".
+    try {
+      if (!isMissingInput(call.salePriceUsd)) decimal(call.salePriceUsd, true)
+      if (!isMissingInput(call.unitCostCny)) decimal(call.unitCostCny)
+      if (!isMissingInput(call.fxUsdToCny)) decimal(call.fxUsdToCny, true)
+      for (const field of ['firstLegFreightUsd', 'fbaFeeUsd', 'platformReferralRate', 'returnAllowanceRate', 'adAcosRate'] as const) {
+        if (!isMissingInput(call[field])) decimal(call[field])
+      }
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error
+      return { ok: false, code: 'invalid-operator-input', message: error.message }
+    }
+    const missing = MARGIN_REQUIRED_INPUTS.filter((field) => isMissingInput(call[field]))
+    if (missing.length > 0) {
+      return {
+        ok: true,
+        operator: call.operator,
+        verdict: 'INDETERMINATE_MISSING_INPUT',
+        reason_code: 'NEED_INPUT',
+        missing_fields: missing,
+        outputs: null,
+        metrics: null,
+        warnings: [],
+      }
+    }
+  }
   if (call.operator !== 'commerce_compliance_check') {
     try {
       return calculate(call, decimal(call.fxUsdToCny, true))
@@ -137,11 +197,11 @@ function calculate(call: Exclude<CommerceOperatorCall, { operator: 'commerce_com
   if (call.operator === 'commerce_margin_calc') {
     const sale = decimal(call.salePriceUsd, true)
     const cost = decimal(call.unitCostCny)
-    const freight = decimal(call.firstLegFreightUsd ?? '1.8')
-    const fba = decimal(call.fbaFeeUsd ?? '4.5')
-    const referral = decimal(call.platformReferralRate ?? '0.15')
-    const returns = decimal(call.returnAllowanceRate ?? '0.04')
-    const ads = decimal(call.adAcosRate ?? '0.15')
+    const freight = decimal(call.firstLegFreightUsd)
+    const fba = decimal(call.fbaFeeUsd)
+    const referral = decimal(call.platformReferralRate)
+    const returns = decimal(call.returnAllowanceRate)
+    const ads = decimal(call.adAcosRate)
     // Keep the FX denominator until the final division, including for ROAS and ROI.
     const investedCny = cost + mulScaled(freight, fx)
     const preAdCny = mulScaled(sale - fba - mulScaled(sale, referral + returns), fx) - investedCny
@@ -151,13 +211,14 @@ function calculate(call: Exclude<CommerceOperatorCall, { operator: 'commerce_com
     const warnings: string[] = []
     if (margin < decimalFromBigInt(10n)) warnings.push('净利率低于 10% 安全红线，抗广告波动能力弱')
     if (net <= 0n) warnings.push('当前参数下处于亏损状态，建议重新核定售价或头程方案')
+    const feasibleBreakEvenRoas = preAdCny > 0n
     return {
       ok: true, operator: call.operator,
       metrics: {
         salePriceUsd: metric(sale), cogsUsd: metric(divAndQuantizeScaled(cost, fx, 2)),
         netProfitUsd: metric(net), netMarginPct: metric(margin), unitRoiPct: metric(roi),
-        breakEvenRoas: preAdCny > 0n ? metric(divAndQuantizeScaled(mulScaled(sale, fx), preAdCny, 2)) : 999,
-        hasFeasibleBreakEvenRoas: preAdCny > 0n,
+        breakEvenRoas: feasibleBreakEvenRoas ? metric(divAndQuantizeScaled(mulScaled(sale, fx), preAdCny, 2)) : null,
+        hasFeasibleBreakEvenRoas: feasibleBreakEvenRoas,
       },
       verdict: margin >= decimalFromBigInt(15n) ? '利润健康' : margin >= decimalFromBigInt(8n) ? '利润偏薄' : '高危亏损预警',
       warnings,

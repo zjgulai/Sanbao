@@ -94,6 +94,39 @@ export function writeAtomicJson0600Fsync(filePath: string, value: unknown): Writ
   return writeAtomic0600WithSemantics(filePath, `${JSON.stringify(value, null, 2)}\n`, true)
 }
 
+export type ExclusiveLockOutcome =
+  | { readonly ok: true; readonly release: () => void }
+  | { readonly ok: false; readonly reason: 'exists' | 'unavailable' }
+
+/** Create an exclusive 0600 lock file with O_CREAT|O_EXCL|O_NOFOLLOW. An existing path is
+ *  reported as `exists` and never clobbered; callers release via `release()` in `finally`. */
+export function openExclusiveLock0600(filePath: string, contents?: string): ExclusiveLockOutcome {
+  try {
+    mkdirSync(dirname(filePath), { recursive: true, mode: 0o700 })
+    const handle = openSync(
+      filePath,
+      constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW,
+      0o600,
+    )
+    try {
+      if (contents !== undefined) writeFileSync(handle, contents, { encoding: 'utf8' })
+    } finally {
+      closeSync(handle)
+    }
+    return {
+      ok: true,
+      release: () => {
+        try { rmSync(filePath, { force: true }) } catch { /* best-effort */ }
+      },
+    }
+  } catch (error) {
+    return {
+      ok: false,
+      reason: (error as NodeJS.ErrnoException).code === 'EEXIST' ? 'exists' : 'unavailable',
+    }
+  }
+}
+
 export function appendBoundedJsonArray0600<T>(
   filePath: string,
   item: T,

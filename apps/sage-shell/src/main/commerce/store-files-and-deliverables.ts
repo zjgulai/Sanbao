@@ -1023,5 +1023,12 @@ export function createStoreFilesAndDeliverablesRuntime(deps: StoreFilesAndDelive
     return null
   }
 
-  return { materializeRunDeliverables, autoSyncRunReadOutcome, materializeReviewedDraftExport, handleCustomStoreAction, readDeliverablesLedger }
+  const clearEphemeralState = (): boolean => {
+    stagedTransfers.clear()
+    completedSampleBuffers.clear()
+    lastParsedSampleCsv = null
+    return true
+  }
+
+  return { materializeRunDeliverables, autoSyncRunReadOutcome, materializeReviewedDraftExport, handleCustomStoreAction, readDeliverablesLedger, clearEphemeralState }
 }

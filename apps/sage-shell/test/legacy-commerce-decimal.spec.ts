@@ -6,8 +6,34 @@ it('keeps the legacy numeric DTO but rounds negative half cents away from zero',
   const costs = { operator: 'commerce_margin_calc', salePriceUsd: '1', unitCostCny: '1.005',
     firstLegFreightUsd: 0, fbaFeeUsd: 0, platformReferralRate: 0, adAcosRate: 0, returnAllowanceRate: 0 } as const
   expect(run({ ...costs, fxUsdToCny: '1' })).toMatchObject({ ok: true, metrics: { netProfitUsd: -0.01, cogsUsd: 1.01, netMarginPct: -1 } })
-  expect(run(costs)).toMatchObject({ ok: false, code: 'invalid-operator-input' })
+  expect(run(costs)).toMatchObject({
+    ok: true,
+    verdict: 'INDETERMINATE_MISSING_INPUT',
+    missing_fields: ['fxUsdToCny'],
+    outputs: null,
+  })
   expect(run({ ...costs, fxUsdToCny: '1e1' }).ok).toBe(false)
+})
+
+it('abstains honestly instead of silently filling the five default margin cost rates', () => {
+  const outcome = run({ operator: 'commerce_margin_calc', salePriceUsd: '30', unitCostCny: '36', fxUsdToCny: '7.2' })
+  expect(outcome).toMatchObject({
+    ok: true,
+    verdict: 'INDETERMINATE_MISSING_INPUT',
+    outputs: null,
+    metrics: null,
+  })
+  if (outcome.ok && outcome.verdict === 'INDETERMINATE_MISSING_INPUT') {
+    expect(outcome.missing_fields).toEqual([
+      'firstLegFreightUsd',
+      'fbaFeeUsd',
+      'platformReferralRate',
+      'returnAllowanceRate',
+      'adAcosRate',
+    ])
+  } else {
+    throw new Error('expected honest missing-input abstention')
+  }
 })
 
 it('quantizes freight and MOQ on the declared decimal scale without concatenating strings', () => {
@@ -23,10 +49,10 @@ it('quantizes freight and MOQ on the declared decimal scale without concatenatin
 const marginInputs = { salePriceUsd: '999', fxUsdToCny: '1', firstLegFreightUsd: 0, fbaFeeUsd: 0,
   platformReferralRate: 0, adAcosRate: '0.15', returnAllowanceRate: 0 } as const
 
-it('preserves the legacy sentinel while distinguishing feasible 999 from zero or negative pre-ad margin', () => {
+it('uses nullable ROAS and hasFeasibleBreakEvenRoas instead of the 999 infeasible sentinel', () => {
   for (const unitCostCny of ['999', '1000']) {
     expect(run({ operator: 'commerce_margin_calc', ...marginInputs, unitCostCny }))
-      .toMatchObject({ ok: true, metrics: { breakEvenRoas: 999, hasFeasibleBreakEvenRoas: false } })
+      .toMatchObject({ ok: true, metrics: { breakEvenRoas: null, hasFeasibleBreakEvenRoas: false } })
   }
   expect(run({ operator: 'commerce_margin_calc', ...marginInputs, unitCostCny: '998' }))
     .toMatchObject({ ok: true, metrics: { breakEvenRoas: 999, hasFeasibleBreakEvenRoas: true } })
@@ -44,4 +70,19 @@ it('projects infeasible ROAS clearly to the MCP model without leaking its numeri
     expect(outcome.metrics.hasFeasibleBreakEvenRoas).toBe(feasible)
     expect(outcome.metrics.breakEvenRoas).toBe(feasible ? 999 : '无可行保本 ROAS')
   }
+})
+
+it('exposes honest INDETERMINATE_MISSING_INPUT through MCP instead of fabricating defaults', async () => {
+  const response = await handleCommerceMcpMessageAsync({ jsonrpc: '2.0', id: 2, method: 'tools/call',
+    params: { name: 'commerce_margin_calc', arguments: { salePriceUsd: '30', unitCostCny: '36', fxUsdToCny: '7.2' } } })
+  expect(response?.error).toBeUndefined()
+  const result = response?.result as { isError: boolean; content: Array<{ text: string }> }
+  expect(result.isError).toBe(false)
+  const outcome = JSON.parse(result.content[0]!.text) as Record<string, unknown>
+  expect(outcome).toMatchObject({
+    ok: true,
+    verdict: 'INDETERMINATE_MISSING_INPUT',
+    missing_fields: ['firstLegFreightUsd', 'fbaFeeUsd', 'platformReferralRate', 'returnAllowanceRate', 'adAcosRate'],
+    outputs: null,
+  })
 })

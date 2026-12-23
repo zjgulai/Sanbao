@@ -26,6 +26,8 @@ import { readKnowledgeBases } from '../knowledge/knowledge-store.js'
 import { resolveAllExpertKnowledgeBindings } from '../knowledge/expert-kb-bindings.js'
 import { readCollaboration } from '../../persistence/collaboration-store.js'
 import { createBillingAccountStore } from '../commerce/billing-account-store.js'
+import { ownerIdentityFromVault } from '../commerce/owner-envelope.js'
+import type { TokenVault } from '../authority/token-vault.js'
 import { readQoderDomainStoreCounts } from '../commerce/commerce-session-bridge.js'
 import { buildM4DiagnosticsExtras } from './desktop-security-guards.js'
 import type { ShellHostRuntimeSnapshot } from '../runtime/host-process.js'
@@ -150,6 +152,7 @@ export function classifyDiagnostics(input: DiagnosticsInput): ReadoutDiagnostics
 export function createMainReadoutAndCapabilitiesPorts<TRepoWiki extends readonly unknown[]>(input: {
   readonly paths: SagePaths
   readonly sealedStore: SealedCredentialStore
+  readonly vault?: Pick<TokenVault, 'identitySession' | 'refreshMaterial'>
   readonly activePolicyPath: string
   readonly readHostSnapshot: () => ShellHostRuntimeSnapshot
   readonly readInventoryReadiness: () => { readonly state: 'pending' | 'settled'; readonly result?: RuntimeInventoryResult }
@@ -161,7 +164,10 @@ export function createMainReadoutAndCapabilitiesPorts<TRepoWiki extends readonly
   readonly keychainAvailable: () => boolean
   readonly biometricSupported: () => boolean
 }) {
-  const billingAccountStore = createBillingAccountStore({ sageRoot: input.paths.root })
+  const billingAccountStore = createBillingAccountStore({
+    sageRoot: input.paths.root,
+    resolveOwner: () => ownerIdentityFromVault(input.vault),
+  })
   return {
     runtimeCapabilities: () => {
       const caps = readRuntimeCapabilities(input.paths.root)

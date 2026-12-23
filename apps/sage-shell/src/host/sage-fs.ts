@@ -1,14 +1,15 @@
-/** BR-66: the Sage-owned `ctx.fs` read guard.
+/** BR-66 + SANBAO-40a: the Sage-owned `ctx.fs` guard.
  *
  *  Applied to the live `ctx.fs` service right after `boot()` returns and before the
  *  host serves any request. The shipped `SandboxedFileSystem` keeps its write fence
- *  untouched; only the read family gains a canonical-path denial of the protected
- *  Sage data roots. Patching the instance (not the class) keeps pin code and types
- *  untouched — the shell package does not depend on the pin fs packages.
+ *  untouched; read methods (`stat`/`lstat`/`read*`/`listDir`) and write/edit methods
+ *  (`writeText`/`editText`) all deny canonical paths inside the protected Sage data roots.
+ *  Patching the instance (not the class) keeps pin code and types untouched — the shell
+ *  package does not depend on the pin fs packages.
  *
- *  Scope, stated honestly: this covers every `ctx.fs` consumer (agent file tools,
- *  working directory, workspace changes, session media references). `grep`/`glob`
- *  run through `ctx.subprocess` + ripgrep and are NOT covered by this guard.
+ *  Scope: this covers every `ctx.fs` consumer (agent file tools, working directory,
+ *  workspace changes, session media references). `grep`/`glob` run through
+ *  `ctx.subprocess` and are covered by the Seatbelt guard in `sage-subprocess.ts`.
  */
 import type { Context } from '@deepseek-ai/cordis'
 
@@ -16,7 +17,17 @@ import { isUnderRoot } from '../profile/root-identity.js'
 
 type FsService = Record<string, unknown>
 
-const READ_METHODS = ['stat', 'readText', 'streamText', 'readBytes', 'listDir'] as const
+const GUARDED_METHODS = [
+  'stat',
+  'lstat',
+  'readText',
+  'streamText',
+  'readBytes',
+  'readByteRange',
+  'listDir',
+  'writeText',
+  'editText',
+] as const
 
 function targetKeyOf(value: unknown): string | null {
   if (typeof value !== 'object' || value === null) return null
@@ -59,7 +70,7 @@ export function installSageFsGuard(ctx: Context, input: { readonly protectedRoot
       return target
     }
   }
-  for (const method of READ_METHODS) {
+  for (const method of GUARDED_METHODS) {
     const original = fs[method] as ((...args: unknown[]) => Promise<unknown>) | undefined
     if (typeof original !== 'function') continue
     fs[method] = async (...args: unknown[]) => {

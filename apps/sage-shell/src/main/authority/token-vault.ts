@@ -89,6 +89,8 @@ export interface TokenVault {
   commitRefresh(lease: VaultLease, next: VaultRefreshCommit): boolean
   /** CAS: clears the session only when the lease still names it (a stale failure clears nothing). */
   clearIfCurrent(lease: VaultLease): boolean
+  /** Replaces the in-memory session without touching persisted storage (offline memory-only state). */
+  replaceSessionInMemory?(session: VaultSession): string | null
 }
 
 export function createTokenVault(options: {
@@ -168,6 +170,13 @@ export function createTokenVault(options: {
       epoch += 1
       status = 'signed-out'
       return true
+    },
+    replaceSessionInMemory(next: VaultSession): string | null {
+      flowRef = null
+      epoch += 1
+      session = { ...next, sessionRef: options.mintSessionRef() }
+      status = 'signed-in'
+      return session.sessionRef
     },
   }
 }

@@ -295,7 +295,7 @@ export function SettingsSandboxCompanionsSection({
         <li className="settings-observed-row">
           <span className="settings-row-text">
             <strong>允许局域网手机访问</strong>
-            <small>默认仅绑定本机回环（127.0.0.1）；开启后绑定私网 IPv4 地址，方便同局域网手机扫码审批。</small>
+            <small>默认仅绑定本机回环（127.0.0.1）；开启后仅绑定具体私网 IPv4 地址（绝不监听 0.0.0.0），方便同局域网手机扫码审批。注意：局域网模式使用明文 HTTP，配对码与令牌可能被同网段设备嗅探，请仅在可信网络临时开启。</small>
           </span>
           <Switch
             label="允许局域网手机访问"

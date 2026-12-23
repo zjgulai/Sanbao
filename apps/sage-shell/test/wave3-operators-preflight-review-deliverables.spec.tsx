@@ -102,9 +102,14 @@ describe('Wave 3 closure: A21 + F06 + A22 + F03 + F07', () => {
       salePriceUsd: 39.99,
       unitCostCny: 54,
       fxUsdToCny: 7.2,
+      firstLegFreightUsd: 1.8,
+      fbaFeeUsd: 4.5,
+      platformReferralRate: 0.15,
+      adAcosRate: 0.15,
+      returnAllowanceRate: 0.04,
     })
     expect(margin.ok).toBe(true)
-    if (margin.ok) {
+    if (margin.ok && margin.metrics !== null) {
       expect(margin.metrics.cogsUsd).toBe(7.5)
       expect(typeof margin.metrics.netProfitUsd).toBe('number')
       expect(margin.verdict).toBe('利润健康')

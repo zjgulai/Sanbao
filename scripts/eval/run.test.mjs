@@ -119,11 +119,27 @@ test('A24: --runner harness runs in-loop context & commerce operators, evaluates
   writeFileSync(harnessTasks, JSON.stringify({
     schema: 'sage.eval.tasks.v1',
     tasks: [{
-      id: 'margin-inloop',
-      title: 'In-loop margin operator check',
+      id: 'margin-inloop-abstain',
+      title: 'In-loop margin operator missing-input abstention check',
+      // SANBAO-04: only sale price, cost and FX are supplied. The five cost rates
+      // (first-leg freight, FBA fee, referral rate, return allowance, ad ACOS) are
+      // mandatory inputs, so the deterministic operator must abstain honestly instead
+      // of silently filling legacy defaults.
       prompt: '请测算新品售价 $39.99、采购 ¥54、汇率 7.2 的毛利模型',
-      checks: [{ kind: 'contains', value: 'commerce_margin_calc' }],
-      judge: { minScore: 90, rubric: [{ id: 'verdict', mustIncludeAny: ['利润健康'] }] },
+      checks: [
+        { kind: 'contains', value: 'commerce_margin_calc' },
+        { kind: 'contains', value: 'INDETERMINATE_MISSING_INPUT' },
+        { kind: 'contains', value: 'missing_fields: firstLegFreightUsd、fbaFeeUsd、platformReferralRate、returnAllowanceRate、adAcosRate' },
+        { kind: 'contains', value: 'outputs: null' },
+      ],
+      judge: {
+        minScore: 90,
+        rubric: [
+          { id: 'verdict', mustIncludeAny: ['INDETERMINATE_MISSING_INPUT'], weight: 1 },
+          { id: 'missing-fields', mustIncludeAny: ['missing_fields'], weight: 1 },
+          { id: 'outputs-null', mustIncludeAny: ['outputs: null'], weight: 1 },
+        ],
+      },
     }],
   }), 'utf8')
   const out = join(work, 'harness-out.json')
@@ -134,6 +150,7 @@ test('A24: --runner harness runs in-loop context & commerce operators, evaluates
   assert.match(report.reportDigest, /^sha256:[0-9a-f]{64}$/u)
   assert.equal(report.summary.trialsPerTask, 2)
   assert.equal(report.summary.passPowerK, 100)
+  assert.equal(report.tasks[0].passed, true)
   assert.equal(report.tasks[0].rubricScore, 100)
   assert.ok(report.tasks[0].harnessSources.includes('operator:commerce_margin_calc'))
 })

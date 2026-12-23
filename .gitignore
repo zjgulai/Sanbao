@@ -32,9 +32,6 @@
 !reports/Sage-项目成果总结-20261103.md
 !reports/Sage-全界面图文操作说明书-20261103.md
 !reports/Sage-全界面图文操作说明书-20261103.html
-!.scratch/
-!.scratch/sidebar-research/
-!.scratch/sidebar-research/scanrow.swift
 !scripts/**
 !apps/**
 !assets/
@@ -102,17 +99,7 @@ staging-src/
 # 该对象已定点移除；packaging/ 目录已随 Tier E-2c 删除，本组规则随之退役
 # （教训本身：体积型二进制与含凭证快照不得进对象库，仍然有效）。
 
-# —— .scratch 研究工具的编译产物：与 .swift 源码同名、无扩展名，可重建（swiftc x.swift -o x）——
-# 源码 .swift 入库，编译出的 Mach-O 不入库（本文件开头即声明「构建产物/临时文件不入库」）。
-# 2026-09-18 实测：scanrow（54 KB Mach-O）在 .scratch 下未被忽略，一次 git add -A 就会进对象库。
-# 射程收窄到具体产物名而非「.scratch 下所有无扩展名文件」——后者会误伤将来可能有意的数据文件。
-# 新工具编译出产物后请在此追加一行；这是纪律，不是机制，故门禁 gitignore-whitelist 不守它。
-.scratch/sidebar-research/scanrow
-
-# —— .scratch/desktop-audit/backup/：本机 .app 回滚备份（785MB+），一次 git add -A 即复活 182MB 事故 ——
-# 2026-11-13 历史重写已把该路径从全部历史移除；磁盘文件保留作本机回滚。
-# `!.scratch/**` 白名单会把它重新纳入跟踪，必须显式排除（与 .claude//.codegraph/ 同类）。
-.scratch/desktop-audit/backup/
+# —— .scratch/ 是本地临时研究目录，由 `*` 默认忽略且不设白名单例外（门禁单测断言 `git ls-files '.scratch/**'` 恒为空）——
 
 # —— 本机工具状态：体积型，且各机器各异，不入库（2026-10-16）——
 # 第 15 行 `!*/` 会重新纳入「所有目录」，因此下面两个目录连同其内容都不会被 `*` 忽略掉；

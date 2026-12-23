@@ -266,6 +266,110 @@ describe('oidc-adapter happy path', () => {
     }
   })
 
+  it('computes expiresAt from access_token.exp and expires_in (minimum positive), never id_token.exp', async () => {
+    // ID long, access short, expires_in long -> access short wins (SANBAO-08).
+    const idp1 = await fakeIdp()
+    const deps1 = makeDeps(idp1)
+    deps1.setTokenResponse({
+      access_token: idp1.accessToken({ sub: 'user-1', exp: NOW + 600 }),
+      id_token: idp1.idToken({ name: 'Alice', sub: 'user-1', exp: NOW + 86_400 }),
+      expires_in: 86_400,
+    })
+    const shortAccess = await driveLogin(deps1)
+    expect(shortAccess.result).toEqual({ ok: true, displayName: 'Alice' })
+    expect(shortAccess.vault.identitySession()?.expiresAt).toBe(new Date((NOW + 600) * 1000).toISOString())
+
+    // ID short, access long -> access token remains the authority window, not id_token.exp.
+    const idp2 = await fakeIdp()
+    const deps2 = makeDeps(idp2)
+    deps2.setTokenResponse({
+      access_token: idp2.accessToken({ sub: 'user-1', exp: NOW + 3600 }),
+      id_token: idp2.idToken({ name: 'Alice', sub: 'user-1', exp: NOW + 600 }),
+      expires_in: 7200,
+    })
+    const longAccess = await driveLogin(deps2)
+    expect(longAccess.result).toEqual({ ok: true, displayName: 'Alice' })
+    expect(longAccess.vault.identitySession()?.expiresAt).toBe(new Date((NOW + 3600) * 1000).toISOString())
+
+    // expires_in shorter than access exp -> expires_in wins.
+    const idp3 = await fakeIdp()
+    const deps3 = makeDeps(idp3)
+    deps3.setTokenResponse({
+      access_token: idp3.accessToken({ sub: 'user-1', exp: NOW + 3600 }),
+      id_token: idp3.idToken({ name: 'Alice', sub: 'user-1', exp: NOW + 3600 }),
+      expires_in: 300,
+    })
+    const shortTtl = await driveLogin(deps3)
+    expect(shortTtl.result).toEqual({ ok: true, displayName: 'Alice' })
+    expect(shortTtl.vault.identitySession()?.expiresAt).toBe(new Date((NOW + 300) * 1000).toISOString())
+
+    // Only expires_in is present (access token omits exp): expires_in alone drives expiry.
+    const idp4 = await fakeIdp()
+    const deps4 = makeDeps(idp4)
+    deps4.setTokenResponse({
+      access_token: idp4.accessToken({ sub: 'user-1', exp: undefined }),
+      id_token: idp4.idToken({ name: 'Alice', sub: 'user-1', exp: NOW + 86_400 }),
+      expires_in: 180,
+    })
+    const expiresInOnly = await driveLogin(deps4)
+    expect(expiresInOnly.result).toEqual({ ok: true, displayName: 'Alice' })
+    expect(expiresInOnly.vault.identitySession()?.expiresAt).toBe(new Date((NOW + 180) * 1000).toISOString())
+  })
+
+  it('ignores malformed expires_in when access exp is valid and rejects malformed/absent access expiry', async () => {
+    for (const malformed of ['3600', -5, 0, null, 31_536_000 * 11]) {
+      const idp = await fakeIdp()
+      const deps = makeDeps(idp)
+      deps.setTokenResponse({
+        access_token: idp.accessToken({ sub: 'user-1', exp: NOW + 1200 }),
+        id_token: idp.idToken({ name: 'Alice', sub: 'user-1', exp: NOW + 86_400 }),
+        expires_in: malformed,
+      })
+      const { result, vault } = await driveLogin(deps)
+      expect(result, JSON.stringify(malformed)).toEqual({ ok: true, displayName: 'Alice' })
+      expect(vault.identitySession()?.expiresAt).toBe(new Date((NOW + 1200) * 1000).toISOString())
+    }
+
+    for (const accessExp of ['soon', Number.NaN, -1]) {
+      const idp = await fakeIdp()
+      const deps = makeDeps(idp)
+      deps.setTokenResponse({
+        access_token: idp.accessToken({ sub: 'user-1', exp: accessExp }),
+        id_token: idp.idToken({ name: 'Alice', sub: 'user-1' }),
+        expires_in: 3600,
+      })
+      const { result, vault } = await driveLogin(deps)
+      expect(result).toEqual({ ok: false, code: 'token-verification-failed' })
+      expect(vault.status()).toBe('signed-out')
+    }
+
+    // A verified access exp at/past now but inside the 60s clock-skew tolerance must not
+    // be extended by a positive expires_in (the access token is already expired).
+    for (const accessExp of [NOW, NOW - 30]) {
+      const idp = await fakeIdp()
+      const deps = makeDeps(idp)
+      deps.setTokenResponse({
+        access_token: idp.accessToken({ sub: 'user-1', exp: accessExp }),
+        id_token: idp.idToken({ name: 'Alice', sub: 'user-1', exp: NOW + 86_400 }),
+        expires_in: 3600,
+      })
+      const { result, vault } = await driveLogin(deps)
+      expect(result).toEqual({ ok: false, code: 'token-verification-failed' })
+      expect(vault.status()).toBe('signed-out')
+    }
+
+    // Missing access exp AND missing/invalid expires_in fails closed.
+    const idp = await fakeIdp()
+    const deps = makeDeps(idp)
+    deps.setTokenResponse({
+      access_token: idp.accessToken({ sub: 'user-1', exp: undefined }),
+      id_token: idp.idToken({ name: 'Alice', sub: 'user-1' }),
+      expires_in: 'not-a-number',
+    })
+    const { result } = await driveLogin(deps)
+    expect(result).toEqual({ ok: false, code: 'token-verification-failed' })
+  })
+
   it('rejects a verified token without a subject id before any identity mapping', async () => {
     const idp = await fakeIdp()
     const calls: unknown[] = []

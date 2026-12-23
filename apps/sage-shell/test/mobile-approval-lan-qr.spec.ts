@@ -1,9 +1,16 @@
 import vm from 'node:vm'
 import { afterEach, describe, expect, it } from 'vitest'
-import { createMobileApprovalBridge } from '../src/main/session/mobile-approval-bridge.js'
+import {
+  createMobileApprovalBridge,
+  detectPrivateLanIpv4,
+  MOBILE_PAIR_MAX_CONSECUTIVE_FAILURES,
+  MOBILE_PAIR_RATE_LIMIT_MAX_ATTEMPTS,
+  resolveMobileApprovalBindEndpoint,
+} from '../src/main/session/mobile-approval-bridge.js'
 import { encodeQrMatrix, encodeQrSvg } from '../src/main/session/qr-svg.js'
 
 const activeCleanups: Array<() => Promise<unknown>> = []
+const realLanIp = detectPrivateLanIpv4()
 
 afterEach(async () => {
   while (activeCleanups.length > 0) {
@@ -132,10 +139,40 @@ describe('mobile-approval-bridge LAN opt-in and QR output', () => {
     })
   })
 
-  it('binds 0.0.0.0 and advertises private LAN URL + qrSvg when allowLan is true and RFC1918 IP resolves', async () => {
+  it('resolves LAN bind to the concrete private IPv4 interface and never 0.0.0.0', () => {
+    expect(resolveMobileApprovalBindEndpoint({ allowLan: true, resolveLanAddress: () => '192.168.1.42' })).toEqual({
+      bindHost: '192.168.1.42',
+      advertiseHost: '192.168.1.42',
+      lanEnabled: true,
+    })
+    expect(resolveMobileApprovalBindEndpoint({ allowLan: true, resolveLanAddress: () => null })).toEqual({
+      bindHost: '127.0.0.1',
+      advertiseHost: '127.0.0.1',
+      lanEnabled: false,
+    })
+    expect(resolveMobileApprovalBindEndpoint({ allowLan: true, resolveLanAddress: () => '8.8.8.8' })).toEqual({
+      bindHost: '127.0.0.1',
+      advertiseHost: '127.0.0.1',
+      lanEnabled: false,
+    })
+    // Even an explicit 0.0.0.0 host is sanitized to loopback instead of wildcard binding.
+    expect(resolveMobileApprovalBindEndpoint({ host: '0.0.0.0', allowLan: false })).toEqual({
+      bindHost: '127.0.0.1',
+      advertiseHost: '127.0.0.1',
+      lanEnabled: false,
+    })
+    expect(resolveMobileApprovalBindEndpoint({ host: '0.0.0.0', allowLan: true, resolveLanAddress: () => '192.168.1.42' })).toEqual({
+      bindHost: '127.0.0.1',
+      advertiseHost: '127.0.0.1',
+      lanEnabled: false,
+    })
+  })
+
+  const lanIt = realLanIp === null ? it.skip : it
+  lanIt('binds only the resolved private LAN IPv4 interface and advertises its URL + qrSvg', async () => {
     const bridge = createMobileApprovalBridge({
       allowLan: true,
-      resolveLanAddress: () => '192.168.1.42',
+      resolveLanAddress: () => realLanIp,
       listPendingApprovals: () => [{ requestId: 'req-lan', toolName: 'bash', reason: 'test' }],
       answerApproval: () => ({ ok: true }),
     })
@@ -144,13 +181,10 @@ describe('mobile-approval-bridge LAN opt-in and QR output', () => {
     const paired = await bridge.mintPairing('654321')
     expect(paired.running).toBe(true)
     expect(paired.lanEnabled).toBe(true)
-    expect(paired.url).toMatch(/^http:\/\/192\.168\.1\.42:(\d+)$/u)
+    expect(paired.url).toMatch(new RegExp(`^http://${realLanIp!.replace(/\./gu, '\\.')}:\\d+$`, 'u'))
     expect(paired.qrSvg).toContain('<svg ')
 
-    // Bound to 0.0.0.0:port -> reachable via local loopback on the bound port
-    const port = Number(paired.url?.split(':').pop())
-    expect(port).toBeGreaterThan(0)
-    const homeRes = await fetch(`http://127.0.0.1:${String(port)}/`)
+    const homeRes = await fetch(`${paired.url}/`)
     expect(homeRes.status).toBe(200)
 
     const revoked = await bridge.revoke()
@@ -159,8 +193,8 @@ describe('mobile-approval-bridge LAN opt-in and QR output', () => {
     expect(revoked.qrSvg).toBeNull()
   })
 
-  it('rebinds safely when effective bindHost changes between mintPairing calls', async () => {
-    let currentIp: string | null = '192.168.1.42'
+  lanIt('rebinds safely when effective bindHost changes between mintPairing calls', async () => {
+    let currentIp: string | null = realLanIp
     const bridge = createMobileApprovalBridge({
       allowLan: true,
       resolveLanAddress: () => currentIp,
@@ -171,12 +205,64 @@ describe('mobile-approval-bridge LAN opt-in and QR output', () => {
 
     const first = await bridge.mintPairing('121212')
     expect(first.lanEnabled).toBe(true)
-    expect(first.url).toMatch(/^http:\/\/192\.168\.1\.42:\d+$/u)
+    expect(first.url).toMatch(new RegExp(`^http://${realLanIp!.replace(/\./gu, '\\.')}:\\d+$`, 'u'))
 
     currentIp = null
     const second = await bridge.mintPairing('343434')
     expect(second.lanEnabled).toBe(false)
     expect(second.url).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/u)
+  })
+
+  it('burns the current 6-digit OTP after five consecutive wrong pairing attempts', async () => {
+    const bridge = createMobileApprovalBridge({
+      resolveLanAddress: () => null,
+      listPendingApprovals: () => [],
+      answerApproval: () => ({ ok: true }),
+    })
+    activeCleanups.push(() => bridge.revoke())
+
+    const paired = await bridge.mintPairing('123456')
+    for (let i = 0; i < MOBILE_PAIR_MAX_CONSECUTIVE_FAILURES; i += 1) {
+      const res = await fetch(`${paired.url}/pair`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ code: '000000' }),
+      })
+      expect(res.status).toBe(401)
+    }
+    expect(bridge.status().pairingCode).toBeNull()
+    const correctAfterBurn = await fetch(`${paired.url}/pair`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ code: '123456' }),
+    })
+    expect(correctAfterBurn.status).toBe(401)
+  })
+
+  it('rate-limits /pair per IP with HTTP 429', async () => {
+    const bridge = createMobileApprovalBridge({
+      resolveLanAddress: () => null,
+      listPendingApprovals: () => [],
+      answerApproval: () => ({ ok: true }),
+    })
+    activeCleanups.push(() => bridge.revoke())
+
+    const paired = await bridge.mintPairing('123456')
+    for (let i = 0; i < MOBILE_PAIR_RATE_LIMIT_MAX_ATTEMPTS; i += 1) {
+      const res = await fetch(`${paired.url}/pair`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ code: '000000' }),
+      })
+      expect(res.status).toBe(401)
+    }
+    const limited = await fetch(`${paired.url}/pair`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ code: '123456' }),
+    })
+    expect(limited.status).toBe(429)
+    expect(await limited.json()).toEqual({ ok: false, code: 'pairing-rate-limited' })
   })
 
   it('falls back safely to 127.0.0.1 when allowLan is true but no valid private IPv4 resolves', async () => {

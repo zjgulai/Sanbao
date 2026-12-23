@@ -232,33 +232,48 @@ describe('legacy commerce operator context', () => {
     return resolveEffectiveContext(paths, prompt, { deferPersist: true })
   }
 
-  it('injects a loss with explicit FX as infeasible rather than numeric sentinel', () => {
+  it('abstains with INDETERMINATE_MISSING_INPUT instead of silently filling default margin cost rates', () => {
     const res = context('售价 $1 采购 ¥10 汇率 7.2')
     expect(res.sources).toContain('operator:commerce_margin_calc')
-    expect(res.enrichedText).toContain('无可行保本 ROAS')
+    expect(res.enrichedText).toContain('INDETERMINATE_MISSING_INPUT')
+    expect(res.enrichedText).toContain('missing_fields: firstLegFreightUsd、fbaFeeUsd、platformReferralRate、returnAllowanceRate、adAcosRate')
+    expect(res.enrichedText).toContain('outputs: null')
+    expect(res.enrichedText).not.toContain('单件净利')
     expect(res.enrichedText).not.toContain('盈亏平衡 ROAS 999')
+    expect(res.declarations).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        tool: 'commerce_margin_calc',
+        verdict: 'INDETERMINATE_MISSING_INPUT',
+        outputs: null,
+        missing_fields: ['firstLegFreightUsd', 'fbaFeeUsd', 'platformReferralRate', 'returnAllowanceRate', 'adAcosRate'],
+      }),
+    ]))
   })
 
-  it('injects a feasible value with an explicit FX label', () => {
+  it('abstains for an explicit FX label without inventing missing cost assumptions', () => {
     const res = context('售价 $30 采购 ¥36 FX=7.2')
     expect(res.sources).toContain('operator:commerce_margin_calc')
-    expect(res.enrichedText).toMatch(/盈亏平衡 ROAS \d/u)
-    expect(res.enrichedText).not.toContain('无可行保本 ROAS')
+    expect(res.enrichedText).toContain('INDETERMINATE_MISSING_INPUT')
+    expect(res.enrichedText).toContain('outputs: null')
+    expect(res.enrichedText).not.toContain('单件净利')
   })
 
-  it('accepts an explicit USD prefix and a trailing FBA label without inferring currency', () => {
+  it('accepts an explicit USD prefix and a trailing FBA label without inferring currency or missing rates', () => {
     const explicitUsd = context('售价 USD $30 采购 ¥36 exchangeRate: 7.2')
     expect(explicitUsd.sources).toContain('operator:commerce_margin_calc')
-    expect(explicitUsd.enrichedText).toMatch(/盈亏平衡 ROAS \d/u)
+    expect(explicitUsd.enrichedText).toContain('INDETERMINATE_MISSING_INPUT')
+    expect(explicitUsd.enrichedText).not.toContain('单件净利')
     const fbaLabel = context('售价 $30 FBA 费用 $3 采购 ¥36 汇率 7.2')
     expect(fbaLabel.sources).toContain('operator:commerce_margin_calc')
-    expect(fbaLabel.enrichedText).toMatch(/盈亏平衡 ROAS \d/u)
+    expect(fbaLabel.enrichedText).toContain('INDETERMINATE_MISSING_INPUT')
+    expect(fbaLabel.enrichedText).not.toContain('单件净利')
   })
 
-  it('keeps a genuinely feasible 999 ROAS even when current net profit is negative', () => {
+  it('never injects the 999 break-even ROAS sentinel for incomplete natural-language inputs', () => {
     const res = context('售价 $999 采购 ¥801.89 汇率：1')
     expect(res.sources).toContain('operator:commerce_margin_calc')
-    expect(res.enrichedText).toContain('盈亏平衡 ROAS 999')
+    expect(res.enrichedText).toContain('INDETERMINATE_MISSING_INPUT')
+    expect(res.enrichedText).not.toContain('盈亏平衡 ROAS 999')
     expect(res.enrichedText).not.toContain('无可行保本 ROAS')
   })
 

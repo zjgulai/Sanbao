@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('electron', () => ({
@@ -19,6 +19,7 @@ import {
   createAppAutoUpdater,
   createMainAutoUpdater,
   parseSquirrelManifest,
+  stageLocalFeedWithNativeUpdater,
   validateUpdateFeedUrl,
   type ElectronAutoUpdaterLike,
 } from '../src/main/shell/auto-updater.js'
@@ -58,6 +59,40 @@ function makeMockNativeUpdater() {
     for (const cb of listeners.get(event) ?? []) cb(...args)
   }
   return { native, emit }
+}
+
+function makeOnceNativeUpdater() {
+  const listeners = new Map<string, Set<(...args: unknown[]) => void>>()
+  const onceEvents: string[] = []
+  const removedEvents: string[] = []
+  const native: ElectronAutoUpdaterLike = {
+    setFeedURL: vi.fn(),
+    checkForUpdates: vi.fn(),
+    quitAndInstall: vi.fn(),
+    on: vi.fn(),
+    once: vi.fn((event: string, cb: (...args: unknown[]) => void) => {
+      onceEvents.push(event)
+      const set = listeners.get(event) ?? new Set()
+      set.add(cb)
+      listeners.set(event, set)
+      return native
+    }),
+    removeListener: vi.fn((event: string, cb: (...args: unknown[]) => void) => {
+      removedEvents.push(event)
+      listeners.get(event)?.delete(cb)
+      return native
+    }),
+  }
+  const emit = (event: string, ...args: unknown[]) => {
+    const set = listeners.get(event)
+    if (set === undefined) return
+    for (const cb of [...set]) {
+      set.delete(cb)
+      cb(...args)
+    }
+  }
+  const listenerCount = () => [...listeners.values()].reduce((sum, set) => sum + set.size, 0)
+  return { native, emit, onceEvents, removedEvents, listenerCount }
 }
 
 describe('BC-20: macOS notarized auto-updater coordinator & manifest CLI', () => {
@@ -108,6 +143,87 @@ describe('BC-20: macOS notarized auto-updater coordinator & manifest CLI', () =>
     expect(compareSemver('0.2.2', '0.2.1')).toBe(-1)
     expect(compareSemver('0.2.2-beta.1', '0.2.2')).toBe(1)
     expect(compareSemver('v0.3.0', '0.3.0')).toBe(0)
+
+    const sha = 'a'.repeat(64)
+    const consistent = {
+      url: 'https://cdn.example/Sage-0.2.2.zip',
+      version: '0.2.2',
+      currentRelease: '0.2.2',
+      sha256: sha,
+      releases: [{
+        version: '0.2.2',
+        updateTo: { version: '0.2.2', url: 'https://cdn.example/Sage-0.2.2.zip', sha256: sha },
+      }],
+    }
+    expect(parseSquirrelManifest(consistent)).toMatchObject({ version: '0.2.2', url: 'https://cdn.example/Sage-0.2.2.zip' })
+    expect(parseSquirrelManifest({
+      ...consistent,
+      releases: [{ version: '0.2.2', updateTo: { version: '0.2.2', url: 'https://evil.example/Sage-0.2.2.zip', sha256: sha } }],
+    })).toBeNull()
+    expect(parseSquirrelManifest({
+      ...consistent,
+      releases: [{ version: '0.2.2', updateTo: { version: '0.2.3', url: 'https://cdn.example/Sage-0.2.2.zip', sha256: sha } }],
+    })).toBeNull()
+    expect(parseSquirrelManifest({
+      ...consistent,
+      releases: [{ version: '0.2.3', updateTo: { version: '0.2.2', url: 'https://cdn.example/Sage-0.2.2.zip', sha256: sha } }],
+    })).toBeNull()
+    expect(parseSquirrelManifest({ ...consistent, currentRelease: '0.2.3' })).toBeNull()
+    expect(parseSquirrelManifest({
+      ...consistent,
+      releases: [{ version: '0.2.2', updateTo: { version: '0.2.2', url: 'http://cdn.example/Sage-0.2.2.zip', sha256: sha } }],
+    })).toBeNull()
+  })
+
+  it('uses once + finally cleanup for staged local feed updates and settles update-not-available', async () => {
+    const localFeed = '/tmp/sage-verified-local-feed.json'
+    const first = makeOnceNativeUpdater()
+    const firstPromise = stageLocalFeedWithNativeUpdater(first.native, localFeed)
+    expect([...first.onceEvents].sort()).toEqual(['error', 'update-downloaded', 'update-not-available'])
+    expect(first.listenerCount()).toBe(3)
+    first.emit('update-downloaded')
+    await expect(firstPromise).resolves.toBeUndefined()
+    expect(first.listenerCount()).toBe(0)
+    expect(first.removedEvents).toHaveLength(3)
+    expect(first.native.setFeedURL).toHaveBeenCalledWith({
+      url: pathToFileURL(localFeed).toString(),
+      serverType: 'json',
+    })
+
+    const noUpdate = makeOnceNativeUpdater()
+    const noUpdatePromise = stageLocalFeedWithNativeUpdater(noUpdate.native, localFeed)
+    noUpdate.emit('update-not-available')
+    await expect(noUpdatePromise).rejects.toThrow('update-not-available')
+    expect(noUpdate.listenerCount()).toBe(0)
+
+    const failing = makeOnceNativeUpdater()
+    const failingPromise = stageLocalFeedWithNativeUpdater(failing.native, localFeed)
+    failing.emit('error', new Error('native-stage-failed'))
+    await expect(failingPromise).rejects.toThrow('native-stage-failed')
+    expect(failing.listenerCount()).toBe(0)
+
+    const throwing = makeOnceNativeUpdater()
+    ;(throwing.native.checkForUpdates as ReturnType<typeof vi.fn>).mockImplementation(() => { throw new Error('check-throw') })
+    await expect(stageLocalFeedWithNativeUpdater(throwing.native, localFeed)).rejects.toThrow('check-throw')
+    expect(throwing.listenerCount()).toBe(0)
+  })
+
+  it('does not accumulate listeners across repeated staging cycles', async () => {
+    const emitter = makeOnceNativeUpdater()
+    for (let i = 0; i < 5; i += 1) {
+      const promise = stageLocalFeedWithNativeUpdater(emitter.native, '/tmp/feed.json')
+      expect(emitter.listenerCount()).toBe(3)
+      if (i % 2 === 0) {
+        emitter.emit('update-downloaded')
+        await expect(promise).resolves.toBeUndefined()
+      } else {
+        emitter.emit('update-not-available')
+        await expect(promise).rejects.toThrow('update-not-available')
+      }
+      expect(emitter.listenerCount()).toBe(0)
+    }
+    expect(emitter.native.on).not.toHaveBeenCalled()
+    expect(emitter.removedEvents).toHaveLength(15)
   })
 
   it('fails closed on non-darwin, unpackaged/unnotarized, and unconfigured builds without touching native updater', async () => {

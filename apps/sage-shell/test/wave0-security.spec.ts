@@ -5,6 +5,7 @@ import { join } from 'node:path'
 
 import { afterEach, describe, expect, it } from 'vitest'
 
+import { installSageFsGuard } from '../src/host/sage-fs.js'
 import {
   PathJailError,
   assertSafePath,
@@ -17,6 +18,7 @@ import {
   resolveProxyForUrl,
 } from '../src/main/security/ssrf-guard.js'
 import { purgeSessionResidue } from '../src/main/security/session-purge.js'
+import { probeModelProviderHttpAuth } from '../src/main/settings/model-http-probe.js'
 import { runAtomicMigration } from '../src/main/migration/atomic-migrator.js'
 
 /**
@@ -151,6 +153,45 @@ describe('ssrf-guard：私有网段 100% 拦截', () => {
     expect(checkSsrfUrl('https://[::1]/x').ok).toBe(false)
   })
 
+  it('完整解析 IPv6 八段与 :: 压缩，拦截映射/NAT64/ULA/链路本地/组播，放行公网 IPv6', () => {
+    const blocked = [
+      '::',
+      '0:0:0:0:0:0:0:1',
+      '::ffff:a9fe:a9fe',
+      '[::ffff:a9fe:a9fe]',
+      '0:0:0:0:0:ffff:a9fe:a9fe',
+      '::ffff:7f00:1',
+      '64:ff9b::a9fe:a9fe',
+      '64:ff9b::7f00:1',
+      '2002:a9fe:a9fe::1',
+      '::127.0.0.1',
+      'fc00::1',
+      'fd12:3456::1',
+      'fe80::1',
+      'febf::1',
+      'ff02::1',
+    ]
+    for (const host of blocked) expect(isPrivateHost(host)).toBe(true)
+
+    // Node URL normalizes [::ffff:169.254.169.254] into [::ffff:a9fe:a9fe].
+    expect(new URL('https://[::ffff:169.254.169.254]/x').hostname).toBe('[::ffff:a9fe:a9fe]')
+    for (const url of [
+      'https://[::ffff:a9fe:a9fe]/x',
+      'https://[::ffff:169.254.169.254]/x',
+      'https://[64:ff9b::a9fe:a9fe]/x',
+      'https://[fc00::1]/x',
+      'https://[fe80::1]/x',
+      'https://[ff02::1]/x',
+    ]) {
+      expect(checkSsrfUrl(url)).toEqual({ ok: false, code: 'ssrf-private-ip-refused' })
+    }
+
+    for (const host of ['2606:4700:4700::1111', '2001:4860:4860::8888', '64:ff9b::808:808', '::ffff:808:808']) {
+      expect(isPrivateHost(host)).toBe(false)
+      expect(checkSsrfUrl(`https://[${host}]/x`).ok).toBe(true)
+    }
+  })
+
   it('localhost 与内网后缀域名被拒', () => {
     for (const host of ['localhost', 'metadata.google.internal', 'foo.local', 'bar.internal']) {
       expect(checkSsrfUrl(`https://${host}/x`).ok).toBe(false)
@@ -206,6 +247,128 @@ describe('ssrf-guard：私有网段 100% 拦截', () => {
   it('未请求代理时返回 null 而非默认代理', () => {
     expect(resolveProxyForUrl('https://example.com/x', undefined)).toEqual({ ok: true, proxy: null })
     expect(resolveProxyForUrl('https://example.com/x', '  ')).toEqual({ ok: true, proxy: null })
+  })
+})
+
+describe('model-http-probe：SSRF 守卫与逐跳手动重定向', () => {
+  it('拒绝私网/回环 baseURL 且不发起任何请求，仅显式 allowLoopback 放行回环', async () => {
+    let calls = 0
+    const fetchImpl = (async () => {
+      calls += 1
+      return new Response(JSON.stringify({ data: [{ id: 'm1' }] }), { status: 200 })
+    }) as typeof fetch
+
+    const loopbackBlocked = await probeModelProviderHttpAuth({
+      baseURL: 'http://127.0.0.1:9/v1',
+      api: 'openai-completions',
+      apiKey: 'k',
+      fetchImpl,
+    })
+    expect(loopbackBlocked.state).toBe('failed')
+    const privateBlocked = await probeModelProviderHttpAuth({
+      baseURL: 'https://169.254.169.254/v1',
+      api: 'openai-completions',
+      apiKey: 'k',
+      fetchImpl,
+    })
+    expect(privateBlocked.state).toBe('failed')
+    expect(calls).toBe(0)
+
+    const loopbackAllowed = await probeModelProviderHttpAuth({
+      baseURL: 'http://127.0.0.1:9/v1',
+      api: 'openai-completions',
+      apiKey: 'k',
+      fetchImpl,
+      allowLoopback: true,
+    })
+    expect(loopbackAllowed.state).toBe('ok')
+    expect(calls).toBe(1)
+  })
+
+  it('逐跳校验重定向：跳入私网立即拒绝，同源跳转保留凭证、跨源跳转剥离凭证', async () => {
+    const requested: string[] = []
+    const redirectToMetadata = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      requested.push(String(input))
+      expect(init?.redirect).toBe('manual')
+      return new Response(null, { status: 302, headers: { location: 'http://169.254.169.254/latest/meta-data/' } })
+    }) as typeof fetch
+    const blocked = await probeModelProviderHttpAuth({
+      baseURL: 'https://api.example.com/v1',
+      api: 'openai-completions',
+      apiKey: 'secret',
+      fetchImpl: redirectToMetadata,
+    })
+    expect(blocked.state).toBe('failed')
+    expect(requested).toEqual(['https://api.example.com/v1/models'])
+
+    const seen: Array<{ url: string; headers: Record<string, string> }> = []
+    const redirectAcrossOrigin = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      seen.push({ url, headers: (init?.headers ?? {}) as Record<string, string> })
+      expect(init?.redirect).toBe('manual')
+      if (url === 'https://api.example.com/v1/models') {
+        return new Response(null, { status: 302, headers: { location: 'https://cdn.example.com/v1/models' } })
+      }
+      return new Response(JSON.stringify({ data: [{ id: 'm1' }] }), { status: 200 })
+    }) as typeof fetch
+    const followed = await probeModelProviderHttpAuth({
+      baseURL: 'https://api.example.com/v1',
+      api: 'openai-completions',
+      apiKey: 'secret',
+      fetchImpl: redirectAcrossOrigin,
+    })
+    expect(followed).toMatchObject({ state: 'ok', modelIds: ['m1'] })
+    expect(seen.map((entry) => entry.url)).toEqual([
+      'https://api.example.com/v1/models',
+      'https://cdn.example.com/v1/models',
+    ])
+    expect(seen[0]?.headers.authorization).toBe('Bearer secret')
+    expect(seen[1]?.headers.authorization).toBeUndefined()
+    expect(seen[1]?.headers.accept).toBe('application/json')
+  })
+})
+
+describe('sage-fs：受保护根读写边界校验', () => {
+  it('denies writeText/editText/readByteRange/lstat and other guarded methods inside protected root', async () => {
+    const protectedRoot = '/Users/alice/Library/Sage'
+    const methods = [
+      'stat',
+      'lstat',
+      'readText',
+      'streamText',
+      'readBytes',
+      'readByteRange',
+      'listDir',
+      'writeText',
+      'editText',
+    ] as const
+    const originalCalls: string[] = []
+    const fs: Record<string, unknown> = {
+      resolve: async (target: unknown) => target,
+    }
+    for (const method of methods) {
+      fs[method] = async (target: unknown) => {
+        originalCalls.push(method)
+        return { method, target }
+      }
+    }
+    const ctx = { fs } as unknown as Parameters<typeof installSageFsGuard>[0]
+    expect(installSageFsGuard(ctx, { protectedRoots: [protectedRoot] })).toBe(true)
+
+    const inside = { targetKey: `${protectedRoot}/secrets/session.json` }
+    const outside = { targetKey: '/tmp/workspace/note.txt' }
+    await expect((fs.resolve as (t: unknown) => Promise<unknown>)(inside)).rejects.toMatchObject({
+      name: 'FsError',
+      code: 'FS_SANDBOX_DENIED',
+    })
+    for (const method of methods) {
+      await expect((fs[method] as (t: unknown) => Promise<unknown>)(inside)).rejects.toMatchObject({
+        name: 'FsError',
+        code: 'FS_SANDBOX_DENIED',
+      })
+      await expect((fs[method] as (t: unknown) => Promise<unknown>)(outside)).resolves.toMatchObject({ method })
+    }
+    expect(originalCalls).toEqual([...methods])
   })
 })
 

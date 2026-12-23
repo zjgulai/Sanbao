@@ -1,4 +1,6 @@
 import { createCloudCommerceRunners } from './commerce/cloud-commerce-runner.js'
+import { purgeCommerceSessionResidue } from './commerce/session-residue.js'
+import type { PurgeSessionResidueResult } from './security/session-purge.js'
 import { createCommerceIntakeRunners } from './commerce/commerce-intake-runners.js'
 /** The single assembly point for main's /.sage/* providers (WT-02D.1): main wiring and the
  * real-window fixture probe both consume this module, so the injection logic under test is
@@ -1144,6 +1146,16 @@ function isCommerceStoresOutcome(value: unknown): value is CommerceStoresOutcome
   return (record.state === 'refused' || record.state === 'unavailable') && typeof record.code === 'string'
 }
 
+function purgeLogoutResidue(options: SageAppServiceOptions): PurgeSessionResidueResult | null {
+  const root = options.sagePaths?.root
+  if (root === undefined || root.trim() === '') return null
+  return purgeCommerceSessionResidue({
+    reason: 'logout',
+    sageRoot: root,
+    ...(options.clearSessionMemory === undefined ? {} : { clearMemory: options.clearSessionMemory }),
+  })
+}
+
 export function createSageAppServiceProviders(options: SageAppServiceOptions): ServiceProviders {
   const { viewState, vault, adapter } = options
   const sessionCoreAssembly = createSessionCoreProtectedEffectPorts(options)
@@ -1556,6 +1568,7 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
       }
       if (vault.identitySession()?.issuer === 'urn:sage:local-byok') {
         vault.signOut()
+        purgeLogoutResidue(options)
       }
       const outcome = await adapter.startLogin(vault)
       if (outcome.ok) options.onSessionStarted?.()
@@ -1597,6 +1610,7 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
       if (lease !== null && typeof vault.clearIfCurrent === 'function') vault.clearIfCurrent(lease)
       else vault.signOut()
       options.onSessionEnded?.('sign-out')
+      const residuePurge = purgeLogoutResidue(options)
       if (accessToken !== null && accessToken !== '' && options.revokeCloudToken !== undefined) {
         // Wave S2-Desktop (ADR-0705): notify cloud to write DesktopTokenRevocation before
         // refresh-token revocation. Local sign-out is already complete and network failure never blocks it.
@@ -1604,6 +1618,12 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
       }
       if (refreshToken !== null) {
         await adapter.revokeRefreshToken(refreshToken)
+      }
+      if (residuePurge !== null && !residuePurge.complete) {
+        return serviceJson({
+          auth: 'signed-out',
+          residuePurge: { complete: false, failedPaths: residuePurge.failedPaths },
+        }, 200)
       }
       return serviceJson({ auth: 'signed-out' }, 200)
     },

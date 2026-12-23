@@ -49,7 +49,7 @@ import { buildCommerceDiagnosticsDTO, buildListingContentReviewReport } from '..
 import { SKILL_SOP_BRIEFS } from '../../product/experts/expert-skill-bundles.js'
 import { redactOutboundSecrets } from '../../product/models/relay-hub-engine.js'
 import { resolveExpertToolPolicy, toolCategoryOf } from '../../product/experts/expert-tool-policy.js'
-import { executeCommerceOperatorCall } from './commerce-operator-service.js'
+import { executeCommerceOperatorCall, isCommerceOperatorIndeterminate } from './commerce-operator-service.js'
 import {
   buildBuiltinSeatPromptAssembly,
   loadOnDemandSkillBody,
@@ -386,6 +386,7 @@ export function resolveEffectiveContext(
   const currencyBeforeSale = saleMatch === null ? undefined : /(?:^|[^A-Za-z])([A-Za-z]{3})\s*$/u.exec(combined.slice(0, saleMatch.index))?.[1]?.toUpperCase()
   const currencyAfterSale = saleMatch === null ? undefined : /^\s+([A-Za-z]{3})\b/u.exec(combined.slice(saleMatch.index + saleMatch[0].length))?.[1]?.toUpperCase()
   const operatorLines: string[] = []
+  let operatorAbstentionDeclaration: Record<string, unknown> | null = null
   if (saleMatch?.[1] !== undefined && costMatch?.[1] !== undefined && fxMatch?.[1] !== undefined &&
       (currencyBeforeSale === undefined || currencyBeforeSale === 'USD') &&
       (currencyAfterSale === undefined || currencyAfterSale === 'USD' || currencyAfterSale === 'FBA')) {
@@ -397,9 +398,33 @@ export function resolveEffectiveContext(
     })
     if (calc.ok) {
       commerceSources.push('operator:commerce_margin_calc')
-      const roas = calc.metrics.hasFeasibleBreakEvenRoas === true
-        ? `盈亏平衡 ROAS ${String(calc.metrics.breakEvenRoas)}` : '无可行保本 ROAS'
-      operatorLines.push(`【确定性算子 commerce_margin_calc：单件净利 $${String(calc.metrics.netProfitUsd)} · 净利率 ${String(calc.metrics.netMarginPct)}% · ${roas} · 结论：${calc.verdict}】`)
+      if (isCommerceOperatorIndeterminate(calc)) {
+        // Honest abstention: never fabricate default freight/FBA/referral/return/ad rates.
+        operatorLines.push(`【确定性算子 commerce_margin_calc：${calc.verdict} · missing_fields: ${calc.missing_fields.join('、')} · outputs: null】`)
+        const inputDigest = createHash('sha256')
+          .update(JSON.stringify({ salePriceUsd: saleMatch[1], unitCostCny: costMatch[1], fxUsdToCny: fxMatch[1] }))
+          .digest('hex')
+          .slice(0, 12)
+        operatorAbstentionDeclaration = {
+          resultId: `commerce-operator-commerce_margin_calc-${inputDigest}`,
+          tool: 'commerce_margin_calc',
+          title: '确定性算子 commerce_margin_calc（缺参弃权）',
+          at: new Date().toISOString(),
+          type: 'key-values',
+          verdict: calc.verdict,
+          missing_fields: calc.missing_fields,
+          outputs: null,
+          fields: [
+            { name: '裁决', value: calc.verdict },
+            { name: '缺失必填项', value: calc.missing_fields.join('、') },
+            { name: 'outputs', value: 'null' },
+          ],
+        }
+      } else {
+        const roas = calc.metrics.hasFeasibleBreakEvenRoas === true && typeof calc.metrics.breakEvenRoas === 'number'
+          ? `盈亏平衡 ROAS ${String(calc.metrics.breakEvenRoas)}` : '无可行保本 ROAS'
+        operatorLines.push(`【确定性算子 commerce_margin_calc：单件净利 $${String(calc.metrics.netProfitUsd)} · 净利率 ${String(calc.metrics.netMarginPct)}% · ${roas} · 结论：${calc.verdict}】`)
+      }
     }
   }
   const commerceLines = [...reworkLine, ...operatorLines, ...(commerceEval.promptBlock !== '' ? [commerceEval.promptBlock] : [])]
@@ -616,6 +641,7 @@ export function resolveEffectiveContext(
   const sources = candidate.sources
   const omittedCount = omittedCategories.reduce((sum, entry) => sum + entry.count, 0)
   const extraDeclarations: Record<string, unknown>[] = [...commerceEval.declarations]
+  if (operatorAbstentionDeclaration !== null) extraDeclarations.push(operatorAbstentionDeclaration)
   const nowIso = new Date().toISOString()
   if (coverageQueries.length > 0 || coverageSources.length > 0 || coverageSkills.length > 0 || redaction.redactedCount > 0) {
     const coverage = parseKnowledgeCoverageSummary({

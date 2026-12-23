@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events'
 import { PassThrough } from 'node:stream'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { spawnMock } = vi.hoisted(() => ({ spawnMock: vi.fn() }))
 
@@ -69,6 +69,10 @@ async function startReady(): Promise<{ child: FakeChild; host: ShellHostProcess 
 
 beforeEach(() => {
   spawnMock.mockReset()
+})
+
+afterEach(() => {
+  vi.useRealTimers()
 })
 
 describe('ShellHostProcess live snapshot', () => {
@@ -257,5 +261,63 @@ describe('ShellHostProcess live snapshot', () => {
       runtimeGeneration: 2,
       reason: 'stopped',
     })
+  })
+})
+
+function lastBridgeCallId(child: FakeChild, endpoint: string): string {
+  for (const [message] of [...child.send.mock.calls].reverse()) {
+    const record = message as { type?: unknown; endpoint?: unknown; callId?: unknown }
+    if (record.type === 'bridge-call' && record.endpoint === endpoint && typeof record.callId === 'string') {
+      return record.callId
+    }
+  }
+  throw new Error(`missing bridge-call for ${endpoint}`)
+}
+
+describe('ShellHostProcess bridgeStream inter-frame idle timeout', () => {
+  it('keeps a >10s stream alive when frames arrive within the idle window', async () => {
+    vi.useFakeTimers()
+    const { child, host } = await startReady()
+    const frames: unknown[] = []
+    const stream = host.bridgeStream('session/follow', [{ sessionId: 's1' }], (frame) => frames.push(frame))
+    const callId = lastBridgeCallId(child, 'session/follow')
+
+    await vi.advanceTimersByTimeAsync(9_000)
+    child.emit('message', { type: 'bridge-frame', callId, seq: 0, frame: { n: 1 } })
+    await vi.advanceTimersByTimeAsync(9_000)
+    child.emit('message', { type: 'bridge-frame', callId, seq: 1, frame: { n: 2 } })
+    await vi.advanceTimersByTimeAsync(9_000)
+    // Total elapsed is 27s (well past the old fixed 10s cap), yet the stream is still live.
+    child.emit('message', { type: 'bridge-result', callId, ok: true, result: { done: true } })
+
+    await expect(stream).resolves.toEqual({ ok: true, result: { done: true } })
+    expect(frames).toEqual([{ n: 1 }, { n: 2 }])
+  })
+
+  it('rejects with bridge-result-unknown only after a full 10s idle gap', async () => {
+    vi.useFakeTimers()
+    const { host } = await startReady()
+    const stream = host.bridgeStream('session/follow', [{ sessionId: 's1' }], () => {})
+    const rejection = expect(stream).rejects.toMatchObject({
+      code: 'bridge-result-unknown',
+      message: expect.stringMatching(/idle timeout/u),
+    })
+    await vi.advanceTimersByTimeAsync(9_999)
+    await vi.advanceTimersByTimeAsync(2)
+    await rejection
+  })
+
+  it('notifies unavailable listeners with stopped vs unexpected reasons', async () => {
+    const first = await startReady()
+    const reasons: string[] = []
+    first.host.onUnavailable((reason) => reasons.push(reason))
+    first.child.emit('exit', 1)
+    expect(reasons).toEqual(['exit'])
+
+    const second = await startReady()
+    const stopReasons: string[] = []
+    second.host.onUnavailable((reason) => stopReasons.push(reason))
+    await second.host.stop()
+    expect(stopReasons).toEqual(['stopped'])
   })
 })

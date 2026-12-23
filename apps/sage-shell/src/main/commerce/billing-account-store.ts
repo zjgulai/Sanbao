@@ -7,9 +7,9 @@
  * File location: `$SAGE_ROOT/commerce/billing-account-state.v1.json` (`0700` dir, `0600` file,
  * created lazily on first mutation/sync so untouched roots stay zero-write).
  */
-import { chmodSync, closeSync, constants, existsSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 
+import { resolveCommerceOwner, readOwnerSlot, writeOwnerSlot, type CommerceOwnerIdentity, type ResolvedCommerceOwner } from './owner-envelope.js'
 import { sanitizeSellerOutputText } from '../domain/seller-output-guard.js'
 import { isRecord } from '../../base/record.js'
 import {
@@ -31,8 +31,6 @@ const STATE_FILENAME = 'billing-account-state.v1.json'
 const MAX_STATE_BYTES = 512 * 1024
 const MAX_CACHED_ACCOUNTS = 16
 
-let atomicSeq = 0
-
 export type CachedCloudBillingSnapshot = CloudBilling & {
   readonly syncedAt: string
   readonly lastSyncedAt: string
@@ -52,6 +50,7 @@ interface PersistedBillingAccountDocument {
 export interface BillingAccountStoreDeps {
   readonly sageRoot: string
   readonly now?: () => string
+  readonly resolveOwner?: () => CommerceOwnerIdentity | null
 }
 
 export interface BillingAccountPersistenceStore {
@@ -78,46 +77,6 @@ export interface BillingAccountPersistenceStore {
 function resolveStateFilePath(sageRoot: string): string {
   const dir = join(sageRoot, COMMERCE_SUBDIR)
   return join(dir, STATE_FILENAME)
-}
-
-function readSafeJsonFile(filePath: string): unknown {
-  if (!existsSync(filePath)) return null
-  try {
-    const st = lstatSync(filePath)
-    if (st.isSymbolicLink() || !st.isFile() || st.size <= 0 || st.size > MAX_STATE_BYTES) return null
-    const fd = openSync(filePath, constants.O_RDONLY | constants.O_NOFOLLOW)
-    try {
-      return JSON.parse(readFileSync(fd, 'utf8'))
-    } finally {
-      closeSync(fd)
-    }
-  } catch {
-    return null
-  }
-}
-
-function writeSafeJsonFile0600(filePath: string, payload: unknown): boolean {
-  const dir = dirname(filePath)
-  try {
-    mkdirSync(dir, { recursive: true, mode: 0o700 })
-    const dirStat = lstatSync(dir)
-    if (dirStat.isSymbolicLink() || !dirStat.isDirectory()) return false
-    chmodSync(dir, 0o700)
-    if (existsSync(filePath) && lstatSync(filePath).isSymbolicLink()) return false
-  } catch {
-    return false
-  }
-  const partPath = `${filePath}.part-${String(process.pid)}-${String(++atomicSeq)}`
-  try {
-    writeFileSync(partPath, `${JSON.stringify(payload, null, 2)}\n`, { encoding: 'utf8', mode: 0o600 })
-    chmodSync(partPath, 0o600)
-    renameSync(partPath, filePath)
-    chmodSync(filePath, 0o600)
-    return true
-  } catch {
-    try { unlinkSync(partPath) } catch { /* best-effort cleanup */ }
-    return false
-  }
 }
 
 function parseCreditNumber(raw: string | undefined): number | null {
@@ -256,15 +215,32 @@ export function createBillingAccountStore(deps: BillingAccountStoreDeps): Billin
   const now = deps.now ?? (() => new Date().toISOString())
   const filePath = resolveStateFilePath(deps.sageRoot)
 
-  function load(): { readonly doc: PersistedBillingAccountDocument; readonly exists: boolean } {
-    const raw = readSafeJsonFile(filePath)
-    if (raw === null) return { doc: emptyDocument(now()), exists: false }
-    const parsed = parsePersistedDocument(raw, now())
-    return parsed === null ? { doc: emptyDocument(now()), exists: false } : { doc: parsed, exists: true }
+  function load(): {
+    readonly doc: PersistedBillingAccountDocument
+    readonly exists: boolean
+    readonly owner: ResolvedCommerceOwner
+    readonly legacySchema: boolean
+  } {
+    const owner = resolveCommerceOwner(deps.resolveOwner)
+    const read = readOwnerSlot(filePath, owner, MAX_STATE_BYTES * 8)
+    const payload = read.slot !== null ? read.slot.payload : (read.legacySchema ? read.legacyDoc : null)
+    if (payload === null) {
+      return { doc: emptyDocument(now()), exists: false, owner, legacySchema: false }
+    }
+    const parsed = parsePersistedDocument(payload, now())
+    return parsed === null
+      ? { doc: emptyDocument(now()), exists: false, owner, legacySchema: false }
+      : { doc: parsed, exists: true, owner, legacySchema: read.legacySchema }
   }
 
-  function save(next: PersistedBillingAccountDocument): PersistedBillingAccountDocument {
-    writeSafeJsonFile0600(filePath, next)
+  function save(next: PersistedBillingAccountDocument, owner: ResolvedCommerceOwner): PersistedBillingAccountDocument {
+    writeOwnerSlot({
+      filePath,
+      owner,
+      schemaVersion: BILLING_ACCOUNT_STATE_SCHEMA,
+      payload: next,
+      updatedAt: next.updatedAt,
+    })
     return next
   }
 
@@ -290,7 +266,7 @@ export function createBillingAccountStore(deps: BillingAccountStoreDeps): Billin
 
     selectAccount(input) {
       const nowIso = now()
-      const { doc } = load()
+      const { doc, owner } = load()
       const trimmedId = input.accountId.trim()
       const confirmInitial = input.confirmInitial === undefined
         ? (doc.initialAccountConfirmed || doc.accounts.filter((a) => a.status === 'active').length >= 2)
@@ -301,24 +277,24 @@ export function createBillingAccountStore(deps: BillingAccountStoreDeps): Billin
         activeBillingAccountId: trimmedId,
         initialAccountConfirmed: confirmInitial,
         fallbackNotice: null,
-      })
+      }, owner)
       return buildProjectionFromDoc(next)
     },
 
     dismissFallbackNotice() {
       const nowIso = now()
-      const { doc } = load()
+      const { doc, owner } = load()
       const next = save({
         ...doc,
         updatedAt: nowIso,
         fallbackNotice: null,
-      })
+      }, owner)
       return buildProjectionFromDoc(next)
     },
 
     reconcileRemoteAccounts(remote) {
       const nowIso = now()
-      const { doc } = load()
+      const { doc, owner } = load()
       const previousById = new Map(doc.accounts.map((entry) => [entry.accountId, entry]))
       const prevActive = doc.activeBillingAccountId === null
         ? null
@@ -383,13 +359,13 @@ export function createBillingAccountStore(deps: BillingAccountStoreDeps): Billin
         initialAccountConfirmed: nextConfirmed,
         fallbackNotice: nextFallbackNotice,
         lastSyncedAt: nowIso,
-      })
+      }, owner)
       return buildProjectionFromDoc(next)
     },
 
     handleAccountRefusalFallback(failedAccountId, refusalCode) {
       if (refusalCode !== 'ACCOUNT_MISMATCH' && refusalCode !== 'ACCOUNT_UNAVAILABLE') return null
-      const { doc } = load()
+      const { doc, owner } = load()
       const targetId = failedAccountId ?? doc.activeBillingAccountId
       if (targetId === null) return null
       const failedEntry = doc.accounts.find((entry) => entry.accountId === targetId)
@@ -415,13 +391,13 @@ export function createBillingAccountStore(deps: BillingAccountStoreDeps): Billin
         activeBillingAccountId: personalFallback.accountId,
         initialAccountConfirmed: true,
         fallbackNotice,
-      })
+      }, owner)
       return buildProjectionFromDoc(next)
     },
 
     recordBillingSnapshot(billing) {
       const nowIso = now()
-      const { doc } = load()
+      const { doc, owner } = load()
       const accountId = billing.accountContext?.accountId ?? billing.account.id
       const stamped: CachedCloudBillingSnapshot = {
         ...billing,
@@ -473,7 +449,7 @@ export function createBillingAccountStore(deps: BillingAccountStoreDeps): Billin
         activeBillingAccountId: doc.activeBillingAccountId ?? accountId,
         lastSyncedAt: nowIso,
         cachedBillingByAccountId: nextCached,
-      })
+      }, owner)
       return projectSellerBilling(stamped)
     },
 

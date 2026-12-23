@@ -191,3 +191,16 @@ test('BR-01 Sage 注册真实执行准入与 selftest', () => {
     assert.equal(result.passed, true, result.violations.join('\n'))
   }
 })
+
+test('仓库不跟踪任何 .scratch 文件，.gitignore 不保留 .scratch 白名单例外', () => {
+  const tracked = spawnSync('git', ['ls-files', '.scratch/**'], { cwd: repoRoot, encoding: 'utf8' })
+  assert.equal(tracked.status, 0, tracked.stderr)
+  assert.equal(tracked.stdout.trim(), '')
+
+  const gitignore = readFileSync(join(repoRoot, '.gitignore'), 'utf8')
+  const whitelistExceptions = gitignore
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => /^!\.scratch(?:\/|$)/u.test(line))
+  assert.deepEqual(whitelistExceptions, [])
+})

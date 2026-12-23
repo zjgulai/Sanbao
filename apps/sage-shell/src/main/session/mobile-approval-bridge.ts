@@ -55,7 +55,7 @@ function isPrivateLanIpv4(address: string): boolean {
   return false
 }
 
-function detectPrivateLanIpv4(): string | null {
+export function detectPrivateLanIpv4(): string | null {
   const interfaces = networkInterfaces()
   for (const entries of Object.values(interfaces)) {
     if (entries === undefined) continue
@@ -68,8 +68,48 @@ function detectPrivateLanIpv4(): string | null {
   return null
 }
 
+export interface MobileApprovalBindEndpoint {
+  readonly bindHost: string
+  readonly advertiseHost: string
+  readonly lanEnabled: boolean
+}
+
+/**
+ * Resolve the bind endpoint for one pairing mint.
+ *
+ * LAN mode binds ONLY the concrete RFC1918 IPv4 interface (never `0.0.0.0`), and falls back to
+ * loopback `127.0.0.1` when no valid private IPv4 is available.
+ */
+export function resolveMobileApprovalBindEndpoint(options: {
+  readonly host?: string | undefined
+  readonly allowLan?: boolean | undefined
+  readonly resolveLanAddress?: (() => string | null) | undefined
+}): MobileApprovalBindEndpoint {
+  const explicitHost = options.host?.trim()
+  const safeExplicit = explicitHost !== undefined && explicitHost !== '' && explicitHost !== '0.0.0.0' && explicitHost !== '::'
+    ? explicitHost
+    : undefined
+  const loopbackHost = safeExplicit ?? '127.0.0.1'
+  if (options.allowLan === true) {
+    if (safeExplicit !== undefined && isPrivateLanIpv4(safeExplicit)) {
+      return { bindHost: safeExplicit, advertiseHost: safeExplicit, lanEnabled: true }
+    }
+    if (explicitHost === undefined || explicitHost === '') {
+      const candidate = (options.resolveLanAddress ?? detectPrivateLanIpv4)()
+      if (candidate !== null && isPrivateLanIpv4(candidate)) {
+        const bindHost = candidate.trim()
+        return { bindHost, advertiseHost: bindHost, lanEnabled: true }
+      }
+    }
+  }
+  return { bindHost: loopbackHost, advertiseHost: loopbackHost, lanEnabled: false }
+}
+
 const MAX_BODY_BYTES = 8192
 const PAIRING_TTL_MS = 10 * 60_000
+export const MOBILE_PAIR_RATE_LIMIT_MAX_ATTEMPTS = 10
+export const MOBILE_PAIR_RATE_LIMIT_WINDOW_MS = 60_000
+export const MOBILE_PAIR_MAX_CONSECUTIVE_FAILURES = 5
 
 function safeEqual(a: string, b: string): boolean {
   const bufA = Buffer.from(a, 'utf8')
@@ -131,7 +171,7 @@ async function ans(id,out){await fetch('/api/approvals/answer',{method:'POST',he
 </script></body></html>`
 
 export function createMobileApprovalBridge(deps: MobileApprovalBridgeDeps) {
-  const loopbackHost = deps.host ?? '127.0.0.1'
+  const loopbackHost = resolveMobileApprovalBindEndpoint({ host: deps.host, allowLan: false }).bindHost
   const nowMs = deps.nowMs ?? (() => Date.now())
   let activeBindHost: string | null = null
   let activeAdvertiseHost: string = loopbackHost
@@ -142,8 +182,27 @@ export function createMobileApprovalBridge(deps: MobileApprovalBridgeDeps) {
   let pairingCode: string | null = null
   let expiresAtMs: number | null = null
   let sessionToken: string | null = null
+  let consecutivePairFailures = 0
+  const pairAttemptTimesByIp = new Map<string, number[]>()
 
   const isExpired = (): boolean => expiresAtMs === null || nowMs() > expiresAtMs
+
+  const clientIpOf = (req: IncomingMessage): string => {
+    const raw = req.socket.remoteAddress ?? 'unknown'
+    return raw.startsWith('::ffff:') ? raw.slice(7) : raw
+  }
+
+  const consumePairAttempt = (ip: string, now: number): boolean => {
+    const cutoff = now - MOBILE_PAIR_RATE_LIMIT_WINDOW_MS
+    const recent = (pairAttemptTimesByIp.get(ip) ?? []).filter((stamp) => stamp > cutoff)
+    if (recent.length >= MOBILE_PAIR_RATE_LIMIT_MAX_ATTEMPTS) {
+      pairAttemptTimesByIp.set(ip, recent)
+      return false
+    }
+    recent.push(now)
+    pairAttemptTimesByIp.set(ip, recent)
+    return true
+  }
 
   const verifyBearer = (req: IncomingMessage): boolean => {
     if (sessionToken === null || isExpired()) return false
@@ -160,14 +219,30 @@ export function createMobileApprovalBridge(deps: MobileApprovalBridgeDeps) {
       return
     }
     if (req.method === 'POST' && urlPath === '/pair') {
+      const now = nowMs()
+      if (!consumePairAttempt(clientIpOf(req), now)) {
+        req.resume()
+        sendJson(res, 429, { ok: false, code: 'pairing-rate-limited' })
+        return
+      }
       const body = await readJsonBody(req)
       const submitted = typeof body?.code === 'string' ? body.code.trim() : ''
-      if (pairingCode === null || isExpired() || submitted === '' || !safeEqual(submitted, pairingCode)) {
+      const activeCode = pairingCode !== null && !isExpired()
+      if (pairingCode === null || !activeCode || submitted === '' || !safeEqual(submitted, pairingCode)) {
+        if (activeCode) {
+          consecutivePairFailures += 1
+          if (consecutivePairFailures >= MOBILE_PAIR_MAX_CONSECUTIVE_FAILURES) {
+            // Burn the current OTP after five consecutive wrong guesses.
+            pairingCode = null
+            consecutivePairFailures = 0
+          }
+        }
         sendJson(res, 401, { ok: false, code: 'pairing-code-invalid-or-expired' })
         return
       }
       // Single-use OTP: burn immediately after issuing the short-lived bearer token.
       pairingCode = null
+      consecutivePairFailures = 0
       sessionToken = randomBytes(24).toString('hex')
       sendJson(res, 200, { ok: true, token: sessionToken, expiresAt: new Date(expiresAtMs!).toISOString() })
       return
@@ -200,15 +275,13 @@ export function createMobileApprovalBridge(deps: MobileApprovalBridgeDeps) {
     sendJson(res, 404, { ok: false, code: 'not-found' })
   }
 
-  const resolveBindEndpoint = (allowLanOverride?: boolean): { bindHost: string; advertiseHost: string; lanEnabled: boolean } => {
+  const resolveBindEndpoint = (allowLanOverride?: boolean): MobileApprovalBindEndpoint => {
     const lanAllowed = allowLanOverride ?? (deps.allowLan === true)
-    if (lanAllowed && deps.host === undefined) {
-      const candidate = (deps.resolveLanAddress ?? detectPrivateLanIpv4)()
-      if (candidate !== null && isPrivateLanIpv4(candidate)) {
-        return { bindHost: '0.0.0.0', advertiseHost: candidate.trim(), lanEnabled: true }
-      }
-    }
-    return { bindHost: loopbackHost, advertiseHost: loopbackHost, lanEnabled: false }
+    return resolveMobileApprovalBindEndpoint({
+      ...(deps.host === undefined ? {} : { host: deps.host }),
+      allowLan: lanAllowed,
+      ...(deps.resolveLanAddress === undefined ? {} : { resolveLanAddress: deps.resolveLanAddress }),
+    })
   }
 
   const startServer = async (bindHost: string): Promise<number> => {
@@ -247,6 +320,7 @@ export function createMobileApprovalBridge(deps: MobileApprovalBridgeDeps) {
       pairingCode = fixedCode !== undefined && /^\d{6}$/u.test(fixedCode)
         ? fixedCode
         : String(randomInt(100_000, 1_000_000))
+      consecutivePairFailures = 0
       sessionToken = null
       expiresAtMs = nowMs() + PAIRING_TTL_MS
       const url = `http://${activeAdvertiseHost}:${String(boundPort)}`
@@ -265,6 +339,8 @@ export function createMobileApprovalBridge(deps: MobileApprovalBridgeDeps) {
       pairingCode = null
       sessionToken = null
       expiresAtMs = null
+      consecutivePairFailures = 0
+      pairAttemptTimesByIp.clear()
       activeBindHost = null
       activeAdvertiseHost = loopbackHost
       activeLanEnabled = false

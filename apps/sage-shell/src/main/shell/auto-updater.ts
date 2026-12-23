@@ -53,6 +53,8 @@ const MAX_FEED_URL_LENGTH = 1024
 const MAX_MANIFEST_BYTES = 256 * 1024
 const MAX_AUDIT_ENTRIES = 64
 const REQUEST_TIMEOUT_MS = 30_000
+const MAX_REDIRECT_HOPS = 3
+const UPDATE_REDIRECT_STATUSES = new Set([301, 302, 307, 308])
 const SHA256_HEX_RE = /^[a-fA-F0-9]{64}$/u
 
 const BLOCKED_FEED_HOSTS = new Set([
@@ -186,20 +188,42 @@ export function parseSquirrelManifest(
   const normalizedSha256 = normalizeSha256Hex(raw.sha256)
   if (normalizedSha256 === null) return null
 
-  if (Array.isArray(raw.releases)) {
+  const optionalString = (v: unknown): string | undefined =>
+    typeof v === 'string' && v.trim() !== '' ? v.trim() : undefined
+  const topVersion = optionalString(raw.version)
+  const topCurrentRelease = optionalString(raw.currentRelease)
+  if (topVersion !== undefined && topCurrentRelease !== undefined && topVersion !== topCurrentRelease) return null
+  const version = topVersion ?? topCurrentRelease
+  const matchesTopVersion = (value: unknown): boolean => {
+    if (value === undefined) return true
+    const nestedVersion = optionalString(value)
+    return nestedVersion !== undefined && version !== undefined && nestedVersion === version
+  }
+  const matchesTopUrl = (value: unknown): boolean => {
+    if (value === undefined) return true
+    if (typeof value !== 'string') return false
+    const nestedUrl = validateUpdateFeedUrl(value, options)
+    return nestedUrl.ok && nestedUrl.url === validUrl.url
+  }
+
+  if (raw.releases !== undefined) {
+    if (!Array.isArray(raw.releases)) return null
     for (const entry of raw.releases) {
-      if (!isRecord(entry) || !isRecord(entry.updateTo)) continue
-      if (entry.updateTo.sha256 !== undefined) {
-        const nestedSha = normalizeSha256Hex(entry.updateTo.sha256)
+      if (!isRecord(entry)) return null
+      if (entry.version !== undefined && !matchesTopVersion(entry.version)) return null
+      if (entry.updateTo === undefined) continue
+      if (!isRecord(entry.updateTo)) return null
+      const updateTo = entry.updateTo
+      if (updateTo.sha256 !== undefined) {
+        const nestedSha = normalizeSha256Hex(updateTo.sha256)
         if (nestedSha === null || nestedSha !== normalizedSha256) return null
       }
+      if (!matchesTopUrl(updateTo.url)) return null
+      if (!matchesTopVersion(updateTo.version)) return null
     }
   }
 
-  const optionalString = (v: unknown): string | undefined =>
-    typeof v === 'string' && v.trim() !== '' ? v.trim() : undefined
   const name = optionalString(raw.name)
-  const version = optionalString(raw.version) ?? optionalString(raw.currentRelease)
   const notes = typeof raw.notes === 'string' ? raw.notes : undefined
   const pubDate = optionalString(raw.pub_date)
   return {
@@ -386,18 +410,11 @@ function appendUpdaterIntegrityAudit(sageRoot: string | undefined, record: Updat
   }
 }
 
-function openValidatedRequest(
-  targetUrl: string,
-  options?: ValidateUpdateUrlOptions,
-): Promise<IncomingMessage> {
-  const checked = validateUpdateFeedUrl(targetUrl, options)
-  if (!checked.ok) {
-    return Promise.reject(new Error(checked.code))
-  }
-  const parsed = new URL(checked.url)
+function openSingleValidatedRequest(targetUrl: string): Promise<IncomingMessage> {
+  const parsed = new URL(targetUrl)
   const getter = parsed.protocol === 'http:' ? httpGet : httpsGet
   return new Promise((resolvePromise, rejectPromise) => {
-    const req = getter(checked.url, { timeout: REQUEST_TIMEOUT_MS }, (res) => {
+    const req = getter(targetUrl, { timeout: REQUEST_TIMEOUT_MS }, (res) => {
       resolvePromise(res)
     })
     req.on('timeout', () => {
@@ -405,6 +422,37 @@ function openValidatedRequest(
     })
     req.on('error', (err) => rejectPromise(err))
   })
+}
+
+async function openValidatedRequest(
+  targetUrl: string,
+  options?: ValidateUpdateUrlOptions,
+): Promise<IncomingMessage> {
+  let currentUrl = targetUrl
+  for (let hop = 0; hop <= MAX_REDIRECT_HOPS; hop += 1) {
+    // Every hop re-validates protocol, credentials, and private-host rules before any request.
+    const checked = validateUpdateFeedUrl(currentUrl, options)
+    if (!checked.ok) throw new Error(checked.code)
+    const res = await openSingleValidatedRequest(checked.url)
+    const status = res.statusCode ?? 0
+    if (!UPDATE_REDIRECT_STATUSES.has(status)) return res
+    const locationHeader = res.headers.location
+    res.on('error', () => { /* redirect body is drained and discarded */ })
+    res.resume()
+    const rawLocation = Array.isArray(locationHeader) ? locationHeader[0] : locationHeader
+    if (typeof rawLocation !== 'string' || rawLocation.trim() === '') {
+      throw new Error('redirect-location-missing')
+    }
+    if (hop >= MAX_REDIRECT_HOPS) throw new Error('redirect-limit-exceeded')
+    let nextUrl: string
+    try {
+      nextUrl = new URL(rawLocation, checked.url).toString()
+    } catch {
+      throw new Error('redirect-location-invalid')
+    }
+    currentUrl = nextUrl
+  }
+  throw new Error('redirect-limit-exceeded')
 }
 
 async function fetchManifestJson(
@@ -531,6 +579,9 @@ export interface ElectronAutoUpdaterLike {
     event: 'update-downloaded',
     listener: (event: unknown, releaseNotes: string, releaseName: string, releaseDate: Date, updateURL: string) => void,
   ): unknown
+  once?(event: string, listener: (...args: unknown[]) => void): unknown
+  removeListener?(event: string, listener: (...args: unknown[]) => void): unknown
+  off?(event: string, listener: (...args: unknown[]) => void): unknown
 }
 
 export interface AppAutoUpdaterDeps {
@@ -912,6 +963,74 @@ export function createAppAutoUpdater(deps: AppAutoUpdaterDeps): AppAutoUpdaterCo
 
 export const PRODUCTION_UPDATE_FEED_URL = 'https://sagegogo.com/releases/latest-mac.json' as const
 
+type NativeStageEvent = 'update-downloaded' | 'error' | 'update-not-available'
+
+function subscribeNativeStageOnce(
+  updater: ElectronAutoUpdaterLike,
+  event: NativeStageEvent,
+  listener: (...args: unknown[]) => void,
+): void {
+  const emitter = updater as unknown as {
+    once?: (event: string, listener: (...args: unknown[]) => void) => unknown
+    on?: (event: string, listener: (...args: unknown[]) => void) => unknown
+  }
+  if (typeof emitter.once === 'function') emitter.once(event, listener)
+  else if (typeof emitter.on === 'function') emitter.on(event, listener)
+}
+
+function unsubscribeNativeStage(
+  updater: ElectronAutoUpdaterLike,
+  event: NativeStageEvent,
+  listener: (...args: unknown[]) => void,
+): void {
+  const emitter = updater as unknown as {
+    removeListener?: (event: string, listener: (...args: unknown[]) => void) => unknown
+    off?: (event: string, listener: (...args: unknown[]) => void) => unknown
+  }
+  if (typeof emitter.removeListener === 'function') emitter.removeListener(event, listener)
+  else if (typeof emitter.off === 'function') emitter.off(event, listener)
+}
+
+/** Stage a verified local feed through the native Squirrel updater. Listener cleanup runs in
+ *  `finally` so repeated staging never leaks handlers or hangs when no update is available. */
+export async function stageLocalFeedWithNativeUpdater(
+  nativeUpdater: ElectronAutoUpdaterLike,
+  localFeedPath: string,
+): Promise<void> {
+  let settle: ((outcome: { readonly ok: true } | { readonly ok: false; readonly error: Error }) => void) | undefined
+  const onDownloaded = (): void => { settle?.({ ok: true }) }
+  const onError = (error: unknown): void => {
+    settle?.({ ok: false, error: error instanceof Error ? error : new Error('update-stage-error') })
+  }
+  const onNotAvailable = (): void => {
+    settle?.({ ok: false, error: new Error('update-not-available') })
+  }
+  try {
+    await new Promise<void>((resolveStage, rejectStage) => {
+      let settled = false
+      settle = (outcome) => {
+        if (settled) return
+        settled = true
+        if (outcome.ok) resolveStage()
+        else rejectStage(outcome.error)
+      }
+      subscribeNativeStageOnce(nativeUpdater, 'update-downloaded', onDownloaded)
+      subscribeNativeStageOnce(nativeUpdater, 'error', onError)
+      subscribeNativeStageOnce(nativeUpdater, 'update-not-available', onNotAvailable)
+      try {
+        nativeUpdater.setFeedURL({ url: pathToFileURL(localFeedPath).toString(), serverType: 'json' })
+        nativeUpdater.checkForUpdates()
+      } catch (error) {
+        settle({ ok: false, error: error instanceof Error ? error : new Error('update-stage-failed') })
+      }
+    })
+  } finally {
+    unsubscribeNativeStage(nativeUpdater, 'update-downloaded', onDownloaded)
+    unsubscribeNativeStage(nativeUpdater, 'error', onError)
+    unsubscribeNativeStage(nativeUpdater, 'update-not-available', onNotAvailable)
+  }
+}
+
 export function resolveMainUpdateFeedUrl(input: {
   readonly envFeedUrl?: string | undefined
   readonly buildStamp: ReadoutBuildStamp | null
@@ -977,21 +1096,7 @@ export function createMainAutoUpdater(input: {
               sha256: archive.sha256,
             }
             writeFileSync(localFeedPath, `${JSON.stringify(localManifest, null, 2)}\n`, { mode: 0o600 })
-            await new Promise<void>((resolveStage, rejectStage) => {
-              let settled = false
-              nativeUpdater.on('update-downloaded', () => {
-                if (settled) return
-                settled = true
-                resolveStage()
-              })
-              nativeUpdater.on('error', (err) => {
-                if (settled) return
-                settled = true
-                rejectStage(err)
-              })
-              nativeUpdater.setFeedURL({ url: pathToFileURL(localFeedPath).toString(), serverType: 'json' })
-              nativeUpdater.checkForUpdates()
-            })
+            await stageLocalFeedWithNativeUpdater(nativeUpdater, localFeedPath)
           },
         }),
     electronAutoUpdater: nativeUpdater,

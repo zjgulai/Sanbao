@@ -8,7 +8,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { resolveHostRuntime } from '../src/main/runtime/runtime.js'
 import {
-  applyRuntimeCapabilitiesSync,
   ensureRuntimeCapabilitiesPatchInitializedSync,
   readRuntimeCapabilities,
   updateRuntimeCapabilities,
@@ -92,15 +91,20 @@ describe('Wave 7 B02 + B03: 0.2.2-rc.5 Native Capabilities, Process Sandbox & Co
 
     // Resetting all capabilities back to defaults with zero MCP rows removes cordis.local.patch.yml cleanly!
     rmSync(patchPath, { force: true })
-    const reset = applyRuntimeCapabilitiesSync(paths, {
-      sandboxMode: 'workspace-write',
-      worktreeIsolationEnabled: false,
-      sessionSearchEnabled: false,
-      agentTeamEnabled: true,
-      commerceOperatorsMcpEnabled: false,
-      knowledgeRecallMcpEnabled: false,
-      mobilePairingAction: 'revoke',
-    })
+    const reset = await updateRuntimeCapabilities(
+      paths,
+      {
+        sandboxMode: 'workspace-write',
+        worktreeIsolationEnabled: false,
+        sessionSearchEnabled: false,
+        agentTeamEnabled: true,
+        commerceOperatorsMcpEnabled: false,
+        knowledgeRecallMcpEnabled: false,
+        mobilePairingAction: 'revoke',
+      },
+      async ({ writePatch }) =>
+        (writePatch() ? { kind: 'applied' as const, generation: 'gen-reset' } : { kind: 'refused' as const, code: 'remint-patch-write-failed' }),
+    )
     expect(reset.ok).toBe(true)
     expect(existsSync(patchPath)).toBe(false)
     expect(readRuntimeCapabilities(paths.root).mobilePairing.pairingCode).toBeNull()

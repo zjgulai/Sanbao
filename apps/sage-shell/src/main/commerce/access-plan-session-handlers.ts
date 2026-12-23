@@ -440,7 +440,6 @@ export async function hydrateVerifiedArtifactsForConfirm(input: {
           ? bundle.ownershipScope
           : 'sage_pack') as AccessPlanOwnershipScopeInput,
         ...(bundle.sagepackBundle === undefined ? {} : { sagepackBundle: bundle.sagepackBundle }),
-        ...(typeof bundle.pinnedPublicKeyPem === 'string' ? { pinnedPublicKeyPem: bundle.pinnedPublicKeyPem } : {}),
         ...(parsedEntries === undefined ? {} : { entries: parsedEntries }),
       }
     } else if (item.asset_kind === 'extension_package') {
@@ -462,7 +461,6 @@ export async function hydrateVerifiedArtifactsForConfirm(input: {
         ...(typeof bundle.name === 'string' ? { displayName: bundle.name } : {}),
         requiresHostRestart: requiresRestart,
         ...(bundle.sagepackBundle === undefined ? {} : { sagepackBundle: bundle.sagepackBundle }),
-        ...(typeof bundle.pinnedPublicKeyPem === 'string' ? { pinnedPublicKeyPem: bundle.pinnedPublicKeyPem } : {}),
         ...(isRecord(bundle.manifest) ? { manifest: bundle.manifest } : {}),
         ...(parsedFiles === undefined ? {} : { files: parsedFiles }),
         ...(contributes === undefined ? {} : { contributes }),

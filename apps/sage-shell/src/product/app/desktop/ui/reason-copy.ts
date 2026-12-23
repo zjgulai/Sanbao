@@ -69,6 +69,8 @@ const REASON_FAMILIES: readonly { readonly match: RegExp, readonly cause: string
   { match: /desktop-token-(?!scope-denied)|desktop-bearer-required/u, cause: '登录已失效，请重新登录 Sage 账号' },
   { match: /desktop-account-not-linked/u, cause: '这个 Sage 账号还没和网站关联；请先在浏览器用同一个账号登录一次网站，再回来重试' },
   { match: /desktop-account-/u, cause: '这个 Sage 账号暂时不能使用云端服务；请联系管理员处理' },
+  // Keychain / vault recovery guidance: never imply the stored secrets were rejected or erased.
+  { match: /vault-corrupt|cipher-(?:unavailable|decrypt-failed)|keychain-(?:unavailable|locked|unseal-failed)/u, cause: '系统钥匙串暂不可用或本地密钥库损坏；请确认钥匙串已解锁后重试授权，原密钥库已保留（.corrupt-* 备份可恢复）' },
   { match: /credential|api-key|missing-key/u, cause: '模型密钥不可用，请在模型设置中检查' },
   { match: /timeout|timed-out/u, cause: '请求超时，请重试' },
   { match: /stale|generation|conflict|changed|outdated/u, cause: '页面内容已过期，请刷新后再试' },

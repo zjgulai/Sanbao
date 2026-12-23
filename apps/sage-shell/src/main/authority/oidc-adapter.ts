@@ -96,7 +96,39 @@ function requiredResourceScopes(config: OidcConfig): readonly string[] {
     scope !== '' && !OIDC_PROTOCOL_SCOPES.has(scope) && !OPTIONAL_RESOURCE_SCOPES.has(scope))
 }
 
-type AccessTokenCheck = 'ok' | 'invalid' | 'scope-missing'
+type AccessTokenCheck =
+  | { readonly ok: true; readonly exp: number | null }
+  | { readonly ok: false; readonly code: 'invalid' | 'scope-missing' }
+
+const MAX_TOKEN_LIFETIME_SECONDS = 31_536_000 * 10
+
+/** Session expiry is the earliest reasonable positive bound: access_token.exp and expires_in. */
+function resolveSessionExpiresAtSeconds(input: {
+  readonly accessExp: number | null
+  readonly expiresIn: unknown
+  readonly now: number
+}): number | null {
+  const candidates: number[] = []
+  if (input.accessExp !== null) {
+    if (!Number.isFinite(input.accessExp)) return null
+    // A verified access token at/past `now` (even inside the 60s skew tolerance) is expired:
+    // fail closed rather than extending the session with a longer `expires_in`.
+    if (input.accessExp <= input.now) return null
+    candidates.push(input.accessExp)
+  }
+  if (
+    typeof input.expiresIn === 'number'
+    && Number.isFinite(input.expiresIn)
+    && input.expiresIn > 0
+    && input.expiresIn <= MAX_TOKEN_LIFETIME_SECONDS
+  ) {
+    const ttl = Math.floor(input.expiresIn)
+    if (ttl > 0) candidates.push(input.now + ttl)
+  }
+  if (candidates.length === 0) return null
+  const minimum = Math.min(...candidates)
+  return Number.isFinite(minimum) && minimum > input.now ? minimum : null
+}
 
 function verifyAccessToken(input: {
   readonly token: unknown
@@ -104,20 +136,34 @@ function verifyAccessToken(input: {
   readonly config: OidcConfig
   readonly expectedSubject: string
   readonly now: number
+  /** Login may rely on `expires_in` alone; refresh keeps requiring an explicit access-token exp. */
+  readonly requireExp?: boolean
 }): AccessTokenCheck {
-  if (typeof input.token !== 'string' || input.token === '' || input.token.length > MAX_TOKEN_RESPONSE_BYTES) return 'invalid'
+  if (typeof input.token !== 'string' || input.token === '' || input.token.length > MAX_TOKEN_RESPONSE_BYTES) {
+    return { ok: false, code: 'invalid' }
+  }
   const jws = verifyCompactJws({ untrustedToken: input.token, jwks: input.jwks, acceptedAlgs: ['RS256', 'ES256', 'ES384'] })
-  if (!jws.ok || !isRecord(jws.payload)) return 'invalid'
+  if (!jws.ok || !isRecord(jws.payload)) return { ok: false, code: 'invalid' }
   const payload = jws.payload
-  if (payload.iss !== input.config.issuer) return 'invalid'
+  if (payload.iss !== input.config.issuer) return { ok: false, code: 'invalid' }
   const audience = payload.aud
   const audienceOk = typeof audience === 'string'
     ? audience === input.config.resource
     : Array.isArray(audience) && audience.includes(input.config.resource)
-  if (!audienceOk || payload.sub !== input.expectedSubject) return 'invalid'
-  if (typeof payload.exp !== 'number' || !Number.isFinite(payload.exp) || payload.exp <= input.now - 60) return 'invalid'
+  if (!audienceOk || payload.sub !== input.expectedSubject) return { ok: false, code: 'invalid' }
+  let accessExp: number | null = null
+  if (payload.exp === undefined) {
+    if (input.requireExp === true) return { ok: false, code: 'invalid' }
+  } else {
+    if (typeof payload.exp !== 'number' || !Number.isFinite(payload.exp) || payload.exp <= input.now - 60) {
+      return { ok: false, code: 'invalid' }
+    }
+    accessExp = payload.exp
+  }
   const granted = typeof payload.scope === 'string' ? payload.scope.split(/\s+/).filter((scope) => scope !== '') : []
-  return requiredResourceScopes(input.config).every((scope) => granted.includes(scope)) ? 'ok' : 'scope-missing'
+  return requiredResourceScopes(input.config).every((scope) => granted.includes(scope))
+    ? { ok: true, exp: accessExp }
+    : { ok: false, code: 'scope-missing' }
 }
 
 async function fetchJsonWithLimit(fetchImpl: typeof fetch, url: string, limit: number): Promise<unknown | undefined> {
@@ -266,9 +312,15 @@ export function createOidcAdapter(deps: OidcAdapterDeps) {
         const accessToken = record.access_token
         if (typeof accessToken !== 'string') return { ok: false, code: 'token-verification-failed' }
         const accessCheck = verifyAccessToken({ token: accessToken, jwks, config, expectedSubject: claims.sub, now: deps.now() })
-        if (accessCheck !== 'ok') {
-          return { ok: false, code: accessCheck === 'scope-missing' ? 'login-scope-missing' : 'token-verification-failed' }
+        if (!accessCheck.ok) {
+          return { ok: false, code: accessCheck.code === 'scope-missing' ? 'login-scope-missing' : 'token-verification-failed' }
         }
+        const sessionExpiresAt = resolveSessionExpiresAtSeconds({
+          accessExp: accessCheck.exp,
+          expiresIn: record.expires_in,
+          now: deps.now(),
+        })
+        if (sessionExpiresAt === null) return { ok: false, code: 'token-verification-failed' }
         const displayName = typeof claims.name === 'string' ? claims.name
           : typeof claims.username === 'string' ? claims.username : null
         const candidateOrgRefs = extractCandidateOrgRefs(claims)
@@ -296,7 +348,7 @@ export function createOidcAdapter(deps: OidcAdapterDeps) {
           identityHandle,
           issuer: claims.iss,
           authenticatedAt: new Date(deps.now() * 1000).toISOString(),
-          expiresAt: new Date(claims.exp * 1000).toISOString(),
+          expiresAt: new Date(sessionExpiresAt * 1000).toISOString(),
           verifiedClaims,
           ...(refreshToken === undefined ? {} : { refreshToken }),
         })
@@ -369,8 +421,8 @@ export function createOidcAdapter(deps: OidcAdapterDeps) {
         const keys = (jwks as { keys?: unknown[] }).keys
         if (!Array.isArray(keys) || keys.length > MAX_JWKS_KEYS) return { ok: false, code: 'identity-refresh-unavailable' }
         if (!material.verifiedClaims ||
-            verifyAccessToken({ token: record.access_token, jwks, config,
-              expectedSubject: material.verifiedClaims.subject, now: deps.now() }) !== 'ok') {
+            !verifyAccessToken({ token: record.access_token, jwks, config,
+              expectedSubject: material.verifiedClaims.subject, now: deps.now(), requireExp: true }).ok) {
           return { ok: false, code: 'identity-refresh-rejected' }
         }
 

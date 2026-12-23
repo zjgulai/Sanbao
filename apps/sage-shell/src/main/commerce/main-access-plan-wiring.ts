@@ -39,6 +39,7 @@ import {
   type PlaybookWiringSurface,
 } from './access-plan-session-handlers.js'
 import { createBillingAccountStore } from './billing-account-store.js'
+import { ownerIdentityFromVault } from './owner-envelope.js'
 import {
   normalizeCloudCommerceOrigin,
   parseRetryAfterSeconds,
@@ -243,7 +244,10 @@ export function createMainAccessPlanSessionHandlers(
       }),
     })
 
-  const billingStore = createBillingAccountStore({ sageRoot: deps.paths.root })
+  const billingStore = createBillingAccountStore({
+    sageRoot: deps.paths.root,
+    resolveOwner: () => ownerIdentityFromVault(deps.vault),
+  })
 
   const pullArtifact: AccessPlanArtifactPullFn = deps.pullArtifact
     ?? createDirectAccessPlanArtifactPuller({

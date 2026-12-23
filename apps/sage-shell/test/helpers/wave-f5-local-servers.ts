@@ -30,6 +30,7 @@ import { sha256Hex } from '../../src/profile/digest.js'
 import { ensureSageDirectoriesSync, resolveSagePaths, type SagePaths } from '../../src/profile/paths.js'
 import { withProjectionReadTestAdmission } from '../support/projection-read-test-runner.js'
 import type { CapturedLlmRequest, MockStreamingLlmServer } from '../support/wave-f2-mock-llm-rig.js'
+import { SAGEPACK_TEST_KEY_V1 } from './sagepack-trust.js'
 
 export const F5_PERSONAL_ACCOUNT_ID = '11111111-1111-4111-8111-000000000501'
 export const F5_ENTERPRISE_ACCOUNT_ID = '22222222-2222-4222-8222-000000000502'
@@ -225,15 +226,15 @@ export function buildF5AccessPlanFixture() {
   const skillSha = sha256Hex(Buffer.from(canonicalJson(skillBundle.files), 'utf8'))
 
   const kbClauseMd = '# 跨境主图与禁用宣称核查基线\n\n1. 主图四边安全留白比例不得低于 6.0%。\n'
-  const kbPack = exportSagepack({ exportedAt: '2026-12-21T00:00:00Z', expert: { id: 'compliance-steward', name: '安界', role: '合规规则只读复核' }, sop: ['只读引用官方商品图文合规导则。'], toolsets: ['knowledge_readonly_retrieve'], approvalPolicy: { mode: 'ask-every-write', scopes: ['read_only', 'sage_pack'] }, files: [{ path: 'clauses/baseline.md', content: kbClauseMd }] })
+  const kbPack = exportSagepack({ exportedAt: '2026-12-21T00:00:00Z', expert: { id: 'compliance-steward', name: '安界', role: '合规规则只读复核' }, sop: ['只读引用官方商品图文合规导则。'], toolsets: ['knowledge_readonly_retrieve'], approvalPolicy: { mode: 'ask-every-write', scopes: ['read_only', 'sage_pack'] }, files: [{ path: 'clauses/baseline.md', content: kbClauseMd }] }, { privateKeyPem: SAGEPACK_TEST_KEY_V1.privateKeyPem, kid: SAGEPACK_TEST_KEY_V1.kid })
   if (!kbPack.ok) throw new Error('kbPack export failed')
-  const kbBundle = { slug: 'general-listing-compliance-pack', asset_kind: 'knowledge_base', pinned_version: '1.0.0', name: '通用图文合规规则包', ownershipScope: 'sage_pack', pinnedPublicKeyPem: kbPack.bundle.publicKeyPem, sagepackBundle: kbPack.bundle }
+  const kbBundle = { slug: 'general-listing-compliance-pack', asset_kind: 'knowledge_base', pinned_version: '1.0.0', name: '通用图文合规规则包', ownershipScope: 'sage_pack', sagepackBundle: kbPack.bundle }
   const kbSha = sha256Hex(Buffer.from(canonicalJson(kbBundle.sagepackBundle), 'utf8'))
 
   const extLexiconJson = JSON.stringify({ region: 'NA', restricted: ['miracle cure'] })
-  const extPack = exportSagepack({ exportedAt: '2026-12-21T00:00:00Z', expert: { id: 'glossary-helper', name: '译境', role: '多站点词表校验' }, sop: ['只读返回禁用宣称替换词表。'], toolsets: ['glossary_lookup'], approvalPolicy: { mode: 'ask-every-write', scopes: ['read_only'] }, files: [{ path: 'lexicon/terms.json', content: extLexiconJson }] })
+  const extPack = exportSagepack({ exportedAt: '2026-12-21T00:00:00Z', expert: { id: 'glossary-helper', name: '译境', role: '多站点词表校验' }, sop: ['只读返回禁用宣称替换词表。'], toolsets: ['glossary_lookup'], approvalPolicy: { mode: 'ask-every-write', scopes: ['read_only'] }, files: [{ path: 'lexicon/terms.json', content: extLexiconJson }] }, { privateKeyPem: SAGEPACK_TEST_KEY_V1.privateKeyPem, kid: SAGEPACK_TEST_KEY_V1.kid })
   if (!extPack.ok) throw new Error('extPack export failed')
-  const extBundle = { slug: 'na-claim-lexicon-ext', asset_kind: 'extension_package', pinned_version: '1.0.0', name: '北美宣称词表扩展包', requiresHostRestart: false, pinnedPublicKeyPem: extPack.bundle.publicKeyPem, sagepackBundle: extPack.bundle, contributes: { agents: [{ id: 'na-claim-lexicon-agent', name: '北美宣称词表助手', version: '1.0.0' }] } }
+  const extBundle = { slug: 'na-claim-lexicon-ext', asset_kind: 'extension_package', pinned_version: '1.0.0', name: '北美宣称词表扩展包', requiresHostRestart: false, sagepackBundle: extPack.bundle, contributes: { agents: [{ id: 'na-claim-lexicon-agent', name: '北美宣称词表助手', version: '1.0.0' }] } }
   const extSha = sha256Hex(Buffer.from(canonicalJson(extBundle.sagepackBundle), 'utf8'))
 
   const item = (slug: string, assetKind: AccessPlanItemWire['asset_kind'], bucket: AccessPlanItemWire['sanbao_bucket'], engine: string, over?: Partial<AccessPlanItemWire>): AccessPlanItemWire => ({ slug, asset_kind: assetKind, pinned_version: '1.0.0', capability_standard_version: '1.0.0', engine_interface_version: engine, dependency_tier: 'all', required: true, permission_tier: 'read_only', sanbao_bucket: bucket, required_connectors: [], ...over })

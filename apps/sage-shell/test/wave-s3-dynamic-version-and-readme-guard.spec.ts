@@ -52,6 +52,23 @@ function makeTempDir(prefix: string): string {
   return dir
 }
 
+function findBareUrlFullWidthPunctuationViolations(text: string): string[] {
+  const fullWidthPunctuation = /[\u3000-\u303f\uff00-\uffef]/u
+  const bareUrl = /https?:\/\/[A-Za-z0-9\-._~:/?#@!$&'*+,;=%]+/gu
+  const violations: string[] = []
+  for (const [index, line] of text.split('\n').entries()) {
+    for (const match of line.matchAll(bareUrl)) {
+      const start = match.index ?? 0
+      const before = start > 0 ? line[start - 1] : ''
+      const after = line[start + match[0].length] ?? ''
+      if (fullWidthPunctuation.test(before) || fullWidthPunctuation.test(after)) {
+        violations.push(`L${index + 1}: 裸 URL 紧邻全角标点（${before}${match[0]}${after}）`)
+      }
+    }
+  }
+  return violations
+}
+
 async function mount(element: ReactElement): Promise<HTMLElement> {
   ;(globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true
   const container = document.createElement('div')
@@ -113,6 +130,16 @@ describe('Wave S3 README completeness and link guard', () => {
       )
       expect([...text.matchAll(globalPattern)].map((match) => match[0]), rule.id).toEqual([])
     }
+  })
+
+  it('forbids bare URLs adjacent to full-width punctuation in README', () => {
+    const text = readFileSync(join(REPO_ROOT, 'README.md'), 'utf8')
+    expect(findBareUrlFullWidthPunctuationViolations(text)).toEqual([])
+    expect(
+      findBareUrlFullWidthPunctuationViolations(
+        '| 公开发布 | 官方下载页 https://sagegogo.com/pages/download.html；自动更新源 https://sagegogo.com/releases/latest-mac.json |',
+      ),
+    ).not.toEqual([])
   })
 })
 

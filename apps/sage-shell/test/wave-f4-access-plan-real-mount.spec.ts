@@ -4,7 +4,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { createUnavailableFirstService } from '../src/appservice/composition.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
@@ -39,6 +39,7 @@ import { readExpertKnowledgeBindings } from '../src/main/knowledge/expert-kb-bin
 import { readKnowledgeBases, readKnowledgeEntries } from '../src/main/knowledge/knowledge-store.js'
 import { createPlaybookStore } from '../src/main/knowledge/playbook-store.js'
 import { exportSagepack } from '../src/main/knowledge/sagepack-bundle.js'
+import { setSagepackTrustRingForTests } from '../src/main/knowledge/sagepack-trust-ring.js'
 import { DATA_FILES } from '../src/persistence/data-files.js'
 import { openLedgerSqliteStore } from '../src/persistence/ledger-sqlite-store.js'
 import { sha256Hex } from '../src/profile/digest.js'
@@ -47,6 +48,7 @@ import {
   readActiveProfilePointer,
   resolveSagePaths,
 } from '../src/profile/paths.js'
+import { SAGEPACK_TEST_KEY_V1 } from './helpers/sagepack-trust.js'
 
 const ACCOUNT_ID = '33333333-4444-4555-8666-777777777777'
 const PLAN_ID_OK = '11111111-2222-4333-8444-555555555555'
@@ -172,6 +174,14 @@ function makeItem(
   }
 }
 
+beforeEach(() => {
+  setSagepackTrustRingForTests([SAGEPACK_TEST_KEY_V1.trustKey])
+})
+
+afterEach(() => {
+  setSagepackTrustRingForTests(null)
+})
+
 describe('Wave F4 (TKT-F4-03 / B-04): Zero-write preview, /artifacts/<slug> verified download, and all 6 main-process mounters', () => {
   it('writes 0 bytes on preview, pulls & verifies /artifacts/<slug> on confirm, mounts all 6 asset kinds, binds JSON profile-current.json seatId, locks partial_blocked automations, and posts 4-state AccessReceipt', async () => {
     const tmpBase = mkdtempSync(join(tmpdir(), 'sage-f4-ap-mount-'))
@@ -243,7 +253,7 @@ describe('Wave F4 (TKT-F4-03 / B-04): Zero-write preview, /artifacts/<slug> veri
           content: '# 跨境电商平台主图留白与宣称合规基线\n\n1. 主视觉核心主体距画布四边安全留白占比不得低于 6.0%。\n',
         },
       ],
-    })
+    }, { privateKeyPem: SAGEPACK_TEST_KEY_V1.privateKeyPem, kid: SAGEPACK_TEST_KEY_V1.kid })
     expect(kbSagepack.ok).toBe(true)
     if (!kbSagepack.ok) return
     const kbBundle = {
@@ -252,7 +262,6 @@ describe('Wave F4 (TKT-F4-03 / B-04): Zero-write preview, /artifacts/<slug> veri
       pinned_version: '1.2.0',
       name: '平台通用图文合规规则包',
       ownershipScope: 'sage_pack',
-      pinnedPublicKeyPem: kbSagepack.bundle.publicKeyPem,
       sagepackBundle: kbSagepack.bundle,
     }
     const kbSha256 = sha256Hex(Buffer.from(canonicalJson(kbBundle.sagepackBundle), 'utf8'))
@@ -266,7 +275,7 @@ describe('Wave F4 (TKT-F4-03 / B-04): Zero-write preview, /artifacts/<slug> veri
       files: [
         { path: 'lexicon/restricted-claims.json', content: JSON.stringify({ market: 'US', terms: ['100% cure'] }) },
       ],
-    })
+    }, { privateKeyPem: SAGEPACK_TEST_KEY_V1.privateKeyPem, kid: SAGEPACK_TEST_KEY_V1.kid })
     expect(extSagepack.ok).toBe(true)
     if (!extSagepack.ok) return
     const activeExtBundle = {
@@ -275,7 +284,6 @@ describe('Wave F4 (TKT-F4-03 / B-04): Zero-write preview, /artifacts/<slug> veri
       pinned_version: '1.0.0',
       name: '多站点禁用宣称词表扩展包',
       requiresHostRestart: false,
-      pinnedPublicKeyPem: extSagepack.bundle.publicKeyPem,
       sagepackBundle: extSagepack.bundle,
       contributes: {
         agents: [{ id: 'locale-glossary-helper', name: '多语种词表助手', version: '1.0.0' }],
@@ -712,7 +720,7 @@ describe('Wave F4 (TKT-F4-03 / B-04): Zero-write preview, /artifacts/<slug> veri
         toolsets: ['kb_read'],
         approvalPolicy: { mode: 'ask-every-write', scopes: ['read_only'] },
         files: [{ path: 'clauses/rule.md', content: '# Rule\nStrict clause.' }],
-      })
+      }, { privateKeyPem: SAGEPACK_TEST_KEY_V1.privateKeyPem, kid: SAGEPACK_TEST_KEY_V1.kid })
       expect(goodPack.ok).toBe(true)
       if (!goodPack.ok) return
 

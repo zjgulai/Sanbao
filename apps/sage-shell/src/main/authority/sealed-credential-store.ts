@@ -12,7 +12,7 @@ import { closeSync, constants, lstatSync, openSync, readFileSync } from 'node:fs
 import { join } from 'node:path'
 
 import { isRecord } from '../../base/record.js'
-import { writeAtomicBytes0600, writeAtomicJson0600Fsync } from '../../persistence/atomic-json-store.js'
+import { quarantineCorruptFile, writeAtomicBytes0600, writeAtomicJson0600Fsync } from '../../persistence/atomic-json-store.js'
 import { DATA_FILES } from '../../persistence/data-files.js'
 import type { BridgeAnswer, BridgeCaller } from '../runtime/bridge-answer.js'
 import type { CredentialResolveOutcome } from './instance-credential.js'
@@ -48,7 +48,7 @@ interface SealedVaultDocument {
 export interface SealedCredentialStore {
   readonly filePath: string
   isAvailable(): boolean
-  setSecret(name: string, plaintext: string): { readonly ok: true; readonly last4: string } | { readonly ok: false; readonly code: 'safe-storage-unavailable' | 'invalid-credential-name' | 'invalid-credential-value' | 'persistence-unavailable' }
+  setSecret(name: string, plaintext: string): { readonly ok: true; readonly last4: string } | { readonly ok: false; readonly code: 'safe-storage-unavailable' | 'vault-corrupt' | 'invalid-credential-name' | 'invalid-credential-value' | 'persistence-unavailable' }
   getSecret(name: string): string | null
   hasSecret(name: string): boolean
   deleteSecret(name: string): boolean
@@ -70,49 +70,69 @@ function redactLast4(value: string): string {
   return value.length <= 4 ? '*'.repeat(value.length) : `...${value.slice(-4)}`
 }
 
-function readBoundedRegularFile(filePath: string, maxBytes: number): string | null {
+type BoundedFileRead =
+  | { readonly state: 'absent' }
+  | { readonly state: 'read'; readonly raw: string }
+  | { readonly state: 'corrupt' }
+
+function readBoundedRegularFileStatus(filePath: string, maxBytes: number): BoundedFileRead {
   let st
   try {
     st = lstatSync(filePath)
   } catch (error) {
-    return (error as NodeJS.ErrnoException).code === 'ENOENT' ? '' : null
+    return (error as NodeJS.ErrnoException).code === 'ENOENT'
+      ? { state: 'absent' }
+      : { state: 'corrupt' }
   }
-  if (st.isSymbolicLink() || !st.isFile() || st.size > maxBytes) {
-    return null
+  if (st.isSymbolicLink() || !st.isFile() || st.size <= 0 || st.size > maxBytes) {
+    return { state: 'corrupt' }
   }
-  if (st.size === 0) return ''
   try {
     const fd = openSync(filePath, O_RDONLY | O_NOFOLLOW)
     try {
-      return readFileSync(fd, 'utf8')
+      return { state: 'read', raw: readFileSync(fd, 'utf8') }
     } finally {
       closeSync(fd)
     }
   } catch {
-    return null
+    return { state: 'corrupt' }
   }
 }
 
-function readStoredEntries(filePath: string): Record<string, StoredSealedEntry> {
-  const raw = readBoundedRegularFile(filePath, MAX_VAULT_BYTES)
-  if (raw === null || raw === '') return {}
+function readBoundedRegularFile(filePath: string, maxBytes: number): string | null {
+  const result = readBoundedRegularFileStatus(filePath, maxBytes)
+  if (result.state === 'absent') return ''
+  return result.state === 'read' ? result.raw : null
+}
+
+type StoredEntriesRead =
+  | { readonly state: 'absent' }
+  | { readonly state: 'read'; readonly entries: Record<string, StoredSealedEntry> }
+  | { readonly state: 'corrupt' }
+
+function readStoredEntries(filePath: string): StoredEntriesRead {
+  const raw = readBoundedRegularFileStatus(filePath, MAX_VAULT_BYTES)
+  if (raw.state === 'absent') return { state: 'absent' }
+  if (raw.state === 'corrupt') return { state: 'corrupt' }
+  let parsed: unknown
   try {
-    const parsed: unknown = JSON.parse(raw)
-    if (!isRecord(parsed) || parsed.schemaVersion !== INSTANCE_SECRETS_VAULT_SCHEMA || !isRecord(parsed.entries)) {
-      return {}
-    }
-    const entries: Record<string, StoredSealedEntry> = {}
-    for (const [name, row] of Object.entries(parsed.entries)) {
-      if (!VALID_CREDENTIAL_NAME_RE.test(name) || !isRecord(row)) continue
-      if (typeof row.ciphertextBase64 !== 'string' || row.ciphertextBase64 === '') continue
-      const last4 = typeof row.last4 === 'string' ? row.last4 : '****'
-      const updatedAt = typeof row.updatedAt === 'string' ? row.updatedAt : new Date(0).toISOString()
-      entries[name] = { ciphertextBase64: row.ciphertextBase64, last4, updatedAt }
-    }
-    return entries
+    parsed = JSON.parse(raw.raw)
   } catch {
-    return {}
+    return { state: 'corrupt' }
   }
+  if (!isRecord(parsed) || parsed.schemaVersion !== INSTANCE_SECRETS_VAULT_SCHEMA || !isRecord(parsed.entries)) {
+    return { state: 'corrupt' }
+  }
+  const entries: Record<string, StoredSealedEntry> = {}
+  for (const [name, row] of Object.entries(parsed.entries)) {
+    // A malformed row is never dropped: dropping it on the next write would delete a key.
+    if (!VALID_CREDENTIAL_NAME_RE.test(name) || !isRecord(row)) return { state: 'corrupt' }
+    if (typeof row.ciphertextBase64 !== 'string' || row.ciphertextBase64 === '') return { state: 'corrupt' }
+    const last4 = typeof row.last4 === 'string' ? row.last4 : '****'
+    const updatedAt = typeof row.updatedAt === 'string' ? row.updatedAt : new Date(0).toISOString()
+    entries[name] = { ciphertextBase64: row.ciphertextBase64, last4, updatedAt }
+  }
+  return { state: 'read', entries }
 }
 
 function writeStoredEntries(filePath: string, entries: Record<string, StoredSealedEntry>): boolean {
@@ -147,6 +167,21 @@ export function createSealedCredentialStore(input: {
   readonly cipher: SafeStorageCipherPort | null
 }): SealedCredentialStore {
   const filePath = join(input.sageRoot, DATA_FILES.authorityInstanceSecretsVault)
+  let corruptLatched = false
+
+  // Detects corruption once, quarantines the original bytes to `.corrupt-*`, and latches so a
+  // later write can never silently create an empty vault that hides the missing keys.
+  const readEntries = (): StoredEntriesRead => {
+    if (corruptLatched) return { state: 'corrupt' }
+    const result = readStoredEntries(filePath)
+    if (result.state === 'corrupt') {
+      corruptLatched = true
+      quarantineCorruptFile(filePath)
+    }
+    return result
+  }
+  const entriesOf = (result: StoredEntriesRead): Record<string, StoredSealedEntry> =>
+    result.state === 'read' ? result.entries : {}
 
   const setSecret: SealedCredentialStore['setSecret'] = (name, plaintext) => {
     if (!VALID_CREDENTIAL_NAME_RE.test(name)) {
@@ -158,10 +193,14 @@ export function createSealedCredentialStore(input: {
     if (!isCipherReady(input.cipher)) {
       return { ok: false, code: 'safe-storage-unavailable' }
     }
+    const existing = readEntries()
+    if (existing.state === 'corrupt') {
+      return { ok: false, code: 'vault-corrupt' }
+    }
     try {
       const ciphertextBase64 = input.cipher.encryptString(plaintext).toString('base64')
       const last4 = redactLast4(plaintext)
-      const entries = readStoredEntries(filePath)
+      const entries = { ...entriesOf(existing) }
       entries[name] = { ciphertextBase64, last4, updatedAt: new Date().toISOString() }
       if (!writeStoredEntries(filePath, entries)) {
         return { ok: false, code: 'persistence-unavailable' }
@@ -174,7 +213,7 @@ export function createSealedCredentialStore(input: {
 
   const getSecret: SealedCredentialStore['getSecret'] = (name) => {
     if (!VALID_CREDENTIAL_NAME_RE.test(name)) return null
-    const entry = readStoredEntries(filePath)[name]
+    const entry = entriesOf(readEntries())[name]
     if (entry === undefined) return null
     if (!isCipherReady(input.cipher)) return null
     try {
@@ -187,26 +226,28 @@ export function createSealedCredentialStore(input: {
 
   const hasSecret: SealedCredentialStore['hasSecret'] = (name) => {
     if (!VALID_CREDENTIAL_NAME_RE.test(name)) return false
-    return Object.prototype.hasOwnProperty.call(readStoredEntries(filePath), name)
+    return Object.prototype.hasOwnProperty.call(entriesOf(readEntries()), name)
   }
 
   const deleteSecret: SealedCredentialStore['deleteSecret'] = (name) => {
     if (!VALID_CREDENTIAL_NAME_RE.test(name)) return false
-    const entries = readStoredEntries(filePath)
+    const read = readEntries()
+    if (read.state === 'corrupt') return false
+    const entries = { ...entriesOf(read) }
     if (!Object.prototype.hasOwnProperty.call(entries, name)) return false
     delete entries[name]
     return writeStoredEntries(filePath, entries)
   }
 
   const listMetadata: SealedCredentialStore['listMetadata'] = () =>
-    Object.entries(readStoredEntries(filePath)).map(([name, entry]) => ({
+    Object.entries(entriesOf(readEntries())).map(([name, entry]) => ({
       name,
       last4: entry.last4,
       updatedAt: entry.updatedAt,
     }))
 
   const exportDecryptedEntries: SealedCredentialStore['exportDecryptedEntries'] = () => {
-    const entries = Object.entries(readStoredEntries(filePath))
+    const entries = Object.entries(entriesOf(readEntries()))
     if (entries.length === 0 || !isCipherReady(input.cipher)) return {}
     const out: Record<string, string> = {}
     for (const [name, entry] of entries) {
@@ -222,6 +263,9 @@ export function createSealedCredentialStore(input: {
 
   const migrateAndScrubHarnessCredentialsYaml: SealedCredentialStore['migrateAndScrubHarnessCredentialsYaml'] = (harnessHome) => {
     const yamlPath = join(harnessHome, '.credentials.yaml')
+    // A corrupt vault must leave the original YAML and its bytes untouched.
+    const vaultRead = readEntries()
+    if (vaultRead.state === 'corrupt') return { migrated: 0, scrubbed: 0 }
     const raw = readBoundedRegularFile(yamlPath, MAX_HARNESS_CREDENTIALS_BYTES)
     if (raw === null || raw.trim() === '' || !isCipherReady(input.cipher)) return { migrated: 0, scrubbed: 0 }
     const keptLines: string[] = []
@@ -236,10 +280,16 @@ export function createSealedCredentialStore(input: {
       const key = match[1]!
       const value = unquoteYamlScalar(match[2] ?? '')
       if (!hasSecret(key)) {
-        if (value !== null && setSecret(key, value).ok) {
-          migrated += 1
-          scrubbed += 1
-          continue
+        if (value !== null) {
+          const setResult = setSecret(key, value)
+          if (!setResult.ok && setResult.code === 'vault-corrupt') {
+            return { migrated: 0, scrubbed: 0 }
+          }
+          if (setResult.ok) {
+            migrated += 1
+            scrubbed += 1
+            continue
+          }
         }
         keptLines.push(line)
         continue

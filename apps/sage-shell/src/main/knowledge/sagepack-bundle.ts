@@ -9,12 +9,17 @@
  *     both export and import, so a tampered archive or a `../` path is refused.
  *
  * Signing uses Ed25519 over a canonical (key-sorted) JSON serialisation of the manifest. The
- * bundle names no private key; import verifies the signature against the embedded public key
- * (or a caller-pinned key) and reports `signatureValid: boolean` to the caller — trust anchoring
- * is the caller's decision.
+ * bundle names no private key; import verifies the signature against the compiled-in official
+ * Ed25519 trust ring (or an explicit test-injected ring), never against a key supplied by the
+ * bundle or remote payload.
  */
 import { createPrivateKey, createPublicKey, generateKeyPairSync, sign, verify } from 'node:crypto'
 import { sha256Hex } from '../../profile/digest.js'
+import {
+  getActiveSagepackTrustRing,
+  resolveSagepackTrustKey,
+  type SagepackTrustKey,
+} from './sagepack-trust-ring.js'
 
 export const SAGEPACK_SCHEMA = 'sage.sagepack.v1'
 const MAX_FILES = 64
@@ -39,6 +44,7 @@ export interface SagepackManifest {
 
 export interface SagepackBundle {
   readonly manifest: SagepackManifest
+  readonly kid?: string
   readonly publicKeyPem: string
   readonly signature: string
 }
@@ -102,7 +108,7 @@ export function stripSagepackSensitiveText(raw: string, removed: string[]): stri
   return text
 }
 
-export function exportSagepack(input: SagepackExportInput, options?: { readonly privateKeyPem?: string }): SagepackExportOutcome {
+export function exportSagepack(input: SagepackExportInput, options?: { readonly privateKeyPem?: string; readonly kid?: string }): SagepackExportOutcome {
   if (input.files.length > MAX_FILES) return { ok: false, code: 'sagepack-too-many-files' }
   const stripped: string[] = []
   const expert = {
@@ -144,9 +150,17 @@ export function exportSagepack(input: SagepackExportInput, options?: { readonly 
     return { ok: false, code: 'sagepack-signing-key-invalid' }
   }
   if (key.asymmetricKeyType !== 'ed25519') return { ok: false, code: 'sagepack-signing-key-invalid' }
+  const kid = options?.kid === undefined ? undefined : options.kid.trim()
+  if (options?.kid !== undefined && (kid === '' || kid === undefined)) {
+    return { ok: false, code: 'sagepack-signing-key-invalid' }
+  }
   const publicKeyPem = createPublicKey(key).export({ type: 'spki', format: 'pem' }).toString()
   const signature = sign(null, Buffer.from(canonical(manifest), 'utf8'), key).toString('base64')
-  return { ok: true, bundle: { manifest, publicKeyPem, signature }, stripped }
+  return {
+    ok: true,
+    bundle: { manifest, ...(kid === undefined ? {} : { kid }), publicKeyPem, signature },
+    stripped,
+  }
 }
 
 function isFile(value: unknown): value is SagepackFile {
@@ -157,22 +171,33 @@ function isFile(value: unknown): value is SagepackFile {
     && typeof row.contentBase64 === 'string'
 }
 
-export function importSagepack(raw: unknown, options?: { readonly pinnedPublicKeyPem?: string }): SagepackImportOutcome {
+export function importSagepack(
+  raw: unknown,
+  options?: { readonly trustRing?: readonly SagepackTrustKey[] },
+): SagepackImportOutcome {
   if (typeof raw !== 'object' || raw === null) return { ok: false, code: 'sagepack-bundle-invalid' }
   const bundle = raw as Record<string, unknown>
   if (typeof bundle.publicKeyPem !== 'string' || typeof bundle.signature !== 'string' || typeof bundle.manifest !== 'object' || bundle.manifest === null) {
+    return { ok: false, code: 'sagepack-bundle-invalid' }
+  }
+  if (bundle.kid !== undefined && (typeof bundle.kid !== 'string' || bundle.kid.trim() === '')) {
     return { ok: false, code: 'sagepack-bundle-invalid' }
   }
   const manifest = bundle.manifest as Record<string, unknown>
   if (manifest.schema !== SAGEPACK_SCHEMA) return { ok: false, code: 'sagepack-schema-unsupported' }
   if (!Array.isArray(manifest.files) || manifest.files.length > MAX_FILES) return { ok: false, code: 'sagepack-bundle-invalid' }
   if (!manifest.files.every(isFile)) return { ok: false, code: 'sagepack-bundle-invalid' }
-  if (options?.pinnedPublicKeyPem !== undefined && options.pinnedPublicKeyPem !== bundle.publicKeyPem) {
-    return { ok: false, code: 'sagepack-public-key-mismatch' }
-  }
+  // Trust anchor is ALWAYS the compiled-in ring (or an explicit test injection); a bundle's
+  // own publicKeyPem / remote pinnedPublicKeyPem can never self-authorize.
+  const trust = resolveSagepackTrustKey({
+    kid: bundle.kid,
+    publicKeyPem: bundle.publicKeyPem,
+    ring: options?.trustRing ?? getActiveSagepackTrustRing(),
+  })
+  if (!trust.ok) return { ok: false, code: trust.code }
   let signatureValid = false
   try {
-    const key = createPublicKey(bundle.publicKeyPem)
+    const key = createPublicKey(trust.key.publicKeyPem)
     if (key.asymmetricKeyType !== 'ed25519') return { ok: false, code: 'sagepack-public-key-invalid' }
     signatureValid = verify(null, Buffer.from(canonical(manifest), 'utf8'), key, Buffer.from(bundle.signature, 'base64'))
   } catch {

@@ -443,4 +443,173 @@ describe('Wave F6-A (TKT-F6-01a / ADR-0703): auto-updater SHA-256 cryptographic 
     })
     expect(existsSync(installedArchive!.filePath)).toBe(true)
   })
+
+  it('follows up to 3 safe 301/302/307/308 redirects for feed and archive requests', async () => {
+    const sageRoot = makeTempDir('sage-h1-redirect-ok-')
+    const stagingDir = join(sageRoot, 'updates', 'staging')
+    const authenticZip = makeFakeZipPayload('0.2.13-redirect')
+    const sha256 = digestHex(authenticZip)
+    const { baseUrl } = await startLocalUpdateServer((req, res) => {
+      if (req.url === '/feed-hop-1') { res.writeHead(301, { location: '/feed-hop-2' }); res.end(); return }
+      if (req.url === '/feed-hop-2') { res.writeHead(307, { location: `${baseUrl}/feed-hop-3` }); res.end(); return }
+      if (req.url === '/feed-hop-3') {
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(JSON.stringify({
+          currentRelease: '0.2.13',
+          version: '0.2.13',
+          name: 'Sage 0.2.13',
+          notes: 'Redirected release',
+          url: `${baseUrl}/zip-hop-1`,
+          sha256,
+          releases: [{
+            version: '0.2.13',
+            updateTo: { version: '0.2.13', url: `${baseUrl}/zip-hop-1`, sha256 },
+          }],
+        }))
+        return
+      }
+      if (req.url === '/zip-hop-1') { res.writeHead(302, { location: '/zip-hop-2' }); res.end(); return }
+      if (req.url === '/zip-hop-2') { res.writeHead(308, { location: '/zip-hop-3' }); res.end(); return }
+      if (req.url === '/zip-hop-3') { res.writeHead(301, { location: '/zip-final' }); res.end(); return }
+      if (req.url === '/zip-final') {
+        res.writeHead(200, { 'content-type': 'application/zip', 'content-length': String(authenticZip.byteLength) })
+        res.end(authenticZip)
+        return
+      }
+      res.writeHead(404).end()
+    })
+
+    const installed = vi.fn(async () => undefined)
+    const updater = createAppAutoUpdater({
+      platform: 'darwin',
+      isPackaged: true,
+      currentVersion: '0.2.12',
+      buildStamp: { distribution: 'release', trialBuild: false, notarized: true },
+      feedUrl: `${baseUrl}/feed-hop-1`,
+      sageRoot,
+      downloadStagingDir: stagingDir,
+      allowLoopbackHttpFeedForTest: true,
+      installVerifiedArchive: installed,
+      now: () => '2026-12-21T07:20:00.000Z',
+    })
+    const outcome = await updater.handle({ action: 'check' })
+    expect(outcome).toMatchObject({
+      state: 'ok',
+      status: { state: 'downloaded', availableVersion: '0.2.13', downloadPercent: 100 },
+    })
+  })
+
+  it('revalidates every redirect hop and refuses private hosts, credentials, insecure URLs, and more than 3 hops', async () => {
+    const credentialUrl = ['https:', '', 'user:pw@updates.sage.example', 'feed.json'].join('/')
+    let hop4Hits = 0
+    const { baseUrl } = await startLocalUpdateServer((req, res) => {
+      if (req.url === '/feed-private') {
+        res.writeHead(302, { location: 'https://169.254.169.254/latest-mac.json' })
+        res.end()
+        return
+      }
+      if (req.url === '/feed-credentials') {
+        res.writeHead(302, { location: credentialUrl })
+        res.end()
+        return
+      }
+      if (req.url === '/feed-insecure') {
+        res.writeHead(302, { location: 'http://updates.sage.example/feed.json' })
+        res.end()
+        return
+      }
+      if (req.url === '/hop0') { res.writeHead(302, { location: '/hop1' }); res.end(); return }
+      if (req.url === '/hop1') { res.writeHead(302, { location: '/hop2' }); res.end(); return }
+      if (req.url === '/hop2') { res.writeHead(307, { location: '/hop3' }); res.end(); return }
+      if (req.url === '/hop3') { res.writeHead(308, { location: '/hop4' }); res.end(); return }
+      if (req.url === '/hop4') {
+        hop4Hits += 1
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(JSON.stringify({
+          version: '0.2.13',
+          url: `${baseUrl}/zip.zip`,
+          sha256: 'a'.repeat(64),
+        }))
+        return
+      }
+      res.writeHead(404).end()
+    })
+
+    const checkFeed = async (feedPath: string) => {
+      const sageRoot = makeTempDir('sage-h1-redirect-neg-')
+      const updater = createAppAutoUpdater({
+        platform: 'darwin',
+        isPackaged: true,
+        currentVersion: '0.2.12',
+        buildStamp: { distribution: 'release', trialBuild: false, notarized: true },
+        feedUrl: `${baseUrl}${feedPath}`,
+        sageRoot,
+        downloadStagingDir: join(sageRoot, 'updates', 'staging'),
+        allowLoopbackHttpFeedForTest: true,
+        installVerifiedArchive: vi.fn(async () => undefined),
+        now: () => '2026-12-21T07:21:00.000Z',
+      })
+      return updater.handle({ action: 'check' })
+    }
+
+    expect(await checkFeed('/feed-private')).toMatchObject({
+      state: 'refused', code: 'update-check-failed', status: { state: 'error', reason: 'feed-host-refused' },
+    })
+    expect(await checkFeed('/feed-credentials')).toMatchObject({
+      state: 'refused', code: 'update-check-failed', status: { state: 'error', reason: 'feed-credentials-refused' },
+    })
+    expect(await checkFeed('/feed-insecure')).toMatchObject({
+      state: 'refused', code: 'update-check-failed', status: { state: 'error', reason: 'feed-url-insecure' },
+    })
+    expect(await checkFeed('/hop0')).toMatchObject({
+      state: 'refused', code: 'update-check-failed', status: { state: 'error', reason: 'redirect-limit-exceeded' },
+    })
+    expect(hop4Hits).toBe(0)
+
+    // Archive redirect to a private host is refused after the archive stream begins.
+    const sageRoot = makeTempDir('sage-h1-redirect-archive-neg-')
+    const stagingDir = join(sageRoot, 'updates', 'staging')
+    const authenticZip = makeFakeZipPayload('0.2.13-archive-redirect-neg')
+    const sha256 = digestHex(authenticZip)
+    const archiveServer = await startLocalUpdateServer((req, res) => {
+      if (req.url === '/feed.json') {
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(JSON.stringify({ version: '0.2.13', url: `${archiveServer.baseUrl}/zip-redirect`, sha256 }))
+        return
+      }
+      if (req.url === '/zip-redirect') {
+        res.writeHead(302, { location: 'https://192.168.1.50/Sage.zip' })
+        res.end()
+        return
+      }
+      res.writeHead(404).end()
+    })
+    const updater = createAppAutoUpdater({
+      platform: 'darwin',
+      isPackaged: true,
+      currentVersion: '0.2.12',
+      buildStamp: { distribution: 'release', trialBuild: false, notarized: true },
+      feedUrl: `${archiveServer.baseUrl}/feed.json`,
+      sageRoot,
+      downloadStagingDir: stagingDir,
+      allowLoopbackHttpFeedForTest: true,
+      installVerifiedArchive: vi.fn(async () => undefined),
+      now: () => '2026-12-21T07:22:00.000Z',
+    })
+    const archiveOutcome = await updater.handle({ action: 'check' })
+    expect(archiveOutcome).toMatchObject({
+      state: 'refused',
+      code: UPDATER_INTEGRITY_FAILED_CODE,
+      status: { state: 'error', reason: UPDATER_INTEGRITY_FAILED_MESSAGE },
+    })
+    const auditDoc = JSON.parse(readFileSync(join(sageRoot, DATA_FILES.logsUpdaterIntegrity), 'utf8')) as {
+      readonly entries: ReadonlyArray<Record<string, unknown>>
+    }
+    expect(auditDoc.entries.at(-1)).toMatchObject({
+      event: 'archive-download-failed',
+      detail: 'feed-host-refused',
+      quarantined: true,
+    })
+    expect(existsSync(stagingDir) ? readdirSync(stagingDir).filter((f) => f.endsWith('.zip')) : []).toEqual([])
+  })
 })

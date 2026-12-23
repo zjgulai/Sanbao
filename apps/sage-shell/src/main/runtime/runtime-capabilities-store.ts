@@ -14,9 +14,9 @@ import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { LOCAL_PATCH_FILE, type SagePaths } from '../../profile/paths.js'
-import { applyLocalPatchRemint, type LocalPatchWriteOutcome } from './generation-remint.js'
+import { applyLocalPatchRemint, withLocalPatchMutex, type LocalPatchWriteOutcome } from './generation-remint.js'
 import { isRecord } from '../../base/record.js'
-import { writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
+import { writeAtomicBytes0600, writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
 import { DATA_FILES } from '../../persistence/data-files.js'
 
 export const RUNTIME_CAPABILITIES_SCHEMA = 'sage.runtime-capabilities.v1'
@@ -81,37 +81,65 @@ export function capabilitiesFilePath(sageRoot: string): string {
   return join(sageRoot, DATA_FILES.preferencesRuntimeCapabilities)
 }
 
-export function readRuntimeCapabilities(sageRoot: string): RuntimeCapabilitiesConfig {
+export type RuntimeCapabilitiesReadState =
+  | { readonly state: 'absent' }
+  | { readonly state: 'read'; readonly config: RuntimeCapabilitiesConfig }
+  | { readonly state: 'corrupt'; readonly code: 'runtime-capabilities-corrupt'; readonly message: string }
+
+export function readRuntimeCapabilitiesState(sageRoot: string): RuntimeCapabilitiesReadState {
   const file = capabilitiesFilePath(sageRoot)
-  const fallback: RuntimeCapabilitiesConfig = {
-    ...DEFAULT_RUNTIME_CAPABILITIES,
-    updatedAt: '1970-01-01T00:00:00.000Z',
-  }
-  if (!existsSync(file)) return fallback
+  if (!existsSync(file)) return { state: 'absent' }
   try {
     const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'))
-    if (!isRecord(parsed) || parsed.schemaVersion !== RUNTIME_CAPABILITIES_SCHEMA) return fallback
+    if (!isRecord(parsed) || parsed.schemaVersion !== RUNTIME_CAPABILITIES_SCHEMA) {
+      return {
+        state: 'corrupt',
+        code: 'runtime-capabilities-corrupt',
+        message: `runtime capabilities file has an unsupported schema (${file})`,
+      }
+    }
+    const fallback: RuntimeCapabilitiesConfig = {
+      ...DEFAULT_RUNTIME_CAPABILITIES,
+      updatedAt: '1970-01-01T00:00:00.000Z',
+    }
     const sandboxMode: SandboxMode = parsed.sandboxMode === 'read-only' ? 'read-only' : 'workspace-write'
     const mp = isRecord(parsed.mobilePairing) ? parsed.mobilePairing : {}
     return {
-      sandboxMode,
-      agentTeamEnabled: parsed.agentTeamEnabled !== false,
-      worktreeIsolationEnabled: parsed.worktreeIsolationEnabled === true,
-      sessionSearchEnabled: parsed.sessionSearchEnabled === true,
-      commerceOperatorsMcpEnabled: parsed.commerceOperatorsMcpEnabled !== false,
-      knowledgeRecallMcpEnabled: parsed.knowledgeRecallMcpEnabled !== false,
-      companionBrowserEnabled: parsed.companionBrowserEnabled === true,
-      mobilePairing: {
-        enabled: mp.enabled === true,
-        pairingCode: typeof mp.pairingCode === 'string' ? mp.pairingCode : null,
-        expiresAt: typeof mp.expiresAt === 'string' ? mp.expiresAt : null,
-        allowLan: mp.allowLan === true,
+      state: 'read',
+      config: {
+        sandboxMode,
+        agentTeamEnabled: parsed.agentTeamEnabled !== false,
+        worktreeIsolationEnabled: parsed.worktreeIsolationEnabled === true,
+        sessionSearchEnabled: parsed.sessionSearchEnabled === true,
+        commerceOperatorsMcpEnabled: parsed.commerceOperatorsMcpEnabled !== false,
+        knowledgeRecallMcpEnabled: parsed.knowledgeRecallMcpEnabled !== false,
+        companionBrowserEnabled: parsed.companionBrowserEnabled === true,
+        mobilePairing: {
+          enabled: mp.enabled === true,
+          pairingCode: typeof mp.pairingCode === 'string' ? mp.pairingCode : null,
+          expiresAt: typeof mp.expiresAt === 'string' ? mp.expiresAt : null,
+          allowLan: mp.allowLan === true,
+        },
+        computerUsePolicy: 'locked-adr-0500',
+        updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : fallback.updatedAt,
       },
-      computerUsePolicy: 'locked-adr-0500',
-      updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : fallback.updatedAt,
     }
-  } catch {
-    return fallback
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    return {
+      state: 'corrupt',
+      code: 'runtime-capabilities-corrupt',
+      message: `runtime capabilities file is unreadable (${file}): ${detail}`,
+    }
+  }
+}
+
+export function readRuntimeCapabilities(sageRoot: string): RuntimeCapabilitiesConfig {
+  const state = readRuntimeCapabilitiesState(sageRoot)
+  if (state.state === 'read') return state.config
+  return {
+    ...DEFAULT_RUNTIME_CAPABILITIES,
+    updatedAt: '1970-01-01T00:00:00.000Z',
   }
 }
 
@@ -135,25 +163,8 @@ function resolveRuntimeAssetPath(relativePath: string): string {
   return resolve(process.cwd(), 'lib/main', relativePath.replace(/^\.\.\//u, ''))
 }
 
-export function buildCapabilityPatchRows(cfg: RuntimeCapabilitiesConfig, sageRoot?: string): unknown[] {
+function buildBuiltInMcpRows(cfg: RuntimeCapabilitiesConfig, sageRoot?: string): unknown[] {
   const rows: unknown[] = []
-  if (cfg.sandboxMode === 'read-only') {
-    rows.push({ id: 'sandbox-policy', config: { mode: 'read-only' } })
-  }
-  if (!cfg.agentTeamEnabled) {
-    rows.push({ id: 'tool-agent-team', disabled: true })
-  }
-  if (cfg.sessionSearchEnabled) {
-    rows.push({ id: 'session-query-sqlite', config: { path: ':memory:', openAt: 'first-search' } })
-  }
-  if (cfg.worktreeIsolationEnabled) {
-    rows.push({
-      insert: [
-        { id: 'worktree', name: '@deepseek-ai/dsh-experimental-worktree' },
-        { id: 'tool-worktree', name: '@deepseek-ai/dsh-experimental-tool-worktree' },
-      ],
-    })
-  }
   if (cfg.commerceOperatorsMcpEnabled) {
     const serverEntry = resolveRuntimeAssetPath('../commerce-mcp-server.js')
     rows.push({
@@ -191,6 +202,29 @@ export function buildCapabilityPatchRows(cfg: RuntimeCapabilitiesConfig, sageRoo
   return rows
 }
 
+export function buildCapabilityPatchRows(cfg: RuntimeCapabilitiesConfig, sageRoot?: string): unknown[] {
+  const rows: unknown[] = []
+  if (cfg.sandboxMode === 'read-only') {
+    rows.push({ id: 'sandbox-policy', config: { mode: 'read-only' } })
+  }
+  if (!cfg.agentTeamEnabled) {
+    rows.push({ id: 'tool-agent-team', disabled: true })
+  }
+  if (cfg.sessionSearchEnabled) {
+    rows.push({ id: 'session-query-sqlite', config: { path: ':memory:', openAt: 'first-search' } })
+  }
+  if (cfg.worktreeIsolationEnabled) {
+    rows.push({
+      insert: [
+        { id: 'worktree', name: '@deepseek-ai/dsh-experimental-worktree' },
+        { id: 'tool-worktree', name: '@deepseek-ai/dsh-experimental-tool-worktree' },
+      ],
+    })
+  }
+  rows.push(...buildBuiltInMcpRows(cfg, sageRoot))
+  return rows
+}
+
 function readExistingNonCapabilityRows(patchFile: string): { ok: true; rows: unknown[] } | { ok: false } {
   if (!existsSync(patchFile)) return { ok: true, rows: [] }
   try {
@@ -215,126 +249,207 @@ function writeLocalPatchAtomic(patchFile: string, rows: readonly unknown[]): boo
   return writeAtomicJson0600(patchFile, rows).ok
 }
 
-export function applyRuntimeCapabilitiesSync(
-  paths: SagePaths,
-  patch: RuntimeCapabilitiesPatch,
-):
-  | { readonly ok: true; readonly config: RuntimeCapabilitiesConfig }
-  | { readonly ok: false; readonly code: string } {
-  const prev = readRuntimeCapabilities(paths.root)
-  const nowMs = Date.now()
-  const nowIso = new Date(nowMs).toISOString()
-
-  const nextAllowLan = patch.mobilePairingAllowLan ?? (prev.mobilePairing.allowLan === true)
-  let mobilePairing: MobilePairingState = { ...prev.mobilePairing, allowLan: nextAllowLan }
-  if (patch.mobilePairingAction === 'mint') {
-    const code = String(randomInt(100_000, 1_000_000))
-    mobilePairing = {
-      enabled: true,
-      pairingCode: code,
-      expiresAt: new Date(nowMs + 10 * 60_000).toISOString(),
-      allowLan: nextAllowLan,
+function readExistingRawPatchRows(patchFile: string): { ok: true; rows: unknown[] } | { ok: false; message: string } {
+  if (!existsSync(patchFile)) return { ok: true, rows: [] }
+  try {
+    const stripped = readFileSync(patchFile, 'utf8')
+      .split('\n')
+      .map((l) => l.trim())
+      .filter((l) => l !== '' && !l.startsWith('#'))
+      .join('')
+    if (stripped === '' || stripped === '[]') return { ok: true, rows: [] }
+    const parsed: unknown = JSON.parse(stripped)
+    if (!Array.isArray(parsed)) {
+      return { ok: false, message: `local patch file is not an array (${patchFile})` }
     }
-  } else if (patch.mobilePairingAction === 'revoke') {
-    mobilePairing = { enabled: false, pairingCode: null, expiresAt: null, allowLan: nextAllowLan }
+    return { ok: true, rows: parsed }
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    return { ok: false, message: `local patch file is unreadable (${patchFile}): ${detail}` }
   }
-
-  const next: RuntimeCapabilitiesConfig = {
-    sandboxMode: patch.sandboxMode ?? prev.sandboxMode,
-    agentTeamEnabled: patch.agentTeamEnabled ?? prev.agentTeamEnabled,
-    worktreeIsolationEnabled: patch.worktreeIsolationEnabled ?? prev.worktreeIsolationEnabled,
-    sessionSearchEnabled: patch.sessionSearchEnabled ?? prev.sessionSearchEnabled,
-    commerceOperatorsMcpEnabled: patch.commerceOperatorsMcpEnabled ?? prev.commerceOperatorsMcpEnabled,
-    knowledgeRecallMcpEnabled: patch.knowledgeRecallMcpEnabled ?? prev.knowledgeRecallMcpEnabled,
-    companionBrowserEnabled: patch.companionBrowserEnabled ?? prev.companionBrowserEnabled,
-    mobilePairing,
-    computerUsePolicy: 'locked-adr-0500',
-    updatedAt: nowIso,
-  }
-
-  const patchFile = join(paths.root, LOCAL_PATCH_FILE)
-  const preserved = readExistingNonCapabilityRows(patchFile)
-  if (!preserved.ok) return { ok: false, code: 'local-patch-unreadable' }
-
-  const combinedRows = [...preserved.rows, ...buildCapabilityPatchRows(next, paths.root)]
-  if (!writeLocalPatchAtomic(patchFile, combinedRows)) return { ok: false, code: 'local-patch-write-failed' }
-  if (!writeCapabilitiesFile(paths.root, next)) return { ok: false, code: 'capabilities-write-failed' }
-  const patchBytes = combinedRows.length === 0 ? undefined : Buffer.from(`${JSON.stringify(combinedRows, null, 2)}\n`, 'utf8')
-  void applyLocalPatchRemint({ paths, patchBytes, writePatch: () => true }).catch(() => undefined)
-  return { ok: true, config: next }
 }
 
+function collectPatchRowIds(rows: readonly unknown[]): Set<string> {
+  const ids = new Set<string>()
+  for (const row of rows) {
+    if (!isRecord(row)) continue
+    if (typeof row.id === 'string') ids.add(row.id)
+    if (Array.isArray(row.insert)) {
+      for (const item of row.insert) {
+        if (isRecord(item) && typeof item.id === 'string') ids.add(item.id)
+      }
+    }
+  }
+  return ids
+}
+
+function insertRowId(row: unknown): string | null {
+  if (!isRecord(row) || !Array.isArray(row.insert)) return null
+  for (const item of row.insert) {
+    if (isRecord(item) && typeof item.id === 'string') return item.id
+  }
+  return null
+}
+
+function probeFileBytes(filePath: string): { readonly ok: true; readonly bytes: Buffer | undefined } | { readonly ok: false } {
+  if (!existsSync(filePath)) return { ok: true, bytes: undefined }
+  try { return { ok: true, bytes: readFileSync(filePath) } } catch { return { ok: false } }
+}
+
+function restoreFileBytes(filePath: string, bytes: Buffer | undefined): boolean {
+  if (bytes === undefined) {
+    try { rmSync(filePath, { force: true }); return true } catch { return false }
+  }
+  return writeAtomicBytes0600(filePath, bytes).ok
+}
+
+export type EnsureRuntimeCapabilitiesResult =
+  | { readonly ok: true; readonly changed: boolean; readonly addedRowIds: readonly string[] }
+  | { readonly ok: false; readonly code: string; readonly message: string }
+
 /**
- * Ensures first-boot `$SAGE_ROOT` materializes built-in MCP server rows (Knowledge Recall &
- * Commerce Operators) into `cordis.local.patch.yml` and `runtime-capabilities.json` BEFORE
- * `reconcileGenerationPairingAtBoot` and `host.start()` so MCP tools work out of the box without
- * requiring a user toggle+restart. Safe-mode resets or explicit user preferences remain untouched.
+ * Ensures built-in MCP server rows (Knowledge Recall & Commerce Operators) exist in
+ * `cordis.local.patch.yml` for fresh AND existing `$SAGE_ROOT` profiles. Backfill is add-only
+ * and idempotent: it preserves every user row, never adds a server the user explicitly disabled
+ * in `runtime-capabilities.json`, and reports corrupt files as explicit diagnostics instead of
+ * silently skipping or overwriting them.
  */
-export function ensureRuntimeCapabilitiesPatchInitializedSync(paths: SagePaths): boolean {
+export function ensureRuntimeCapabilitiesPatchInitialized(paths: SagePaths): EnsureRuntimeCapabilitiesResult {
   const capFile = capabilitiesFilePath(paths.root)
   const patchFile = join(paths.root, LOCAL_PATCH_FILE)
-  if (existsSync(capFile) || existsSync(patchFile)) return false
+  const capState = readRuntimeCapabilitiesState(paths.root)
+  if (capState.state === 'corrupt') {
+    return { ok: false, code: capState.code, message: capState.message }
+  }
+  const capExisted = capState.state === 'read'
   const initial: RuntimeCapabilitiesConfig = {
     ...DEFAULT_RUNTIME_CAPABILITIES,
     updatedAt: new Date().toISOString(),
   }
-  const rows = buildCapabilityPatchRows(initial, paths.root)
-  if (rows.length === 0) return false
-  if (!writeLocalPatchAtomic(patchFile, rows)) return false
-  return writeCapabilitiesFile(paths.root, initial)
+  const cfg = capState.state === 'read' ? capState.config : initial
+  const patchState = readExistingRawPatchRows(patchFile)
+  if (!patchState.ok) {
+    return { ok: false, code: 'local-patch-unreadable', message: patchState.message }
+  }
+  const existingRows = patchState.rows
+  const existingIds = collectPatchRowIds(existingRows)
+  const missingRows: unknown[] = []
+  const addedRowIds: string[] = []
+  for (const row of buildBuiltInMcpRows(cfg, paths.root)) {
+    const id = insertRowId(row)
+    if (id === null || existingIds.has(id)) continue
+    missingRows.push(row)
+    addedRowIds.push(id)
+  }
+  if (missingRows.length === 0) {
+    return { ok: true, changed: false, addedRowIds: [] }
+  }
+  const originalPatch = probeFileBytes(patchFile)
+  if (!originalPatch.ok) {
+    return { ok: false, code: 'local-patch-unreadable', message: `local patch file is unreadable (${patchFile})` }
+  }
+  if (!writeLocalPatchAtomic(patchFile, [...existingRows, ...missingRows])) {
+    restoreFileBytes(patchFile, originalPatch.bytes)
+    return { ok: false, code: 'local-patch-write-failed', message: `failed to write local patch (${patchFile})` }
+  }
+  if (!capExisted && !writeCapabilitiesFile(paths.root, initial)) {
+    restoreFileBytes(patchFile, originalPatch.bytes)
+    return { ok: false, code: 'capabilities-write-failed', message: `failed to write runtime capabilities (${capFile})` }
+  }
+  return { ok: true, changed: true, addedRowIds }
+}
+
+export function ensureRuntimeCapabilitiesPatchInitializedSync(paths: SagePaths): boolean {
+  const result = ensureRuntimeCapabilitiesPatchInitialized(paths)
+  if (!result.ok) {
+    process.stderr.write(`sage shell: ${result.code}: ${result.message}\n`)
+    return false
+  }
+  return result.changed
 }
 
 export async function updateRuntimeCapabilities(
   paths: SagePaths,
   patch: RuntimeCapabilitiesPatch,
   remintFn?: (input: { readonly patchBytes: Buffer | undefined; readonly writePatch: () => boolean }) => Promise<LocalPatchWriteOutcome>,
+  options?: { readonly skipMutex?: boolean },
 ): Promise<
   | { readonly ok: true; readonly config: RuntimeCapabilitiesConfig }
   | { readonly ok: false; readonly code: string }
 > {
-  const prev = readRuntimeCapabilities(paths.root)
-  const nowMs = Date.now()
-  const nowIso = new Date(nowMs).toISOString()
+  const run = async (): Promise<
+    | { readonly ok: true; readonly config: RuntimeCapabilitiesConfig }
+    | { readonly ok: false; readonly code: string }
+  > => {
+    const capState = readRuntimeCapabilitiesState(paths.root)
+    if (capState.state === 'corrupt') return { ok: false, code: capState.code }
+    const prev = capState.state === 'read' ? capState.config : readRuntimeCapabilities(paths.root)
+    const nowMs = Date.now()
+    const nowIso = new Date(nowMs).toISOString()
 
-  const nextAllowLan = patch.mobilePairingAllowLan ?? (prev.mobilePairing.allowLan === true)
-  let mobilePairing: MobilePairingState = { ...prev.mobilePairing, allowLan: nextAllowLan }
-  if (patch.mobilePairingAction === 'mint') {
-    const code = String(randomInt(100_000, 1_000_000))
-    mobilePairing = {
-      enabled: true,
-      pairingCode: code,
-      expiresAt: new Date(nowMs + 10 * 60_000).toISOString(),
-      allowLan: nextAllowLan,
+    const nextAllowLan = patch.mobilePairingAllowLan ?? (prev.mobilePairing.allowLan === true)
+    let mobilePairing: MobilePairingState = { ...prev.mobilePairing, allowLan: nextAllowLan }
+    if (patch.mobilePairingAction === 'mint') {
+      const code = String(randomInt(100_000, 1_000_000))
+      mobilePairing = {
+        enabled: true,
+        pairingCode: code,
+        expiresAt: new Date(nowMs + 10 * 60_000).toISOString(),
+        allowLan: nextAllowLan,
+      }
+    } else if (patch.mobilePairingAction === 'revoke') {
+      mobilePairing = { enabled: false, pairingCode: null, expiresAt: null, allowLan: nextAllowLan }
     }
-  } else if (patch.mobilePairingAction === 'revoke') {
-    mobilePairing = { enabled: false, pairingCode: null, expiresAt: null, allowLan: nextAllowLan }
+
+    const next: RuntimeCapabilitiesConfig = {
+      sandboxMode: patch.sandboxMode ?? prev.sandboxMode,
+      agentTeamEnabled: patch.agentTeamEnabled ?? prev.agentTeamEnabled,
+      worktreeIsolationEnabled: patch.worktreeIsolationEnabled ?? prev.worktreeIsolationEnabled,
+      sessionSearchEnabled: patch.sessionSearchEnabled ?? prev.sessionSearchEnabled,
+      commerceOperatorsMcpEnabled: patch.commerceOperatorsMcpEnabled ?? prev.commerceOperatorsMcpEnabled,
+      knowledgeRecallMcpEnabled: patch.knowledgeRecallMcpEnabled ?? prev.knowledgeRecallMcpEnabled,
+      companionBrowserEnabled: patch.companionBrowserEnabled ?? prev.companionBrowserEnabled,
+      mobilePairing,
+      computerUsePolicy: 'locked-adr-0500',
+      updatedAt: nowIso,
+    }
+
+    const patchFile = join(paths.root, LOCAL_PATCH_FILE)
+    const capFile = capabilitiesFilePath(paths.root)
+    const preserved = readExistingNonCapabilityRows(patchFile)
+    if (!preserved.ok) return { ok: false, code: 'local-patch-unreadable' }
+
+    const combinedRows = [...preserved.rows, ...buildCapabilityPatchRows(next, paths.root)]
+    const patchBytes = combinedRows.length === 0 ? undefined : Buffer.from(`${JSON.stringify(combinedRows, null, 2)}\n`, 'utf8')
+    const originalPatch = probeFileBytes(patchFile)
+    if (!originalPatch.ok) return { ok: false, code: 'local-patch-unreadable' }
+    const originalCap = probeFileBytes(capFile)
+    if (!originalCap.ok) return { ok: false, code: 'capabilities-unreadable' }
+    if (!writeCapabilitiesFile(paths.root, next)) return { ok: false, code: 'capabilities-write-failed' }
+
+    const rollback = (): boolean => {
+      const patchRestored = restoreFileBytes(patchFile, originalPatch.bytes)
+      const capRestored = restoreFileBytes(capFile, originalCap.bytes)
+      return patchRestored && capRestored
+    }
+    const remint = remintFn ?? ((inp) => applyLocalPatchRemint({ paths, ...inp }))
+    try {
+      const outcome = await remint({
+        patchBytes,
+        writePatch: () => writeLocalPatchAtomic(patchFile, combinedRows),
+      })
+      if (outcome.kind === 'refused') {
+        const restored = rollback()
+        return { ok: false, code: restored ? outcome.code : `${outcome.code}-rollback-failed` }
+      }
+    } catch (error) {
+      const restored = rollback()
+      const detailCode = isRecord(error) && typeof error.code === 'string' && error.code !== ''
+        ? error.code
+        : 'remint-failed'
+      return { ok: false, code: restored ? detailCode : `${detailCode}-rollback-failed` }
+    }
+    return { ok: true, config: next }
   }
-
-  const next: RuntimeCapabilitiesConfig = {
-    sandboxMode: patch.sandboxMode ?? prev.sandboxMode,
-    agentTeamEnabled: patch.agentTeamEnabled ?? prev.agentTeamEnabled,
-    worktreeIsolationEnabled: patch.worktreeIsolationEnabled ?? prev.worktreeIsolationEnabled,
-    sessionSearchEnabled: patch.sessionSearchEnabled ?? prev.sessionSearchEnabled,
-    commerceOperatorsMcpEnabled: patch.commerceOperatorsMcpEnabled ?? prev.commerceOperatorsMcpEnabled,
-    knowledgeRecallMcpEnabled: patch.knowledgeRecallMcpEnabled ?? prev.knowledgeRecallMcpEnabled,
-    companionBrowserEnabled: patch.companionBrowserEnabled ?? prev.companionBrowserEnabled,
-    mobilePairing,
-    computerUsePolicy: 'locked-adr-0500',
-    updatedAt: nowIso,
-  }
-
-  const patchFile = join(paths.root, LOCAL_PATCH_FILE)
-  const preserved = readExistingNonCapabilityRows(patchFile)
-  if (!preserved.ok) return { ok: false, code: 'local-patch-unreadable' }
-
-  const combinedRows = [...preserved.rows, ...buildCapabilityPatchRows(next, paths.root)]
-  const patchBytes = combinedRows.length === 0 ? undefined : Buffer.from(`${JSON.stringify(combinedRows, null, 2)}\n`, 'utf8')
-  const remint = remintFn ?? ((inp) => applyLocalPatchRemint({ paths, ...inp }))
-  const outcome = await remint({
-    patchBytes,
-    writePatch: () => writeLocalPatchAtomic(patchFile, combinedRows),
-  })
-  if (outcome.kind === 'refused') return { ok: false, code: outcome.code }
-  if (!writeCapabilitiesFile(paths.root, next)) return { ok: false, code: 'capabilities-write-failed' }
-  return { ok: true, config: next }
+  return options?.skipMutex === true ? run() : withLocalPatchMutex(paths.root, run)
 }

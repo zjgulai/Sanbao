@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { canonicalJson } from '../src/base/canonical-json.js'
 import {
@@ -30,6 +30,7 @@ import { readExpertKnowledgeBindings } from '../src/main/knowledge/expert-kb-bin
 import { readKnowledgeBases } from '../src/main/knowledge/knowledge-store.js'
 import { createPlaybookStore } from '../src/main/knowledge/playbook-store.js'
 import { exportSagepack } from '../src/main/knowledge/sagepack-bundle.js'
+import { setSagepackTrustRingForTests } from '../src/main/knowledge/sagepack-trust-ring.js'
 import { DATA_FILES } from '../src/persistence/data-files.js'
 import { openLedgerSqliteStore } from '../src/persistence/ledger-sqlite-store.js'
 import { sha256Hex } from '../src/profile/digest.js'
@@ -39,6 +40,7 @@ import {
   computeCapabilitySevenDimVector,
   evaluateCapabilitySevenDimGate,
 } from '../src/security/capability-registry.js'
+import { SAGEPACK_TEST_KEY_V1 } from './helpers/sagepack-trust.js'
 
 const ACCOUNT_ID = '12345678-1234-4234-8234-123456789abc'
 const PLAN_ID = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee'
@@ -185,6 +187,14 @@ function createHarnessStores(
   return { playbookStore, automationStore, connectorRegistry }
 }
 
+beforeEach(() => {
+  setSagepackTrustRingForTests([SAGEPACK_TEST_KEY_V1.trustKey])
+})
+
+afterEach(() => {
+  setSagepackTrustRingForTests(null)
+})
+
 describe('AP-T02: 5-Category Coordinator, WP-D08-10 7-Dim Gate, partial_blocked Lock & Receipt Retry Queue', () => {
   it(
     '③ detects 5-category resource reuse in Dry-Run Diff, persists 6-layer ownershipScope + signed .sagepack, and replays idempotently with 0 duplicates',
@@ -222,7 +232,7 @@ describe('AP-T02: 5-Category Coordinator, WP-D08-10 7-Dim Gate, partial_blocked 
         toolsets: ['voc-taxonomy'],
         approvalPolicy: { mode: 'ask-every-write', scopes: ['voc'] },
         files: [{ path: 'docs/voc-rubric.md', content: '# VOC Rubric\nNPS tier thresholds.' }],
-      })
+      }, { privateKeyPem: SAGEPACK_TEST_KEY_V1.privateKeyPem, kid: SAGEPACK_TEST_KEY_V1.kid })
       expect(exportedPack.ok).toBe(true)
       if (!exportedPack.ok) return
 
@@ -307,7 +317,6 @@ describe('AP-T02: 5-Category Coordinator, WP-D08-10 7-Dim Gate, partial_blocked 
               name: '官方签名 VOC 知识包',
               ownershipScope: 'sage_pack',
               sagepackBundle: exportedPack.bundle,
-              pinnedPublicKeyPem: exportedPack.bundle.publicKeyPem,
             },
           },
           experts: {

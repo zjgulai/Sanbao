@@ -33,6 +33,7 @@ const MAX_SEALED_FILE_BYTES = 65_536
 
 export const AUTHORITY_SESSION_VAULT_OUTER_SCHEMA = 'sage.authority.session-vault.sealed.v1'
 export const AUTHORITY_SESSION_VAULT_INNER_SCHEMA = 'sage.authority.session-vault.inner.v1'
+export const SESSION_VAULT_KEYCHAIN_NOTICE = '钥匙串暂不可用，请重试授权'
 
 export interface SafeStorageCipherPort {
   readonly isEncryptionAvailable: () => boolean
@@ -44,8 +45,15 @@ export type HydrateSessionVaultOutcome =
   | { readonly state: 'hydrated'; readonly displayName: string | null }
   | { readonly state: 'absent' }
   | { readonly state: 'cipher-unavailable' }
+  | { readonly state: 'cipher-decrypt-failed' }
   | { readonly state: 'expired-unrefreshable' }
   | { readonly state: 'corrupt' }
+
+export function sessionVaultHydrationNotice(outcome: HydrateSessionVaultOutcome): string | null {
+  return outcome.state === 'cipher-unavailable' || outcome.state === 'cipher-decrypt-failed'
+    ? SESSION_VAULT_KEYCHAIN_NOTICE
+    : null
+}
 
 interface InnerSealedSessionPayload {
   readonly schemaVersion: typeof AUTHORITY_SESSION_VAULT_INNER_SCHEMA
@@ -192,6 +200,7 @@ function readAndHydrateIntoVault(input: {
     quarantineCorruptFile(input.filePath)
     return { state: 'corrupt' }
   }
+  // A keychain outage is transient and must never delete a valid sealed session file.
   if (!isEncryptionReady(input.cipher)) {
     return { state: 'cipher-unavailable' }
   }
@@ -204,7 +213,7 @@ function readAndHydrateIntoVault(input: {
       closeSync(fd)
     }
   } catch {
-    quarantineCorruptFile(input.filePath)
+    // Unreadable file is not proven corrupt; keep it intact for a later retry.
     return { state: 'corrupt' }
   }
   let outer: unknown
@@ -223,15 +232,24 @@ function readAndHydrateIntoVault(input: {
     quarantineCorruptFile(input.filePath)
     return { state: 'corrupt' }
   }
-  let decryptedText: string
-  try {
-    const buf = Buffer.from(outer.ciphertextBase64, 'base64')
-    if (buf.byteLength === 0) throw new Error('empty-ciphertext')
-    decryptedText = input.cipher.decryptString(buf)
-  } catch {
+  const ciphertextBase64 = outer.ciphertextBase64.trim()
+  if (!/^[A-Za-z0-9+/]+={0,2}$/u.test(ciphertextBase64) || ciphertextBase64.length % 4 !== 0) {
     quarantineCorruptFile(input.filePath)
     return { state: 'corrupt' }
   }
+  const ciphertext = Buffer.from(ciphertextBase64, 'base64')
+  if (ciphertext.byteLength === 0) {
+    quarantineCorruptFile(input.filePath)
+    return { state: 'corrupt' }
+  }
+  let decryptedText: string
+  try {
+    decryptedText = input.cipher.decryptString(ciphertext)
+  } catch {
+    // Keychain refusal / locked keychain / wrong keychain identity: preserve the sealed file.
+    return { state: 'cipher-decrypt-failed' }
+  }
+  if (typeof decryptedText !== 'string') return { state: 'cipher-decrypt-failed' }
   const inner = parseInnerPayload(decryptedText)
   if (inner === null) {
     quarantineCorruptFile(input.filePath)
@@ -329,6 +347,10 @@ export function createPersistentTokenVault(options: PersistentTokenVaultOptions)
       }
       return ok
     },
+    replaceSessionInMemory(next): string | null {
+      // Memory-only offline fallback: deliberately does not seal or unlink the sealed file.
+      return inner.replaceSessionInMemory?.(next) ?? null
+    },
   }
 
   return { vault, hydration }
@@ -346,6 +368,8 @@ export function createMainAuthorityVault(input: {
   readonly vault: TokenVault
   readonly identityRegistry: IdentityRegistry
   readonly hydratedFromDisk: boolean
+  readonly hydration: HydrateSessionVaultOutcome
+  readonly hydrationNotice: string | null
 } {
   const identityRegistry = createIdentityRegistry({ randomHandle: input.randomBase64Url })
   if (input.trialActive) {
@@ -364,7 +388,13 @@ export function createMainAuthorityVault(input: {
       })
     }
     process.stdout.write(`sage shell: trial mode active (${input.trialReason ?? 'trial'})\n`)
-    return { vault, identityRegistry, hydratedFromDisk: false }
+    return {
+      vault,
+      identityRegistry,
+      hydratedFromDisk: false,
+      hydration: { state: 'absent' },
+      hydrationNotice: null,
+    }
   }
   const { vault, hydration } = createPersistentTokenVault({
     sageRoot: input.sageRoot,
@@ -372,9 +402,15 @@ export function createMainAuthorityVault(input: {
     resolveIdentity: (arg) => identityRegistry.resolve(arg),
     mintSessionRef: input.randomBase64Url,
   })
+  const hydrationNotice = sessionVaultHydrationNotice(hydration)
+  if (hydrationNotice !== null && input.isPackaged) {
+    process.stdout.write(`sage shell: ${hydrationNotice}\n`)
+  }
   return {
     vault,
     identityRegistry,
     hydratedFromDisk: hydration.state === 'hydrated',
+    hydration,
+    hydrationNotice,
   }
 }

@@ -3,8 +3,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { applyRuntimeCapabilitiesSync } from '../src/main/runtime/runtime-capabilities-store.js'
-import { createMobileApprovalBridge } from '../src/main/session/mobile-approval-bridge.js'
+import { updateRuntimeCapabilities } from '../src/main/runtime/runtime-capabilities-store.js'
+import { createMobileApprovalBridge, detectPrivateLanIpv4 } from '../src/main/session/mobile-approval-bridge.js'
 import { encodeQrMatrix, encodeQrSvg } from '../src/product/qr-encoder.js'
 import { resolveSagePaths } from '../src/profile/paths.js'
 
@@ -43,13 +43,19 @@ describe('E2E-11: mobile approval bridge LAN opt-in, QR encoder, and Bucket E cl
 
   it('supports runtime allowLan override on mintPairing without recreating the bridge', async () => {
     const paths = makePaths()
-    const capRes = applyRuntimeCapabilitiesSync(paths, { mobilePairingAllowLan: true, mobilePairingAction: 'mint' })
+    const capRes = await updateRuntimeCapabilities(
+      paths,
+      { mobilePairingAllowLan: true, mobilePairingAction: 'mint' },
+      async ({ writePatch }) =>
+        (writePatch() ? { kind: 'applied' as const, generation: 'gen-e2e11' } : { kind: 'refused' as const, code: 'remint-patch-write-failed' }),
+    )
     expect(capRes.ok).toBe(true)
     if (capRes.ok) expect(capRes.config.mobilePairing.allowLan).toBe(true)
 
+    const lanIp = detectPrivateLanIpv4()
     const bridge = createMobileApprovalBridge({
       allowLan: false,
-      resolveLanAddress: () => '192.168.50.88',
+      resolveLanAddress: () => lanIp,
       listPendingApprovals: () => [],
       answerApproval: () => ({ ok: true }),
     })
@@ -62,8 +68,13 @@ describe('E2E-11: mobile approval bridge LAN opt-in, QR encoder, and Bucket E cl
 
     const lan = await bridge.mintPairing('654321', { allowLan: true })
     expect(lan.running).toBe(true)
-    expect(lan.lanEnabled).toBe(true)
-    expect(lan.url).toMatch(/^http:\/\/192\.168\.50\.88:\d+$/u)
+    if (lanIp !== null) {
+      expect(lan.lanEnabled).toBe(true)
+      expect(lan.url).toMatch(new RegExp(`^http://${lanIp.replace(/\./gu, '\\.')}:\\d+$`, 'u'))
+    } else {
+      expect(lan.lanEnabled).toBe(false)
+      expect(lan.url).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/u)
+    }
     expect(lan.qrSvg).toContain('<svg ')
 
     const revoked = await bridge.revoke()

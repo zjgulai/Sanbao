@@ -36,6 +36,7 @@ import { readXlsxWorkbook } from '../src/main/files/ooxml.js'
 import { readKnowledgeBases, readKnowledgeEntries } from '../src/main/knowledge/knowledge-store.js'
 import { createPlaybookStore } from '../src/main/knowledge/playbook-store.js'
 import { exportSagepack } from '../src/main/knowledge/sagepack-bundle.js'
+import { setSagepackTrustRingForTests } from '../src/main/knowledge/sagepack-trust-ring.js'
 import { createExcelDiffReviewRunner } from '../src/main/local-system-runners.js'
 import { DATA_FILES } from '../src/persistence/data-files.js'
 import { openLedgerSqliteStore } from '../src/persistence/ledger-sqlite-store.js'
@@ -53,6 +54,7 @@ import { StoreDeliverablesSection } from '../src/product/app/desktop/session/sto
 import { WorkspaceDetailView } from '../src/product/app/desktop/workspace/workspace-detail-view.js'
 import { WorkspaceFilesTab } from '../src/product/app/desktop/workspace/workspace-files-tab.js'
 import { withProjectionReadTestAdmission } from './support/projection-read-test-runner.js'
+import { SAGEPACK_TEST_KEY_V1 } from './helpers/sagepack-trust.js'
 
 const REAL_FETCH = globalThis.fetch.bind(globalThis)
 const ACCOUNT_ID = '44444444-5555-4666-8777-888888888888'
@@ -230,6 +232,7 @@ async function mountUi(node: ReturnType<typeof createElement>): Promise<HTMLElem
 }
 
 beforeEach(() => {
+  setSagepackTrustRingForTests([SAGEPACK_TEST_KEY_V1.trustKey])
   const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost/' })
   vi.stubGlobal('window', dom.window)
   vi.stubGlobal('document', dom.window.document)
@@ -240,6 +243,7 @@ beforeEach(() => {
 
 afterEach(async () => {
   for (const fn of cleanups.splice(0).reverse()) await fn()
+  setSagepackTrustRingForTests(null)
   vi.unstubAllGlobals()
 })
 
@@ -672,19 +676,19 @@ describe('Wave F4 Real-File + node:http Sage-2.0 End-to-End Verification (ADR-07
     const skillSha = sha256Hex(Buffer.from(canonicalJson(skillBundle.files), 'utf8'))
 
     const kbClauseMd = '# 跨境主图与禁用宣称核查基线\n\n1. 主图四边安全留白比例不得低于 6.0%。\n'
-    const kbPack = exportSagepack({ exportedAt: '2026-12-20T00:00:00Z', expert: { id: 'compliance-steward', name: '安界', role: '合规规则只读复核' }, sop: ['只读引用官方商品图文合规导则。'], toolsets: ['knowledge_readonly_retrieve'], approvalPolicy: { mode: 'ask-every-write', scopes: ['read_only', 'sage_pack'] }, files: [{ path: 'clauses/baseline.md', content: kbClauseMd }] })
+    const kbPack = exportSagepack({ exportedAt: '2026-12-20T00:00:00Z', expert: { id: 'compliance-steward', name: '安界', role: '合规规则只读复核' }, sop: ['只读引用官方商品图文合规导则。'], toolsets: ['knowledge_readonly_retrieve'], approvalPolicy: { mode: 'ask-every-write', scopes: ['read_only', 'sage_pack'] }, files: [{ path: 'clauses/baseline.md', content: kbClauseMd }] }, { privateKeyPem: SAGEPACK_TEST_KEY_V1.privateKeyPem, kid: SAGEPACK_TEST_KEY_V1.kid })
     expect(kbPack.ok).toBe(true)
     if (!kbPack.ok) return
-    const kbBundle = { slug: 'general-listing-compliance-pack', asset_kind: 'knowledge_base', pinned_version: '1.0.0', name: '通用图文合规规则包', ownershipScope: 'sage_pack', pinnedPublicKeyPem: kbPack.bundle.publicKeyPem, sagepackBundle: kbPack.bundle }
+    const kbBundle = { slug: 'general-listing-compliance-pack', asset_kind: 'knowledge_base', pinned_version: '1.0.0', name: '通用图文合规规则包', ownershipScope: 'sage_pack', sagepackBundle: kbPack.bundle }
     const kbSha = sha256Hex(Buffer.from(canonicalJson(kbBundle.sagepackBundle), 'utf8'))
 
     const extLexiconJson = JSON.stringify({ region: 'NA', restricted: ['miracle cure'] })
-    const extPack = exportSagepack({ exportedAt: '2026-12-20T00:00:00Z', expert: { id: 'glossary-helper', name: '译境', role: '多站点词表校验' }, sop: ['只读返回禁用宣称替换词表。'], toolsets: ['glossary_lookup'], approvalPolicy: { mode: 'ask-every-write', scopes: ['read_only'] }, files: [{ path: 'lexicon/terms.json', content: extLexiconJson }] })
+    const extPack = exportSagepack({ exportedAt: '2026-12-20T00:00:00Z', expert: { id: 'glossary-helper', name: '译境', role: '多站点词表校验' }, sop: ['只读返回禁用宣称替换词表。'], toolsets: ['glossary_lookup'], approvalPolicy: { mode: 'ask-every-write', scopes: ['read_only'] }, files: [{ path: 'lexicon/terms.json', content: extLexiconJson }] }, { privateKeyPem: SAGEPACK_TEST_KEY_V1.privateKeyPem, kid: SAGEPACK_TEST_KEY_V1.kid })
     expect(extPack.ok).toBe(true)
     if (!extPack.ok) return
     const extBundle = {
       slug: 'na-claim-lexicon-ext', asset_kind: 'extension_package', pinned_version: '1.0.0', name: '北美宣称词表扩展包',
-      requiresHostRestart: false, pinnedPublicKeyPem: extPack.bundle.publicKeyPem, sagepackBundle: extPack.bundle,
+      requiresHostRestart: false, sagepackBundle: extPack.bundle,
       contributes: { agents: [{ id: 'na-claim-lexicon-agent', name: '北美宣称词表助手', version: '1.0.0' }] },
     }
     const extSha = sha256Hex(Buffer.from(canonicalJson(extBundle.sagepackBundle), 'utf8'))

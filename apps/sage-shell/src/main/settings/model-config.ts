@@ -183,6 +183,7 @@ export function createModelConfig(
     readonly baseUrlOverrides?: Readonly<Record<string, string>>
     readonly probeTimeoutMs?: number
     readonly fetchImpl?: typeof fetch
+    readonly allowLoopbackProbe?: boolean
   },
 ) {
   // One in-flight test per route; latest result per route only (a rerun supersedes its record).
@@ -336,6 +337,7 @@ export function createModelConfig(
           apiKey: secret,
           ...(routing.probeTimeoutMs === undefined ? {} : { timeoutMs: routing.probeTimeoutMs }),
           ...(routing.fetchImpl === undefined ? {} : { fetchImpl: routing.fetchImpl }),
+          ...(routing.allowLoopbackProbe === undefined ? {} : { allowLoopback: routing.allowLoopbackProbe }),
         })
         const record: TestRecord = {
           state: verdict.state,

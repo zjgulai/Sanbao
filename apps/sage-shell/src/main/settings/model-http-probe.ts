@@ -9,8 +9,10 @@
  *   network refusal/unreachable reports `unreachable`. Zero false-green `verified`.
  */
 import { isRecord } from '../../base/record.js'
+import { checkRedirectHop, checkSsrfUrl, type SsrfCheckOptions } from '../security/ssrf-guard.js'
 
 export const DEFAULT_MODEL_HTTP_PROBE_TIMEOUT_MS = 8_000
+const MAX_PROBE_REDIRECTS = 3
 
 export interface ProviderProbeTarget {
   readonly baseURL: string
@@ -61,6 +63,8 @@ export async function probeModelProviderHttpAuth(input: {
   readonly apiKey: string
   readonly timeoutMs?: number
   readonly fetchImpl?: typeof fetch
+  /** Explicit loopback allowance for local test servers; never enabled by production wiring. */
+  readonly allowLoopback?: boolean
 }): Promise<ModelHttpProbeVerdict> {
   const cleanBase = input.baseURL.replace(/\/+$/u, '')
   const probeUrl = cleanBase.endsWith('/v1') ? `${cleanBase}/models` : `${cleanBase}/v1/models`
@@ -69,6 +73,13 @@ export async function probeModelProviderHttpAuth(input: {
     host = new URL(probeUrl).host
   } catch {
     return { state: 'failed', latencyMs: 0 }
+  }
+  const ssrfOptions: SsrfCheckOptions = input.allowLoopback === true
+    ? { allowedSchemes: ['http:', 'https:'], allowLoopback: true }
+    : { allowedSchemes: ['https:'] }
+  const initialVerdict = checkSsrfUrl(probeUrl, ssrfOptions)
+  if (!initialVerdict.ok) {
+    return { state: 'failed', latencyMs: 0, ...(host === undefined ? {} : { host }) }
   }
   const headers: Record<string, string> = input.api === 'anthropic-messages'
     ? {
@@ -83,11 +94,41 @@ export async function probeModelProviderHttpAuth(input: {
   const doFetch = input.fetchImpl ?? fetch
   const startedAt = Date.now()
   try {
-    const response = await doFetch(probeUrl, {
-      method: 'GET',
-      headers,
-      signal: AbortSignal.timeout(input.timeoutMs ?? DEFAULT_MODEL_HTTP_PROBE_TIMEOUT_MS),
-    })
+    const signal = AbortSignal.timeout(input.timeoutMs ?? DEFAULT_MODEL_HTTP_PROBE_TIMEOUT_MS)
+    let currentUrl = initialVerdict.url
+    let credentialsAllowed = true
+    let response: Response | null = null
+    for (let hop = 0; hop <= MAX_PROBE_REDIRECTS; hop += 1) {
+      const fetched = await doFetch(currentUrl, {
+        method: 'GET',
+        headers: credentialsAllowed ? headers : { accept: 'application/json' },
+        redirect: 'manual',
+        signal,
+      })
+      const isRedirect = fetched.status >= 300 && fetched.status < 400 && fetched.status !== 304
+      if (!isRedirect) {
+        response = fetched
+        break
+      }
+      try {
+        await fetched.body?.cancel()
+      } catch {
+        // The redirect body is discarded; a cancel error must not mask the verdict.
+      }
+      const location = fetched.headers.get('location')
+      if (location === null || location.trim() === '' || hop === MAX_PROBE_REDIRECTS) {
+        return { state: 'failed', latencyMs: Date.now() - startedAt, ...(host === undefined ? {} : { host }) }
+      }
+      const hopVerdict = checkRedirectHop(currentUrl, location, ssrfOptions)
+      if (!hopVerdict.ok) {
+        return { state: 'failed', latencyMs: Date.now() - startedAt, ...(host === undefined ? {} : { host }) }
+      }
+      if (new URL(hopVerdict.url).origin !== new URL(currentUrl).origin) credentialsAllowed = false
+      currentUrl = hopVerdict.url
+    }
+    if (response === null) {
+      return { state: 'failed', latencyMs: Date.now() - startedAt, ...(host === undefined ? {} : { host }) }
+    }
     const latencyMs = Date.now() - startedAt
     if (response.status === 401 || response.status === 403) {
       return { state: 'auth_failed', latencyMs, ...(host === undefined ? {} : { host }) }

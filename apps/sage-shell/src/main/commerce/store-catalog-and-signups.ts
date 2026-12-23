@@ -13,11 +13,17 @@
  *    cloud accepts `POST /api/desktop/store/signups`, `queued_local` in trial / local-byok / signed-out /
  *    offline modes, auto-flushing pending local entries on next cloud sync).
  */
-import { chmodSync, closeSync, constants, existsSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 
 import { sanitizeSellerOutputText } from '../domain/seller-output-guard.js'
 import { isRecord } from '../../base/record.js'
+import {
+  resolveCommerceOwner,
+  readOwnerSlot,
+  writeOwnerSlot,
+  type CommerceOwnerIdentity,
+  type ResolvedCommerceOwner,
+} from './owner-envelope.js'
 import {
   canonicalizeStoreWorkflowSlug,
   toDesktopCatalogWorkflowSlug,
@@ -41,8 +47,6 @@ const SIGNUPS_LEDGER_FILENAME = 'store-signups.v1.json'
 const MAX_FILE_BYTES = 512 * 1024
 const MAX_SIGNUP_ENTRIES = 64
 const WORKFLOW_SLUG = /^[a-z0-9][a-z0-9-]{0,63}$/u
-
-let writeSeq = 0
 
 export type StoreSignupSyncState = 'synced' | 'queued_local'
 
@@ -97,6 +101,7 @@ export interface StoreSignupActionData {
 export interface StoreWorkflowCatalogStoreDeps {
   readonly sageRoot: string
   readonly now?: () => string
+  readonly resolveOwner?: () => CommerceOwnerIdentity | null
 }
 
 export interface StoreWorkflowCatalogStore {
@@ -128,46 +133,6 @@ interface PersistedSignupsLedgerDocument {
 function resolveCommerceFilePath(sageRoot: string, filename: string): string {
   const dir = join(sageRoot, COMMERCE_SUBDIR)
   return join(dir, filename)
-}
-
-function readSafeJson(filePath: string): unknown {
-  if (!existsSync(filePath)) return null
-  try {
-    const st = lstatSync(filePath)
-    if (st.isSymbolicLink() || !st.isFile() || st.size <= 0 || st.size > MAX_FILE_BYTES) return null
-    const fd = openSync(filePath, constants.O_RDONLY | constants.O_NOFOLLOW)
-    try {
-      return JSON.parse(readFileSync(fd, 'utf8'))
-    } finally {
-      closeSync(fd)
-    }
-  } catch {
-    return null
-  }
-}
-
-function writeSafeJson0600(filePath: string, payload: unknown): boolean {
-  const dir = dirname(filePath)
-  try {
-    mkdirSync(dir, { recursive: true, mode: 0o700 })
-    const dirStat = lstatSync(dir)
-    if (dirStat.isSymbolicLink() || !dirStat.isDirectory()) return false
-    chmodSync(dir, 0o700)
-    if (existsSync(filePath) && lstatSync(filePath).isSymbolicLink()) return false
-  } catch {
-    return false
-  }
-  const partPath = `${filePath}.part-${String(process.pid)}-${String(++writeSeq)}`
-  try {
-    writeFileSync(partPath, `${JSON.stringify(payload, null, 2)}\n`, { encoding: 'utf8', mode: 0o600 })
-    chmodSync(partPath, 0o600)
-    renameSync(partPath, filePath)
-    chmodSync(filePath, 0o600)
-    return true
-  } catch {
-    try { unlinkSync(partPath) } catch { /* best-effort cleanup */ }
-    return false
-  }
 }
 
 function parsePersistedSignups(raw: unknown): readonly StoreSignupRecord[] {
@@ -280,23 +245,38 @@ export function createStoreWorkflowCatalogStore(deps: StoreWorkflowCatalogStoreD
   const cachePath = resolveCommerceFilePath(deps.sageRoot, WORKFLOWS_CACHE_FILENAME)
   const signupsPath = resolveCommerceFilePath(deps.sageRoot, SIGNUPS_LEDGER_FILENAME)
 
-  function loadSignups(): readonly StoreSignupRecord[] {
-    return parsePersistedSignups(readSafeJson(signupsPath))
+  function loadSignups(owner: ResolvedCommerceOwner): { readonly entries: readonly StoreSignupRecord[]; readonly legacySchema: boolean } {
+    const read = readOwnerSlot(signupsPath, owner, MAX_FILE_BYTES * 8)
+    const payload = read.slot !== null ? read.slot.payload : (read.legacySchema ? read.legacyDoc : null)
+    return { entries: parsePersistedSignups(payload), legacySchema: read.legacySchema }
   }
 
-  function saveSignups(entries: readonly StoreSignupRecord[], updatedAt: string): void {
+  function saveSignups(entries: readonly StoreSignupRecord[], updatedAt: string, owner: ResolvedCommerceOwner): void {
     const doc: PersistedSignupsLedgerDocument = {
       schemaVersion: STORE_SIGNUPS_LEDGER_SCHEMA,
       updatedAt,
       entries,
     }
-    writeSafeJson0600(signupsPath, doc)
+    writeOwnerSlot({
+      filePath: signupsPath,
+      owner,
+      schemaVersion: STORE_SIGNUPS_LEDGER_SCHEMA,
+      payload: doc,
+      updatedAt,
+    })
+  }
+
+  function loadCatalog(owner: ResolvedCommerceOwner): PersistedWorkflowCatalogDocument | null {
+    const read = readOwnerSlot(cachePath, owner, MAX_FILE_BYTES * 8)
+    const payload = read.slot !== null ? read.slot.payload : (read.legacySchema ? read.legacyDoc : null)
+    return parsePersistedCatalog(payload)
   }
 
   return {
     recordRemoteCatalog(catalog) {
       const nowIso = now()
-      const currentSignups = [...loadSignups()]
+      const owner = resolveCommerceOwner(deps.resolveOwner)
+      const currentSignups = [...loadSignups(owner).entries]
       const byWorkflow = new Map(currentSignups.map((entry) => [entry.workflow, entry]))
       let signupsChanged = false
       for (const item of catalog.items) {
@@ -317,7 +297,7 @@ export function createStoreWorkflowCatalogStore(deps: StoreWorkflowCatalogStoreD
         }
       }
       const nextSignups = [...byWorkflow.values()]
-      if (signupsChanged) saveSignups(nextSignups, nowIso)
+      if (signupsChanged) saveSignups(nextSignups, nowIso, owner)
 
       const cacheDoc: PersistedWorkflowCatalogDocument = {
         schemaVersion: STORE_WORKFLOWS_CACHE_SCHEMA,
@@ -327,7 +307,13 @@ export function createStoreWorkflowCatalogStore(deps: StoreWorkflowCatalogStoreD
         productUpdates: catalog.product_updates,
         items: catalog.items,
       }
-      writeSafeJson0600(cachePath, cacheDoc)
+      writeOwnerSlot({
+        filePath: cachePath,
+        owner,
+        schemaVersion: STORE_WORKFLOWS_CACHE_SCHEMA,
+        payload: cacheDoc,
+        updatedAt: nowIso,
+      })
 
       return {
         cacheState: 'live',
@@ -340,9 +326,10 @@ export function createStoreWorkflowCatalogStore(deps: StoreWorkflowCatalogStoreD
     },
 
     readCachedCatalog(errorCode) {
-      const cached = parsePersistedCatalog(readSafeJson(cachePath))
+      const owner = resolveCommerceOwner(deps.resolveOwner)
+      const cached = loadCatalog(owner)
       if (cached === null) return null
-      const signups = loadSignups()
+      const signups = loadSignups(owner).entries
       return {
         cacheState: 'stale',
         authenticated: cached.authenticated,
@@ -356,9 +343,10 @@ export function createStoreWorkflowCatalogStore(deps: StoreWorkflowCatalogStoreD
 
     recordSyncedSignup(receipt) {
       const nowIso = now()
+      const owner = resolveCommerceOwner(deps.resolveOwner)
       const canonical = canonicalizeStoreWorkflowSlug(receipt.workflow)
       const uiSlug = toDesktopCatalogWorkflowSlug(canonical)
-      const byWorkflow = new Map(loadSignups().map((entry) => [entry.workflow, entry]))
+      const byWorkflow = new Map(loadSignups(owner).entries.map((entry) => [entry.workflow, entry]))
       byWorkflow.set(canonical, {
         workflow: canonical,
         uiSlug,
@@ -368,7 +356,7 @@ export function createStoreWorkflowCatalogStore(deps: StoreWorkflowCatalogStoreD
         syncState: 'synced',
         receiptText: SIGNUP_SYNCED_RECEIPT_TEXT,
       })
-      saveSignups([...byWorkflow.values()], nowIso)
+      saveSignups([...byWorkflow.values()], nowIso, owner)
       return {
         workflow: canonical,
         uiSlug,
@@ -383,10 +371,11 @@ export function createStoreWorkflowCatalogStore(deps: StoreWorkflowCatalogStoreD
 
     queueLocalSignup(input) {
       const nowIso = now()
+      const owner = resolveCommerceOwner(deps.resolveOwner)
       const canonical = canonicalizeStoreWorkflowSlug(input.workflow)
       const uiSlug = toDesktopCatalogWorkflowSlug(canonical)
       const notify = input.notify ?? true
-      const byWorkflow = new Map(loadSignups().map((entry) => [entry.workflow, entry]))
+      const byWorkflow = new Map(loadSignups(owner).entries.map((entry) => [entry.workflow, entry]))
       const existing = byWorkflow.get(canonical)
       if (existing !== undefined && existing.syncState === 'synced') {
         return {
@@ -411,7 +400,7 @@ export function createStoreWorkflowCatalogStore(deps: StoreWorkflowCatalogStoreD
         syncState: 'queued_local',
         receiptText: SIGNUP_QUEUED_LOCAL_RECEIPT_TEXT,
       })
-      saveSignups([...byWorkflow.values()], nowIso)
+      saveSignups([...byWorkflow.values()], nowIso, owner)
       return {
         workflow: canonical,
         uiSlug,
@@ -425,11 +414,16 @@ export function createStoreWorkflowCatalogStore(deps: StoreWorkflowCatalogStoreD
     },
 
     readSignups() {
-      return loadSignups()
+      const owner = resolveCommerceOwner(deps.resolveOwner)
+      return loadSignups(owner).entries
     },
 
     async flushPendingSignups(submitRemote) {
-      const entries = loadSignups()
+      const owner = resolveCommerceOwner(deps.resolveOwner)
+      // Only the currently logged-in account may auto-flush; legacy-unowned old files never flush.
+      if (!owner.named) return 0
+      const { entries, legacySchema } = loadSignups(owner)
+      if (legacySchema) return 0
       const pending = entries.filter((entry) => entry.syncState === 'queued_local')
       if (pending.length === 0) return 0
       const byWorkflow = new Map(entries.map((entry) => [entry.workflow, entry]))
@@ -450,7 +444,7 @@ export function createStoreWorkflowCatalogStore(deps: StoreWorkflowCatalogStoreD
           flushed += 1
         }
       }
-      if (flushed > 0) saveSignups([...byWorkflow.values()], nowIso)
+      if (flushed > 0) saveSignups([...byWorkflow.values()], nowIso, owner)
       return flushed
     },
   }
