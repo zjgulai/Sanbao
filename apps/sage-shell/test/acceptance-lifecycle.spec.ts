@@ -403,11 +403,12 @@ describe('real SQLite acceptance and independent outcome review', () => {
     db = open()
     const reopened = createAcceptanceWiring(sagePaths, createMatterLifecycleEvents(() => db))
     expect(reopened.acceptanceRecordReceipt(result.decision.decisionId, CONTEXT)).toMatchObject({ kind: 'replayed' })
+    const reviewOccurredAt = new Date(Date.now() + 60_000).toISOString()
     const review = {
-      eventId: 'outcome:review:1', occurredAt: '2026-12-22T00:00:00.000Z', verdict: 'met' as const,
+      eventId: 'outcome:review:1', occurredAt: reviewOccurredAt, verdict: 'met' as const,
       reviewer: ACTOR, goalStatement: 'Increase margin.', targetValue: '15%', observedValue: '16%',
       attribution: 'controlled-comparison' as const,
-      evidence: [{ evidenceId: 'evidence:margin', source: 'fixture:margin-report', observedAt: '2026-12-22T00:00:00.000Z', status: 'supported' as const }],
+      evidence: [{ evidenceId: 'evidence:margin', source: 'fixture:margin-report', observedAt: reviewOccurredAt, status: 'supported' as const }],
     }
     expect(reopened.recordOutcomeReview('matter:1', 'revision:1', review)).toMatchObject({ kind: 'appended' })
     expect(reopened.recordOutcomeReview('matter:1', 'revision:1', review)).toMatchObject({ kind: 'replayed' })

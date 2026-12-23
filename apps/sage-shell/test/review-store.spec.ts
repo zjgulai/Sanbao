@@ -458,10 +458,11 @@ describe('review lifecycle', () => {
       expect(result).toMatchObject({ state: 'saved', lifecycle: 'pending' })
       if (result.state !== 'saved') throw new Error('setup failed')
       const prior = lifecycle.current('matter-001')!
+      const laterOccurredAt = new Date(Date.now() + 60_000).toISOString()
       const next = lifecycle.record('matter-001', 'revision:1', { type: 'revision-entered', input: {
-        eventId: 'revision-2-event', occurredAt: '2026-12-22T00:00:01Z', revisionId: 'revision:2',
+        eventId: 'revision-2-event', occurredAt: laterOccurredAt, revisionId: 'revision:2',
         changeReason: 'later', scope: 'review', permissionBoundary: 'none', dataDestination: 'local',
-        evidence: [{ evidenceId: 'evidence:2', source: 'fixture', observedAt: '2026-12-22T00:00:00Z', status: 'supported' }],
+        evidence: [{ evidenceId: 'evidence:2', source: 'fixture', observedAt: laterOccurredAt, status: 'supported' }],
         unknowns: [], options: [], dependencies: [], experienceRefs: [], actionPolicies: [],
       } })
       expect(next.kind).toBe('appended')

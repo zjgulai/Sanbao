@@ -79,7 +79,7 @@ describe('Wave F2 (ADR-0699) Real node:http Streaming Mock-LLM Protocol-Stack E2
       'MCP', 'BVS', 'design_only', 'Playbook', 'Host', 'DSH', 'Harness',
       'Provider', 'generation', 'requestId', 'connectionId', 'data_achieve', 'Apify',
     ]
-    expect(D04_05_FORBIDDEN_RULES).toHaveLength(18)
+    expect(D04_05_FORBIDDEN_RULES).toHaveLength(24)
     for (const term of a3Core13Terms) expect(FORBIDDEN_TERMS).toContain(term)
 
     for (const skillId of PRESET_SKILL_BODY_IDS) {

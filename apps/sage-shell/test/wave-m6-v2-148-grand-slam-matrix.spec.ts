@@ -492,7 +492,7 @@ describe('Wave M6 (ADR-0697): 148/148 Stitch V2 grand slam coverage, 120-combo m
     const validPages = new Set<string>(HARNESS_PAGES)
 
     expect(HARNESS_SCENARIO_IDS.length).toBeGreaterThanOrEqual(82)
-    expect(D04_05_FORBIDDEN_RULES).toHaveLength(18)
+    expect(D04_05_FORBIDDEN_RULES).toHaveLength(24)
     expect(coverageMap.totalAppScreens).toBe(148)
     expect(coverageMap.coveredCount).toBe(148)
     expect(coverageMap.screens).toHaveLength(148)
