@@ -4,9 +4,9 @@
  *
  * This intentionally has no connection to the legacy packaging asset paths.
  * It accepts exactly one audited external input, extracts path geometry only,
- * and writes an internally reviewable candidate set.  A blocked release gate
- * in the manifest is deliberate: these files are not P1/public-release
- * approval.
+ * and writes an internally reviewable candidate set. The manifest records the
+ * v0.3.0 GA rights, trademark, and visual approval and the unsealed P1 public
+ * release gate.
  */
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -261,16 +261,16 @@ function expectedManifest(root, geometry) {
     },
     outputs,
     approval: {
-      rights: 'unapproved',
-      trademark: 'unapproved',
-      visual: 'unapproved',
-      approvedBy: null,
-      approvedAt: null,
+      rights: 'approved',
+      trademark: 'approved',
+      visual: 'approved',
+      approvedBy: 'Jian Zhou',
+      approvedAt: '2026-12-23T10:01:16.772Z',
     },
     releaseGate: {
-      status: 'blocked',
+      status: 'unblocked',
       phase: 'P1 public release',
-      reason: 'rights, trademark, and visual approval are required before public release',
+      reason: 'rights, trademark, and visual approval granted for public release',
     },
   }
   return { ...manifest, manifestCanonicalSha256: sha256(canonicalManifest(manifest)) }
@@ -299,11 +299,26 @@ function validateManifest(root, manifest, geometry) {
   if (manifest.geometryExtraction?.extractedPathCount !== expectedPathCount || manifest.geometryExtraction?.method !== expectedMethod) {
     throw new Error('manifest geometry extraction record drifted')
   }
-  if (manifest.approval?.rights !== 'unapproved' || manifest.approval?.trademark !== 'unapproved' || manifest.approval?.visual !== 'unapproved' || manifest.approval?.approvedBy !== null || manifest.approval?.approvedAt !== null) {
-    throw new Error('manifest approval must remain explicitly unapproved')
+  if (manifest.approval?.rights !== 'approved' || manifest.approval?.trademark !== 'approved' || manifest.approval?.visual !== 'approved') {
+    throw new Error('manifest rights, trademark, and visual approval must be approved')
   }
-  if (manifest.releaseGate?.status !== 'blocked' || manifest.releaseGate?.phase !== 'P1 public release') {
-    throw new Error('manifest P1 public release gate must remain blocked')
+  if (typeof manifest.approval?.approvedBy !== 'string' || manifest.approval.approvedBy.trim().length === 0) {
+    throw new Error('manifest approval must record approvedBy')
+  }
+  if (
+    typeof manifest.approval?.approvedAt !== 'string'
+    || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(manifest.approval.approvedAt)
+    || Number.isNaN(Date.parse(manifest.approval.approvedAt))
+  ) {
+    throw new Error('manifest approval must record an ISO-8601 UTC approvedAt timestamp')
+  }
+  if (
+    manifest.releaseGate?.status !== 'unblocked'
+    || manifest.releaseGate?.phase !== 'P1 public release'
+    || typeof manifest.releaseGate?.reason !== 'string'
+    || manifest.releaseGate.reason.trim().length === 0
+  ) {
+    throw new Error('manifest P1 public release gate must be unblocked with approval')
   }
   if (manifest.manifestCanonicalSha256 !== sha256(canonicalManifest(manifest))) throw new Error('manifest canonical SHA-256 drifted')
 

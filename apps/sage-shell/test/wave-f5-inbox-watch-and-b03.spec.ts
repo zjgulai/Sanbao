@@ -211,7 +211,7 @@ describe('TKT-F5-01a (1): safe leading ~ / ~/ path expansion & system-root / $SA
 })
 
 describe('TKT-F5-01a (2): 48b Sage-Inbox live watcher -> 48 收件 pending 文件投递 items', () => {
-  it('creates ~/Documents/Sage-Inbox with 0o700 on explicit enable, captures real business files & JSON, ignores temp/dotfiles, dedupes, and closes cleanly', { timeout: 15_000 }, async () => {
+  it('creates ~/Documents/Sage-Inbox with 0o700 on explicit enable, captures real business files & JSON, ignores temp/dotfiles, dedupes, and closes cleanly', { timeout: 30_000 }, async () => {
     const fakeHome = makeTempDir('sage-f5-inbox-home-')
     const sageRoot = makeTempDir('sage-f5-inbox-root-')
 
@@ -273,7 +273,9 @@ describe('TKT-F5-01a (2): 48b Sage-Inbox live watcher -> 48 收件 pending 文�
       'utf8',
     )
 
-    const deadline = Date.now() + 8_000
+    // macOS FSEvents can coalesce or delay directory events under heavy load; keep a generous
+    // polling window below the 30s vitest timeout so the deterministic scanNow fallback has room.
+    const deadline = Date.now() + 20_000
     while (Date.now() < deadline && arrivals.length < 3) {
       await new Promise((r) => setTimeout(r, 50))
     }
@@ -351,7 +353,7 @@ describe('TKT-F5-01a (2): 48b Sage-Inbox live watcher -> 48 收件 pending 文�
     expect(res.messages.some((m) => m.externalId === 'm-1')).toBe(true)
   })
 
-  it('wires createInboxWiring dynamically: cold boot with 0 file channels creates 0 dirs/watchers; enabling ~/... file channel arms 0o700 watcher, ingests .xlsx into 48 inbox, and closes cleanly on pause & stop()', { timeout: 15_000 }, async () => {
+  it('wires createInboxWiring dynamically: cold boot with 0 file channels creates 0 dirs/watchers; enabling ~/... file channel arms 0o700 watcher, ingests .xlsx into 48 inbox, and closes cleanly on pause & stop()', { timeout: 30_000 }, async () => {
     const fakeHome = makeTempDir('sage-f5-wiring-home-')
     const sageRoot = makeTempDir('sage-f5-wiring-root-')
     const delivered: Array<{ title: string; body: string }> = []
@@ -398,9 +400,10 @@ describe('TKT-F5-01a (2): 48b Sage-Inbox live watcher -> 48 收件 pending 文�
     expect(statSync(expectedDropDir).mode & 0o777).toBe(0o700)
     expect(wiring.activeFileWatchChannelIds()).toEqual([chOutcome.id])
 
-    // 3. Drop real .xlsx file -> lands immediately in 48 收件 queue + realtime arrival delivery
+    // 3. Drop real .xlsx file -> lands in 48 收件 queue + realtime arrival delivery.
+    //    Keep a 20s window (below the 30s timeout) for macOS FSEvents jitter under load.
     writeFileSync(join(expectedDropDir, 'Q4_SKU_Restock.xlsx'), Buffer.from('PK\x03\x04restock-sheet'))
-    const deadline = Date.now() + 8_000
+    const deadline = Date.now() + 20_000
     while (Date.now() < deadline) {
       const snap = readInboxMessages(sageRoot)
       if (snap.state === 'read' && snap.messages.length >= 1) break

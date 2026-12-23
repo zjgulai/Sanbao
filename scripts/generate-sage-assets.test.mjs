@@ -53,9 +53,13 @@ test('Sage 资产从锁定来源重复生成，manifest 与目录双向一致', 
   }
   assert.deepEqual(hashes(first), hashes(second), 'two temporary builds must have identical artifact hashes')
   const manifest = JSON.parse(readFileSync(join(first, 'manifest.json'), 'utf8'))
-  assert.equal(manifest.releaseGate.status, 'blocked')
+  assert.equal(manifest.releaseGate.status, 'unblocked')
   assert.equal(manifest.releaseGate.phase, 'P1 public release')
-  assert.equal(manifest.approval.rights, 'unapproved')
+  assert.equal(manifest.approval.rights, 'approved')
+  assert.equal(manifest.approval.trademark, 'approved')
+  assert.equal(manifest.approval.visual, 'approved')
+  assert.equal(manifest.approval.approvedBy, 'Jian Zhou')
+  assert.match(manifest.approval.approvedAt, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/)
   assert.equal(manifest.outputs.length, 15)
 })
 
@@ -98,4 +102,14 @@ test('Sage asset verifier rejects source hash, Sage metadata, and asset-list dri
   manifest.outputs.pop()
   writeFileSync(listManifest, `${JSON.stringify(manifest, null, 2)}\n`)
   assert.notEqual(run(['--out', output4, '--check']).status, 0, 'manifest asset-list drift must fail closed')
+
+  const output5 = join(root, 'output5')
+  assert.equal(run(['--source', copiedSource, '--out', output5]).status, 0)
+  const gateManifestPath = join(output5, 'manifest.json')
+  const gateManifest = JSON.parse(readFileSync(gateManifestPath, 'utf8'))
+  gateManifest.approval.rights = 'unapproved'
+  const { manifestCanonicalSha256, ...unsignedGate } = gateManifest
+  gateManifest.manifestCanonicalSha256 = createHash('sha256').update(`${JSON.stringify(unsignedGate, null, 2)}\n`).digest('hex')
+  writeFileSync(gateManifestPath, `${JSON.stringify(gateManifest, null, 2)}\n`)
+  assert.notEqual(run(['--out', output5, '--check']).status, 0, 'unapproved asset approval must fail closed')
 })

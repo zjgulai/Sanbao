@@ -1,10 +1,22 @@
 import assert from 'node:assert/strict'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 const arguments_ = process.argv.slice(2)
 const out = arguments_.shift()
 const port = arguments_[0]?.startsWith('--') === false ? arguments_.shift() : '9232'
+const repoRoot = fileURLToPath(new URL('../../../../', import.meta.url))
+const productVersion = (() => {
+  try {
+    const product = JSON.parse(readFileSync(join(repoRoot, 'packaging-sage', 'product.json'), 'utf8'))
+    const version = typeof product?.version === 'string' ? product.version.trim() : ''
+    return /^\d+\.\d+\.\d+$/u.test(version) ? version : null
+  } catch {
+    return null
+  }
+})()
+const SAGE_DATA_LOCALITY_CLAIM = '数据只保存在这台电脑上，不会上传。'
 let phase = 'baseline'
 let expectedPath
 while (arguments_.length > 0) {
@@ -43,7 +55,9 @@ const settingsChoiceLabels = {
 // Write-shaped requests each phase may legitimately observe. The list is per phase on purpose: a
 // phase that does not drive a write path must not tolerate it.
 const phaseWritePaths = {
-  baseline: ['/.sage/search'],
+  // The shared prefix enters through the local-byok login, walks the S002 wizard (POST /.sage/settings)
+  // and checks attempt-status; baseline's search page issues the one POST /.sage/search.
+  baseline: ['/.sage/search', '/.sage/settings', '/.sage/session/attempt-status'],
   knowledge: ['/.sage/knowledge/bases', '/.sage/model-config', '/.sage/credentials', '/.sage/session/attempt-status'],
 }
 mkdirSync(out, { recursive: true })
@@ -159,6 +173,59 @@ async function screenshot(name, fullPage = false) {
   const buffer = Buffer.from(data, 'base64')
   writeFileSync(join(out, name), buffer)
   return { name, width: buffer.readUInt32BE(16), height: buffer.readUInt32BE(20), bytes: buffer.length }
+}
+function assertDynamicVersion(documentVersion) {
+  assert.ok(typeof documentVersion === 'string' && /^\d+\.\d+\.\d+$/u.test(documentVersion), 'document must carry a SemVer meta[name="sage-app-version"]')
+  if (productVersion !== null) {
+    assert.equal(documentVersion, productVersion, 'document version must match packaging-sage/product.json')
+  }
+  return documentVersion
+}
+function assertIdentityGateRefusal(result, label) {
+  assert.equal(result?.status, 200, `${label} status`)
+  assert.match(result?.body?.code ?? '', /^identity-/u, `${label} must refuse with identity-*`)
+  assert.equal(result?.body?.stage, 'identity', `${label} stage must stay at identity`)
+  assert.equal(result?.body?.retryable, false, `${label} refusal must be non-retryable`)
+  return { status: result.status, code: result.body.code, stage: result.body.stage, retryable: result.body.retryable }
+}
+async function captureOfflineFonts() {
+  const fontFaces = await evaluate(`Promise.all([
+    document.fonts.load('600 28px "Noto Sans SC"', '跨境卖家的经营助手'),
+    document.fonts.load('600 28px Manrope', 'Sage AI'),
+  ]).then(groups => groups.map((faces, index) => ({
+    requested: index === 0 ? 'Noto Sans SC' : 'Manrope',
+    present: faces.length > 0,
+    families: [...new Set(faces.map(face => face.family.replace(/^["']|["']$/gu, '')))],
+    statuses: faces.map(face => face.status),
+  })))`)
+  const localAssets = await evaluate(`Promise.all([
+    '/assets/fonts/manrope-var.woff2',
+    '/assets/fonts/noto-sans-sc-600.woff2',
+  ].map(async path => {
+    const response = await fetch(path, { cache: 'no-store' })
+    const bytes = (await response.arrayBuffer()).byteLength
+    return { path, status: response.status, contentType: response.headers.get('content-type'), bytes }
+  }))`)
+  const resourceUrls = await evaluate(`performance.getEntriesByType('resource').map(entry => entry.name).filter(name => /\.woff2(?:$|\\?)/u.test(name) || name.includes('/assets/fonts/'))`)
+  return { fontFaces, localAssets, resourceUrls }
+}
+function assertOfflineFonts(fonts) {
+  assert.equal(fonts.fontFaces.length, 2, 'two brand font families must be probed')
+  for (const face of fonts.fontFaces) {
+    assert.equal(face.present, true, `${face.requested} must resolve an @font-face`)
+    assert.ok(face.statuses.length > 0 && face.statuses.every(status => status === 'loaded'), `${face.requested} must load offline: ${JSON.stringify(face)}`)
+    assert.ok(face.families.includes(face.requested), `${face.requested} family must be exposed: ${JSON.stringify(face.families)}`)
+  }
+  assert.deepEqual(fonts.localAssets.map(asset => asset.path).sort(), [
+    '/assets/fonts/manrope-var.woff2',
+    '/assets/fonts/noto-sans-sc-600.woff2',
+  ].sort())
+  for (const asset of fonts.localAssets) {
+    assert.equal(asset.status, 200, `${asset.path} must be served from the local build`)
+    assert.match(asset.contentType ?? '', /font\/woff2/u, `${asset.path} must keep the woff2 content type`)
+    assert.ok(asset.bytes > 0, `${asset.path} must carry bytes`)
+  }
+  assert.equal(fonts.resourceUrls.some(url => /^https?:/iu.test(url)), false, `offline fonts must not come from the network: ${JSON.stringify(fonts.resourceUrls)}`)
 }
 async function chooseNativeSelect(selector, value) {
   // macOS Chromium ignores arrow keys on a CLOSED native select (probe, 2026-10-10: Home and
@@ -492,15 +559,82 @@ try {
   await send('Page.enable')
   await send('Network.enable')
   await waitFor("document.querySelector('#sage-desktop-root')?.dataset.sageDesktopMounted === 'true'")
-  // S001 (Figma 01 登录): a packaged non-trial root boots signed-out, so the login surface
-  // replaces the whole shell and neither S002 nor [data-desktop-read] can mount — the wait
-  // below would time out on a correct release build. 「以本机试用身份进入」 is a session-local
-  // dismiss (page.tsx trialEntry), not an identity mint: the shell then renders its honest
-  // signed-out state, which the bootstrap branch below already asserts. Packaged trialBuild
-  // auto-signs-in and never shows S001, so this branch is a no-op for trial batches.
+  // S001 (Figma 01 登录 / Stitch 2.7 login gate): a packaged non-trial root boots signed-out, so
+  // the login surface replaces the whole shell and neither S002 nor [data-desktop-read] can
+  // mount — the wait below would time out on a correct release build. Verify the V2 gate, the
+  // dynamic version footer and signed-out business-route refusal before entering through the real
+  // trial/local entry. Packaged trialBuild auto-signs-in and never shows S001, so this branch is
+  // a no-op for trial batches.
   await waitFor(`['S001', 'S002'].some(screen => document.querySelector('[data-sage-screen="' + screen + '"]') !== null) || ['blocked', 'read'].includes(document.querySelector('[data-desktop-read]')?.dataset.desktopRead)`)
   if (await evaluate(`document.querySelector('[data-sage-screen="S001"]') !== null`)) {
-    await click('button.login-trial')
+    await viewport(1440, 'light')
+    const loginGate = await evaluate(`(() => {
+      const screen = document.querySelector('[data-sage-screen="S001"]')
+      const local = screen?.querySelector('button.login-local-byok') ?? null
+      const trial = [...(screen?.querySelectorAll('button.login-trial') ?? [])].find(button => !button.classList.contains('login-local-byok')) ?? null
+      const footer = screen?.querySelector('.first-run-version') ?? null
+      const footerRect = footer === null ? null : (() => { const r = footer.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height } })()
+      return {
+        screen: screen?.getAttribute('data-sage-screen') ?? null,
+        isLoginPage: screen?.classList.contains('login-page') ?? false,
+        heading: screen?.querySelector('h1')?.textContent?.trim() ?? null,
+        primaryLabel: screen?.querySelector('button.login-primary')?.getAttribute('aria-label') ?? null,
+        localByokLabel: local?.getAttribute('aria-label') ?? null,
+        trialLabel: trial?.getAttribute('aria-label') ?? null,
+        entrySelector: local !== null ? 'button.login-local-byok' : (trial !== null ? 'button.login-trial:not(.login-local-byok)' : null),
+        footer: footer?.textContent?.trim() ?? null,
+        footerRect,
+        documentVersion: document.querySelector('meta[name="sage-app-version"]')?.getAttribute('content')?.trim() ?? null,
+        viewport: { width: innerWidth, height: innerHeight, scrollWidth: document.documentElement.scrollWidth },
+        sidebarPresent: document.querySelector('aside') !== null,
+      }
+    })()`)
+    assert.equal(loginGate.screen, 'S001')
+    assert.equal(loginGate.isLoginPage, true, '01 login gate must render the login-page surface')
+    assert.equal(loginGate.sidebarPresent, false, '01 login gate must not render the shell sidebar')
+    assert.ok(loginGate.heading === '登录 Sage' || loginGate.heading === 'Sign in to Sage', `unexpected login heading: ${loginGate.heading}`)
+    assert.ok(loginGate.primaryLabel === '使用账号登录' || loginGate.primaryLabel === 'Sign in with Account', `unexpected login primary label: ${loginGate.primaryLabel}`)
+    assert.ok(loginGate.entrySelector !== null, '01 login gate must expose a trial or local entry')
+    const loginVersion = assertDynamicVersion(loginGate.documentVersion)
+    assert.equal(loginGate.footer, `Sage v${loginVersion} · ${SAGE_DATA_LOCALITY_CLAIM}`, '01 footer must render the dynamic product version and data locality claim')
+    assert.equal(loginGate.viewport.width, 1440, '01 login gate viewport width must be 1440')
+    assert.equal(loginGate.viewport.height, 900, '01 login gate viewport height must be 900')
+    assert.ok(loginGate.viewport.scrollWidth <= 1441, `01 login gate must not scroll horizontally: ${loginGate.viewport.scrollWidth}`)
+    assert.ok(loginGate.footerRect !== null && loginGate.footerRect.width > 0 && loginGate.footerRect.height > 0
+      && loginGate.footerRect.left >= -1 && loginGate.footerRect.right <= 1441 && loginGate.footerRect.bottom <= 901,
+      `01 footer must be visible in the 1440x900 gate: ${JSON.stringify(loginGate.footerRect)}`)
+    await screenshot('desktop-login-1440-light.png')
+    const signedOutGate = await evaluate(`(async () => {
+      const grab = async (path, init) => {
+        const response = await fetch(path, init)
+        let body = null
+        try { body = await response.json() } catch {}
+        return { status: response.status, body }
+      }
+      return {
+        bootstrap: await grab('/.sage/bootstrap', { cache: 'no-store' }),
+        state: await grab('/.sage/state', { cache: 'no-store' }),
+        sessionSend: await grab('/.sage/session/send', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ matterRef: 'matter:signed-out-probe', workspaceRoot: '/nonexistent/sage-signed-out-probe', text: 'probe' }),
+          cache: 'no-store',
+        }),
+      }
+    })()`)
+    assert.equal(signedOutGate.bootstrap.status, 200)
+    assert.equal(signedOutGate.bootstrap.body?.auth?.status, 'signed-out', '01 login gate must boot signed-out')
+    evidence.reads.signedOutGate = {
+      bootstrap: { status: signedOutGate.bootstrap.status, auth: signedOutGate.bootstrap.body.auth.status, runtime: signedOutGate.bootstrap.body.runtime?.status ?? null },
+      state: assertIdentityGateRefusal(signedOutGate.state, 'signed-out /.sage/state'),
+      sessionSend: assertIdentityGateRefusal(signedOutGate.sessionSend, 'signed-out /.sage/session/send'),
+    }
+    evidence.reads.login = {
+      ...loginGate,
+      version: loginVersion,
+      entry: loginGate.entrySelector === 'button.login-local-byok' ? 'local-byok' : 'trial',
+    }
+    await click(loginGate.entrySelector)
     await waitFor(`document.querySelector('[data-sage-screen="S001"]') === null`)
   }
   // S002 (Figma 02 首次引导, 83c82346): a fresh root lands on the three-step wizard once the
@@ -529,17 +663,22 @@ try {
     await waitFor("document.querySelector('[data-sage-screen=\"S002\"]') === null")
   }
   await waitFor("['blocked', 'read'].includes(document.querySelector('[data-desktop-read]')?.dataset.desktopRead)")
-  evidence.reads.initial = await evaluate(`({title:document.title, heading:document.querySelector('h1')?.textContent, treeStamp:!!document.querySelector('.welcome-heading .tree-stamp'), catalog:!!document.querySelector('.state-directory,.review-bar'), sidebar:document.querySelector('aside')?.innerText, input:!!document.querySelector('textarea[aria-label="任务输入"]'), state:document.querySelector('[data-desktop-read]')?.dataset.desktopRead})`)
-  // P1-T7 retired the marketing hero (`<h1>不止于编程</h1>`). The old assertion pinned that
-  // copy, so it could only pass against a build that no longer exists — and it would have
-  // failed silently useful only as "the copy came back". Assert both directions: the copy is
-  // gone, and the container that replaced it is really on screen.
-  assert.notEqual(evidence.reads.initial.heading, '不止于编程')
-  // c6755c96 (ADR-0448 批 1) deleted the welcome-heading TreeStamp per the final Figma home
-  // page — the stamp must stay gone, so assert its absence rather than its presence.
-  assert.equal(evidence.reads.initial.treeStamp, false)
+  evidence.reads.initial = await evaluate(`({
+    title: document.title,
+    hero: document.querySelector('.welcome-heading .home-hero-title')?.textContent?.trim() ?? null,
+    catalog: !!document.querySelector('.state-directory,.review-bar'),
+    sidebar: document.querySelector('aside[aria-label="桌面侧栏"]')?.innerText ?? null,
+    input: !!document.querySelector('textarea[aria-label="任务输入"]'),
+    state: document.querySelector('[data-desktop-read]')?.dataset.desktopRead ?? null,
+  })`)
+  assert.ok(evidence.reads.initial.hero !== null && evidence.reads.initial.hero.length > 0, 'V2 home hero title must render')
   assert.equal(evidence.reads.initial.catalog, false)
   assert.equal(evidence.reads.initial.input, true)
+  const documentVersion = assertDynamicVersion(await evaluate(`document.querySelector('meta[name="sage-app-version"]')?.getAttribute('content')?.trim() ?? null`))
+  evidence.reads.version = { documentVersion, productVersion }
+  const fonts = await captureOfflineFonts()
+  assertOfflineFonts(fonts)
+  evidence.reads.fonts = fonts
   evidence.reads.service = await evaluate(`fetch('/.sage/state',{cache:'no-store'}).then(async r=>({status:r.status,body:await r.json()}))`)
   assert.equal(evidence.reads.service.status, 200)
   // Fresh root + signed out: the A3 identity freshness gate (`main/index.ts:1568-1577`) runs
@@ -751,75 +890,267 @@ try {
     assert.ok(geometry.selectWidths.every(value => value > 80), `settings controls remain readable at ${width}`)
     await screenshot(`desktop-settings-${width}.png`)
   }
-  await viewport(1440)
+  await viewport(1440, 'light')
   await click('button[aria-label="新任务"]')
-  // Same retirement as the initial read above: wait for the container that exists now, not for
-  // the hero copy that was removed in P1-T7. Waiting on the old string made this step hang or
-  // fail against every build after that change.
-  await waitFor("document.querySelector('.welcome-heading .tree-stamp') !== null")
+  await waitFor("!!document.querySelector('textarea[aria-label=\"任务输入\"]')")
+  await waitFor("document.querySelector('.welcome-heading .home-hero-title')?.textContent?.trim().length > 0")
+  const homeGeometry1440 = await evaluate(`(() => {
+    const rect = node => {
+      if (!node) return null
+      const r = node.getBoundingClientRect()
+      return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height }
+    }
+    return {
+      width: innerWidth,
+      height: innerHeight,
+      scrollWidth: document.documentElement.scrollWidth,
+      sidebar: rect(document.querySelector('aside.product-sidebar')),
+      surface: rect(document.querySelector('main.product-surface')),
+      composer: rect(document.querySelector('.home-composer')),
+      hero: document.querySelector('.welcome-heading .home-hero-title')?.textContent?.trim() ?? null,
+    }
+  })()`)
+  assert.equal(homeGeometry1440.width, 1440, 'V2 window width must be 1440')
+  assert.equal(homeGeometry1440.height, 900, 'V2 window height must be 900')
+  assert.ok(homeGeometry1440.scrollWidth <= 1441, `V2 home must not scroll horizontally: ${homeGeometry1440.scrollWidth}`)
+  assert.ok(homeGeometry1440.sidebar !== null && Math.abs(homeGeometry1440.sidebar.width - 256) <= 1, `V2 sidebar must keep 256px rail at 1440: ${JSON.stringify(homeGeometry1440.sidebar)}`)
+  assert.ok(homeGeometry1440.sidebar.height !== null && Math.abs(homeGeometry1440.sidebar.height - 900) <= 1, `V2 sidebar must span the 900px window: ${JSON.stringify(homeGeometry1440.sidebar)}`)
+  assert.ok(homeGeometry1440.surface !== null && homeGeometry1440.surface.width > 0 && homeGeometry1440.surface.right <= 1441, `V2 main surface must fit the 1440px window: ${JSON.stringify(homeGeometry1440.surface)}`)
+  assert.ok(homeGeometry1440.composer !== null && homeGeometry1440.composer.width > 80, `V2 home composer must be readable at 1440x900: ${JSON.stringify(homeGeometry1440.composer)}`)
+  evidence.reads.v2HomeGeometry = homeGeometry1440
   // Deterministic precondition: the tool may re-run against the same live page, so the draft
   // flow starts from an explicitly emptied composer instead of assuming a fresh window.
   await evaluate(`(() => { const t = document.querySelector('textarea[aria-label="任务输入"]'); const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set; set.call(t, ''); t.dispatchEvent(new Event('input', { bubbles: true })) })()`)
   await click('textarea[aria-label="任务输入"]')
   await send('Input.insertText', { text: '请保留这份未发送的草稿' })
-  await waitFor("document.querySelector('textarea').value === '请保留这份未发送的草稿'")
-  // Both send triggers share one submit path; the notice text is unique to each trigger moment so
-  // a silent no-op cannot pass: button first, then reset the notice through the context menu,
-  // then Enter with focus back in the textarea.
-  assert.equal(await evaluate("document.querySelector('button[aria-label=\"发送任务\"]')?.disabled"), true)
-  assert.equal(await evaluate("document.querySelector('.home-composer')?.getAttribute('data-send-readiness')"), '先接入工作区并创建事项')
-  await key('Enter', 13)
-  await waitFor("document.querySelector('.composer-local-note')?.textContent.includes('发送尚未接通')")
-  assert.equal(await evaluate("document.querySelector('textarea').value"), '请保留这份未发送的草稿')
+  await waitFor("document.querySelector('textarea[aria-label=\"任务输入\"]').value === '请保留这份未发送的草稿'")
+  const composerReady = await evaluate(`(() => {
+    const composer = document.querySelector('.home-composer')
+    const send = document.querySelector('button[aria-label="发送任务"]')
+    const status = document.querySelector('.composer-status-line')
+    return {
+      exists: composer !== null,
+      state: composer?.getAttribute('data-composer-state') ?? null,
+      readiness: composer?.getAttribute('data-send-readiness') ?? null,
+      sendDisabled: send?.disabled ?? null,
+      statusLine: status?.textContent?.trim() ?? null,
+      draft: document.querySelector('textarea[aria-label="任务输入"]')?.value ?? null,
+    }
+  })()`)
+  assert.equal(composerReady.exists, true, 'V2 home composer must render')
+  assert.equal(composerReady.draft, '请保留这份未发送的草稿')
+  assert.equal(composerReady.state, 'editing', 'V2 home composer enters editing state with a draft')
+  assert.equal(composerReady.readiness, null, 'V2 home composer has no retired V1 send-readiness gate')
+  assert.equal(composerReady.sendDisabled, false, 'V2 home send action is enabled for a drafted new task')
+  assert.match(composerReady.statusLine ?? '', /发送后会先生成开工确认卡/u, 'V2 home composer explains the kickoff confirmation')
+  evidence.reads.composerReady = composerReady
   await click('button[aria-label="资料"]')
-  await waitFor("!!document.querySelector('[role=menu]')")
-  await click('button[aria-label="工作区文件：不可用"]')
-  await waitFor("document.querySelector('.composer-local-note')?.textContent.includes('工作区文件尚未接通')")
-  await click('textarea[aria-label="任务输入"]')
-  await key('Enter', 13)
-  await waitFor("document.querySelector('.composer-local-note')?.textContent.includes('发送尚未接通')")
-  assert.equal(await evaluate("document.querySelector('textarea').value"), '请保留这份未发送的草稿')
+  await waitFor("!!document.querySelector('#composer-materials-menu[role=\"menu\"]')")
+  const materialsMenu = await evaluate(`(() => {
+    const menu = document.querySelector('#composer-materials-menu')
+    return {
+      label: menu?.getAttribute('aria-label') ?? null,
+      uploadItem: menu?.querySelector('button[aria-label="上传附件"]') !== null,
+      addFolderItem: menu?.querySelector('button[aria-label="添加文件夹"]') !== null,
+      workspaceFilesUnavailable: menu?.querySelector('button[aria-label="工作区文件：暂不可用"]') !== null,
+      filesNotes: [...(menu?.querySelectorAll('.context-files-note') ?? [])].map(node => node.textContent.trim()),
+    }
+  })()`)
+  assert.equal(materialsMenu.label, '资料')
+  assert.equal(materialsMenu.uploadItem, true, 'V2 materials menu exposes 上传附件')
+  assert.equal(materialsMenu.addFolderItem, true, 'V2 materials menu exposes 添加文件夹')
+  assert.equal(materialsMenu.workspaceFilesUnavailable, true, 'V2 unbound new task exposes 工作区文件：暂不可用')
+  assert.ok(materialsMenu.filesNotes.some(text => text.includes('先开始或打开一个任务')), 'V2 materials menu explains the file attachment prerequisite')
+  await click('button[aria-label="工作区文件：暂不可用"]')
+  await waitFor("!document.querySelector('#composer-materials-menu')")
+  await waitFor("document.querySelector('.composer-local-note')?.textContent.includes('请先绑定文件夹后再引用文件，草稿已保留。')")
+  assert.equal(await evaluate("document.querySelector('textarea[aria-label=\"任务输入\"]').value"), '请保留这份未发送的草稿')
+  evidence.reads.materialsMenu = materialsMenu
+  await click('button[aria-label="资料"]')
+  await waitFor("!!document.querySelector('#composer-materials-menu')")
+  await key('ArrowDown', 40)
+  await key('Escape', 27)
+  await waitFor("!document.querySelector('#composer-materials-menu')")
+  assert.equal(await evaluate("document.activeElement.getAttribute('aria-label')"), '资料')
   await click('button[aria-label="搜索"]')
-  assert.equal(await evaluate("document.querySelector('h1').textContent"), '搜索')
-  // T03-D: the search page posts the real read-only route. Production refuses it with
-  // search-unavailable (ADR-0268: search still needs its own object resolver), so the page must
-  // show that refusal verbatim and render no result rows — never an invented hit list.
+  await waitFor("!!document.querySelector('section.search-page[aria-label=\"搜索\"]')")
+  assert.equal(await evaluate("document.querySelector('section.search-page h1')?.textContent?.trim()"), '搜索')
   await waitFor(`!!document.querySelector('textarea[aria-label="搜索查询"]')`)
   await evaluate(`(() => { const t = document.querySelector('textarea[aria-label="搜索查询"]'); const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set; set.call(t, ''); t.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+  const searchMarker = requestSequence
   await click('textarea[aria-label="搜索查询"]')
   await send('Input.insertText', { text: '运行时状态' })
   await waitFor(`document.querySelector('textarea[aria-label="搜索查询"]').value === '运行时状态'`)
-  await click('button[aria-label="执行搜索"]')
-  await waitFor(`document.querySelector('.search-note')?.textContent.includes('搜索不可用')`)
-  assert.equal(await evaluate("document.querySelectorAll('.search-hit').length"), 0)
-  assert.equal(await evaluate("document.querySelectorAll('.search-section').length"), 0)
-  await click('button[aria-label="新任务"]')
-  assert.equal(await evaluate("document.querySelector('textarea').value"), '请保留这份未发送的草稿')
-  await click('button[aria-label="资料"]')
-  await waitFor("!!document.querySelector('[role=menu]')")
-  await key('ArrowDown', 40)
-  await key('Escape', 27)
-  await waitFor("!document.querySelector('[role=menu]')")
-  assert.equal(await evaluate("document.activeElement.getAttribute('aria-label')"), '资料')
-  const before = requests.filter(request => request.url.endsWith('/.sage/state')).length
-  await click('#desktop-read-retry')
-  await waitFor("document.querySelector('[data-desktop-read]')?.dataset.desktopRead === 'blocked'")
-  assert.equal(requests.filter(request => request.url.endsWith('/.sage/state')).length, before + 1)
-  assert.equal(await evaluate("document.querySelector('textarea').value"), '请保留这份未发送的草稿')
-  // T03-D: the search POST is the one expected write-shaped request of this phase; every other
-  // non-GET/HEAD request would still be an unplanned business write.
+  // The page debounces a backend search 320 ms after typing; an explicit 执行搜索 click either
+  // wins the race (clearing the pending debounce) or is a no-op while that request is busy.
+  // Give the debounce first refusal, then click only when no POST was issued, so this step
+  // always observes exactly one POST /.sage/search.
+  const findSearchPost = () => requests.find(request => request.sequence > searchMarker && request.method === 'POST' && request.pathname === '/.sage/search')
+  await new Promise(resolve => setTimeout(resolve, 400))
+  let searchTrigger = 'debounce'
+  if (findSearchPost() === undefined) {
+    searchTrigger = 'button'
+    await click('button[aria-label="执行搜索"]')
+    await waitUntil(() => findSearchPost() !== undefined, 'V2 search POST issued')
+  }
+  await waitUntil(() => findSearchPost()?.finished === true, 'V2 search POST completes')
+  const searchPost = findSearchPost()
+  assert.equal(searchPost.status, 200, 'V2 search route must answer 200')
+  const searchResponse = await send('Network.getResponseBody', { requestId: searchPost.requestId })
+  assert.equal(searchResponse.base64Encoded, false, 'search response must be JSON text')
+  const searchBody = JSON.parse(searchResponse.body)
+  await waitFor("document.querySelector('button[aria-label=\"执行搜索\"]')?.disabled === false")
+  await new Promise(resolve => setTimeout(resolve, 80))
+  const searchUi = await evaluate(`(() => {
+    const page = document.querySelector('section.search-page')
+    return {
+      heading: page?.querySelector('h1')?.textContent?.trim() ?? null,
+      query: page?.querySelector('textarea[aria-label="搜索查询"]')?.value ?? null,
+      sections: page?.querySelectorAll('.search-section').length ?? 0,
+      backendSections: page?.querySelectorAll('section.search-section[aria-label="相关任务"], section.search-section[aria-label="会话"]').length ?? 0,
+      matterHits: page?.querySelectorAll('[aria-label="事项命中列表"] .search-hit').length ?? 0,
+      matterEmptyNote: page?.querySelector('section.search-section[aria-label="相关任务"] .search-note')?.textContent?.trim() ?? null,
+      notes: [...(page?.querySelectorAll('.search-note') ?? [])].map(note => ({ text: note.textContent?.trim() ?? '', reason: note.getAttribute('data-reason') })),
+      note: page?.querySelector('.search-note')?.textContent?.trim() ?? null,
+      noteReason: page?.querySelector('.search-note')?.getAttribute('data-reason') ?? null,
+    }
+  })()`)
+  assert.equal(searchUi.heading, '搜索')
+  assert.equal(searchUi.query, '运行时状态')
+  if (searchBody?.state === 'read') {
+    assert.ok(Array.isArray(searchBody.matters), 'V2 search read response must carry matters')
+    assert.ok(searchUi.backendSections >= 2, 'V2 search read response must render matter and session sections')
+    assert.equal(searchUi.matterHits, searchBody.matters.length, 'rendered matter hits must match the authoritative response')
+    if (searchBody.matters.length === 0) assert.match(searchUi.matterEmptyNote ?? '', /没有找到匹配的任务/u)
+    evidence.reads.searchOutcome = 'read'
+  } else {
+    const refusedState = ['refused', 'unavailable', 'denied', 'stale'].includes(searchBody?.state)
+    const expectedReason = refusedState && typeof searchBody?.code === 'string' && searchBody.code.length > 0
+      ? searchBody.code
+      : 'search-result-unrecognised'
+    assert.equal(searchUi.backendSections, 0, 'non-read search outcome must not render backend result sections')
+    assert.equal(searchUi.matterHits, 0, 'non-read search outcome must not fabricate hits')
+    assert.ok(searchUi.notes.some(note => note.reason === expectedReason && note.text.length > 0), `non-read search outcome must render an honest notice with data-reason=${expectedReason}: ${JSON.stringify(searchUi.notes)}`)
+    evidence.reads.searchOutcome = 'refused'
+  }
+  evidence.reads.search = { status: searchPost.status, responseState: searchBody?.state ?? null, trigger: searchTrigger, ui: searchUi }
+  await click('button[aria-label="关闭搜索"]')
+  await waitFor("!document.querySelector('section.search-page[aria-label=\"搜索\"]')")
+  assert.equal(await evaluate("document.querySelector('textarea[aria-label=\"任务输入\"]')?.value ?? null"), '请保留这份未发送的草稿')
+  // V2 sidebar: two semantic groups (工作 4 + 资源 4) plus the ungrouped 搜索 row.
+  if (await evaluate("document.querySelector('nav#desktop-sidebar-content')?.hidden === true")) {
+    await click('button[aria-label="展开侧栏"]')
+    await waitFor("document.querySelector('nav#desktop-sidebar-content')?.hidden === false")
+  }
+  const sidebar = await evaluate(`(() => {
+    const aside = document.querySelector('aside.product-sidebar[aria-label="桌面侧栏"]')
+    const nav = aside?.querySelector('nav#desktop-sidebar-content[aria-label="主导航"]') ?? null
+    const groups = [...(nav?.querySelectorAll('.sidebar-nav-section[role="group"]') ?? [])].map(group => ({
+      label: group.getAttribute('aria-label') ?? null,
+      items: [...group.querySelectorAll('button.sidebar-row[aria-label]')].map(button => button.getAttribute('aria-label')),
+    }))
+    const ungrouped = [...(nav?.querySelectorAll('button.sidebar-row[aria-label]') ?? [])]
+      .filter(button => button.closest('.sidebar-nav-section') === null)
+      .map(button => button.getAttribute('aria-label'))
+    return { present: aside !== null, navPresent: nav !== null, groups, ungrouped }
+  })()`)
+  assert.equal(sidebar.present, true, 'V2 shell must render aside.product-sidebar')
+  assert.equal(sidebar.navPresent, true, 'V2 shell must render nav#desktop-sidebar-content')
+  assert.equal(sidebar.groups.length, 2, 'V2 sidebar must keep 工作 and 资源 groups')
+  assert.ok(sidebar.groups[0].label === '工作' || sidebar.groups[0].label === 'Work', `unexpected 工作 group label: ${sidebar.groups[0].label}`)
+  assert.ok(sidebar.groups[1].label === '资源' || sidebar.groups[1].label === 'Resources', `unexpected 资源 group label: ${sidebar.groups[1].label}`)
+  assert.deepEqual(sidebar.groups.map(group => group.items), [
+    ['工作流', '进行中', '收件', '成果'],
+    ['专家', '知识中心', '扩展', '自动化'],
+  ])
+  assert.ok(sidebar.ungrouped.includes('搜索'), 'V2 sidebar must keep ungrouped 搜索 above the groups')
+  const navigationItems = sidebar.groups.flatMap(group => group.items)
+  const pageLandmarks = {
+    '工作流': 'section.workflows-pane[aria-label="工作流"]',
+    '进行中': 'section.partition-page[aria-label="进行中"]',
+    '收件': 'section.partition-page[aria-label="收件"]',
+    '成果': 'section.partition-page[aria-label="成果"]',
+    '专家': 'section.experts-page[aria-label="专家"]',
+    '知识中心': 'section.knowledge-page[aria-label="知识中心"]',
+    '扩展': 'section.extensions-page',
+    '自动化': 'section.automation-page[aria-label="自动化"]',
+  }
+  const visitedNavigation = []
+  for (const label of navigationItems) {
+    const landmark = pageLandmarks[label]
+    assert.ok(landmark !== undefined, `missing V2 page landmark for ${label}`)
+    await click(`aside.product-sidebar button.sidebar-row[aria-label="${label}"]`)
+    await waitFor(`!!document.querySelector(${JSON.stringify(landmark)})`)
+    const active = await evaluate(`document.querySelector('aside.product-sidebar button.sidebar-row[aria-label="${label}"]')?.getAttribute('aria-current') ?? null`)
+    assert.equal(active, 'page', `${label} sidebar row must become current`)
+    visitedNavigation.push(label)
+    if (label === '专家') {
+      await waitFor("document.querySelectorAll('.experts-page .expert-card').length === 53")
+      await waitFor("[...document.querySelectorAll('.experts-page img.expert-avatar')].length === 53 && [...document.querySelectorAll('.experts-page img.expert-avatar')].every(img => img.complete && img.naturalWidth === 256 && img.naturalHeight === 256)")
+      const avatars = await evaluate(`[...document.querySelectorAll('.experts-page img.expert-avatar')].map(img => ({ src: img.currentSrc || img.src, width: img.naturalWidth, height: img.naturalHeight, complete: img.complete }))`)
+      assert.equal(avatars.length, 53, 'V2 experts page must render 53 avatars')
+      assert.ok(avatars.every(img => img.complete && img.width === 256 && img.height === 256), 'all 53 expert avatars must decode to 256x256')
+      assert.ok(avatars.every(img => img.src.startsWith('dsh-app://app/assets/experts/') && img.src.endsWith('.webp')), 'all 53 expert avatars must come from local .webp assets')
+      assert.equal(avatars.filter(img => img.src.endsWith('.webp')).length, 53, '53/53 expert avatars must be .webp')
+      evidence.reads.expertsAvatars = { count: avatars.length, webpCount: 53, size: { width: 256, height: 256 }, sample: avatars[0]?.src ?? null }
+    }
+  }
+  assert.equal(visitedNavigation.length, 8, 'V2 sidebar navigation must traverse 8/8 entries')
+  evidence.reads.sidebarNavigation = { groups: sidebar.groups, ungrouped: sidebar.ungrouped, visited: visitedNavigation, count: `${String(visitedNavigation.length)}/8` }
+  await click('aside.product-sidebar button.sidebar-row[aria-label="新任务"]')
+  await waitFor(`!!document.querySelector('textarea[aria-label="任务输入"]')`)
+  assert.equal(await evaluate("document.querySelector('textarea[aria-label=\"任务输入\"]').value"), '请保留这份未发送的草稿')
+  await waitFor("document.querySelector('.composer-local-note')?.textContent.includes('草稿已保留')")
+  assert.ok(evidence.reads.login !== undefined, 'baseline requires a fresh signed-out root to verify 01 login gate')
+  assert.ok(evidence.reads.signedOutGate !== undefined, 'baseline must verify signed-out business route refusal')
   const allowedWrites = phaseWritePaths[phase]
   const searchPosts = requests.filter(request => request.method === 'POST' && request.pathname === '/.sage/search')
-  assert.equal(searchPosts.length, 1)
-  assert.equal(requests.filter(request => request.method !== 'GET' && request.method !== 'HEAD' && !allowedWrites.includes(request.pathname)).length, 0)
-  evidence.reads.interactions = { settingsMounted: true, draftRetained: true, enterDidNotDispatch: true, navigationRetained: true, escapeReturnedFocus: true, retryReadObserved: true, searchRefused: true, searchPosts: searchPosts.length }
+  assert.equal(searchPosts.length, 1, 'V2 search page must issue exactly one POST /.sage/search')
+  const signedOutSendProbes = requests.filter(request => request.method === 'POST' && request.pathname === '/.sage/session/send'
+    && typeof request.postData === 'string' && request.postData.includes('matter:signed-out-probe'))
+  assert.equal(signedOutSendProbes.length, 1, 'signed-out gate must exercise exactly one /.sage/session/send refusal')
+  const unexpectedWrites = requests.filter(request => {
+    if (request.method === 'GET' || request.method === 'HEAD') return false
+    if (allowedWrites.includes(request.pathname)) return false
+    if (signedOutSendProbes.includes(request)) return false
+    return true
+  })
+  assert.equal(unexpectedWrites.length, 0, `unexpected non-GET requests in baseline: ${JSON.stringify(unexpectedWrites.map(request => ({ method: request.method, pathname: request.pathname })))}`)
+  evidence.reads.interactions = {
+    settingsMounted: true,
+    draftRetained: true,
+    navigationRetained: true,
+    escapeReturnedFocus: true,
+    materialsUnavailableNotice: true,
+    searchHandled: true,
+    searchPosts: searchPosts.length,
+    signedOutRouteRefused: true,
+  }
   evidence.reads.geometry = []
   for (const [width, theme] of [[1440, 'dark'], [660, 'light'], [320, 'light']]) {
     await viewport(width, theme)
-    const geometry = await evaluate(`({width:innerWidth,scroll:document.documentElement.scrollWidth,inputWidth:document.querySelector('textarea').getBoundingClientRect().width,ink:getComputedStyle(document.body).color,theme:document.documentElement.dataset.sageThemeEffective})`)
+    const geometry = await evaluate(`(() => {
+      const sidebarRect = document.querySelector('aside.product-sidebar')?.getBoundingClientRect() ?? null
+      return {
+        width: innerWidth,
+        height: innerHeight,
+        scroll: document.documentElement.scrollWidth,
+        inputWidth: document.querySelector('textarea[aria-label="任务输入"]')?.getBoundingClientRect().width ?? 0,
+        ink: getComputedStyle(document.body).color,
+        theme: document.documentElement.dataset.sageThemeEffective,
+        sidebarWidth: sidebarRect?.width ?? null,
+        sidebarHeight: sidebarRect?.height ?? null,
+      }
+    })()`)
     evidence.reads.geometry.push({ ...geometry, themeSimulation: theme })
+    assert.equal(geometry.width, width, `geometry width at ${width}`)
+    assert.equal(geometry.height, 900, `geometry height at ${width}`)
     assert.ok(geometry.scroll <= geometry.width + 1, `horizontal reflow at ${width}`)
     assert.ok(geometry.inputWidth > 80, `readable input width at ${width}`)
+    if (width === 1440) {
+      assert.ok(geometry.sidebarWidth !== null && Math.abs(geometry.sidebarWidth - 256) <= 1, `V2 sidebar rail at 1440: ${geometry.sidebarWidth}`)
+      assert.ok(geometry.sidebarHeight !== null && Math.abs(geometry.sidebarHeight - 900) <= 1, `V2 sidebar height at 1440: ${geometry.sidebarHeight}`)
+    }
     await screenshot(`desktop-${width}-${theme}.png`)
   }
   }

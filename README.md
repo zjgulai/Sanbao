@@ -7,7 +7,7 @@
 | 项目 | 当前事实 |
 | --- | --- |
 | 产品形态 | Electron 桌面应用 + 内嵌 Host 子进程 |
-| 当前版本 | `0.2.11` / build `1` |
+| 当前版本 | `0.3.0` / build `1` |
 | 运行平台 | macOS `arm64` |
 | 数据根 | `$SAGE_ROOT`，默认 `~/Library/Application Support/Sage` |
 | 源码许可 | [MIT](LICENSE) |
@@ -130,9 +130,12 @@ pnpm dev
 
 ### 使用打包版
 
-仓库内已有 `0.2.11` 的 Developer ID 签名与 Apple 公证批次证据。公开下载入口、自动更新分发渠道和商店上架尚未由本仓库确认，因此不要把历史 Releases 中的 DSH/LUTE 附件当作 Sage 安装包。
+正式版 `0.3.0` 面向 macOS Apple Silicon（`arm64`），采用 Developer ID 签名与 Apple 公证。安装包为 `Sage-0.3.0-arm64.dmg`，自动更新包为 `Sage-0.3.0-mac.zip` 与 `latest-mac.json`。
 
-维护者的构建与验收入口见 [packaging-sage README](packaging-sage/README.md)。
+- 官方下载页：https://sagegogo.com/pages/download.html
+- 自动更新源：https://sagegogo.com/releases/latest-mac.json
+
+历史 Releases 中的 DSH/LUTE 附件不属于 Sage 安装包。维护者的构建与验收入口见 [packaging-sage README](packaging-sage/README.md)。
 
 ## 开发与验收
 
@@ -168,17 +171,17 @@ pnpm dev
 
 | 层面 | 当前事实 |
 | --- | --- |
-| 产品版本 | `0.2.11` / build `1` |
+| 产品版本 | `0.3.0` / build `1` |
 | 唯一版本源 | [`packaging-sage/product.json`](packaging-sage/product.json) |
 | 签名 | Developer ID + hardened runtime |
 | 公证 | `signing.notarized: true` |
-| 安装包 | `Sage-0.2.11-arm64.dmg` |
-| 更新包 | `Sage-0.2.11-mac.zip` + `latest-mac.json` |
-| 公开发布 | 仓库源码公开；产品分发渠道与公开下载入口尚未确认 |
+| 安装包 | `Sage-0.3.0-arm64.dmg` |
+| 更新包 | `Sage-0.3.0-mac.zip` + `latest-mac.json` |
+| 公开发布 | 官方下载页 https://sagegogo.com/pages/download.html；自动更新源 https://sagegogo.com/releases/latest-mac.json |
 
 根包的 `2.0.0` 是仓库工程版本。`apps/sage-shell/package.json` 的 `0.1.11` 是壳包版本。二者都不是 Sage 出货版本。
 
-发布证据见 [0.2.11 公证发布记录](docs/notes/implemented/packaging/2026-12-19-sage-0-2-11-notarized-release-and-dmg06-evidence.md) 与 [0.2.10 发布记录](docs/notes/implemented/packaging/2026-12-15-sage-0-2-10-root-gate-o-criteria-packaging.md)。
+历史公证发布证据见 [0.2.11 公证发布记录](docs/notes/implemented/packaging/2026-12-19-sage-0-2-11-notarized-release-and-dmg06-evidence.md) 与 [0.2.10 发布记录](docs/notes/implemented/packaging/2026-12-15-sage-0-2-10-root-gate-o-criteria-packaging.md)。
 
 ## 路线图、贡献方式与 License
 
@@ -190,7 +193,7 @@ pnpm dev
 | 知识与检索 | 补齐知识条目管理、真实文档计数与检索体验 |
 | 自动化 | 将草稿升级为可持久化、可恢复的执行计划 |
 | 站点 | 在模板能力之外接通可用的建站服务 |
-| 发布 | 明确公开下载、更新 feed 与分发渠道 |
+| 发布 | 维护正式版公证发布、官方下载页与自动更新源 |
 
 执行票据见 [后端闭环票据](docs/plans/2026-12-07-backend-closure-knowledge-rag-tickets.md) 和 [用户手册路线图](docs/product/product-manual-sage-user-guide-and-closure-roadmap-stable.md)。
 

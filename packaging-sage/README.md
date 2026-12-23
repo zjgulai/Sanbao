@@ -7,7 +7,7 @@ copy, or reinterpret the legacy `packaging/` chain.
 
 - product: `Sage`
 - bundle identifier: `com.lute.sage`
-- product version / build: read from `product.json` (currently `0.2.11` / `1`)
+- product version / build: read from `product.json` (currently `0.3.0` / `1`)
 - architecture: `arm64`
 - distribution: `release` for the notarized batch; `internal` remains valid for self-signed batches
 - signing: `developer-id` mode with secure timestamp and hardened runtime (ADR-0538)
@@ -215,9 +215,9 @@ bash packaging-sage/dmg.sh --app packaging-sage/staging/Sage.app --execute
 After the DMG exists, notarize and staple it, then rewrite its manifest against the stapled bytes:
 
 ```bash
-bash packaging-sage/notarize.sh --dmg packaging-sage/release/Sage-0.2.1-arm64.dmg \
+bash packaging-sage/notarize.sh --dmg packaging-sage/release/Sage-0.3.0-arm64.dmg \
   --app packaging-sage/staging/Sage.app --plan
-bash packaging-sage/notarize.sh --dmg packaging-sage/release/Sage-0.2.1-arm64.dmg \
+bash packaging-sage/notarize.sh --dmg packaging-sage/release/Sage-0.3.0-arm64.dmg \
   --app packaging-sage/staging/Sage.app --execute
 ```
 
@@ -253,7 +253,7 @@ Run real DMG-06 acceptance into a brand-new evidence directory:
 
 ```bash
 node packaging-sage/scripts/accept-dmg.mjs \
-  --dmg packaging-sage/release/Sage-0.2.1-arm64.dmg \
+  --dmg packaging-sage/release/Sage-0.3.0-arm64.dmg \
   --evidence packaging-sage/staging/dmg-06-acceptance-<unique-run> \
   --expect-source-commit <full-40-character-frozen-commit>
 ```
@@ -280,7 +280,7 @@ Promote a completed acceptance only after selecting its exact DMG:
 
 ```bash
 node packaging-sage/scripts/promote-evidence.mjs \
-  --dmg packaging-sage/release/Sage-0.2.1-arm64.dmg \
+  --dmg packaging-sage/release/Sage-0.3.0-arm64.dmg \
   --acceptance packaging-sage/staging/dmg-06-acceptance-<unique-run>/acceptance-result.json
 ```
 
@@ -322,7 +322,7 @@ For notarized `distribution: release` batches (`signing.notarized: true`), gener
 ```bash
 bash packaging-sage/release-update-feed.sh \
   --app packaging-sage/staging/Sage.app \
-  --url https://downloads.example.com/releases/Sage-0.2.11-mac.zip \
+  --url https://downloads.example.com/releases/Sage-0.3.0-mac.zip \
   --plan
 ```
 

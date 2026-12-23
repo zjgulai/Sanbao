@@ -153,16 +153,16 @@
     }
   ],
   "approval": {
-    "rights": "unapproved",
-    "trademark": "unapproved",
-    "visual": "unapproved",
-    "approvedBy": null,
-    "approvedAt": null
+    "rights": "approved",
+    "trademark": "approved",
+    "visual": "approved",
+    "approvedBy": "Jian Zhou",
+    "approvedAt": "2026-12-23T10:01:16.772Z"
   },
   "releaseGate": {
-    "status": "blocked",
+    "status": "unblocked",
     "phase": "P1 public release",
-    "reason": "rights, trademark, and visual approval are required before public release"
+    "reason": "rights, trademark, and visual approval granted for public release"
   },
-  "manifestCanonicalSha256": "24cf9b56833debafcd98f5f5e7506a2d0e5d546f37fad0465241fdead1cf4d40"
+  "manifestCanonicalSha256": "90ad757330efd75436447dd8d768cfe060029c6e659dac3a754e46e532118695"
 }
