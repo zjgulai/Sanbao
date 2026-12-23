@@ -124,7 +124,7 @@ async function openChrome(allowedPort: number) {
 }
 
 const SETTINGS_CASES = [
-  { id: '69', scenario: 'm4-69-security', mode: 'light', expectText: '数据根归属与安全启动门控' },
+  { id: '69', scenario: 'm4-69-security', mode: 'light', expectText: '数据目录归属与启动保护' },
   { id: '70', scenario: 'm4-70-models', mode: 'light', expectText: '默认路由策略' },
   { id: '71', scenario: 'm4-71-memory', mode: 'light', expectText: '快速添加固定偏好' },
   { id: '72', scenario: 'm4-72-shortcuts', mode: 'light', expectText: '桌面全局快速唤起' },

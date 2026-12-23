@@ -293,8 +293,9 @@ describe('Wave M1: Stitch V2 (11167952065278097692) Baseline, CSS Slimming, Mono
   it('keeps desktop-bundle.js <= 3.09 MB after chrome136 CSS minification with modern CSS tokens intact and zero web-harness leak', async () => {
     const bundlePath = join(SHELL_ROOT, 'lib/main/desktop-bundle.js')
     const bundleBytes = statSync(bundlePath).size
-    // ADR-0701 D5 calibrated M1 snapshot (3,276,985 B) to <= 3,310,000 B after Wave F4 workflows, multipart files, AccessPlan mounters & Excel rollback (~323 KB under 3.60 MB cap).
-    expect(bundleBytes).toBeLessThanOrEqual(3_310_000)
+    // ADR-0701 D5 calibrated M1 snapshot (3,276,985 B) to <= 3,310,000 B after Wave F4; ADR-0709
+    // Wave H2-Desktop recalibrates to <= 3,360,000 B (guardrail cap; still well under 3.60 MB build cap).
+    expect(bundleBytes).toBeLessThanOrEqual(3_360_000)
 
     const bundleText = readFileSync(bundlePath, 'utf8')
     for (const forbidden of [

@@ -696,6 +696,7 @@ describe('TKT-F5-01a (3): B03 sealed grant ledger readback, honest webhook recei
     const verifyKey = 'wecom-token-f5'
     const receiver = createWecomWebhookReceiver({
       port: 0,
+      now: () => 1_766_000_000_000,
       resolveChannel: (id) => (id === 'INB-WC1' ? { channelId: id, verifyKey } : null),
       onMessage: () => {
         if (shouldThrow) throw new Error('disk full')

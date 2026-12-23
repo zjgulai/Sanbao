@@ -174,4 +174,11 @@ export const SAGE_DESKTOP_UI_CSS: string = `
 .sage-desktop .deliverable-preview-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .sage-desktop .deliverable-handoff-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 8px; border-top: 1px solid var(--sage-divider-hairline); }
 .sage-desktop .deliverable-matter-select { width: auto; min-width: 140px; }
+.sage-desktop .experts-recommended { border-color: var(--sage-brand-border); }
+.sage-desktop .wf-roadmap-section { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-raised); }
+.sage-desktop .kb-layer-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 0; }
+.sage-desktop .login-legal-link { padding: 0; border: 0; background: transparent; color: var(--sage-brand); text-decoration: underline; cursor: pointer; font: inherit; }
+.sage-desktop .inbox-attention-aggregate { display: flex; flex-direction: column; gap: 8px; padding: 12px; margin-bottom: 12px; border: 1px solid var(--sage-brand-border); border-radius: 10px; background: var(--sage-raised); }
+.sage-desktop .inbox-attention-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.sage-desktop .onboarding-other-models { display: flex; flex-direction: column; gap: 10px; padding: 12px; margin-top: 10px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-raised); }
 `
