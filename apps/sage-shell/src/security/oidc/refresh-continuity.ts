@@ -27,9 +27,16 @@ function sameSecret(left: string, right: string): boolean {
 }
 
 function sameAudience(left: readonly string[], right: readonly string[]): boolean {
-  if (left.length !== right.length) return false
-  const set = new Set(right)
-  return left.every((entry) => set.has(entry))
+  const leftSet = new Set(left)
+  const rightSet = new Set(right)
+  if (leftSet.size !== rightSet.size) return false
+  for (const entry of leftSet) {
+    if (!rightSet.has(entry)) return false
+  }
+  for (const entry of rightSet) {
+    if (!leftSet.has(entry)) return false
+  }
+  return true
 }
 
 export function verifyRefreshedIdToken(input: {

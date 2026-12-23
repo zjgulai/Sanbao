@@ -82,6 +82,15 @@ export function attachFramePolicy(contents: WebContents, policy: FramePolicy): v
   })
 }
 
+/** Fail closed on any URL the parser rejects or whose scheme is not the Sage app scheme. */
+export function isTrustedSageNavigationUrl(url: string): boolean {
+  try {
+    return new URL(url).protocol === `${SCHEME}:`
+  } catch {
+    return false
+  }
+}
+
 /** Create the one privileged Sage window with the frame policy already attached. */
 export function createSageWindow(policy: FramePolicy): BrowserWindow {
   const window = new BrowserWindow({
@@ -97,7 +106,7 @@ export function createSageWindow(policy: FramePolicy): BrowserWindow {
   const contents = window.webContents
   contents.setWindowOpenHandler(() => ({ action: 'deny' }))
   contents.on('will-navigate', (event, url) => {
-    if (new URL(url).protocol !== `${SCHEME}:`) event.preventDefault()
+    if (!isTrustedSageNavigationUrl(url)) event.preventDefault()
   })
   attachFramePolicy(contents, policy)
   window.once('ready-to-show', () => {
@@ -134,7 +143,7 @@ export function createIsolatedSageWindow(options: {
   const contents = window.webContents
   contents.setWindowOpenHandler(() => ({ action: 'deny' }))
   contents.on('will-navigate', (event, url) => {
-    if (!options.allowNavigation(url)) event.preventDefault()
+    if (!safeRead(() => options.allowNavigation(url), false)) event.preventDefault()
   })
   contents.on('will-attach-webview', (event) => { event.preventDefault() })
   return window

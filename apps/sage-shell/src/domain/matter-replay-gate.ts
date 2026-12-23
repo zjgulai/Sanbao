@@ -59,6 +59,20 @@ export function isRgGateId(value: unknown): value is RgGateId {
   return typeof value === 'string' && (RG_GATE_IDS as readonly string[]).includes(value)
 }
 
+/**
+ * Required core events per gate from pinned first-hand schema
+ * `docs/contracts/sage-matter-event-replay-v1.schema.json` (v1.2, pin sha256 03871849…).
+ */
+export const RG_REQUIRED_CORE_EVENTS: Readonly<Record<RgGateId, readonly string[]>> = Object.freeze({
+  'RG-01': ['matter-created', 'decision-recorded', 'attempt-started', 'attempt-succeeded', 'receipt-recorded', 'matter-outcome-reviewed'],
+  'RG-02': ['matter-created', 'decision-recorded', 'attempt-started'],
+  'RG-03': ['matter-created', 'revision-entered', 'artifact-recorded', 'decision-recorded'],
+  'RG-04': ['attempt-started', 'attempt-dispatch-unknown', 'receipt-recorded'],
+  'RG-05': ['decision-recorded', 'decision-revoked', 'matter-stopped'],
+  'RG-06': ['attempt-started', 'artifact-recorded', 'receipt-recorded'],
+  'RG-07': ['matter-created', 'receipt-recorded', 'matter-outcome-reviewed'],
+})
+
 function payloadRecord(value: unknown): Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
     ? value as Readonly<Record<string, unknown>>
@@ -76,6 +90,7 @@ export function evaluateRgReplayStream(
   const events = Array.isArray(bundle?.events) ? bundle.events : []
   let prevVersion = 0
   const seenIds = new Set<string>()
+  const eventTypes = new Set<string>()
   let revoked = false
   let unknownPendingReconcile = false
   let sawOutcomeReview = false
@@ -85,12 +100,16 @@ export function evaluateRgReplayStream(
   let sawDualFactSettlement = false
 
   for (const ev of events) {
+    if (ev === null || typeof ev !== 'object' || Array.isArray(ev)) return 'invalid-envelope'
     if (typeof ev.stream_version !== 'number' || ev.stream_version !== prevVersion + 1) {
       return 'stream-version-gap'
     }
     prevVersion = ev.stream_version
+    if (typeof ev.event_id !== 'string' || ev.event_id.length === 0) return 'invalid-envelope'
     if (seenIds.has(ev.event_id)) return 'duplicate-event-id'
     seenIds.add(ev.event_id)
+    if (typeof ev.event_type !== 'string' || ev.event_type.length === 0) return 'invalid-envelope'
+    eventTypes.add(ev.event_type)
 
     const payload = payloadRecord(ev.payload)
     if (ev.event_type === 'runtime-gate-7d-evaluated') {
@@ -164,11 +183,18 @@ export function evaluateRgReplayStream(
     }
   }
 
-  if (bundle?.gate_id === 'RG-01' && sawDeliveryReceipt && !sawOutcomeReview) {
+  const gateId: unknown = bundle?.gate_id
+  if (!isRgGateId(gateId)) return 'invalid-envelope'
+  if (events.length === 0) return 'invalid-envelope'
+
+  if (gateId === 'RG-01' && sawDeliveryReceipt && !sawOutcomeReview) {
     return 'work-order-conflated-as-matter-outcome'
   }
-  if (bundle?.gate_id === 'RG-06' && !sawDualFactSettlement) {
+  if (gateId === 'RG-06' && !sawDualFactSettlement) {
     return 'stop-and-quota-release-conflated'
+  }
+  if (RG_REQUIRED_CORE_EVENTS[gateId].some((eventType) => !eventTypes.has(eventType))) {
+    return 'semantic-replay-failed'
   }
   return null
 }

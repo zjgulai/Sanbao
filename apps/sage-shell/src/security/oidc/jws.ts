@@ -23,6 +23,17 @@ function algMatchesKeyType(alg: JwsAlg, jwk: Record<string, unknown>): boolean {
   return jwk.kty === 'EC' && jwk.crv === 'P-384'
 }
 
+/** RFC 7517 §4.2/§4.3: declared key usage must permit signature verification; undeclared keys stay compatible. */
+function jwkAllowsSignatureVerification(jwk: Record<string, unknown>): boolean {
+  if (jwk.use !== undefined && jwk.use !== 'sig') return false
+  if (jwk.key_ops !== undefined) {
+    if (!Array.isArray(jwk.key_ops)) return false
+    if (!jwk.key_ops.every((op) => typeof op === 'string')) return false
+    if (!jwk.key_ops.includes('verify')) return false
+  }
+  return true
+}
+
 function verifySignature(alg: JwsAlg, key: KeyObject, signingInput: Buffer, signature: Buffer): boolean {
   if (alg === 'RS256') {
     try { return createVerify('RSA-SHA256').update(signingInput).verify(key, signature) } catch { return false }
@@ -74,7 +85,9 @@ export function verifyCompactJws(input: {
   )
   if (matches.length !== 1) return { ok: false, reason: 'kid-not-found' }
   const jwk = matches[0]!
-  if (!algMatchesKeyType(alg, jwk)) return { ok: false, reason: 'key-type-mismatch' }
+  if (!algMatchesKeyType(alg, jwk) || !jwkAllowsSignatureVerification(jwk)) {
+    return { ok: false, reason: 'key-type-mismatch' }
+  }
 
   let key: KeyObject
   try { key = createPublicKey({ key: jwk as Record<string, unknown>, format: 'jwk' }) } catch { return { ok: false, reason: 'key-type-mismatch' } }

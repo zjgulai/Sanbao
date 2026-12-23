@@ -6,15 +6,77 @@
  *  full-size buttons; the trial entry used to be an underlined line of small text
  *  (2026-11-15 overhaul; the single-CTA rationale is ADR-0463).
  */
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { SAGE_LOGIN_PATH, SAGE_LOGOUT_PATH, SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
 import { receiptCode } from './composer/desktop-composer.js'
 import { FirstRunFrame } from './first-run-frame.js'
 import { PRODUCT_CLAIMS } from './product-claims.js'
 import { resolveDocumentDisplayVersion } from '../../shipped-version.js'
+import { openDesktopExternalLink } from './session/governance.js'
 import { useDesktopCopy } from './ui/i18n.js'
 import { Icon } from './ui/icons.js'
-import { explainRefusal } from './ui/reason-copy.js'
+import { explainRefusal, recordRefusal } from './ui/reason-copy.js'
+
+/** Official legal destinations verified live on sagegogo.com (HTTP 200). */
+export const SAGE_OFFICIAL_LEGAL_URLS = Object.freeze({
+  terms: 'https://sagegogo.com/pages/terms.html',
+  privacy: 'https://sagegogo.com/pages/privacy.html',
+} as const)
+
+export type SageLegalLinkKind = keyof typeof SAGE_OFFICIAL_LEGAL_URLS
+
+/** Refuse any URL other than the two verified official legal pages before handing off to main. */
+export function isOfficialSageLegalUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url)
+    return parsed.protocol === 'https:'
+      && parsed.hostname === 'sagegogo.com'
+      && parsed.port === ''
+      && parsed.username === ''
+      && parsed.password === ''
+      && parsed.search === ''
+      && parsed.hash === ''
+      && (parsed.pathname === '/pages/terms.html' || parsed.pathname === '/pages/privacy.html')
+  } catch {
+    return false
+  }
+}
+
+export type DesktopExternalLinkResult =
+  | { readonly kind: 'opened' }
+  | { readonly kind: 'refused'; readonly code?: string }
+  | { readonly kind: 'unknown' }
+
+function legalLinkFailureMessage(kind: SageLegalLinkKind, code?: string): string {
+  recordRefusal(kind === 'terms' ? '打开服务条款链接' : '打开隐私政策链接', code ?? 'link-open-failed')
+  if (code === 'external-open-unavailable' || code === 'external-open-failed') {
+    return '未能打开链接：本机暂时无法调用默认浏览器。请稍后重试，或在浏览器中访问 sagegogo.com。'
+  }
+  if (code === 'link-scheme-refused' || code === 'link-invalid' || code === 'link-credentials-refused' || code === 'link-too-long') {
+    return '未能打开链接：官方链接未通过安全校验。请在浏览器中访问 sagegogo.com。'
+  }
+  return '未能打开链接，请稍后重试；也可以在浏览器中直接访问 sagegogo.com。'
+}
+
+export async function openOfficialLegalLink(
+  kind: SageLegalLinkKind,
+  openExternal: (url: string) => Promise<{ readonly kind: string; readonly code?: string }> = openDesktopExternalLink,
+): Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string }> {
+  const url = SAGE_OFFICIAL_LEGAL_URLS[kind]
+  if (!isOfficialSageLegalUrl(url)) {
+    return { ok: false, message: legalLinkFailureMessage(kind, 'link-invalid') }
+  }
+  try {
+    const outcome = await openExternal(url)
+    if (outcome.kind === 'opened') return { ok: true }
+    if (outcome.kind === 'refused') {
+      return { ok: false, message: legalLinkFailureMessage(kind, outcome.code) }
+    }
+    return { ok: false, message: '没确认链接是否打开，请稍后重试，或在浏览器中访问 sagegogo.com。' }
+  } catch {
+    return { ok: false, message: legalLinkFailureMessage(kind, 'external-open-failed') }
+  }
+}
 
 export async function runDesktopAccountAction(input: {
   readonly action: 'login' | 'logout' | 'local-byok' | 'trial'
@@ -38,12 +100,14 @@ export async function runDesktopAccountAction(input: {
       if (code === 'w2-unrouted') return
       if (code !== null) {
         setNotice(explainRefusal('本机试用未受理', code, '当前以本地界面进入。'))
-      } else if (receipt !== null && typeof receipt === 'object'
+      } else if (response.ok && receipt !== null && typeof receipt === 'object'
         && (receipt as { readonly auth?: unknown }).auth === 'signed-in') {
         withdraw()
+      } else {
+        setNotice(explainRefusal('本机试用未受理', 'trial-unavailable', '当前以本地界面进入。'))
       }
     } catch {
-      // Keep local trial entry usable when the stub/transport is absent in offline mounts.
+      setNotice(explainRefusal('本机试用未受理', 'trial-unreachable', '当前以本地界面进入。'))
     } finally {
       setAccountBusy(false)
       void refreshAccount()
@@ -72,12 +136,15 @@ export async function runDesktopAccountAction(input: {
       if (code !== null) {
         setLoginConverging(false)
         setNotice(explainRefusal('登录未受理', code, '本地状态未改变。'))
-      } else if (receipt !== null && typeof receipt === 'object'
+      } else if (response.ok && receipt !== null && typeof receipt === 'object'
         && (receipt as { readonly auth?: unknown }).auth === 'signed-in') {
         setNotice(action === 'local-byok'
           ? '已切换为本机密钥模式；可在账号与设置里填写并验证模型密钥。'
           : '登录成功；正在同步状态。')
         withdraw()
+      } else if (!response.ok) {
+        setLoginConverging(false)
+        setNotice(explainRefusal('登录未受理', `http-${String(response.status)}-failed`, '本地状态未改变。'))
       } else {
         setLoginConverging(false)
         setNotice(action === 'local-byok'
@@ -92,8 +159,14 @@ export async function runDesktopAccountAction(input: {
       setNotice('退出未确认；状态以重新读取为准。')
     }
   } catch {
-    if (action === 'login') setLoginConverging(false)
-    setNotice('登录请求没有送达：本机服务可能还没就绪。请稍后重试，或先以试用身份进入。')
+    if (action === 'login') {
+      setLoginConverging(false)
+      setNotice('登录请求没有送达：本机服务可能还没就绪。请稍后重试，或先以试用身份进入。')
+    } else if (action === 'local-byok') {
+      setNotice('本机密钥模式请求没有送达：本机服务可能还没就绪。请稍后重试。')
+    } else {
+      setNotice('退出请求没有送达：本机服务可能还没就绪。请稍后重试。')
+    }
   } finally {
     setAccountBusy(false)
     void refreshAccount()
@@ -113,6 +186,16 @@ export function LoginPage({ busy, notice, appVersion, onLogin, onLocalByok, onTr
 }): ReactNode {
   const copy = useDesktopCopy()
   const displayVersion = resolveDocumentDisplayVersion(appVersion)
+  const [legalNotice, setLegalNotice] = useState<string | null>(null)
+  const [legalOpening, setLegalOpening] = useState(false)
+  const handleOpenLegal = (kind: SageLegalLinkKind): void => {
+    if (legalOpening) return
+    setLegalOpening(true)
+    setLegalNotice(null)
+    void openOfficialLegalLink(kind).then((result) => {
+      if (!result.ok) setLegalNotice(result.message)
+    }).finally(() => { setLegalOpening(false) })
+  }
   return <FirstRunFrame
     screen="S001"
     className="login-page"
@@ -135,7 +218,7 @@ export function LoginPage({ busy, notice, appVersion, onLogin, onLocalByok, onTr
       ) : null}
       {trialAvailable && onTrial !== undefined ? (
         <>
-          <button type="button" className="login-trial" aria-label="先试用，不登录" onClick={onTrial}>
+          <button type="button" className="login-trial" aria-label="先试用，不登录" disabled={busy} onClick={onTrial}>
             {copy.firstRun.trialAction}
           </button>
           <p className="login-hint">{`试用身份的任务和${PRODUCT_CLAIMS.dataLocality}`}</p>
@@ -143,7 +226,8 @@ export function LoginPage({ busy, notice, appVersion, onLogin, onLocalByok, onTr
       ) : (
         <p className="login-hint">{copy.firstRun.trialUnavailableHint}</p>
       )}
-      <p className="login-terms">继续即表示同意《服务条款》与《隐私政策》。</p>
+      <p className="login-terms">继续即表示同意<button type="button" className="login-legal-link" disabled={legalOpening} onClick={() => { handleOpenLegal('terms') }}>《服务条款》</button>与<button type="button" className="login-legal-link" disabled={legalOpening} onClick={() => { handleOpenLegal('privacy') }}>《隐私政策》</button>。</p>
+      {legalNotice !== null ? <p className="login-note" role="status">{legalNotice}</p> : null}
     </div>
   </FirstRunFrame>
 }
