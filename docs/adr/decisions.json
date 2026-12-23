@@ -28112,6 +28112,56 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0707",
+      "title": "ADR-0707 · Sage v0.3.0 公证 GA 发布、离线众测包与证据晋级",
+      "status": "accepted（2026-12-23）",
+      "date": "2026-12-23",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "将唯一版本源 packaging-sage/product.json 由 0.2.11 升级为 0.3.0（Sage-0.3.0-arm64.dmg、卷名 Sage 0.3.0），保留 Developer ID KUCMBTLGS8、Hardened Runtime、notarized=true 与 sage-notary 配置，并同步 README/CHANGELOG 与旧 product.json 哈希冻结断言。",
+          "constraints": [
+            "版本与 DMG 名必须与 v0.3.0 签发令一致",
+            "不得改写历史 0.2.11 公证记录链接"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "依据创始人书面授权翻转 assets/sage/manifest.json 的 rights/trademark/visual 为 approved（approvedBy Jian Zhou 与 ISO 时间戳），将 releaseGate 解封为 unblocked，并按 Canonical JSON 算法重算 manifestCanonicalSha256=90ad757330efd75436447dd8d768cfe060029c6e659dac3a754e46e532118695，同步生成器与单测批准态断言及负向篡改测试。",
+          "constraints": [
+            "哈希必须由门禁精确 Canonical JSON 算法生成",
+            "未批准态篡改必须继续 fail-closed"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "升级 desktop-live-check.mjs 对齐 Stitch 2.7 V2 真实界面不变量（1440x900、01 登录门控与动态 Sage v0.3.0 落款、8/8 侧栏导航、53/53 .webp 头像、离线字体、未登录业务路由拒绝），按 V2 deferred 门控修正 first-save 语言为 zh/en 禁用及 baseline/knowledge 写白名单，并将 wave-f5 定时器超时放宽至 30_000ms。",
+          "constraints": [
+            "不得依赖已退役 V1 选择器或占位文案",
+            "不得修改产品源码以绕过门控"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "在干净 Commit 1 90dcf07167e4d2ea9d2aec7b94df8fce7fdf46c0 上完成 Developer ID 签名、Sage.app 与 Sage-0.3.0-arm64.dmg 双 Apple 公证及 stapler 装订，并实跑 accept-dmg、desktop-live-check baseline、root-ownership-matrix（--use-mock-keychain）与本地 127.0.0.1 0.2.11->0.3.0 全尺寸 SHA-256 更新演练，全部退出 0 且 staplerValidated=true。",
+          "constraints": [
+            "sourceCommitMatches=true 且 worktreeClean=true",
+            "app 与 dmg 均需 notarytool Accepted 与 stapler validate 通过",
+            "accept-dmg、desktop-live-check baseline、root-ownership-matrix 与更新演练必须全部真实运行并退出 0"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "执行 promote-evidence.mjs 晋级 17 份公证与真机验收证据，归档交接目录与 lockOffline 众测包 sanbao-v2-crowdtest-0.3.0.tar.gz，清理 staging/dist 与挂载卷；Commit 2 复验 test:gate 与 gate:strict 81/81 全绿，快进推送 origin/main 并签发附注标签 v0.3.0。",
+          "constraints": [
+            "contracts-pin.json（049ea001 36/36）、两份 2026-11-26 清单、DESIGN.md、docs/evidence/dev-00/* 零字节改动",
+            "106/106 路由零新增，四大临界文件行数与 desktop-bundle.js <= 3,330,000 B 零越界",
+            "纯快进推送，严禁 --force"
+          ]
+        }
+      ]
     }
   ]
 }

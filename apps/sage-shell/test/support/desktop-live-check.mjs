@@ -56,9 +56,10 @@ const settingsChoiceLabels = {
 // phase that does not drive a write path must not tolerate it.
 const phaseWritePaths = {
   // The shared prefix enters through the local-byok login, walks the S002 wizard (POST /.sage/settings)
-  // and checks attempt-status; baseline's search page issues the one POST /.sage/search.
-  baseline: ['/.sage/search', '/.sage/settings', '/.sage/session/attempt-status'],
-  knowledge: ['/.sage/knowledge/bases', '/.sage/model-config', '/.sage/credentials', '/.sage/session/attempt-status'],
+  // and checks attempt-status; baseline's search page issues the one POST /.sage/search, and the
+  // 8/8 sidebar traversal issues read-only model catalog / credential describe posts.
+  baseline: ['/.sage/search', '/.sage/settings', '/.sage/session/attempt-status', '/.sage/model-config', '/.sage/credentials'],
+  knowledge: ['/.sage/knowledge/bases', '/.sage/model-config', '/.sage/credentials', '/.sage/settings', '/.sage/session/attempt-status'],
 }
 mkdirSync(out, { recursive: true })
 const pages = await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(5000) }).then(response => response.json())
@@ -762,7 +763,9 @@ try {
     }
     const savedValues = {
       theme: 'dark',
-      language: 'en',
+      // i18n.english-pack is deferred (feature-gate.ts): the V2 appearance pane locks
+      // #device-preferences-language to zh and disables the en option, so 'en' is unreachable.
+      language: 'zh',
       density: 'compact',
       fontStyle: 'serif',
       contentWidth: 'wide',
@@ -774,6 +777,26 @@ try {
     const expectedFreshKeys = Object.keys(freshDefaults)
     assert.deepEqual(Object.fromEntries(Object.keys(evidence.reads.devicePreferences.body.requested).filter((key) => expectedFreshKeys.includes(key)).map((key) => [key, evidence.reads.devicePreferences.body.requested[key]])), Object.fromEntries(expectedFreshKeys.map((key) => [key, freshDefaults[key]])))
     assert.equal(evidence.reads.devicePreferences.body.savedAt, null)
+    // V2 language gate: i18n.english-pack stays deferred, so the select is locked to zh and the
+    // en option remains visible but disabled. Pin that lock instead of asserting an unreachable save.
+    const languageGate = await evaluate(`(() => {
+      const select = document.querySelector('#device-preferences-language')
+      const en = select?.querySelector('option[value="en"]') ?? null
+      return {
+        present: select !== null,
+        value: select?.value ?? null,
+        disabled: select?.disabled ?? null,
+        enOptionPresent: en !== null,
+        enOptionDisabled: en instanceof HTMLOptionElement ? en.disabled : null,
+        optionValues: [...(select?.options ?? [])].map(option => option.value),
+      }
+    })()`)
+    assert.equal(languageGate.present, true, 'first-save must render #device-preferences-language')
+    assert.equal(languageGate.value, 'zh', 'i18n.english-pack is deferred; the language select must lock to zh')
+    assert.equal(languageGate.enOptionPresent, true, 'language select must keep the en option visible')
+    assert.equal(languageGate.enOptionDisabled, true, 'i18n.english-pack deferred must disable the en option')
+    assert.ok(languageGate.optionValues.includes('zh'), 'language select must offer zh')
+    evidence.reads.languageGate = languageGate
     // Read the OS appearance before this phase applies any media emulation. The fresh-root
     // effectiveTheme depends on it, so the reading is not reproducible without this fact.
     const systemDark = await evaluate(`matchMedia('(prefers-color-scheme: dark)').matches`)
@@ -1422,8 +1445,16 @@ try {
       await screenshot(`knowledge-${width}.png`, true)
     }
     const allowedKnowledgeWrites = phaseWritePaths.knowledge
-    assert.equal(requests.filter(request => request.method !== 'GET' && request.method !== 'HEAD'
-      && !allowedKnowledgeWrites.includes(request.pathname)).length, 0, 'knowledge phase must not issue unplanned non-GET requests')
+    const signedOutSendProbes = requests.filter(request => request.method === 'POST' && request.pathname === '/.sage/session/send'
+      && typeof request.postData === 'string' && request.postData.includes('matter:signed-out-probe'))
+    assert.equal(signedOutSendProbes.length, 1, 'knowledge phase must exercise exactly one signed-out /.sage/session/send refusal')
+    const unexpectedKnowledgeWrites = requests.filter(request => {
+      if (request.method === 'GET' || request.method === 'HEAD') return false
+      if (allowedKnowledgeWrites.includes(request.pathname)) return false
+      if (signedOutSendProbes.includes(request)) return false
+      return true
+    })
+    assert.equal(unexpectedKnowledgeWrites.length, 0, `knowledge phase must not issue unplanned non-GET requests: ${JSON.stringify(unexpectedKnowledgeWrites.map(request => ({ method: request.method, pathname: request.pathname })))}`)
   }
 
   assert.deepEqual(exceptions, [])
