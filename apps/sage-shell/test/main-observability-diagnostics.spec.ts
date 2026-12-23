@@ -13,7 +13,7 @@ import {
   pruneCrashDumps,
   sanitizeMainLogLine,
 } from '../src/main/observability/main-logger.js'
-import { createDiagnosticBundle, isDiagnosticBundle } from '../src/main/settings/diagnostics-bundle.js'
+import { createDiagnosticBundle, isDiagnosticBundle, scrubDiagnosticDetail, scrubMachinePath } from '../src/main/settings/diagnostics-bundle.js'
 
 const tempDirs: string[] = []
 function tempDir(prefix: string): string {
@@ -190,5 +190,87 @@ describe('O16 data governance: the diagnostics bundle carries no identity facts'
       expect(text).not.toContain(forbidden)
     }
     expect(isDiagnosticBundle({ ...bundle, identity: { issuer: 'https://auth.sagegogo.com/oidc', subject: 'abc' } })).toBe(false)
+  })
+})
+
+describe('SANBAO-17 + SANBAO-39 diagnostics counts, global path scrub & detail redaction', () => {
+  it('scrubs every home and Windows path occurrence globally and idempotently', () => {
+    const raw = '/Users/alice/a.txt and /home/bob/b.txt and C:\\Users\\carol\\c.txt and D:\\data\\d.txt'
+    const scrubbed = '~/a.txt and ~/b.txt and ~\\c.txt and ~'
+    expect(scrubMachinePath(raw)).toBe(scrubbed)
+    expect(scrubMachinePath(scrubbed)).toBe(scrubbed)
+  })
+
+  it('scrubs secrets, emails, paths, whitespace and bounds detail length', () => {
+    expect(scrubDiagnosticDetail(null)).toBeNull()
+    const raw = '  failed /Users/alice/private/x.json api_key=abc123 Bearer tok-demo-12345678 sk-demo-12345678 ops@example.com C:\\Users\\bob\\data D:\\secret\\z  '
+    const out = scrubDiagnosticDetail(raw)!
+    expect(out).toContain('~')
+    expect(out).toContain('[REDACTED_SECRET]')
+    expect(out).toContain('[REDACTED_EMAIL]')
+    for (const forbidden of ['/Users', 'alice', 'bob', 'ops@example.com', 'abc123', 'tok-demo-12345678', 'sk-demo-12345678', 'D:\\secret']) {
+      expect(out).not.toContain(forbidden)
+    }
+    expect(out).not.toMatch(/\s{2,}/u)
+    expect(scrubDiagnosticDetail('x'.repeat(600))).toHaveLength(400)
+  })
+
+  it('reports real count details, scrubs inventory entry names, and never exports raw dump bytes', () => {
+    const dir = tempDir('sage-diag-counts-')
+    const dataRoot = join(dir, 'Users', 'alice', 'SageRoot')
+    const logsDir = join(dataRoot, 'electron', 'logs')
+    const crashDumpsDir = join(dataRoot, 'electron', 'crash-dumps')
+    mkdirSync(logsDir, { recursive: true })
+    mkdirSync(crashDumpsDir, { recursive: true })
+    writeFileSync(join(crashDumpsDir, 'ops@example.com-crash.dmp'), 'RAW_DUMP_BODY')
+
+    const bundle = createDiagnosticBundle({
+      generatedAt: '2026-12-23T00:00:00.000Z',
+      appVersion: '2.5.0',
+      platform: 'darwin',
+      snapshot: { kind: 'active', harnessVersion: '2.0.10', hostProtocolVersion: '1.0.0' },
+      dataRoot,
+      logsDir,
+      crashDumpsDir,
+      knowledgeBaseCount: 3,
+      connectorCount: 2,
+      automationRuleCount: 5,
+    })
+    expect(isDiagnosticBundle(bundle)).toBe(true)
+    expect(bundle.checks.find((c) => c.checkId === 'local-knowledge-index')).toMatchObject({ state: 'pass', detail: '3 bases' })
+    expect(bundle.checks.find((c) => c.checkId === 'local-connectors-inventory')).toMatchObject({ state: 'pass', detail: '2 connectors' })
+    expect(bundle.checks.find((c) => c.checkId === 'local-automation-rules')).toMatchObject({ state: 'pass', detail: '5 rules' })
+    const dumpCheck = bundle.checks.find((c) => c.checkId === 'crash-dump-inventory')
+    expect(dumpCheck?.state).toBe('pass')
+    expect(dumpCheck?.detail).toContain('[REDACTED_EMAIL]')
+    expect(dumpCheck?.detail).not.toContain('ops@example.com')
+    const serialized = JSON.stringify(bundle)
+    expect(serialized).not.toContain('RAW_DUMP_BODY')
+    expect(serialized).not.toContain('/Users/alice')
+
+    const homeRootBundle = createDiagnosticBundle({
+      generatedAt: '2026-12-23T00:00:00.000Z',
+      appVersion: '2.5.0',
+      platform: 'darwin',
+      snapshot: { kind: 'unavailable' },
+      dataRoot: '/Users/alice/Library/Application Support/Sage',
+    })
+    expect(homeRootBundle.checks.find((c) => c.checkId === 'data-root-readable')?.detail).toBe('~/Library/Application Support/Sage')
+    expect(JSON.stringify(homeRootBundle)).not.toContain('/Users/alice')
+    expect(JSON.stringify(homeRootBundle)).not.toContain('alice')
+  })
+
+  it('reports each count check as unknown with null detail while counts are unavailable', () => {
+    const dir = tempDir('sage-diag-unknown-')
+    const bundle = createDiagnosticBundle({
+      generatedAt: '2026-12-23T00:00:00.000Z',
+      appVersion: '2.5.0',
+      platform: 'darwin',
+      snapshot: { kind: 'unavailable' },
+      dataRoot: dir,
+    })
+    for (const checkId of ['local-knowledge-index', 'local-connectors-inventory', 'local-automation-rules']) {
+      expect(bundle.checks.find((c) => c.checkId === checkId)).toMatchObject({ state: 'unknown', detail: null })
+    }
   })
 })

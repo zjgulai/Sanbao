@@ -18,15 +18,23 @@ type DiagnosticExportOutcome =
 const CHECK_STATE_COPY = { pass: '通过', fail: '失败', unknown: '未知' } as const
 const CANONICAL_ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u
 const SECRET_IN_TEXT = /\b(?:sk-[A-Za-z0-9_-]{8,}|Bearer\s+[A-Za-z0-9._~+/=-]{8,})\b/gu
-const SECRET_ASSIGNMENT = /\b(?:api[_-]?key|token|secret|password)\s*[:=]\s*["']?[^\s"']+/giu
+const SECRET_ASSIGNMENT = /\b(?:api[_-]?key|access[_-]?token|refresh[_-]?token|secret)\s*[:=]\s*["']?[^\s"']+/giu
+const EMAIL_IN_TEXT = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/gu
+const POSIX_HOME_PREFIX = /\/(?:Users|home)\/[^/\\\s]+/gu
+const WINDOWS_HOME_PREFIX = /[A-Za-z]:[\\/](?:Users|home)[\\/][^\\/\s]+/giu
+const WINDOWS_ABSOLUTE_PATH = /(?<![A-Za-z0-9])[A-Za-z]:[\\/][^\s,;)"']*/gu
 const QUERY_IN_TEXT = /([?&](?:q|query|search)=)[^&\s]+/giu
 const CONVERSATION_IN_TEXT = /会话全文\s*[：:][^。]*/gu
 
-/** T-W2-06 / UI-12: the collapsed technical detail is still scrubbed before it reaches DOM. */
+/** T-W2-06 / UI-12 / SANBAO-39: the detail is scrubbed before it reaches DOM or export. */
 export function scrubDiagnosticText(text: string): string {
   return text
+    .replace(POSIX_HOME_PREFIX, '~')
+    .replace(WINDOWS_HOME_PREFIX, '~')
+    .replace(WINDOWS_ABSOLUTE_PATH, '~')
     .replace(SECRET_IN_TEXT, '[REDACTED_SECRET]')
     .replace(SECRET_ASSIGNMENT, '[REDACTED_SECRET]')
+    .replace(EMAIL_IN_TEXT, '[REDACTED_EMAIL]')
     .replace(QUERY_IN_TEXT, '$1[REDACTED_QUERY]')
     .replace(CONVERSATION_IN_TEXT, '[REDACTED_CONVERSATION]')
     .replace(/\s+/gu, ' ')
@@ -141,7 +149,12 @@ export function DiagnosticsExportSection({ activeSession }: { readonly activeSes
     generatedAt: bundle.generatedAt,
     appVersion: bundle.appVersion,
     platform: bundle.platform,
-    checks: bundle.checks.map(({ checkId, label, state }) => ({ checkId, label, state })),
+    checks: bundle.checks.map(({ checkId, label, state, detail }) => ({
+      checkId,
+      label,
+      state,
+      detail: detail === null ? null : scrubDiagnosticText(detail),
+    })),
   }, null, 2)
   const copySummary = (): void => {
     if (outcome.state !== 'read') return
@@ -240,6 +253,7 @@ export function DiagnosticsExportSection({ activeSession }: { readonly activeSes
             <details className="sage-tech-detail-flat" data-tech-detail="true">
               <summary>技术标识</summary>
               <code>{check.checkId}</code>
+              {check.detail === null ? null : <small className="page-note" data-check-detail="true">{scrubDiagnosticText(check.detail)}</small>}
             </details>
           </li>)}
         </ul>

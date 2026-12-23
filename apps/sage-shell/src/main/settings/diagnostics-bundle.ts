@@ -36,18 +36,41 @@ export interface DiagnosticExportInput {
 function formatInventoryDetail(dir: string, entries: readonly DiagnosticsFileEntry[]): string {
   const prefix = scrubMachinePath(dir)
   if (entries.length === 0) return `${prefix} (0 files)`
-  const summary = entries.map((e) => `${e.name}@${e.mtimeIso}/${String(e.bytes)}B`).join('; ')
+  const summary = entries.map((e) => `${scrubDiagnosticDetail(e.name) ?? ''}@${e.mtimeIso}/${String(e.bytes)}B`).join('; ')
   return `${prefix} (${String(entries.length)} files: ${summary})`
 }
 
 const CANONICAL_ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u
+const MAX_DETAIL_CHARS = 400
+const POSIX_HOME_PREFIX = /\/(?:Users|home)\/[^/\\\s]+/gu
+const WINDOWS_HOME_PREFIX = /[A-Za-z]:[\\/](?:Users|home)[\\/][^\\/\s]+/giu
+const WINDOWS_ABSOLUTE_PATH = /(?<![A-Za-z0-9])[A-Za-z]:[\\/][^\s,;)"']*/gu
+const SECRET_IN_TEXT = /\b(?:sk-[A-Za-z0-9_-]{8,}|Bearer\s+[A-Za-z0-9._~+/=-]{8,})\b/gu
+const SECRET_ASSIGNMENT = /\b(?:api[_-]?key|access[_-]?token|refresh[_-]?token|secret)\s*[:=]\s*["']?[^\s"']+/giu
+const EMAIL_IN_TEXT = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/gu
 
-/** The only path shape the bundle may carry: `/Users/<account>` and `/home/<account>` become
- *  `~`, everything else stays as given.
- *  shortcut: only the home prefixes are scrubbed — the Sage data root is always under one;
- *  extend this the day a data root can live off the home volume. */
+/** The only machine-path shape the bundle may carry: home prefixes (POSIX and Windows) become
+ *  `~`, and every remaining Windows drive path is redacted too. Replacement is global because a
+ *  detail can list more than one path. */
 export function scrubMachinePath(path: string): string {
-  return path.replace(/^\/(?:Users|home)\/[^/]+/u, '~')
+  return path
+    .replace(POSIX_HOME_PREFIX, '~')
+    .replace(WINDOWS_HOME_PREFIX, '~')
+    .replace(WINDOWS_ABSOLUTE_PATH, '~')
+}
+
+/** Sanitizes every diagnostic detail before it leaves main: paths, credentials, tokens and email
+ *  addresses are redacted, whitespace is collapsed and the line is bounded. Raw log bodies never
+ *  enter the bundle; this is defense in depth for metadata such as dump file names. */
+export function scrubDiagnosticDetail(detail: string | null): string | null {
+  if (detail === null) return null
+  return scrubMachinePath(detail)
+    .replace(SECRET_IN_TEXT, '[REDACTED_SECRET]')
+    .replace(SECRET_ASSIGNMENT, '[REDACTED_SECRET]')
+    .replace(EMAIL_IN_TEXT, '[REDACTED_EMAIL]')
+    .replace(/\s+/gu, ' ')
+    .trim()
+    .slice(0, MAX_DETAIL_CHARS)
 }
 
 export function createDiagnosticBundle(input: DiagnosticExportInput): DiagnosticBundle {
@@ -128,7 +151,7 @@ export function createDiagnosticBundle(input: DiagnosticExportInput): Diagnostic
     generatedAt: input.generatedAt,
     appVersion: input.appVersion,
     platform: input.platform,
-    checks,
+    checks: checks.map((check) => ({ ...check, detail: scrubDiagnosticDetail(check.detail) })),
   }
 }
 

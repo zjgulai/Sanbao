@@ -85,6 +85,15 @@ export function prepareBootAuthorityAndCredentials(input: {
   return { vault, identityRegistry, hydratedFromDisk, sealedStore, credentialResolver, hydrateHostOnBoot }
 }
 
+export const BOOT_HYDRATION_FAILURE_CODE = 'boot-hydration-failed'
+
+function hydrationFailureCode(error: unknown): string {
+  const code = error !== null && typeof error === 'object' && typeof (error as { readonly code?: unknown }).code === 'string'
+    ? (error as { readonly code: string }).code.trim()
+    : ''
+  return code === '' ? BOOT_HYDRATION_FAILURE_CODE : `${BOOT_HYDRATION_FAILURE_CODE}:${code.slice(0, 64)}`
+}
+
 /**
  * B-02 (P0): Enforce strict serial cold-boot order:
  * `01b root-gate admission (including deferred user confirmation) -> hydrateHostOnBoot -> host.start()`.
@@ -95,12 +104,17 @@ export async function runGatedBootHydrationAndHostStart<TReady>(input: {
   readonly hydrateHostOnBoot: () => Promise<unknown>
   readonly startHost: () => Promise<TReady>
   readonly isQuitRequested?: () => boolean
+  readonly writeDiagnostic?: (code: string) => void
 }): Promise<{ readonly state: 'started'; readonly ready: TReady } | { readonly state: 'aborted' }> {
   const admitted = await input.runRootGate()
   if (!admitted || input.isQuitRequested?.() === true) {
     return { state: 'aborted' }
   }
-  await input.hydrateHostOnBoot().catch(() => undefined)
+  try {
+    await input.hydrateHostOnBoot()
+  } catch (error) {
+    input.writeDiagnostic?.(hydrationFailureCode(error))
+  }
   if (input.isQuitRequested?.() === true) {
     return { state: 'aborted' }
   }

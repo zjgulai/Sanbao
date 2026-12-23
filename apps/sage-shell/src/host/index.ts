@@ -58,6 +58,24 @@ import { observeRuntimeEffective } from './runtime-effective.js'
 import type { FetchHandler } from './handler.js'
 import type { RuntimeEffectiveObservation } from '../protocol.js'
 
+export function scheduleDiagnosticHostHeapCompaction(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+  delayMs = 4_000,
+): boolean {
+  if (env.SAGE_DIAGNOSTIC_EXPOSE_GC !== '1') return false
+  let runGc: (() => void) | undefined
+  try {
+    setFlagsFromString('--expose_gc')
+    runGc = runInNewContext('gc') as (() => void) | undefined
+  } catch { /* non-fatal */ }
+  const compactHostHeap = (): void => {
+    try { runGc?.() } catch { /* non-fatal */ }
+  }
+  compactHostHeap()
+  setTimeout(compactHostHeap, delayMs).unref()
+  return true
+}
+
 /** One request forwarded from the shell's `dsh-app://` handler. */
 export interface HostFetchCommand {
   readonly streamId: number
@@ -532,16 +550,7 @@ export async function startHostProcess(argv: readonly string[]): Promise<void> {
   })
   controller.armRuntimeInvalidation()
   // Reclaim YAML-parsing and 53-preset Cordis boot garbage so resident RSS drops post-boot.
-  let runGc: (() => void) | undefined
-  try {
-    setFlagsFromString('--expose_gc')
-    runGc = runInNewContext('gc') as (() => void) | undefined
-  } catch { /* non-fatal */ }
-  const compactHostHeap = (): void => {
-    try { runGc?.() } catch { /* non-fatal */ }
-  }
-  compactHostHeap()
-  setTimeout(compactHostHeap, 4_000).unref()
+  scheduleDiagnosticHostHeapCompaction(process.env)
   const decoder = new HostRequestDecoder()
   const requestBodies = new Map<number, ReadableStreamDefaultController<Uint8Array>>()
   const blockedRequests = new Set<number>()

@@ -228,9 +228,11 @@ describe('wecom webhook inbox adapter (E2E-04)', () => {
   }
 
   it('verifies WeCom SHA-1/HMAC signatures and parses XML & JSON payloads safely', () => {
+    const nowMs = 1764560000000
     const sig = signWecomSha1('verify-key-123', '1764560000', 'nonce-7')
-    expect(verifyWecomSignature({ token: 'verify-key-123', timestamp: '1764560000', nonce: 'nonce-7', signature: sig })).toBe(true)
-    expect(verifyWecomSignature({ token: 'verify-key-123', timestamp: '1764560000', nonce: 'nonce-8', signature: sig })).toBe(false)
+    expect(verifyWecomSignature({ token: 'verify-key-123', timestamp: '1764560000', nonce: 'nonce-7', signature: sig, nowMs })).toBe(true)
+    expect(verifyWecomSignature({ token: 'verify-key-123', timestamp: '1764560000', nonce: 'nonce-8', signature: sig, nowMs })).toBe(false)
+    expect(verifyWecomSignature({ token: 'verify-key-123', timestamp: '1764560000', nonce: 'nonce-7', signature: sig, nowMs: nowMs + 3_600_001 })).toBe(false)
 
     const body = Buffer.from('{"externalId":"wecom-1","senderName":"Alice","text":"hi"}', 'utf8')
     const hmac = `sha256=${createHmac('sha256', 'hmac-sec').update(body).digest('hex')}`
@@ -263,9 +265,10 @@ describe('wecom webhook inbox adapter (E2E-04)', () => {
     const received: Array<{ readonly channelId: string; readonly externalId: string; readonly text: string }> = []
     const receiver = createWecomWebhookReceiver({
       port: 0,
+      now: () => 1764560100_000,
       resolveChannel: (channelId) => (
         channelId === 'wecom-support'
-          ? { channelId, verifyKey: 'wecom-test-secret' }
+          ? { channelId, verifyKey: 'wecom-test-secret', hmacSecret: 'hmac-sec' }
           : null
       ),
       onMessage: (channelId, msg) => {
@@ -311,8 +314,31 @@ describe('wecom webhook inbox adapter (E2E-04)', () => {
       body: postXml,
     })
     expect(replay.status).toBe(200)
+    // Expired timestamp fails closed with 401 even with a valid SHA-1 signature.
+    const expiredTs = '1764556499'
+    const expiredSig = signWecomSha1('wecom-test-secret', expiredTs, 'n-expired')
+    const expiredRes = await fetch(`http://127.0.0.1:${String(port)}/wecom/wecom-support?signature=${expiredSig}&timestamp=${expiredTs}&nonce=n-expired`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/xml' },
+      body: postXml,
+    })
+    expect(expiredRes.status).toBe(401)
+    const expiredEchoSig = signWecomSha1('wecom-test-secret', expiredTs, 'n-expired-echo', 'ECHO_OK')
+    const expiredChallenge = await fetch(`http://127.0.0.1:${String(port)}/wecom/wecom-support?msg_signature=${expiredEchoSig}&timestamp=${expiredTs}&nonce=n-expired-echo&echostr=ECHO_OK`)
+    expect(expiredChallenge.status).toBe(401)
+
+    // Body HMAC verification (`x-wecom-signature-256`) is independent of the timestamp window.
+    const hmacXml = '<xml><MsgId>wm-89</MsgId><FromUserName><![CDATA[WangWu]]></FromUserName><Content><![CDATA[HMAC 放行]]></Content><CreateTime>1764560106</CreateTime></xml>'
+    const hmacHeader = `sha256=${createHmac('sha256', 'hmac-sec').update(hmacXml).digest('hex')}`
+    const hmacRes = await fetch(`http://127.0.0.1:${String(port)}/wecom/wecom-support?signature=deadbeef&timestamp=${expiredTs}&nonce=n-hmac`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/xml', 'x-wecom-signature-256': hmacHeader },
+      body: hmacXml,
+    })
+    expect(hmacRes.status).toBe(200)
     expect(received).toEqual([
       { channelId: 'wecom-support', externalId: 'wm-88', text: '订单加急' },
+      { channelId: 'wecom-support', externalId: 'wm-89', text: 'HMAC 放行' },
     ])
   })
 })

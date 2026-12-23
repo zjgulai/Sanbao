@@ -240,17 +240,22 @@ export function patchSpreadsheetBytes(
   }
 
   const formulaCachesBySheet = new Map<string, Map<string, number>>()
+  // Converge dependency chains up to 16 passes; stop early once every cached value is stable.
   for (let pass = 0; pass < 16; pass += 1) {
+    let changed = false
     for (const [sheetName, fMap] of formulas) {
+      const sheetValues = values.get(sheetName)!
       for (const [ref, expr] of fMap) {
         const evaluated = evaluateSpreadsheetFormula(expr, sheetName, values)
         if (evaluated !== null) {
-          values.get(sheetName)!.set(ref, evaluated)
+          if (sheetValues.get(ref) !== evaluated) changed = true
+          sheetValues.set(ref, evaluated)
           if (!formulaCachesBySheet.has(sheetName)) formulaCachesBySheet.set(sheetName, new Map())
           formulaCachesBySheet.get(sheetName)!.set(ref, evaluated)
         }
       }
     }
+    if (!changed) break
   }
 
   const recalculatedFormulas: SpreadsheetRecalculatedCell[] = []

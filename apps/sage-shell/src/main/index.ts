@@ -141,7 +141,7 @@ async function main(paths: SagePaths, trialScope: TrialScope, startup: ElectronS
     (endpoint, payload) => host.bridgeCall(endpoint, payload),
     () => vault.identitySession(),
     () => new Date().toISOString(),
-    { save: (rules) => writeRoutingPolicy(paths.root, rules as never), sealedStore },
+    { save: (rules) => writeRoutingPolicy(paths.root, rules as never), sealedStore, testSummaryPath: join(paths.root, DATA_FILES.modelTestSummary) },
   )
   // B-02 (P0): Decrypt safeStorage secrets & stage IPC hydration strictly BEFORE host.start().
   const bootHost = await runGatedBootHydrationAndHostStart({
@@ -149,6 +149,7 @@ async function main(paths: SagePaths, trialScope: TrialScope, startup: ElectronS
     hydrateHostOnBoot,
     startHost: async () => await host.start(),
     isQuitRequested: () => startup.isQuitRequested(),
+    writeDiagnostic: (code) => { writeMainBootLog(`sage shell: boot hydration diagnostic ${code}\n`) },
   })
   if (bootHost.state !== 'started') return
   const ready = bootHost.ready

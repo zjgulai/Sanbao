@@ -1,7 +1,7 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 
 const electronMock = vi.hoisted(() => {
   const listeners = new Map<string, Set<(...args: unknown[]) => void>>()
@@ -53,9 +53,16 @@ vi.mock('electron', () => ({
   shell: { showItemInFolder: () => undefined },
 }))
 
-import { bindMainQuitLifecycle, configurePreLockElectronPaths, installElectronStartupQuitGuard, requireUpdateDrainReleased } from '../src/main/main-boot-resilience.js'
+import { bindMainQuitLifecycle, collectDiagnosticCounts, configurePreLockElectronPaths, createDiagnosticsWiring, installElectronStartupQuitGuard, isDiagnosticExposeGcEnabled, requireUpdateDrainReleased, resolveResilientHostRuntime, schedulePostBootV8Compaction } from '../src/main/main-boot-resilience.js'
 import { handleBootFailureShutdown } from '../src/main/shell/root-lifecycle.js'
 import { createStartupOwnerRegistry } from '../src/main/shell/startup-quit-guard.js'
+import { BOOT_HYDRATION_FAILURE_CODE, runGatedBootHydrationAndHostStart } from '../src/main/runtime/boot-host-hydration.js'
+import { createKnowledgeBase } from '../src/main/knowledge/knowledge-store.js'
+import { upsertMcpMetadata } from '../src/main/extensions/mcp-metadata-store.js'
+import { createAutomationStore } from '../src/main/domain/automation-store.js'
+import { DATA_FILES } from '../src/persistence/data-files.js'
+import { resolveSagePaths } from '../src/profile/paths.js'
+import { scheduleDiagnosticHostHeapCompaction } from '../src/host/index.js'
 
 function lifecycleInput(overrides: Partial<Parameters<typeof bindMainQuitLifecycle>[0]> = {}) {
   const events: string[] = []
@@ -217,5 +224,182 @@ describe('main quit lifecycle relaunch discipline', () => {
     expect(guard.isQuitRequested()).toBe(true)
     expect(events).toEqual(['inbox', 'automation', 'host', 'persistence'])
     guard.dispose()
+  })
+})
+
+describe('SANBAO-17/39/40b: diagnostics counts, boot hydration diagnostics & --expose_gc gate', () => {
+  const dirs: string[] = []
+  const makeTempDir = (prefix: string): string => {
+    const dir = mkdtempSync(join(tmpdir(), prefix))
+    dirs.push(dir)
+    return dir
+  }
+  afterEach(() => {
+    while (dirs.length > 0) rmSync(dirs.pop()!, { recursive: true, force: true })
+  })
+
+  it('collects real knowledge, connector and automation counts and falls back to unknown on corrupt stores', () => {
+    const base = makeTempDir('sage-h2-diag-')
+    const root = join(base, 'root')
+    mkdirSync(join(root, 'electron', 'logs'), { recursive: true })
+    mkdirSync(join(root, 'electron', 'crash-dumps'), { recursive: true })
+    const paths = {
+      root,
+      logsDir: join(root, 'electron', 'logs'),
+      crashDumpsDir: join(root, 'electron', 'crash-dumps'),
+    } as Parameters<typeof collectDiagnosticCounts>[0]
+
+    expect(createKnowledgeBase(root, { name: '诊断测试库', scope: 'user', workspaceRefs: [] }).state).toBe('saved')
+    expect(upsertMcpMetadata(root, {
+      serverName: 'diag-mcp',
+      displayName: 'Diag MCP',
+      transport: 'stdio',
+      stdio: { command: '/bin/echo', args: [], cwd: root, env: {}, additionalWritableRoots: [] },
+      credentialRefs: [],
+      updatedAt: '2026-12-23T00:00:00.000Z',
+    }).state).toBe('saved')
+    const automationStore = createAutomationStore({
+      definitionsFile: join(root, DATA_FILES.automationDefinitions),
+      runsFile: join(root, DATA_FILES.automationRuns),
+      now: () => '2026-12-23T00:00:00.000Z',
+      nextId: () => '1',
+      randomKey: () => Buffer.alloc(32, 1),
+    })
+    expect(automationStore.writeRequest({
+      operation: 'save',
+      definition: { name: '每日巡检', schedule: { kind: 'manual' }, playbookRef: 'playbook-1', enabled: false },
+    }).state).toBe('saved')
+
+    expect(collectDiagnosticCounts(paths)).toEqual({
+      knowledgeBaseCount: 1,
+      connectorCount: 1,
+      automationRuleCount: 1,
+    })
+
+    const wiring = createDiagnosticsWiring({
+      appVersion: () => '2.5.0',
+      platform: 'darwin',
+      readSnapshot: () => ({ kind: 'active', harnessVersion: '2.0.10', hostProtocolVersion: '1.0.0' }),
+      paths,
+      openPath: async () => '',
+    })
+    const bundle = wiring.diagnosticsExport()
+    const check = (checkId: string) => bundle.checks.find((entry) => entry.checkId === checkId)
+    expect(check('local-knowledge-index')).toMatchObject({ state: 'pass', detail: '1 bases' })
+    expect(check('local-connectors-inventory')).toMatchObject({ state: 'pass', detail: '1 connectors' })
+    expect(check('local-automation-rules')).toMatchObject({ state: 'pass', detail: '1 rules' })
+
+    const corruptBase = makeTempDir('sage-h2-diag-corrupt-')
+    const corruptRoot = join(corruptBase, 'root')
+    mkdirSync(join(corruptRoot, 'knowledge', 'bases'), { recursive: true })
+    mkdirSync(join(corruptRoot, 'extensions'), { recursive: true })
+    mkdirSync(join(corruptRoot, 'automation'), { recursive: true })
+    writeFileSync(join(corruptRoot, DATA_FILES.knowledgeBasesIndex), '{broken')
+    writeFileSync(join(corruptRoot, DATA_FILES.extensionsMcpMetadata), '{broken')
+    writeFileSync(join(corruptRoot, DATA_FILES.automationDefinitions), 'not-a-sealed-document')
+    const corruptPaths = {
+      root: corruptRoot,
+      logsDir: join(corruptRoot, 'electron', 'logs'),
+      crashDumpsDir: join(corruptRoot, 'electron', 'crash-dumps'),
+    } as Parameters<typeof collectDiagnosticCounts>[0]
+    expect(collectDiagnosticCounts(corruptPaths)).toEqual({
+      knowledgeBaseCount: null,
+      connectorCount: null,
+      automationRuleCount: null,
+    })
+    const corruptBundle = createDiagnosticsWiring({
+      appVersion: () => '2.5.0',
+      platform: 'darwin',
+      readSnapshot: () => ({ kind: 'unavailable' }),
+      paths: corruptPaths,
+      openPath: async () => '',
+    }).diagnosticsExport()
+    for (const checkId of ['local-knowledge-index', 'local-connectors-inventory', 'local-automation-rules']) {
+      expect(corruptBundle.checks.find((entry) => entry.checkId === checkId)).toMatchObject({ state: 'unknown', detail: null })
+    }
+  })
+
+  it('records boot hydration failure diagnostic codes while still starting the host', async () => {
+    expect(BOOT_HYDRATION_FAILURE_CODE).toBe('boot-hydration-failed')
+    const codes: string[] = []
+    const startHost = vi.fn(async () => 'ready-1')
+    await expect(runGatedBootHydrationAndHostStart({
+      runRootGate: async () => true,
+      hydrateHostOnBoot: async () => { throw Object.assign(new Error('unseal failed'), { code: 'credential-unseal-failed' }) },
+      startHost,
+      writeDiagnostic: (code) => { codes.push(code) },
+    })).resolves.toEqual({ state: 'started', ready: 'ready-1' })
+    expect(startHost).toHaveBeenCalledTimes(1)
+    expect(codes).toEqual(['boot-hydration-failed:credential-unseal-failed'])
+
+    const plainCodes: string[] = []
+    await expect(runGatedBootHydrationAndHostStart({
+      runRootGate: async () => true,
+      hydrateHostOnBoot: async () => { throw new Error('no code') },
+      startHost: async () => 'ready-2',
+      writeDiagnostic: (code) => { plainCodes.push(code) },
+    })).resolves.toEqual({ state: 'started', ready: 'ready-2' })
+    expect(plainCodes).toEqual(['boot-hydration-failed'])
+
+    let quit = false
+    const abortedStart = vi.fn(async () => 'never')
+    const abortedCodes: string[] = []
+    await expect(runGatedBootHydrationAndHostStart({
+      runRootGate: async () => true,
+      hydrateHostOnBoot: async () => { quit = true; throw new Error('late failure') },
+      startHost: abortedStart,
+      isQuitRequested: () => quit,
+      writeDiagnostic: (code) => { abortedCodes.push(code) },
+    })).resolves.toEqual({ state: 'aborted' })
+    expect(abortedStart).not.toHaveBeenCalled()
+    expect(abortedCodes).toEqual(['boot-hydration-failed'])
+
+    const blockedHydrate = vi.fn(async () => undefined)
+    const blockedStart = vi.fn(async () => 'never')
+    await expect(runGatedBootHydrationAndHostStart({
+      runRootGate: async () => false,
+      hydrateHostOnBoot: blockedHydrate,
+      startHost: blockedStart,
+    })).resolves.toEqual({ state: 'aborted' })
+    expect(blockedHydrate).not.toHaveBeenCalled()
+    expect(blockedStart).not.toHaveBeenCalled()
+  })
+
+  it('gates --expose_gc behind the explicit SAGE_DIAGNOSTIC_EXPOSE_GC=1 diagnostic env switch', () => {
+    expect(isDiagnosticExposeGcEnabled({})).toBe(false)
+    expect(isDiagnosticExposeGcEnabled({ SAGE_DIAGNOSTIC_EXPOSE_GC: 'true' })).toBe(false)
+    expect(isDiagnosticExposeGcEnabled({ SAGE_DIAGNOSTIC_EXPOSE_GC: '0' })).toBe(false)
+    expect(isDiagnosticExposeGcEnabled({ SAGE_DIAGNOSTIC_EXPOSE_GC: '1' })).toBe(true)
+    expect(schedulePostBootV8Compaction(10, {})).toBe(false)
+    expect(schedulePostBootV8Compaction(10, { SAGE_DIAGNOSTIC_EXPOSE_GC: 'true' })).toBe(false)
+    expect(schedulePostBootV8Compaction(60_000, { SAGE_DIAGNOSTIC_EXPOSE_GC: '1' })).toBe(true)
+    expect(scheduleDiagnosticHostHeapCompaction({})).toBe(false)
+    expect(scheduleDiagnosticHostHeapCompaction({ SAGE_DIAGNOSTIC_EXPOSE_GC: 'yes' })).toBe(false)
+    expect(scheduleDiagnosticHostHeapCompaction({ SAGE_DIAGNOSTIC_EXPOSE_GC: '1' }, 60_000)).toBe(true)
+
+    const mainSource = readFileSync(join(import.meta.dirname, '../src/main/index.ts'), 'utf8')
+    expect(mainSource).toContain('schedulePostBootV8Compaction(5_000)')
+    expect(mainSource).not.toContain('--expose_gc')
+    const hostSource = readFileSync(join(import.meta.dirname, '../src/host/index.ts'), 'utf8')
+    expect(hostSource).toContain("env.SAGE_DIAGNOSTIC_EXPOSE_GC !== '1'")
+
+    const paths = resolveSagePaths({ home: '/home/lute', root: '/home/lute/Library/Application Support/Sage' })
+    const activeProfile = {
+      generation: 'sage-dev',
+      profileDir: join(paths.generationsDir, 'sage-dev'),
+      manifestSha256: 'a'.repeat(64),
+      activatedAt: '2026-09-24T00:00:00.000Z',
+    }
+    const environment = { loginPath: { path: '/usr/bin:/bin', source: 'inherited' }, proxyEnv: {} } as never
+    const enabledRuntime = resolveResilientHostRuntime({
+      execPath: '/Applications/Sage Shell.app/Contents/MacOS/Sage Shell', paths, activeProfile,
+      env: { SAGE_DIAGNOSTIC_EXPOSE_GC: '1' }, environment,
+    })
+    expect(enabledRuntime.env.SAGE_DIAGNOSTIC_EXPOSE_GC).toBe('1')
+    const defaultRuntime = resolveResilientHostRuntime({
+      execPath: '/Applications/Sage Shell.app/Contents/MacOS/Sage Shell', paths, activeProfile,
+      env: {}, environment,
+    })
+    expect(defaultRuntime.env.SAGE_DIAGNOSTIC_EXPOSE_GC).toBeUndefined()
   })
 })

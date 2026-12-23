@@ -8,6 +8,7 @@
  */
 import type { ModelCatalogRead, ModelConfigOutcome, ModelConfigRouteRead, ModelProviderView, ModelTestView } from '../../appservice/contracts.js'
 import { admitDeviceInstanceConfig } from '../../appservice/device-instance-config-admission.js'
+import { readEnvelope, writeEnvelope } from '../../persistence/atomic-json-store.js'
 import { asBridgeAnswer, type BridgeAnswer, type BridgeCaller } from '../runtime/bridge-answer.js'
 import { probeModelProviderHttpAuth, resolveProviderProbeTarget } from './model-http-probe.js'
 
@@ -34,6 +35,106 @@ interface TestRecord {
   readonly revision?: number
   readonly credentialConfigured: boolean
   readonly testedAt: string
+}
+
+const TEST_SUMMARY_SCHEMA = 'sage.model-test-summary.v1'
+const ROUTE_LIST_CONCURRENCY = 4
+const TEST_STATES = new Set<TestRecord['state']>([
+  'ok', 'auth_failed', 'failed', 'unknown', 'unreachable', 'credential-missing', 'unsupported', 'builtin',
+])
+
+function boundedText(value: unknown, max: number): string | undefined {
+  if (typeof value !== 'string') return undefined
+  const trimmed = value.replace(/\s+/gu, ' ').trim()
+  return trimmed === '' ? undefined : trimmed.slice(0, max)
+}
+
+/** Summary fields are metadata only: the host is stripped to an authority, model ids are bounded
+ *  and no credential value or request header can enter the persisted envelope. */
+function sanitizeTestRecord(record: TestRecord): TestRecord {
+  const host = record.host === undefined
+    ? undefined
+    : boundedText(record.host.replace(/^.*@/u, '').replace(/[/?#].*$/u, ''), 255)
+  const modelIds = record.modelIds === undefined
+    ? undefined
+    : record.modelIds.filter((id): id is string => typeof id === 'string' && id.trim() !== '').slice(0, 64)
+  const latencyMs = typeof record.latencyMs === 'number' && Number.isFinite(record.latencyMs) && record.latencyMs >= 0
+    ? record.latencyMs
+    : undefined
+  const revision = typeof record.revision === 'number' && Number.isSafeInteger(record.revision) ? record.revision : undefined
+  return {
+    state: record.state,
+    ...(latencyMs === undefined ? {} : { latencyMs }),
+    ...(host === undefined ? {} : { host }),
+    ...(modelIds === undefined ? {} : { modelIds }),
+    ...(revision === undefined ? {} : { revision }),
+    credentialConfigured: record.credentialConfigured === true,
+    testedAt: boundedText(record.testedAt, 64) ?? new Date(0).toISOString(),
+  }
+}
+
+interface PersistedTestRecord extends TestRecord {
+  readonly route: string
+}
+
+function parsePersistedTestRecord(value: unknown): PersistedTestRecord | null {
+  if (!isPlainRecord(value)) return null
+  const route = boundedText(value.route, 128)
+  const state = value.state
+  const testedAt = boundedText(value.testedAt, 64)
+  if (route === undefined || typeof state !== 'string' || !TEST_STATES.has(state as TestRecord['state'])) return null
+  if (testedAt === undefined || typeof value.credentialConfigured !== 'boolean') return null
+  if (value.latencyMs !== undefined && (typeof value.latencyMs !== 'number' || !Number.isFinite(value.latencyMs) || value.latencyMs < 0)) return null
+  if (value.host !== undefined && (typeof value.host !== 'string' || value.host.length > 255)) return null
+  if (value.modelIds !== undefined && (!Array.isArray(value.modelIds) || value.modelIds.some((id) => typeof id !== 'string' || id.length > 256))) return null
+  if (value.revision !== undefined && (typeof value.revision !== 'number' || !Number.isSafeInteger(value.revision))) return null
+  const record = sanitizeTestRecord({
+    state: state as TestRecord['state'],
+    ...(typeof value.latencyMs === 'number' ? { latencyMs: value.latencyMs } : {}),
+    ...(typeof value.host === 'string' ? { host: value.host } : {}),
+    ...(Array.isArray(value.modelIds) ? { modelIds: value.modelIds as readonly string[] } : {}),
+    ...(typeof value.revision === 'number' ? { revision: value.revision } : {}),
+    credentialConfigured: value.credentialConfigured,
+    testedAt,
+  })
+  return { ...record, route }
+}
+
+function readPersistedTestSummary(filePath: string | undefined): Map<string, TestRecord> {
+  const records = new Map<string, TestRecord>()
+  if (filePath === undefined) return records
+  const entries = readEnvelope(filePath, TEST_SUMMARY_SCHEMA, parsePersistedTestRecord)
+  if (entries === 'absent' || entries === 'invalid') return records
+  for (const entry of entries) {
+    const { route, ...record } = entry
+    records.set(route, record)
+  }
+  return records
+}
+
+function persistTestSummary(filePath: string | undefined, records: ReadonlyMap<string, TestRecord>): void {
+  if (filePath === undefined) return
+  const entries: PersistedTestRecord[] = [...records.entries()].map(([route, record]) => ({ route, ...record }))
+  try {
+    writeEnvelope(filePath, TEST_SUMMARY_SCHEMA, entries)
+  } catch {
+    // Persistence is best-effort; the in-memory record still answers this session honestly.
+  }
+}
+
+async function mapBounded<T, R>(items: readonly T[], limit: number, run: (item: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array<R>(items.length)
+  let cursor = 0
+  const worker = async (): Promise<void> => {
+    while (cursor < items.length) {
+      const index = cursor
+      cursor += 1
+      out[index] = await run(items[index]!)
+    }
+  }
+  const width = Math.min(Math.max(1, limit), items.length)
+  await Promise.all(Array.from({ length: width }, () => worker()))
+  return out
 }
 
 export interface ModelConfigRequest {
@@ -184,11 +285,25 @@ export function createModelConfig(
     readonly probeTimeoutMs?: number
     readonly fetchImpl?: typeof fetch
     readonly allowLoopbackProbe?: boolean
+    /** Canonical 0600 file for the sanitized test-connection summary; absent keeps memory-only. */
+    readonly testSummaryPath?: string
   },
 ) {
   // One in-flight test per route; latest result per route only (a rerun supersedes its record).
   const inFlight = new Set<string>()
   const results = new Map<string, TestRecord>()
+  let summaryLoaded = false
+  const ensureSummaryLoaded = (): void => {
+    if (summaryLoaded) return
+    summaryLoaded = true
+    for (const [route, record] of readPersistedTestSummary(routing?.testSummaryPath)) {
+      results.set(route, record)
+    }
+  }
+  const rememberTestRecord = (route: string, record: TestRecord): void => {
+    results.set(route, sanitizeTestRecord(record))
+    persistTestSummary(routing?.testSummaryPath, results)
+  }
 
   return async (request: ModelConfigRequest): Promise<ModelConfigOutcome> => {
     const admission = admitDeviceInstanceConfig({ operation: 'model-config', identitySession })
@@ -197,12 +312,12 @@ export function createModelConfig(
     }
 
     if (request.action === 'list') {
+      ensureSummaryLoaded()
       const described = await callBridgeAnswer(callBridge, 'settings/describe', [])
       if (!described.ok) return { state: 'refused', code: described.code, retryable: true }
       const listed = savedRoutes(described.result)
       if (listed === undefined) return { state: 'refused', code: 'bridge-answer-unrecognised', retryable: true }
-      const routes: ModelConfigRouteRead[] = []
-      for (const route of listed.routes) {
+      const routes: ModelConfigRouteRead[] = await mapBounded(listed.routes, ROUTE_LIST_CONCURRENCY, async (route) => {
         // Credential presence is a fact about the ACTIVE provider, not the settings document —
         // asked per declared ref through the same describe half the credential card uses.
         let credential: ModelConfigRouteRead['credential'] = null
@@ -231,8 +346,8 @@ export function createModelConfig(
           current: record.revision !== undefined && record.revision === listed.revision
             && record.credentialConfigured === (credential?.configured ?? false),
         }
-        routes.push({ ...modelRow, credential, test })
-      }
+        return { ...modelRow, credential, test }
+      })
       return { state: 'read', routes, namespaceRevision: listed.revision ?? null }
     }
 
@@ -253,7 +368,9 @@ export function createModelConfig(
       }])
       if (!answer.ok) return { state: 'refused', code: answer.code, retryable: answer.code === 'bridge-settings-conflict' }
       const removed = request.route ?? ''
+      ensureSummaryLoaded()
       results.delete(removed)
+      persistTestSummary(routing?.testSummaryPath, results)
       return { state: 'removed', route: removed }
     }
 
@@ -307,6 +424,7 @@ export function createModelConfig(
     if (route === '') return { state: 'refused', code: 'model-config-route-invalid', retryable: false }
     if (inFlight.has(route)) return { state: 'refused', code: 'model-test-in-flight', retryable: true }
     inFlight.add(route)
+    ensureSummaryLoaded()
     try {
       if (routing?.sealedStore !== undefined) {
         const described = await callBridgeAnswer(callBridge, 'settings/describe', []).catch(() => ({ ok: false as const, code: 'bridge-unreachable' }))
@@ -318,13 +436,13 @@ export function createModelConfig(
         }
         const secret = routing.sealedStore.getSecret(target.apiKeyEnv)
         if (secret === null || secret === '') {
-          const record: TestRecord = {
+          const record: TestRecord = sanitizeTestRecord({
             state: 'credential-missing',
             ...(listed?.revision === undefined ? {} : { revision: listed.revision }),
             credentialConfigured: false,
             testedAt: now(),
-          }
-          results.set(route, record)
+          })
+          rememberTestRecord(route, record)
           return {
             state: 'tested',
             route,
@@ -339,7 +457,7 @@ export function createModelConfig(
           ...(routing.fetchImpl === undefined ? {} : { fetchImpl: routing.fetchImpl }),
           ...(routing.allowLoopbackProbe === undefined ? {} : { allowLoopback: routing.allowLoopbackProbe }),
         })
-        const record: TestRecord = {
+        const record: TestRecord = sanitizeTestRecord({
           state: verdict.state,
           latencyMs: verdict.latencyMs,
           ...(verdict.host === undefined ? {} : { host: verdict.host }),
@@ -347,8 +465,8 @@ export function createModelConfig(
           ...(listed?.revision === undefined ? {} : { revision: listed.revision }),
           credentialConfigured: true,
           testedAt: now(),
-        }
-        results.set(route, record)
+        })
+        rememberTestRecord(route, record)
         return {
           state: 'tested',
           route,
@@ -366,8 +484,8 @@ export function createModelConfig(
       if (!answer.ok) return { state: 'refused', code: answer.code, retryable: true }
       const verdict = readTestVerdict(answer.result)
       if (verdict === undefined) return { state: 'refused', code: 'bridge-answer-unrecognised', retryable: true }
-      const record: TestRecord = { ...verdict, testedAt: now() }
-      results.set(route, record)
+      const record: TestRecord = sanitizeTestRecord({ ...verdict, testedAt: now() })
+      rememberTestRecord(route, record)
       return {
         state: 'tested',
         route,

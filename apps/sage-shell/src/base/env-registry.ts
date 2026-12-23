@@ -102,6 +102,16 @@ export const SAGE_ENV_REGISTRY = Object.freeze({
     scrubbed: true,
     owner: 'main/index.ts',
   },
+  SAGE_DIAGNOSTIC_EXPOSE_GC: {
+    layer: 'cross-layer',
+    category: 'direct',
+    defaultValue: null,
+    parser: "flag === '1'",
+    secret: false,
+    passedToHost: true,
+    scrubbed: false,
+    owner: 'main/main-boot-resilience.ts',
+  },
   SAGE_UPDATE_FEED_URL: {
     layer: 'main',
     category: 'direct',

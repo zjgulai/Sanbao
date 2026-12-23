@@ -6,6 +6,9 @@
  * route grammar stops malformed bodies at 400 before the port, and the composition default
  * answers unavailable-first.
  */
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 
 import { createModelConfig } from '../src/main/settings/model-config.js'
@@ -309,6 +312,135 @@ describe('ADR-0339: the model-config port', () => {
     await expect(port({ action: 'list' })).resolves.toEqual({ state: 'refused', code: 'bridge-answer-unrecognised', retryable: true })
     const local = createModelConfig(vi.fn(), signedIn())
     await expect(local({ action: 'test-connection' })).resolves.toEqual({ state: 'refused', code: 'model-config-route-invalid', retryable: false })
+  })
+
+  it('bounds list route fan-out to four concurrent bridge reads', async () => {
+    const providers = Object.fromEntries(Array.from({ length: 8 }, (_, index) => {
+      const suffix = String(index).padStart(2, '0')
+      return [`route-${suffix}`, {
+        api: 'openai-completions',
+        baseURL: `https://api-${suffix}.example/v1`,
+        apiKeyEnv: `KEY_${suffix}`,
+        models: [{ id: 'm1' }],
+      }]
+    }))
+    let active = 0
+    let peak = 0
+    const callBridge = vi.fn(async (endpoint: string) => {
+      if (endpoint === 'settings/describe') {
+        return { ok: true, result: { namespaces: [{ ns: 'llm-pi-ai', revision: 9, value: { providers } }] } }
+      }
+      if (endpoint === 'credentials/describe') {
+        active += 1
+        peak = Math.max(peak, active)
+        await new Promise<void>((resolve) => setTimeout(resolve, 5))
+        active -= 1
+        return { ok: true, result: { configured: true } }
+      }
+      throw new Error(`unexpected ${endpoint}`)
+    })
+    const port = createModelConfig(callBridge, signedIn())
+    const listed = await port({ action: 'list' })
+    if (listed.state !== 'read') throw new Error('unreachable')
+    expect(listed.routes).toHaveLength(8)
+    expect(listed.routes.every((route) => route.credential?.configured === true)).toBe(true)
+    expect(peak).toBe(4)
+  })
+
+  it('persists sanitized test summary at 0600 and invalidates it on revision, credential change or removal', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sage-model-summary-'))
+    const testSummaryPath = join(dir, 'preferences', 'model-test-summary.v1')
+    try {
+      let revision = 5
+      let configured = true
+      const makeBridge = () => vi.fn(async (endpoint: string) => {
+        if (endpoint === 'settings/describe') {
+          return {
+            ok: true,
+            result: {
+              namespaces: [{
+                ns: 'llm-pi-ai',
+                revision,
+                value: {
+                  providers: {
+                    'alpha-route': { api: 'openai-completions', baseURL: 'https://api.a.example/v1', apiKeyEnv: 'ALPHA_API_KEY', displayName: 'Alpha', models: [{ id: 'a1' }] },
+                  },
+                },
+              }],
+            },
+          }
+        }
+        if (endpoint === 'credentials/describe') return { ok: true, result: { configured, source: 'file', writable: true } }
+        if (endpoint === 'modelConfig/test') {
+          return {
+            ok: true,
+            result: {
+              state: 'ok', latencyMs: 42, host: 'https://user:pass@api.a.example/v1?token=secret',
+              modelIds: ['a1'], revision, credentialConfigured: configured,
+            },
+          }
+        }
+        if (endpoint === 'modelConfig/remove') return { ok: true, result: { removed: true, route: 'alpha-route' } }
+        throw new Error(`unexpected ${endpoint}`)
+      })
+
+      const first = createModelConfig(makeBridge(), signedIn(), () => '2026-12-23T10:00:00.000Z', { testSummaryPath })
+      await expect(first({ action: 'test-connection', route: 'alpha-route' })).resolves.toMatchObject({
+        state: 'tested', route: 'alpha-route',
+        test: { state: 'ok', latencyMs: 42, host: 'api.a.example', modelIds: ['a1'], testedAt: '2026-12-23T10:00:00.000Z', current: true },
+      })
+      expect(existsSync(testSummaryPath)).toBe(true)
+      expect(statSync(testSummaryPath).mode & 0o777).toBe(0o600)
+      const raw = readFileSync(testSummaryPath, 'utf8')
+      expect(raw).toContain('sage.model-test-summary.v1')
+      expect(raw).not.toContain('user:pass')
+      expect(raw).not.toContain('token=secret')
+      const parsed = JSON.parse(raw) as { schemaVersion: string; entries: Array<Record<string, unknown>> }
+      expect(parsed.schemaVersion).toBe('sage.model-test-summary.v1')
+      expect(parsed.entries).toEqual([expect.objectContaining({
+        route: 'alpha-route', host: 'api.a.example', latencyMs: 42, modelIds: ['a1'], revision: 5,
+      })])
+
+      // A fresh port (simulated restart) loads the sanitized summary from disk.
+      const restarted = createModelConfig(makeBridge(), signedIn(), () => '2026-12-23T11:00:00.000Z', { testSummaryPath })
+      const listedCurrent = await restarted({ action: 'list' })
+      if (listedCurrent.state !== 'read') throw new Error('unreachable')
+      expect(listedCurrent.routes[0]!.test).toMatchObject({
+        state: 'ok', latencyMs: 42, host: 'api.a.example', modelIds: ['a1'],
+        testedAt: '2026-12-23T10:00:00.000Z', current: true,
+      })
+
+      revision = 6
+      const listedStale = await restarted({ action: 'list' })
+      if (listedStale.state !== 'read') throw new Error('unreachable')
+      expect(listedStale.routes[0]!.test).toMatchObject({ state: 'ok', current: false })
+
+      revision = 5
+      configured = false
+      const listedCredentialChanged = await restarted({ action: 'list' })
+      if (listedCredentialChanged.state !== 'read') throw new Error('unreachable')
+      expect(listedCredentialChanged.routes[0]!.test).toMatchObject({ state: 'ok', current: false })
+
+      configured = true
+      await expect(restarted({ action: 'remove-route', route: 'alpha-route' })).resolves.toEqual({ state: 'removed', route: 'alpha-route' })
+      expect((JSON.parse(readFileSync(testSummaryPath, 'utf8')) as { entries: unknown[] }).entries).toEqual([])
+      const listedAfterRemove = await restarted({ action: 'list' })
+      if (listedAfterRemove.state !== 'read') throw new Error('unreachable')
+      expect(listedAfterRemove.routes[0]!.test).toBeNull()
+
+      // A corrupt summary file is ignored and replaced by the next successful test.
+      writeFileSync(testSummaryPath, '{broken-summary')
+      const afterCorrupt = createModelConfig(makeBridge(), signedIn(), () => '2026-12-23T12:00:00.000Z', { testSummaryPath })
+      const listedAfterCorrupt = await afterCorrupt({ action: 'list' })
+      if (listedAfterCorrupt.state !== 'read') throw new Error('unreachable')
+      expect(listedAfterCorrupt.routes[0]!.test).toBeNull()
+      await expect(afterCorrupt({ action: 'test-connection', route: 'alpha-route' })).resolves.toMatchObject({
+        state: 'tested', test: { state: 'ok', current: true },
+      })
+      expect((JSON.parse(readFileSync(testSummaryPath, 'utf8')) as { entries: unknown[] }).entries).toHaveLength(1)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })
 

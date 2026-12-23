@@ -89,14 +89,19 @@ describe('diagnostics export (R12)', () => {
     expect(exportSection(container)?.querySelector('[data-check-state="fail"]')?.textContent).toContain('数据根可读')
   })
 
-  it('never renders a check detail, even when the bundle carries a machine path', async () => {
+  it('renders scrubbed check detail inside collapsed technical details and never exposes the machine path', async () => {
     const container = mount(createElement(DiagnosticsExportSection))
     await click(button(container, '导出诊断包'))
-    const text = exportSection(container)?.textContent ?? ''
+    const section = exportSection(container)!
+    const text = section.textContent ?? ''
     expect(text).not.toContain('/Users')
     expect(text).not.toContain('alice')
-    expect(text).not.toContain('secret-root')
-    expect(exportSection(container)?.querySelector('li[data-check-state="fail"]')?.textContent).not.toContain('/')
+    expect(section.querySelector('li[data-check-state="fail"] strong')?.textContent).not.toContain('/')
+    const failDetails = section.querySelector('li[data-check-state="fail"] details')
+    expect(failDetails?.open).toBe(false)
+    const detail = section.querySelector('li[data-check-state="fail"] [data-check-detail="true"]')
+    expect(detail?.textContent).toBe('~/secret-root')
+    expect(failDetails?.contains(detail)).toBe(true)
   })
 
   it('names the route refusal instead of pretending the export succeeded', async () => {

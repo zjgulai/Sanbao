@@ -81,7 +81,7 @@ describe('E2E-07 inbox WeCom loopback webhook, linkedDraftId, and channel wiring
     const readSnapshot = wiring.inboxWiring.inboxChannelsStoreRead()
     expect(readSnapshot?.channels[0]?.webhookEndpoint).toBe(`http://127.0.0.1:${String(port)}/wecom/${channelId}`)
 
-    const ts = '1764650000'
+    const ts = String(Math.floor(Date.now() / 1000))
     const nonce = 'nonce-1'
     const echoSig = signWecomSha1(verifyKey, ts, nonce, 'ECHO_VALID')
     const challengeRes = await fetch(
@@ -103,6 +103,25 @@ describe('E2E-07 inbox WeCom loopback webhook, linkedDraftId, and channel wiring
     if (msgs.state !== 'read') throw new Error('unreachable')
     expect(msgs.messages).toHaveLength(1)
     expect(msgs.messages[0]?.text).toBe('华东库存预警请核查')
+    expect(delivered).toHaveLength(1)
+
+    // Persistent dedup: a fresh receiver process accepts the same externalId with 200 but
+    // inbox/messages.json keeps one record and no duplicate arrival is delivered.
+    inboxPoller.stop()
+    const restartedPort = await inboxPoller.startWebhook()
+    expect(restartedPort).toBeGreaterThan(0)
+    const replayTs = String(Math.floor(Date.now() / 1000))
+    const replayNonce = 'nonce-replay'
+    const replaySig = signWecomSha1(verifyKey, replayTs, replayNonce)
+    const replayRes = await fetch(
+      `http://127.0.0.1:${String(restartedPort)}/wecom/${channelId}?signature=${replaySig}&timestamp=${replayTs}&nonce=${replayNonce}`,
+      { method: 'POST', headers: { 'content-type': 'application/xml' }, body: postXml },
+    )
+    expect(replayRes.status).toBe(200)
+    const msgsAfterReplay = readInboxMessages(dir)
+    expect(msgsAfterReplay.state).toBe('read')
+    if (msgsAfterReplay.state !== 'read') throw new Error('unreachable')
+    expect(msgsAfterReplay.messages).toHaveLength(1)
     expect(delivered).toHaveLength(1)
 
     const channelsAfter = readInboxChannels(dir)

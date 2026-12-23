@@ -24,7 +24,8 @@
  * `fs.watch` is armed non-recursive on each directory (direct entries only —
  * the same depth the harness's own WorkspaceChangeFeed watches). Rules live in
  * `<root>/domain/watch-sources.json` (plain JSON, `sage.domain.watch.v1`) and
- * are read at arm time; editing them needs a restart — the honest MVP limit.
+ * are read at arm time; `reload()` re-reads them after rule mutations, so edits
+ * apply without restarting the app.
  */
 import { existsSync, readdirSync, readFileSync, statSync, watch, type FSWatcher } from 'node:fs'
 import { writeAtomicBytes0600, writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'

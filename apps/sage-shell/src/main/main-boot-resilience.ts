@@ -31,6 +31,9 @@ import type { ActiveProfile, SagePaths } from '../profile/paths.js'
 import { DATA_FILES } from '../persistence/data-files.js'
 import { createMainLogger, MAX_CRASH_DUMPS, pruneCrashDumps, type MainLogger } from './observability/main-logger.js'
 import { createDiagnosticBundle, type DiagnosticExportInput } from './settings/diagnostics-bundle.js'
+import { readKnowledgeBases } from './knowledge/knowledge-store.js'
+import { readMcpMetadata } from './extensions/mcp-metadata-store.js'
+import { createAutomationStore } from './domain/automation-store.js'
 
 let activeMainLogger: MainLogger | null = null
 
@@ -56,6 +59,35 @@ export function writeMainBootLog(line: string): void {
   try { process.stderr.write(line) } catch { /* best-effort */ }
 }
 
+export function collectDiagnosticCounts(paths: SagePaths): Pick<
+  DiagnosticExportInput,
+  'knowledgeBaseCount' | 'connectorCount' | 'automationRuleCount'
+> {
+  let knowledgeBaseCount: number | null = null
+  let connectorCount: number | null = null
+  let automationRuleCount: number | null = null
+  try {
+    const knowledge = readKnowledgeBases(paths.root)
+    if (knowledge.state === 'read') knowledgeBaseCount = knowledge.bases.length
+  } catch { /* keep unknown */ }
+  try {
+    const metadata = readMcpMetadata(paths.root)
+    if (metadata.state === 'read') connectorCount = metadata.entries.length
+  } catch { /* keep unknown */ }
+  try {
+    const store = createAutomationStore({
+      definitionsFile: join(paths.root, DATA_FILES.automationDefinitions),
+      runsFile: join(paths.root, DATA_FILES.automationRuns),
+      now: () => new Date().toISOString(),
+      nextId: () => '',
+      randomKey: () => Buffer.alloc(32),
+    })
+    const ledger = store.read()
+    if (ledger !== null) automationRuleCount = ledger.definitions.length
+  } catch { /* keep unknown */ }
+  return { knowledgeBaseCount, connectorCount, automationRuleCount }
+}
+
 export function createDiagnosticsWiring(input: {
   readonly appVersion: () => string
   readonly platform: string
@@ -75,6 +107,7 @@ export function createDiagnosticsWiring(input: {
       safeStorageAvailable: (() => {
         try { return safeStorage.isEncryptionAvailable() } catch { return false }
       })(),
+      ...collectDiagnosticCounts(input.paths),
     }),
     diagnosticsOpenCrashDumps: async () => {
       try {
@@ -115,7 +148,7 @@ export function resolveResilientHostRuntime(input: {
   readonly env: Readonly<Record<string, string | undefined>>
   readonly environment: Awaited<ReturnType<typeof prepareResilientHostEnvironment>>
 }): HostRuntime {
-  return resolveHostRuntime({
+  const runtime = resolveHostRuntime({
     execPath: input.execPath,
     paths: input.paths,
     activeProfile: input.activeProfile,
@@ -123,6 +156,8 @@ export function resolveResilientHostRuntime(input: {
     loginShellPath: input.environment.loginPath.path,
     proxyEnv: input.environment.proxyEnv,
   })
+  if (isDiagnosticExposeGcEnabled(input.env)) runtime.env.SAGE_DIAGNOSTIC_EXPOSE_GC = '1'
+  return runtime
 }
 
 export async function prepareResilientHostRuntime(input: {
@@ -177,7 +212,16 @@ export function bindMainWindowResilience(input: {
   })
 }
 
-export function schedulePostBootV8Compaction(delayMs = 5_000): void {
+export function isDiagnosticExposeGcEnabled(env: Readonly<Record<string, string | undefined>>): boolean {
+  return env.SAGE_DIAGNOSTIC_EXPOSE_GC === '1'
+}
+
+/** Diagnostic-only GC switch: disabled unless SAGE_DIAGNOSTIC_EXPOSE_GC=1 is explicitly set. */
+export function schedulePostBootV8Compaction(
+  delayMs = 5_000,
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): boolean {
+  if (!isDiagnosticExposeGcEnabled(env)) return false
   const compact = (): void => {
     try {
       setFlagsFromString('--expose_gc')
@@ -187,6 +231,7 @@ export function schedulePostBootV8Compaction(delayMs = 5_000): void {
   }
   compact()
   setTimeout(compact, delayMs).unref()
+  return true
 }
 
 export async function refuseDuplicateRootLaunch(refusal: StartupLockRefusal, paths: SagePaths): Promise<void> {

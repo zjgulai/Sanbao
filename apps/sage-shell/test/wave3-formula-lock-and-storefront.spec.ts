@@ -81,6 +81,35 @@ function buildFinancialFixtureXlsx(): Buffer {
   }, { mtime: new Date('2026-01-01T00:00:00Z') }))
 }
 
+function buildFormulaChainFixture(rowsXml: string): Buffer {
+  const workbookXml = [
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
+    '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">',
+    '<sheets><sheet name="UnitEconomics" sheetId="1" r:id="rId1"/></sheets>',
+    '</workbook>',
+  ].join('')
+  const relsXml = [
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">',
+    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>',
+    '</Relationships>',
+  ].join('')
+  const sheetXml = [
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
+    '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">',
+    '<sheetData>',
+    rowsXml,
+    '</sheetData>',
+    '</worksheet>',
+  ].join('')
+  return Buffer.from(zipSync({
+    '[Content_Types].xml': strToU8('<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>'),
+    'xl/workbook.xml': strToU8(workbookXml),
+    'xl/_rels/workbook.xml.rels': strToU8(relsXml),
+    'xl/worksheets/sheet1.xml': strToU8(sheetXml),
+  }, { mtime: new Date('2026-01-01T00:00:00Z') }))
+}
+
 function makeCompliantEuBrief(overrides: Partial<StorefrontTrustBrief> = {}): StorefrontTrustBrief {
   return {
     skuCode: 'PUMP-EU-02',
@@ -188,6 +217,55 @@ describe('SAGE-W3-01: Formula-Preserving Spreadsheet Patcher & Atomic Writeback'
     const archive = unzipSync(diskBytes)
     expect(strFromU8(archive['xl/workbook.xml']!)).toContain('fullCalcOnLoad="1"')
     expect(strFromU8(archive['xl/worksheets/sheet1.xml']!)).toContain('<c r="D2" s="2"><v>75.2</v></c>')
+  })
+
+  it('recalculates multi-hop chains to convergence and bounds cyclic formulas at 16 passes', () => {
+    // Formula order is reverse dependency order: A2 reads B2 before B2 is recomputed in pass 0.
+    const chain = buildFormulaChainFixture([
+      '<row r="2">',
+      '<c r="A2"><f>B2+1</f><v>0</v></c>',
+      '<c r="B2"><f>C2*2</f><v>0</v></c>',
+      '<c r="C2"><v>5</v></c>',
+      '</row>',
+    ].join(''))
+    const chainOutcome = patchSpreadsheetBytes(chain, [
+      { sheet: 'UnitEconomics', cellRef: 'C2', nextValue: 10, reason: 'update unit cost input' },
+    ])
+    expect(chainOutcome.ok).toBe(true)
+    if (!chainOutcome.ok) return
+    const chainRead = readXlsxWorkbook(chainOutcome.bytes)
+    expect(chainRead.state).toBe('read')
+    if (chainRead.state === 'read') {
+      const cells = chainRead.sheets[0]!.cells
+      expect(cells.get('C2')?.value).toBe('10')
+      expect(cells.get('B2')?.value).toBe('20')
+      expect(cells.get('A2')?.value).toBe('21')
+    }
+    expect(chainOutcome.recalculatedFormulas.map((cell) => [cell.cellRef, cell.nextValue])).toEqual([
+      ['A2', '21'],
+      ['B2', '20'],
+    ])
+
+    // A two-cell circular reference never converges; the loop must stop at the 16-pass cap.
+    const cyclic = buildFormulaChainFixture([
+      '<row r="2">',
+      '<c r="A2"><f>B2+1</f><v>0</v></c>',
+      '<c r="B2"><f>A2+1</f><v>0</v></c>',
+      '<c r="C2"><v>5</v></c>',
+      '</row>',
+    ].join(''))
+    const cyclicOutcome = patchSpreadsheetBytes(cyclic, [
+      { sheet: 'UnitEconomics', cellRef: 'C2', nextValue: 6, reason: 'touch input to run recalculation' },
+    ])
+    expect(cyclicOutcome.ok).toBe(true)
+    if (!cyclicOutcome.ok) return
+    const cyclicRead = readXlsxWorkbook(cyclicOutcome.bytes)
+    expect(cyclicRead.state).toBe('read')
+    if (cyclicRead.state === 'read') {
+      const cells = cyclicRead.sheets[0]!.cells
+      expect(cells.get('A2')?.value).toBe('31')
+      expect(cells.get('B2')?.value).toBe('32')
+    }
   })
 })
 

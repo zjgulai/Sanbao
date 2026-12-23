@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { openLedgerSqliteStore } from '../src/persistence/ledger-sqlite-store.js'
 import { createPatrolSqliteStore } from '../src/persistence/patrol-sqlite-store.js'
-import { createCyberneticPatrolEngine, PATROL_RECHECK_DELAYS_MS } from '../src/main/domain/cybernetic-patrol-engine.js'
+import { createCyberneticPatrolEngine, PATROL_ORPHAN_RECONCILE_INTERVAL_MS, PATROL_RECHECK_DELAYS_MS } from '../src/main/domain/cybernetic-patrol-engine.js'
 
 const roots: string[] = []
 const closers: (() => void)[] = []
@@ -112,5 +112,117 @@ describe('Wave 5 persistent cybernetic patrol', () => {
     engine.stop()
     const reopened = createPatrolSqliteStore(f.ledger)
     expect(reopened.listRechecks(plan.matterId)).toHaveLength(3)
+  })
+})
+
+describe('Wave H2 SANBAO-34 dynamic patrol scheduler', () => {
+  it('replaces the 1Hz SQLite poll with dynamic due setTimeout, 30s reconcile, unref and idempotent stop', async () => {
+    vi.useFakeTimers()
+    let engine: ReturnType<typeof createCyberneticPatrolEngine> | null = null
+    try {
+      const f = fixture()
+      engine = createCyberneticPatrolEngine({
+        ledger: f.ledger, store: f.patrol, nowMs: f.now, bootId: 'boot-h2',
+        authorizeMatter: async () => true, notify: vi.fn(), random: () => 0,
+      })
+      const reconcileSpy = vi.spyOn(f.patrol, 'reconcileOrphans')
+      const dueSpy = vi.spyOn(f.patrol, 'dueRechecks')
+      const nextDueSpy = vi.spyOn(f.patrol, 'nextPendingRecheckDueAtMs')
+      const setIntervalSpy = vi.spyOn(globalThis, 'setInterval')
+
+      engine.start()
+      engine.start()
+      expect(reconcileSpy).toHaveBeenCalledTimes(1)
+      expect(nextDueSpy).toHaveBeenCalledTimes(1)
+      expect(setIntervalSpy).not.toHaveBeenCalled()
+      expect(vi.getTimerCount()).toBe(2)
+      expect(PATROL_ORPHAN_RECONCILE_INTERVAL_MS).toBe(30_000)
+      const engineSource = readFileSync(new URL('../src/main/domain/cybernetic-patrol-engine.ts', import.meta.url), 'utf8')
+      expect(engineSource).toContain('dueTimer.unref()')
+      expect(engineSource).toContain('reconcileTimer.unref()')
+      expect(engineSource).toContain('nextPendingRecheckDueAtMs()')
+
+      // A 1s tick no longer runs any SQLite query.
+      await vi.advanceTimersByTimeAsync(1_000)
+      expect(dueSpy).not.toHaveBeenCalled()
+      expect(reconcileSpy).toHaveBeenCalledTimes(1)
+
+      // Orphan reconciliation fires on the 30s cycle.
+      await vi.advanceTimersByTimeAsync(29_000)
+      expect(reconcileSpy).toHaveBeenCalledTimes(2)
+      expect(dueSpy).not.toHaveBeenCalled()
+
+      // Without pending rechecks, the fallback due timer fires at 60s and reschedules itself.
+      await vi.advanceTimersByTimeAsync(30_000)
+      expect(dueSpy).toHaveBeenCalledTimes(1)
+      expect(reconcileSpy).toHaveBeenCalledTimes(3)
+
+      engine.stop()
+      expect(vi.getTimerCount()).toBe(0)
+      const reconcileAfterStop = reconcileSpy.mock.calls.length
+      const dueAfterStop = dueSpy.mock.calls.length
+      await vi.advanceTimersByTimeAsync(120_000)
+      expect(reconcileSpy).toHaveBeenCalledTimes(reconcileAfterStop)
+      expect(dueSpy).toHaveBeenCalledTimes(dueAfterStop)
+      engine.start()
+      expect(vi.getTimerCount()).toBe(0)
+      expect(reconcileSpy).toHaveBeenCalledTimes(reconcileAfterStop)
+    } finally {
+      engine?.stop()
+      vi.restoreAllMocks()
+      vi.useRealTimers()
+    }
+  })
+
+  it('times due verification from nextPendingRecheckDueAtMs with jitter and reschedules for the next pending task', async () => {
+    vi.useFakeTimers()
+    let engine: ReturnType<typeof createCyberneticPatrolEngine> | null = null
+    try {
+      const f = fixture()
+      seed(f, { inventoryCoveragePct: 99, netMarginPct: 24 })
+      const verifyDueCalls: number[] = []
+      const originalDueRechecks = f.patrol.dueRechecks
+      const dueSpy = vi.spyOn(f.patrol, 'dueRechecks').mockImplementation((nowMs: number) => {
+        verifyDueCalls.push(nowMs)
+        return originalDueRechecks.call(f.patrol, nowMs)
+      })
+      const nextDueSpy = vi.spyOn(f.patrol, 'nextPendingRecheckDueAtMs')
+      const randomSpy = vi.fn(() => 0.99)
+      engine = createCyberneticPatrolEngine({
+        ledger: f.ledger, store: f.patrol, nowMs: f.now, bootId: 'boot-h2',
+        authorizeMatter: async () => true, notify: vi.fn(),
+        validateExecutionReceipt: async () => true,
+        random: randomSpy,
+      })
+      engine.start()
+      await expect(engine.registerExecutedPrescription({
+        plan, actionId: 'act-1', receiptId: 'rcpt-1', baseline: { netMarginPct: 20 },
+      })).resolves.toEqual({ state: 'scheduled', count: 3 })
+
+      expect(nextDueSpy).toHaveBeenCalled()
+      expect(randomSpy).toHaveBeenCalled()
+      // Earliest recheck is at +4h: dynamic delay is remaining + 1ms, plus jitter span 1000ms * 0.99.
+      const baseDelay = 4 * 3600_000 + 1
+      const jitter = Math.floor(0.99 * (1000 + 1))
+      f.advance(baseDelay + jitter)
+      await vi.advanceTimersByTimeAsync(baseDelay)
+      expect(dueSpy).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(jitter - 1)
+      expect(dueSpy).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(1)
+      for (let i = 0; i < 8; i += 1) await Promise.resolve()
+      expect(dueSpy).toHaveBeenCalledTimes(1)
+      expect(verifyDueCalls).toEqual([f.now()])
+      const firstRecheck = f.patrol.listRechecks(plan.matterId)
+        .find((task) => task.dueAtMs === Date.parse('2026-12-14T14:00:00Z'))
+      expect(firstRecheck?.state).toBe('VERIFIED')
+      // Rescheduled from the next pending due instant (24h), not from a 1Hz interval.
+      expect(nextDueSpy.mock.calls.length).toBeGreaterThanOrEqual(3)
+      expect(vi.getTimerCount()).toBe(2)
+    } finally {
+      engine?.stop()
+      vi.restoreAllMocks()
+      vi.useRealTimers()
+    }
   })
 })
