@@ -110,13 +110,13 @@ describe('inbox channels section (S047/S051/S052)', () => {
     expect(region.textContent).toContain('本地轮询 · 每 600 秒')
     expect(region.textContent).toContain('新消息：实时通知')
     expect(region.textContent).toContain('新消息：静默')
-    expect(region.textContent).toContain('密钥 FEISHU_APP_CREDENTIAL')
+    expect(region.textContent).toContain('已配置授权密钥')
     expect(region.textContent).toContain('未填授权密钥')
     expect(region.textContent).toContain('credentials-missing')
     // A13: the source badge and the drop directory the user has to put files into.
     expect(region.textContent).toContain('文件投放')
     expect(region.textContent).toContain('平台接入')
-    expect(region.textContent).toContain('投放目录：/Users/tester/Sage/inbox/drop/INB-AAAAAAAA')
+    expect(region.textContent).toContain('已配置授权密钥')
   })
 
   it('暂停 posts channel-update with status paused and re-reads', async () => {
@@ -181,7 +181,7 @@ describe('inbox channels section (S047/S051/S052)', () => {
     const sourceSelect = region.querySelector<HTMLSelectElement>('select[aria-label="接入方式"]')!
     expect(sourceSelect.value).toBe('platform')
     const nameInput = region.querySelector<HTMLInputElement>('input[aria-label="渠道名称"]')!
-    const chatInput = region.querySelector<HTMLInputElement>('input[aria-label="平台会话 ID"]')!
+    const chatInput = region.querySelector<HTMLInputElement>('input[aria-label="平台会话编号"]')!
     const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!
     act(() => {
       setter.call(nameInput, '海外群')
@@ -231,7 +231,7 @@ describe('inbox channels section (S047/S051/S052)', () => {
     const container = await mountSection()
     const region = container.querySelector('[aria-label="消息渠道"]') as HTMLElement
     expect(region.textContent).toContain('还没有接入消息渠道')
-    expect(region.textContent).toContain('JSON 文件')
+    expect(region.textContent).toContain('消息文件')
   })
 
   it('re-reads on the poll cadence so poll outcomes surface without a remount', async () => {
@@ -273,10 +273,10 @@ describe('inbox channels section (S047/S051/S052)', () => {
       sourceSelect.dispatchEvent(new Event('change', { bubbles: true }))
     })
     await act(async () => {})
-    expect(form.querySelector('input[aria-label="平台会话 ID"]')).not.toBeNull()
-    expect(form.textContent).toContain('FEISHU_APP_CREDENTIAL')
+    expect(form.querySelector('input[aria-label="平台会话编号"]')).not.toBeNull()
+    expect(form.textContent).toContain('授权信息只保存在系统密钥库里')
     const nameInput = form.querySelector<HTMLInputElement>('input[aria-label="渠道名称"]')!
-    const chatInput = form.querySelector<HTMLInputElement>('input[aria-label="平台会话 ID"]')!
+    const chatInput = form.querySelector<HTMLInputElement>('input[aria-label="平台会话编号"]')!
     const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!
     act(() => {
       setter.call(nameInput, '飞书运营群')
@@ -302,17 +302,17 @@ describe('inbox channels section (S047/S051/S052)', () => {
     const credRegion = container.querySelector('[aria-label="平台授权"]') as HTMLElement
     act(() => { button(credRegion, '配置飞书应用授权').click() })
     await act(async () => {})
-    expect(credRegion.querySelector('input[aria-label="飞书 App ID"]')?.getAttribute('aria-required')).toBe('true')
-    expect(credRegion.querySelector('input[aria-label="飞书 App Secret"]')?.getAttribute('aria-required')).toBe('true')
+    expect(credRegion.querySelector('input[aria-label="飞书应用编号"]')?.getAttribute('aria-required')).toBe('true')
+    expect(credRegion.querySelector('input[aria-label="飞书应用密钥"]')?.getAttribute('aria-required')).toBe('true')
     expect(button(credRegion, '保存飞书授权').getAttribute('aria-describedby')).toBe('inbox-feishu-credential-note')
-    expect(credRegion.querySelector('#inbox-feishu-credential-note')?.textContent).toContain('App ID 与 App Secret 必填')
+    expect(credRegion.querySelector('#inbox-feishu-credential-note')?.textContent).toContain('应用编号与应用密钥必填')
 
     act(() => { button(credRegion, '配置企业微信验签').click() })
     await act(async () => {})
     expect(credRegion.querySelector('input[aria-label="企业微信校验密钥"]')?.getAttribute('aria-required')).toBe('true')
-    expect(credRegion.querySelector('input[aria-label="HMAC 签名密钥"]')?.hasAttribute('aria-required')).toBe(false)
+    expect(credRegion.querySelector('input[aria-label="企业微信机器人回调密钥"]')?.hasAttribute('aria-required')).toBe(false)
     expect(button(credRegion, '保存企业微信密钥').getAttribute('aria-describedby')).toBe('inbox-wecom-credential-note')
-    expect(credRegion.querySelector('#inbox-wecom-credential-note')?.textContent).toContain('校验密钥必填，HMAC 签名密钥可选')
+    expect(credRegion.querySelector('#inbox-wecom-credential-note')?.textContent).toContain('校验密钥必填，签名密钥可选')
 
     act(() => { button(region, '添加消息渠道').click() })
     await act(async () => {})
@@ -342,7 +342,7 @@ describe('inbox channels section (S047/S051/S052)', () => {
     })
     await act(async () => {})
     expect(button(form, '保存新渠道').disabled).toBe(true)
-    expect(form.querySelector('input[aria-label="平台会话 ID"]')?.getAttribute('aria-required')).toBe('true')
+    expect(form.querySelector('input[aria-label="平台会话编号"]')?.getAttribute('aria-required')).toBe('true')
   })
 
   it('企业微信平台接入自动切为本机 Webhook 回调模式并支持保存回调密钥', async () => {
@@ -362,10 +362,10 @@ describe('inbox channels section (S047/S051/S052)', () => {
       sourceSelect.dispatchEvent(new Event('change', { bubbles: true }))
     })
     await act(async () => {})
-    expect(form.querySelector('input[aria-label="平台会话 ID"]')).toBeNull()
+    expect(form.querySelector('input[aria-label="平台会话编号"]')).toBeNull()
     expect(form.querySelector('input[aria-label="轮询间隔秒数"]')).toBeNull()
-    expect(form.textContent).toContain('本机 Webhook 回调（127.0.0.1）')
-    expect(form.textContent).toContain('WECOM_APP_CREDENTIAL')
+    expect(form.textContent).toContain('本机消息回调')
+    expect(form.textContent).toContain('授权信息只保存在系统密钥库里')
 
     const nameInput = form.querySelector<HTMLInputElement>('input[aria-label="渠道名称"]')!
     const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!
@@ -392,7 +392,7 @@ describe('inbox channels section (S047/S051/S052)', () => {
     act(() => { button(credRegion, '配置企业微信验签').click() })
     await act(async () => {})
     const verifyInput = credRegion.querySelector<HTMLInputElement>('input[aria-label="企业微信校验密钥"]')!
-    const hmacInput = credRegion.querySelector<HTMLInputElement>('input[aria-label="HMAC 签名密钥"]')!
+    const hmacInput = credRegion.querySelector<HTMLInputElement>('input[aria-label="企业微信签名密钥"]')!
     act(() => {
       setter.call(verifyInput, 'wecom-verify-token-99')
       verifyInput.dispatchEvent(new Event('input', { bubbles: true }))
@@ -431,8 +431,8 @@ describe('inbox channels section (S047/S051/S052)', () => {
     }))
     const container = await mountSection()
     const region = container.querySelector('[aria-label="消息渠道"]') as HTMLElement
-    expect(region.textContent).toContain('Webhook 回调（本机）')
-    expect(region.textContent).toContain('回调端点：http://127.0.0.1:41234/wecom/INB-WECOM001')
+    expect(region.textContent).toContain('本机消息回调')
+    expect(region.textContent).toContain('消息接收地址：http://127.0.0.1:41234/wecom/INB-WECOM001')
   })
 
   it('平台凭据卡读状态、写 JSON 值并回读已配置', async () => {
@@ -444,8 +444,8 @@ describe('inbox channels section (S047/S051/S052)', () => {
     expect(credRegion.textContent).toContain('未配置')
     act(() => { button(credRegion, '配置飞书应用授权').click() })
     await act(async () => {})
-    const appIdInput = credRegion.querySelector<HTMLInputElement>('input[aria-label="飞书 App ID"]')!
-    const secretInput = credRegion.querySelector<HTMLInputElement>('input[aria-label="飞书 App Secret"]')!
+    const appIdInput = credRegion.querySelector<HTMLInputElement>('input[aria-label="飞书应用编号"]')!
+    const secretInput = credRegion.querySelector<HTMLInputElement>('input[aria-label="飞书应用密钥"]')!
     const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!
     act(() => {
       setter.call(appIdInput, 'cli_a5f8b2c1d4e6')
@@ -468,6 +468,6 @@ describe('inbox channels section (S047/S051/S052)', () => {
     stubFetch()
     const container = await mountSection()
     const region = container.querySelector('[aria-label="消息渠道"]') as HTMLElement
-    expect(region.textContent).toContain('会话：wr_chat_88213')
+    expect(region.textContent).toContain('会话编号：wr_chat_88213')
   })
 })

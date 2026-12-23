@@ -1364,7 +1364,7 @@ describe('P7-O2 composer send readiness', () => {
         ['每日', 'false'],
         ['每月', 'true'],
         ['每周', 'false'],
-        ['Cron 表达式', 'false'],
+        ['自定义时间表达式', 'false'],
       ])
     expect(node<HTMLButtonElement>(form, 'button[aria-label="保存自动化"]').disabled).toBe(true)
     expect(form.textContent).toContain('正在加载…')
@@ -1729,10 +1729,10 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     expect(container.textContent).not.toContain('模型凭据')
     expect(container.textContent).not.toContain('运行模式未知')
     expect(container.textContent).not.toContain('工作区待接入')
-    const guide = node(container, '[aria-label="API Key 配置引导"]')
-    expect(guide.textContent).toContain('填好 Key，马上开始分析')
+    const guide = node(container, '[aria-label="模型密钥配置引导"]')
+    expect(guide.textContent).toContain('配置自有模型密钥（高级）')
     // 2026-11-15: the key is pasted and saved on the card itself; settings is the secondary path.
-    expect(node(guide, 'input[aria-label="DeepSeek API Key"]')).not.toBeNull()
+    expect(node(guide, 'input[aria-label="模型服务密钥"]')).not.toBeNull()
     expect(guide.textContent).toContain('保存并连接')
     expect(guide.textContent).toContain('使用其他模型')
     expect(guide.textContent).toContain('稍后再说')
@@ -1757,7 +1757,7 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     const { container } = mount(async () => homeRead(['ws-1']), signedInBootstrap)
     await settle()
     await settle()
-    expect(container.querySelector('[aria-label="API Key 配置引导"]')).toBeNull()
+    expect(container.querySelector('[aria-label="模型密钥配置引导"]')).toBeNull()
   })
 
   it('TODO-A03: a saved dismissal keeps the guide card off home across the settings read', async () => {
@@ -1789,7 +1789,7 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     await settle()
     await settle()
     await settle()
-    expect(container.querySelector('[aria-label="API Key 配置引导"]')).toBeNull()
+    expect(container.querySelector('[aria-label="模型密钥配置引导"]')).toBeNull()
   })
 
   it('TODO-A03: a custom default route never triggers the credential read or the card', async () => {
@@ -1817,7 +1817,7 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     const { container } = mount(async () => homeRead(['ws-1']), signedInBootstrap)
     await settle()
     await settle()
-    expect(container.querySelector('[aria-label="API Key 配置引导"]')).toBeNull()
+    expect(container.querySelector('[aria-label="模型密钥配置引导"]')).toBeNull()
     // The custom route carries its own credential — the built-in key read must not even fire.
     expect(fetcher.mock.calls.some(([url, init]) => {
       const body = init?.body === undefined ? undefined : JSON.parse(String(init.body))
@@ -1860,12 +1860,12 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     const { container } = mount(async () => homeRead(['ws-1']), signedInBootstrap)
     await settle()
     await settle()
-    const guide = node(container, '[aria-label="API Key 配置引导"]')
+    const guide = node(container, '[aria-label="模型密钥配置引导"]')
     click(button(guide, '稍后再说'))
     await settle()
     await settle()
     expect(posts).toEqual([{ family: 'onboarding', patch: { credentialPromptDismissed: true } }])
-    expect(container.querySelector('[aria-label="API Key 配置引导"]')).toBeNull()
+    expect(container.querySelector('[aria-label="模型密钥配置引导"]')).toBeNull()
   })
 
   it('2026-11-15: the home card saves the key itself and retires on the confirmed re-read', async () => {
@@ -1903,19 +1903,19 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     const { container } = mount(async () => homeRead(['ws-1']), signedInBootstrap)
     await settle()
     await settle()
-    const guide = node(container, '[aria-label="API Key 配置引导"]')
-    const input = node<HTMLInputElement>(guide, 'input[aria-label="DeepSeek API Key"]')
+    const guide = node(container, '[aria-label="模型密钥配置引导"]')
+    const input = node<HTMLInputElement>(guide, 'input[aria-label="模型服务密钥"]')
     // An empty field cannot be submitted.
-    expect(button(guide, '保存 API Key').disabled).toBe(true)
+    expect(button(guide, '保存模型密钥').disabled).toBe(true)
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, '  sk-test-123  ')
     act(() => { input.dispatchEvent(new Event('input', { bubbles: true })) })
-    click(button(guide, '保存 API Key'))
+    click(button(guide, '保存模型密钥'))
     await settle()
     await settle()
     await settle()
     // The value is sent once, trimmed; the card retires through the same describe read that showed it.
     expect(sets).toEqual(['sk-test-123'])
-    expect(container.querySelector('[aria-label="API Key 配置引导"]')).toBeNull()
+    expect(container.querySelector('[aria-label="模型密钥配置引导"]')).toBeNull()
     expect(container.textContent).toContain('模型已连好')
     expect(container.textContent).not.toContain('sk-test-123')
   })
@@ -1987,11 +1987,11 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     await settle()
     await settle()
     await settle()
-    const guide = node(container, '[aria-label="API Key 配置引导"]')
-    const input = node<HTMLInputElement>(guide, 'input[aria-label="DeepSeek API Key"]')
+    const guide = node(container, '[aria-label="模型密钥配置引导"]')
+    const input = node<HTMLInputElement>(guide, 'input[aria-label="模型服务密钥"]')
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'sk-auto-default')
     act(() => { input.dispatchEvent(new Event('input', { bubbles: true })) })
-    click(button(guide, '保存 API Key'))
+    click(button(guide, '保存模型密钥'))
     await settle()
     await settle()
     await settle()
@@ -2106,7 +2106,7 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     const { container } = mount(async () => homeRead(['ws-1']), signedInBootstrap)
     await settle()
     await settle()
-    const guide = node(container, '[aria-label="API Key 配置引导"]')
+    const guide = node(container, '[aria-label="模型密钥配置引导"]')
     click(button(guide, '使用其他模型'))
     await settle()
     await settle()

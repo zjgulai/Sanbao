@@ -36,7 +36,7 @@ export function EmbeddingConfigCard({ initialConfig }: {
       setNotice(copy.settings.embeddingSavedNote)
       return
     }
-    setNotice(explainRefusal('保存 Embedding 配置未成功', outcome.code ?? 'knowledge-store-unavailable'))
+    setNotice(explainRefusal('保存向量配置未成功', outcome.code ?? 'knowledge-store-unavailable'))
   }
 
   return <section className="settings-models-credential" aria-label={copy.settings.embeddingTitle}>
@@ -56,7 +56,7 @@ export function EmbeddingConfigCard({ initialConfig }: {
     <div className="models-cred-inline">
       <input
         type="url"
-        aria-label="Embedding 接口地址"
+        aria-label="向量服务地址"
         placeholder="https://api.openai.com/v1"
         value={baseUrl}
         autoComplete="off"
@@ -65,7 +65,7 @@ export function EmbeddingConfigCard({ initialConfig }: {
       />
       <input
         type="text"
-        aria-label="Embedding 模型名"
+        aria-label="向量模型名称"
         placeholder="text-embedding-3-small"
         value={model}
         autoComplete="off"
@@ -74,8 +74,8 @@ export function EmbeddingConfigCard({ initialConfig }: {
       />
       <input
         type="password"
-        aria-label="Embedding API Key"
-        placeholder={hasApiKey ? '留空保留已存密钥' : '可选 API Key'}
+        aria-label="向量服务密钥"
+        placeholder={hasApiKey ? '留空保留已存密钥' : '可选访问密钥'}
         value={apiKey}
         autoComplete="off"
         spellCheck={false}

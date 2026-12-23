@@ -17,7 +17,7 @@ vi.mock('electron', () => ({
   powerSaveBlocker: { start: () => 1, stop: () => undefined, isStarted: () => false },
 }))
 
-import { D04_05_FORBIDDEN_RULES, FORBIDDEN_TERMS, collectTerminologySkillCopy } from '../../../scripts/gates/gate-ui-terminology.mjs'
+import { A3_CORE_TERMS, D04_05_FORBIDDEN_RULES, FORBIDDEN_TERMS, collectTerminologySkillCopy } from '../../../scripts/gates/gate-ui-terminology.mjs'
 import { createActionConfirmationStore } from '../src/appservice/action-confirmations.js'
 import { createSessionSendIdempotencyLedger } from '../src/appservice/session-send-idempotency.js'
 import { projectBusinessMatter } from '../src/domain/business-matter.js'
@@ -94,7 +94,7 @@ describe('Wave F2 (ADR-0699) Real node:http Streaming Mock-LLM Protocol-Stack E2
       expect(content.includes(legacyPortalToken)).toBe(false)
       expect(realAsinRegex.test(content)).toBe(false)
       expect(content.includes(usersPathToken)).toBe(false)
-      for (const term of FORBIDDEN_TERMS) expect(content.includes(term), `A3 ${term} in ${skillId}`).toBe(false)
+      for (const term of A3_CORE_TERMS) expect(content.includes(term), `A3 ${term} in ${skillId}`).toBe(false)
       if (Object.hasOwn(COLD_START_CLEANROOM_SKILL_BODIES, skillId)) {
         const methodBody = stripSkillFrontmatter(content)
         for (const rule of D04_05_FORBIDDEN_RULES) expect(rule.pattern.test(methodBody), `D04-05 ${rule.id} in ${skillId}`).toBe(false)

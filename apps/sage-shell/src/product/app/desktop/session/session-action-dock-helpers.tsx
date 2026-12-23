@@ -84,7 +84,7 @@ export function CommandApprovalPreview({
   return (
     <div className="sage-command-preview" data-command-preview="true">
       <div className="sage-command-preview-head">
-        <span className="sage-tone-badge" data-tone="brand">受 Seatbelt 沙箱保护</span>
+        <span className="sage-tone-badge" data-tone="brand">受本机安全沙箱保护</span>
         {workspaceRoot !== undefined && workspaceRoot !== ''
           ? <small className="page-note">{`工作目录：${workspaceRoot}`}</small>
           : null}

@@ -185,7 +185,7 @@ describe('MKB-09 4-surface UI & Action Dock tiered MCP approvals', () => {
     await act(async () => { editBtn.click() })
     const dialog = root.querySelector('[role="dialog"][aria-label="编辑自定义连接"]')
     expect(dialog).not.toBeNull()
-    expect(dialog?.textContent).toContain('已写入凭据库 MCP_KB_NATIVO_AUTH')
+    expect(dialog?.textContent).toContain('已安全保存到本机')
   })
 
   it('Surface 2: KnowledgePage renders dual local/mcp bases, hides 沉淀卡片 on mcp, and creates MCP KB via modal', async () => {

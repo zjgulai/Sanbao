@@ -64,7 +64,7 @@ describe('R17-B: the models page (QDR.P06.settings.models)', () => {
     click(button(container, '设置项 模型'))
     const pane = container.querySelector('[aria-label="模型"]')!
     expect(pane.querySelector('h2')!.textContent).toBe('模型')
-    expect(pane.textContent).toContain('管理自带 API Key 的模型')
+    expect(pane.textContent).toContain('管理自有模型密钥与默认模型。')
     expect(pane.textContent).toContain('还没有添加自定义模型')
 
     click(button(pane, '添加模型'))

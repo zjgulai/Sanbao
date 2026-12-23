@@ -238,8 +238,8 @@ export function CredentialGuideCard({ guide, onSaved }: {
       setPhase('network_unreachable')
       setFailure({
         text: reason === 'unknown'
-          ? '连接服务商超时（8 秒未响应），请检查网络或代理后重试。'
-          : '当前网络无法连接至模型服务商，请检查网络后重试。',
+          ? '模型服务连接超时（8 秒未响应），请检查网络或代理后重试。'
+          : '当前网络无法连接至模型服务，请检查网络后重试。',
         reason,
       })
       return
@@ -252,8 +252,8 @@ export function CredentialGuideCard({ guide, onSaved }: {
     setPhase('auth_failed')
     setFailure({
       text: reason === 'auth_failed'
-        ? '密钥鉴权未通过（401/403：API Key 无效或无权限），请核对密钥后重新保存校验。'
-        : '密钥已保存，但模型连通性探测未通过，请核对 Key 或前往模型设置排查。',
+        ? '模型服务鉴权未通过（密钥无效或无权限），请核对密钥后重新保存校验。'
+        : '密钥已保存，但模型连通性验证未通过，请核对密钥或前往模型设置排查。',
       reason,
     })
   }
@@ -267,14 +267,14 @@ export function CredentialGuideCard({ guide, onSaved }: {
     if (outcome.kind !== 'saved') {
       setPhase('save_failed')
       const text = outcome.kind === 'refused' && outcome.code === 'safe-storage-unavailable'
-        ? '系统钥匙串安全存储不可用，已阻止明文保存密钥。'
+        ? '本机安全存储不可用，已阻止保存密钥。'
         : describeCredentialSaveFailure(outcome.kind)
       setFailure({ text, reason: outcome.kind === 'refused' ? outcome.code : 'unreachable' })
       return
     }
     await runProbe()
   }
-  return <section className="sg-credential-guide" data-phase={phase} aria-label="API Key 配置引导">
+  return <section className="sg-credential-guide" data-phase={phase} aria-label="模型密钥配置引导">
     <div className="sg-credential-guide-head">
       <div className="sg-credential-guide-title">
         <h2>{copy.home.credentialGuideTitle}</h2>
@@ -283,17 +283,17 @@ export function CredentialGuideCard({ guide, onSaved }: {
       <span className="sg-credential-badge" data-tone="warning">未配置可用模型</span>
     </div>
     <div className="sg-credential-form">
-      <input type="password" aria-label="DeepSeek API Key" placeholder="粘贴 API Key" autoComplete="off" spellCheck={false}
+      <input type="password" aria-label="模型服务密钥" placeholder="粘贴模型密钥" autoComplete="off" spellCheck={false}
         value={value} disabled={busy} onChange={(event) => setValue(event.currentTarget.value)}
         onKeyDown={(event) => { if (!isImeComposing(event) && event.key === 'Enter') { event.preventDefault(); void save() } }} />
-      <button type="button" className="primary-button" aria-label="保存 API Key" disabled={busy || value.trim() === ''}
+      <button type="button" className="primary-button" aria-label="保存模型密钥" disabled={busy || value.trim() === ''}
         onClick={() => { void save() }}>{phase === 'saving' ? copy.common.saving : phase === 'verifying' ? '验证中…' : copy.home.credentialGuideSubmit}</button>
     </div>
     {busy
       ? <div className="sg-credential-live" role="status">
         <span className="sg-credential-live-copy">
           <span className="sg-credential-dot" data-tone="brand" aria-hidden="true" />
-          <span>{phase === 'verifying' ? '验证中：正在探测模型连通性，请稍候…' : '保存中：正在将密钥写入本机受保护凭据库，请稍候…'}</span>
+          <span>{phase === 'verifying' ? '验证中：正在验证模型连通性，请稍候…' : '保存中：正在将密钥保存到本机安全存储，请稍候…'}</span>
         </span>
         <span className="sg-credential-badge" data-tone="neutral">{phase === 'verifying' ? '验证中' : '保存中'}</span>
       </div>
@@ -319,7 +319,7 @@ export function CredentialGuideCard({ guide, onSaved }: {
     <div className="sg-credential-guide-footer">
       <div className="sg-credential-trust">
         <Icon name="check" size={14} />
-        <span>仅保存在本机受保护凭据库，不写入前端状态或明文日志</span>
+        <span>仅保存在本机安全存储，不明文显示，也不会写入日志</span>
       </div>
       <div className="sg-credential-guide-actions">
         <button type="button" className="text-button" onClick={guide.onConfigure}>使用其他模型</button>

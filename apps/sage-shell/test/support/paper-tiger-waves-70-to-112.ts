@@ -249,10 +249,10 @@ export function registerPaperTigerWaves70To112(desktopDir: string, cleanups: Arr
   it('Wave 83 (UG-05 WakerFlow Structured ownerExpertIds & Handoff Artifact Contract): binds explicit expert IDs and handoff deliverables', () => {
     const wf = buildCrossBorderWakerFlow('/flow 户外储能电源欧美上架')
     expect(wf.ownerExpertIds).toEqual(['AGT-015', 'AGT-019', 'AGT-044'])
-    expect(wf.handoffContract).toContain('AGT-015(1688阶梯报价单.csv) -> AGT-019(头程材积重核算表.md) -> AGT-044(欧美站点合规终审回执.md)')
-    expect(wf.planSteps[0]).toContain('ownerExpertId:AGT-015')
-    expect(wf.planSteps[1]).toContain('ownerExpertId:AGT-019')
-    expect(wf.planSteps[2]).toContain('ownerExpertId:AGT-044')
+    expect(wf.handoffContract).toContain('契约(1688阶梯报价单.csv) -> 通途(头程材积重核算表.md) -> 安界(欧美站点合规终审回执.md)')
+    expect(wf.planSteps[0]).toContain('采购核价')
+    expect(wf.planSteps[1]).toContain('头程材积')
+    expect(wf.planSteps[2]).toContain('合规终审')
   })
 
   it('Wave 84 (44th Milestone — Daily Achievement Summary & User Manual D56 Sync): verifies D56 documentation and 44/44 guard suite', () => {

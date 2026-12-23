@@ -103,11 +103,11 @@ describe('Wave S2A desktop UI & wiring integration', () => {
       },
     }))
 
-    const guide = container.querySelector('[aria-label="API Key 配置引导"]')!
-    expect(guide.textContent).toContain('本机受保护凭据库')
+    const guide = container.querySelector('[aria-label="模型密钥配置引导"]')!
+    expect(guide.textContent).toContain('本机安全存储')
 
-    const input = guide.querySelector<HTMLInputElement>('input[aria-label="DeepSeek API Key"]')!
-    const submit = guide.querySelector<HTMLButtonElement>('button[aria-label="保存 API Key"]')!
+    const input = guide.querySelector<HTMLInputElement>('input[aria-label="模型服务密钥"]')!
+    const submit = guide.querySelector<HTMLButtonElement>('button[aria-label="保存模型密钥"]')!
 
     setInputValue(input, 'sk-bad-key')
     await click(submit)

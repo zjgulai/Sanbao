@@ -13,7 +13,6 @@ import {
   type InboxDeliveryMode,
 } from './inbox-directory.js'
 import {
-  DINGTALK_PLATFORM_CREDENTIAL,
   FEISHU_PLATFORM_CREDENTIAL,
   WECOM_PLATFORM_CREDENTIAL,
   describePlatformCredential,
@@ -46,8 +45,8 @@ const STATUS_TONE: Record<string, string> = {
 const INBOX_CHANNELS_POLL_MS = 15_000
 
 function pollLabel(channel: InboxChannelEntry): string {
-  if (channel.wakePolicy.mode === 'webhook') return 'Webhook 回调（本机）'
-  if (channel.wakePolicy.mode === 'websocket') return '飞书长连接（WebSocket）'
+  if (channel.wakePolicy.mode === 'webhook') return '本机消息回调'
+  if (channel.wakePolicy.mode === 'websocket') return '飞书长连接'
   return `本地轮询 · 每 ${String(channel.wakePolicy.intervalSec)} 秒`
 }
 
@@ -56,7 +55,7 @@ function deliveryLabel(channel: InboxChannelEntry): string {
 }
 
 function credentialLabel(channel: InboxChannelEntry): string {
-  return channel.credentialsRef === null ? '未填授权密钥' : `密钥 ${channel.credentialsRef}`
+  return channel.credentialsRef === null ? '未填授权密钥' : '已配置授权密钥'
 }
 
 function platformCredentialLabel(read: PlatformCredentialRead | 'loading'): string {
@@ -181,7 +180,7 @@ export function InboxChannelsSection({
       ...(hmacSecret === '' ? {} : { hmacSecret }),
       ...(webhookKey === '' ? {} : { webhookKey }),
     }).length > 512) {
-      setWecomCredNotice('凭据材料超长：合成值需在 512 字符以内，请缩短密钥。')
+      setWecomCredNotice('密钥内容过长：请控制在 512 字符以内。')
       return
     }
     setWecomCredBusy(true)
@@ -211,11 +210,11 @@ export function InboxChannelsSection({
     // appSecret ≤512 (inbox-provider-platform.ts), the credential store accepts a
     // trimmed 8–512 char value with no control characters — the composed JSON must fit.
     if (appId === '' || appId.length > 128 || appSecret === '') {
-      setCredNotice('请填写飞书应用的 App ID 与 App Secret。')
+      setCredNotice('请填写飞书应用的应用编号与应用密钥。')
       return
     }
     if (JSON.stringify({ appId, appSecret }).length > 512) {
-      setCredNotice('凭据材料超长：合成值需在 512 字符以内，请缩短 App Secret。')
+      setCredNotice('密钥内容过长：请控制在 512 字符以内。')
       return
     }
     setCredBusy(true)
@@ -271,13 +270,13 @@ export function InboxChannelsSection({
       {credentialOpen
         ? <div className="inbox-channel-form" role="form" aria-label="飞书应用授权">
           <label className="inbox-field">
-            <span>App ID</span>
-            <input type="text" value={credAppId} aria-label="飞书 App ID" aria-required="true" placeholder="cli_xxxxxxxxxxxxxxxx"
+            <span>应用编号</span>
+            <input type="text" value={credAppId} aria-label="飞书应用编号" aria-required="true" placeholder="cli_xxxxxxxxxxxxxxxx"
               onChange={(event) => setCredAppId(event.currentTarget.value)} />
           </label>
           <label className="inbox-field">
-            <span>App Secret</span>
-            <input type="password" value={credAppSecret} aria-label="飞书 App Secret" aria-required="true" placeholder="输入飞书应用的 App Secret"
+            <span>应用密钥</span>
+            <input type="password" value={credAppSecret} aria-label="飞书应用密钥" aria-required="true" placeholder="输入飞书应用的应用密钥"
               onChange={(event) => setCredAppSecret(event.currentTarget.value)} />
           </label>
           <div className="inbox-channel-form-actions">
@@ -286,7 +285,7 @@ export function InboxChannelsSection({
             <button type="button" className="text-button" disabled={credBusy}
               aria-label="取消授权配置" onClick={() => setCredentialOpen(false)}>取消</button>
           </div>
-          <p id="inbox-feishu-credential-note" className="page-note">App ID 与 App Secret 必填。填写这两项后才能保存授权。密钥只保存在系统加密库中，所有飞书渠道共用，不会明文显示。</p>
+          <p id="inbox-feishu-credential-note" className="page-note">应用编号与应用密钥必填。填写这两项后才能保存授权。密钥只保存在系统加密库中，所有飞书渠道共用，不会明文显示。</p>
           {credNotice !== null ? <p className="workspace-note" role="alert">{credNotice}</p> : null}
         </div>
         : null}
@@ -315,8 +314,8 @@ export function InboxChannelsSection({
               onChange={(event) => setWecomHmacSecret(event.currentTarget.value)} />
           </label>
           <label className="inbox-field">
-            <span>群机器人 Webhook Key（可选，用于外发回复）</span>
-            <input type="password" value={wecomWebhookKey} aria-label="企业微信机器人 Key" placeholder="用于确认后外发企业微信群回复（可选）"
+            <span>群机器人回调密钥（可选，用于确认后外发回复）</span>
+            <input type="password" value={wecomWebhookKey} aria-label="企业微信机器人回调密钥" placeholder="用于确认后外发企业微信群回复（可选）"
               onChange={(event) => setWecomWebhookKey(event.currentTarget.value)} />
           </label>
           <div className="inbox-channel-form-actions">
@@ -331,7 +330,7 @@ export function InboxChannelsSection({
         : null}
       <hr className="inbox-channel-divider" />
       <InboxExtraPlatformCredentials formatStatus={platformCredentialLabel} />
-      <p className="page-note">本地文件投递监听目录示例：~/Documents/Sage-Inbox（每条外部消息写入一个 JSON 文件，按轮询间隔自动导入收件箱）。</p>
+      <p className="page-note">本地文件投递收件目录示例：~/Documents/Sage-Inbox（每条外部消息写入一个消息文件，按轮询间隔自动导入收件箱）。</p>
     </div>
 
     {adding
@@ -362,11 +361,11 @@ export function InboxChannelsSection({
         {draftSource === 'platform'
           ? isWecomWebhook
             ? <p className="page-note">
-              {`企业微信平台接入采用本机 Webhook 回调（127.0.0.1），使用密钥 ${WECOM_PLATFORM_CREDENTIAL} 验签，保存后生成回调端点。`}
+              {`企业微信平台接入采用本机消息回调，保存后自动生成接收地址，并使用上方配置的企业微信密钥核对来源。`}
             </p>
             : isDingtalkWebhook
               ? <p className="page-note">
-                {`钉钉平台接入采用本机 Webhook 回调（127.0.0.1），使用密钥 ${DINGTALK_PLATFORM_CREDENTIAL} 验签，保存后生成回调端点。`}
+                {`钉钉平台接入采用本机消息回调，保存后自动生成接收地址，并使用上方配置的钉钉密钥核对来源。`}
               </p>
             : <>
               {draftType === 'feishu'
@@ -375,18 +374,18 @@ export function InboxChannelsSection({
                   <select value={draftFeishuWakeMode} aria-label="飞书接收方式"
                     onChange={(event) => setDraftFeishuWakeMode(event.currentTarget.value as 'poll' | 'websocket')}>
                     <option value="poll">定时轮询</option>
-                    <option value="websocket">飞书长连接（WebSocket，免公网）</option>
+                    <option value="websocket">飞书长连接（免公网）</option>
                   </select>
                 </label>
                 : null}
               <label className="inbox-field">
-                <span>{isFeishuWs || isTelegram ? '会话 ID（可选）' : '会话 ID（chatId）'}</span>
-                <input type="text" value={draftChatId} aria-label="平台会话 ID" aria-required={isFeishuWs || isTelegram ? undefined : 'true'}
+                <span>{isFeishuWs || isTelegram ? '会话编号（可选）' : '会话编号'}</span>
+                <input type="text" value={draftChatId} aria-label="平台会话编号" aria-required={isFeishuWs || isTelegram ? undefined : 'true'}
                   placeholder={isTelegram ? '例如：-100123456789（留空接收全部会话）' : '例如：oc_xxxxxxxxxxxxxxxx'}
                   onChange={(event) => setDraftChatId(event.currentTarget.value)} />
               </label>
               <p className="page-note">
-                {`凭据：${platformCredentialNameFor(draftType)}（在上方「平台授权」中配置；${isFeishuWs ? '长连接模式下无需公网回调域名' : '未配置时轮询具名报未配置授权'}）。`}
+                {`授权信息请在上方「平台授权」中完成配置；${isFeishuWs ? '长连接模式下无需公网回调地址' : '未配置时会提示需要先完成授权'}。`}
               </p>
             </>
           : null}
@@ -415,7 +414,7 @@ export function InboxChannelsSection({
         </div>
         <p id="inbox-channel-required-note" className="page-note">{draftSource === 'platform'
           ? `${isWebhookChannel || isFeishuWs || isTelegram ? '名称必填' : '名称与会话 ID 必填'}。填好后才能保存渠道。授权信息只保存在系统密钥库里，不会出现在渠道列表里。`
-          : '名称必填。填好后才能保存渠道。请将消息 JSON 放入该渠道监听目录（如 ~/Documents/Sage-Inbox），Sage 会定时导入。'}</p>
+          : '名称必填。填好后才能保存渠道。请将消息文件放入该渠道的收件目录（如 ~/Documents/Sage-Inbox），Sage 会定时导入。'}</p>
       </div>
       : null}
 
@@ -426,7 +425,7 @@ export function InboxChannelsSection({
         : channels.length === 0
           ? <div className="sg-empty" role="status">
             <h3>还没有接入消息渠道。</h3>
-            <p>添加渠道后，把每条消息写成一个 JSON 文件放进该渠道的投放目录，Sage 会按你设定的间隔在本机读取；也可以接入飞书平台真实拉取消息。</p>
+            <p>添加渠道后，把每条消息写成一个消息文件放进该渠道的收件目录，Sage 会按你设定的间隔在本机读取；也可以接入飞书平台真实拉取消息。</p>
           </div>
           : <ul className="inbox-channel-list" aria-label="已配置消息渠道">
             {channels.map((channel) => <li className="inbox-channel-card" key={channel.channelId} data-channel-id={channel.channelId}>
@@ -441,13 +440,13 @@ export function InboxChannelsSection({
                 <small>{credentialLabel(channel)} · {lastPollLabel(channel)}</small>
                 {channel.chatId === null || channel.chatId === undefined
                   ? null
-                  : <small>会话：{channel.chatId}</small>}
+                  : <small>会话编号：{channel.chatId}</small>}
                 {channel.dropDirectory === null || channel.dropDirectory === undefined
                   ? null
-                  : <small>投放目录：{channel.dropDirectory}</small>}
+                  : <small>收件目录：{channel.dropDirectory}</small>}
                 {channel.webhookEndpoint === null || channel.webhookEndpoint === undefined
                   ? null
-                  : <small>回调端点：{channel.webhookEndpoint}</small>}
+                  : <small>消息接收地址：{channel.webhookEndpoint}</small>}
               </div>
               <RemoteApprovalArming channel={channel} busy={busy} onWrite={write} />
               <div className="inbox-channel-actions">

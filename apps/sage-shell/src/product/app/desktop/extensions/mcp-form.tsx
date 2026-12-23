@@ -19,7 +19,7 @@ import { McpFormV2, type McpProbeOutcome, type McpSaveV2Outcome } from './mcp-fo
 import type { McpFormV2Draft } from './mcp-preset-templates.js'
 
 /** Preserved for Wave 118 census guard & serverName normalization preview. */
-export const MCP_JSON_PARSE_ERROR_NOTICE = 'JSON 语法解析失败；本次修改不会保存或导入。'
+export const MCP_JSON_PARSE_ERROR_NOTICE = '粘贴内容格式无法识别；本次修改不会保存或导入。'
 
 export function serverNamePreview(name: string): string {
   return name.replaceAll('-', '_')

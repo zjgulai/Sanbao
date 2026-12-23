@@ -259,7 +259,7 @@ describe('Wave S3A Stitch 2.7 Composer, Workflow Intake, Progress & ActionDock',
     act(() => { tabs[1]!.click() })
     expect(dockDom.textContent).toContain('第 2 / 2 项')
     const cmdPreview = dockDom.querySelector('[data-command-preview="true"]')!
-    expect(cmdPreview.textContent).toContain('受 Seatbelt 沙箱保护')
+    expect(cmdPreview.textContent).toContain('受本机安全沙箱保护')
     expect(cmdPreview.textContent).toContain('$ npx sage-sync push --market DE')
   })
 })

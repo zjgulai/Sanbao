@@ -148,7 +148,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     expect(mainIdxSrc).toContain('writeExtensionsCategoryLayer(paths, cat,')
 
     const mcpFormSrc = readFileSync(join(desktopDir, 'extensions/mcp-form.tsx'), 'utf8')
-    expect(mcpFormSrc).toContain('JSON 语法解析失败；本次修改不会保存或导入。')
+    expect(mcpFormSrc).toContain('粘贴内容格式无法识别；本次修改不会保存或导入。')
   })
 
   it('Wave 119 (AUD-20 Approval Button Hierarchy & AUD-21 Settings Keyword Search Index): verifies primary/danger approval buttons and PANE_KEYWORDS search', () => {

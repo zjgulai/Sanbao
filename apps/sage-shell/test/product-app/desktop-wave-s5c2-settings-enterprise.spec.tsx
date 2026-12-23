@@ -252,7 +252,7 @@ describe('Wave S5C-2 Stitch 2.7 Settings UI Panes', () => {
       channels: [],
       categories: [],
     })
-    expect(container.querySelector('[data-seal-state="sealed"]')?.textContent).toContain('0600 已封印')
+    expect(container.querySelector('[data-seal-state="sealed"]')?.textContent).toContain('仅本机可读 · Sage v')
     act(() => {
       container.querySelector<HTMLButtonElement>('button[aria-label="查看用量与账单"]')?.click()
     })
@@ -419,7 +419,7 @@ describe('Wave S5C-2 Stitch 2.7 Settings UI Panes', () => {
         createdAt: '2026-12-13T00:00:00.000Z',
       }],
     }))
-    expect(policyNode.querySelector('[aria-label="本机安全合规基线"]')?.textContent).toContain('0600 已封印')
+    expect(policyNode.querySelector('[aria-label="本机安全合规基线"]')?.textContent).toContain('仅本机可读 · 已安全保护')
     expect(policyNode.querySelectorAll('[aria-label="本机审计明细列表"] li').length).toBeGreaterThanOrEqual(2)
     await act(async () => {
       policyNode.querySelector<HTMLButtonElement>('button[aria-label="导出审计记录 CSV"]')?.click()

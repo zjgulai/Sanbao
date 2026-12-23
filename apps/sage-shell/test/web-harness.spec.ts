@@ -486,7 +486,7 @@ describe('Zero-Fork Web Harness (ADR-0689)', () => {
       await chrome.waitFor('document.querySelector(\'[data-startup-gate="01b"]\') !== null && document.body.innerText.includes("确认认领此目录")')
 
       await chrome.navigate(`${harness.url}?scenario=03b-credential-guide`)
-      await chrome.waitFor('document.querySelector(\'[aria-label="API Key 配置引导"]\') !== null && document.body.innerText.includes("未配置可用模型")')
+      await chrome.waitFor('document.querySelector(\'[aria-label="模型密钥配置引导"]\') !== null && document.body.innerText.includes("未配置可用模型")')
 
       await chrome.navigate(`${harness.url}?scenario=a08f-calculators-pass-and-abstain`)
       await chrome.waitFor('document.querySelector(".det-calc-card") !== null && document.querySelector(".det-calc-abstain") !== null && document.body.innerText.includes("calc-margin-roas-v1.0.0")')

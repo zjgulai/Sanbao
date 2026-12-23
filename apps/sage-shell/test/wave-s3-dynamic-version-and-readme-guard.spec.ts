@@ -212,7 +212,7 @@ describe('Wave S3 dynamic version single source (product.json)', () => {
           }),
         ),
       )
-      expect(profile.textContent).toContain(`0600 已封印 · Sage v${simulated}`)
+      expect(profile.textContent).toContain(`仅本机可读 · Sage v${simulated}`)
       expect(profile.textContent).toContain(`Sage v${simulated} ·`)
 
       const updater = await mount(

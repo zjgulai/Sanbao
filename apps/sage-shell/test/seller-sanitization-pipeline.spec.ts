@@ -75,6 +75,21 @@ describe('W1-07: Desktop Runtime D04-05 Seller Sanitization Pipeline (24 rules)'
     expect(bypassed.hardBlocks.length).toBeGreaterThanOrEqual(5)
   })
 
+  it('counts every occurrence and stays stable across repeated scans (no shared lastIndex state)', () => {
+    const text = 'ST-03 与 ST-04 都在 ST-05 里'
+    const first = scanSellerText(text)
+    const second = scanSellerText(text)
+    const third = scanSellerText(text)
+    const storeHits = (scan: typeof first) => scan.hardBlocks.filter((h) => h.ruleId === 'RULE-STORE-ROUTE-CODE')
+    expect(storeHits(first).map((h) => h.match)).toEqual(['ST-03', 'ST-04', 'ST-05'])
+    expect(storeHits(second)).toEqual(storeHits(first))
+    expect(storeHits(third)).toEqual(storeHits(first))
+    const cleaned = sanitizeSellerText(text)
+    expect(cleaned.redactedCount).toBe(3)
+    expect(cleaned.sanitizedText).toBe('[REDACTED] 与 [REDACTED] 都在 [REDACTED] 里')
+    expect(scanSellerText(cleaned.sanitizedText).allMatches).toEqual([])
+  })
+
   describe.skipIf(!available)('1:1 conformance against Soul sage-d04-05-seller-sanitization-v1.json (Epoch v1.2)', () => {
     const ruleset = JSON.parse(readFileSync(RULESET_PATH, 'utf8')) as ContractRuleset
 

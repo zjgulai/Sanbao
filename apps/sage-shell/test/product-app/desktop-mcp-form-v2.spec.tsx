@@ -83,7 +83,7 @@ describe('MKB-03 MCP templates, CSS scale, and McpFormV2', () => {
     const onSave = vi.fn(async (_draft: McpFormV2Draft) => ({ ok: true, restartRequired: false }))
     const root = await mount(createElement(McpFormV2, { onClose: vi.fn(), onProbe, onSave }))
     const button = (label: string) => Array.from(root.querySelectorAll('button')).find((entry) => entry.textContent === label)!
-    await act(async () => { button('JSON 导入').click() })
+    await act(async () => { button('粘贴导入').click() })
     await act(async () => {
       setInputValue(root.querySelector('textarea')!, JSON.stringify({ mcpServers: { probe: { command: 'node', args } } }))
     })
@@ -152,7 +152,7 @@ describe('MKB-03 MCP templates, CSS scale, and McpFormV2', () => {
     expect(notice.getAttribute('role')).toBe('status')
     expect(notice.hasAttribute('data-reason')).toBe(false)
 
-    await act(async () => { button('JSON 导入').click() })
+    await act(async () => { button('粘贴导入').click() })
     await act(async () => { setInputValue(root.querySelector('textarea')!, '{broken') })
     await act(async () => { button('解析并填入表单').click() })
     notice = root.querySelector('#mcp-form-v2-notice')!
@@ -184,7 +184,7 @@ describe('MKB-03 MCP templates, CSS scale, and McpFormV2', () => {
     }))
 
     // Switch to JSON tab and import stdio + cwd fixture
-    const jsonTab = Array.from(root.querySelectorAll('button')).find((b) => b.textContent?.includes('JSON 导入'))
+    const jsonTab = Array.from(root.querySelectorAll('button')).find((b) => b.textContent?.includes('粘贴导入'))
     expect(jsonTab).toBeDefined()
     await act(async () => { jsonTab?.click() })
 
@@ -219,7 +219,7 @@ describe('MKB-03 MCP templates, CSS scale, and McpFormV2', () => {
     })
     const applyAfterSse = Array.from(root.querySelectorAll('button')).find((b) => b.textContent?.includes('解析并填入表单'))
     await act(async () => { applyAfterSse?.click() })
-    expect(root.textContent).toContain('SSE')
+    expect(root.textContent).toContain('旧版连接方式已停用')
 
     // Switch back to form and click Test Connection -> calls onProbe, NEVER onSave
     const formTab = Array.from(root.querySelectorAll('button')).find((b) => b.textContent?.includes('表单配置'))
@@ -236,7 +236,7 @@ describe('MKB-03 MCP templates, CSS scale, and McpFormV2', () => {
     const saveBtn = Array.from(root.querySelectorAll('button')).find((b) => b.textContent === '保存连接器')
     await act(async () => { saveBtn?.click() })
     expect(onSave).toHaveBeenCalledTimes(1)
-    expect(root.textContent).toContain('重启 Sage 以挂载')
+    expect(root.textContent).toContain('需要重启 Sage 后新连接才会生效')
 
     const restartBtn = Array.from(root.querySelectorAll('button')).find((b) => b.textContent?.includes('立即重启 Sage'))
     await act(async () => { restartBtn?.click() })
@@ -280,8 +280,8 @@ describe('MKB-03 MCP templates, CSS scale, and McpFormV2', () => {
     }))
     const saveRecoveredBtn = Array.from(rootRecovered.querySelectorAll('button')).find((b) => b.textContent === '保存连接器')!
     await act(async () => { saveRecoveredBtn.click() })
-    expect(rootRecovered.querySelector('.sg-mcp-banner')?.textContent).toContain('配置已落盘，需要重启 Sage 以挂载新连接器工具')
-    expect(rootRecovered.querySelector('#mcp-form-v2-notice')?.textContent).toContain('保存请求响应超时，但已核实连接器')
+    expect(rootRecovered.querySelector('.sg-mcp-banner')?.textContent).toContain('配置已保存，需要重启 Sage 后新连接才会生效。')
+    expect(rootRecovered.querySelector('#mcp-form-v2-notice')?.textContent).toContain('保存响应超时，但已核实连接')
 
     for (const code of ['mcp-save-timeout', 'remint-stage-failed']) {
       const rootFailed = await mount(createElement(McpFormV2, {

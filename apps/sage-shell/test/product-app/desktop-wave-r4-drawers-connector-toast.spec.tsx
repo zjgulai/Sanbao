@@ -173,13 +173,13 @@ describe('Wave R4 · A21/45 400px 抽屉、A18b 连接器分步反馈、82/83 �
 
     const buttonNamed = (label: string) => Array.from(editHost.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent === label)!
     await act(async () => { buttonNamed('测试连接').click() })
-    await act(async () => { buttonNamed('OAuth 2.1 授权').click() })
+    await act(async () => { buttonNamed('浏览器安全登录授权').click() })
     await act(async () => { buttonNamed('保存连接器').click() })
     await flush()
 
     const steps = editHost.querySelector('[aria-label="分步执行与状态反馈"]')!
     expect(steps.textContent).toContain('测试通过 · 18 ms（已截断')
-    expect(steps.textContent).toContain('OAUTH_FEISHU_EAST')
+    expect(steps.textContent).toContain('授权完成（已安全保存到本机）')
     expect(steps.textContent).toContain('结果待核对')
 
     const retrySaveBtn = editHost.querySelector<HTMLButtonElement>('button[aria-label="仅重试保存配置"]')!

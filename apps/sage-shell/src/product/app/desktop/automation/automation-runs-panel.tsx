@@ -37,7 +37,7 @@ function scheduleText(definition: DesktopAutomationDefinition): string {
   if (s.kind === 'daily') return `每日 ${s.time}`
   if (s.kind === 'monthly') return `每月 ${String(s.day)} 日 ${s.time}`
   if (s.kind === 'weekly') return `每周${s.weekdays.map((d) => WEEKDAY_NAMES[d] ?? String(d)).join('·')} ${s.time}`
-  if (s.kind === 'cron') return `Cron ${s.expression}`
+  if (s.kind === 'cron') return `自定义时间 ${s.expression}`
   return '手动'
 }
 

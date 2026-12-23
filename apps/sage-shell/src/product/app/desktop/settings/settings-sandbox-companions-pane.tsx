@@ -295,7 +295,7 @@ export function SettingsSandboxCompanionsSection({
         <li className="settings-observed-row">
           <span className="settings-row-text">
             <strong>允许局域网手机访问</strong>
-            <small>默认仅绑定本机回环（127.0.0.1）；开启后仅绑定具体私网 IPv4 地址（绝不监听 0.0.0.0），方便同局域网手机扫码审批。注意：局域网模式使用明文 HTTP，配对码与令牌可能被同网段设备嗅探，请仅在可信网络临时开启。</small>
+            <small>默认仅在本机内部使用，不对外开放；开启后仅在当前局域网内可见，方便同局域网手机扫码审批。注意：局域网模式下数据未加密传输，配对码与授权信息可能被同网段设备截获，请仅在可信网络临时开启。</small>
           </span>
           <Switch
             label="允许局域网手机访问"
@@ -303,7 +303,7 @@ export function SettingsSandboxCompanionsSection({
             disabled={busy}
             onChange={(checked) => applyPatch(
               { mobilePairingAllowLan: checked },
-              checked ? '已开启局域网手机访问，扫码地址将优先使用私网地址。' : '已关闭局域网手机访问，配对桥将仅监听本机回环。',
+              checked ? '已开启局域网手机访问，扫码地址将优先使用局域网地址。' : '已关闭局域网手机访问，配对服务仅在本机使用。',
             )}
           />
         </li>
@@ -347,20 +347,20 @@ export function SettingsSandboxCompanionsSection({
         </section>
         : null}
 
-      <section className="settings-observed-group settings-observed-card" aria-label="数据根归属与安全启动门控">
+      <section className="settings-observed-group settings-observed-card" aria-label="数据目录归属与启动保护">
         <div className="models-section-head">
-          <h3>数据根归属与安全启动门控</h3>
+          <h3>数据目录归属与启动保护</h3>
           <span className="settings-policy-badge" data-seal-state={diagnostics?.rootSealSummary?.state ?? (diagnostics?.dataRoot ? 'sealed' : 'pending')}>
-            {diagnostics?.rootSealSummary?.modeLabel ?? (diagnostics?.dataRoot ? '0600 已封印' : '待核验')}
+            {diagnostics?.rootSealSummary?.state === 'sealed' || (diagnostics?.rootSealSummary?.state === undefined && (diagnostics?.dataRoot ?? '') !== '') ? '仅本机可读 · 已安全保护' : '待核验'}
           </span>
         </div>
         <p className="page-note">
-          当前数据目录绑定本机系统安全钥匙串与当前账号，跨账号或越权文件写入会被启动门控拦截。
+          当前数据目录绑定本机安全存储与当前账号，跨账号或越权写入会被启动保护拦截。
         </p>
-        <details className="matter-admin-details" data-owner-receipt="true">
+        <details className="matter-admin-details" data-owner-receipt="true" data-tech-detail="true">
           <summary>查看归属回执</summary>
           <p className="page-note">
-            {`封印权限：${diagnostics?.rootSealSummary?.modeLabel ?? (diagnostics?.dataRoot ? '0600 已封印' : '待核验')} · 钥匙串：${diagnostics?.rootSealSummary?.keychainStatus ?? '已绑定本机系统钥匙串'}`}
+            {`安全保护：${diagnostics?.rootSealSummary?.state === 'sealed' || (diagnostics?.rootSealSummary?.state === undefined && (diagnostics?.dataRoot ?? '') !== '') ? '仅本机可读 · 已安全保护' : '待核验'} · 安全存储：${diagnostics?.rootSealSummary?.keychainStatus?.includes('已绑定') === true ? '已绑定本机安全存储' : diagnostics?.rootSealSummary?.keychainStatus ? '本机安全存储暂不可用' : '已绑定本机安全存储'}`}
           </p>
           <p className="page-note ds1-num">
             {`数据目录：${sanitizeDisplayDataRoot(diagnostics?.rootSealSummary?.displayRootPath ?? diagnostics?.dataRoot)} · 清单摘要：${diagnostics?.rootSealSummary?.manifestSha256Short ?? diagnostics?.manifestSha256Short ?? '未读到'}${diagnostics?.rootSealSummary?.lastVerifiedAt ? ` · 最近校验：${diagnostics.rootSealSummary.lastVerifiedAt.slice(0, 19).replace('T', ' ')}` : ''}`}

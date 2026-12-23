@@ -151,7 +151,7 @@ export const CONNECTOR_ENTRIES: readonly MarketEntry[] = [
     install: {
       kind: 'mcp-save',
       authMode: 'bearer-recommended',
-      authHint: '可在此直接填入 GitHub 访问密钥（以 Bearer 请求头写入本机 0600 配置），或留空仅保存地址。',
+      authHint: '可在此直接填入 GitHub 访问密钥（仅保存在本机），或留空仅保存地址。',
       save: {
         action: 'save',
         serverName: 'github',
@@ -167,7 +167,7 @@ export const CONNECTOR_ENTRIES: readonly MarketEntry[] = [
     install: {
       kind: 'mcp-save',
       authMode: 'bearer-optional',
-      authHint: '公开文档可直接连接；如有 Context7 API Key 可在此一并填入。',
+      authHint: '公开文档可直接连接；如有 Context7 访问密钥可在此一并填入。',
       save: {
         action: 'save',
         serverName: 'context7',

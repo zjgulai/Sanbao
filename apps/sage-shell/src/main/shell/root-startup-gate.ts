@@ -102,11 +102,9 @@ export type StartupRootGateOutcome =
     readonly reason: string
   }
 
-function formatLegacyMigrationDetail(summary: LegacyRootInspectionSummary): string {
+function formatLegacyMigrationDetail(): string {
   const lines = [
-    `目录路径：${summary.canonicalRoot}`,
-    `当前运行版本：${summary.activeProfileGeneration ?? '未记录'}`,
-    `目录概况：共 ${String(summary.topLevelEntries.length)} 项（文件 ${String(summary.regularFileCount)}，子目录 ${String(summary.directoryCount)}）`,
+    '检测到 Sage 之前留下的数据目录，但尚未登记本机归属。',
     '',
     '安全承诺：确认后只在本机登记此目录的归属，原有数据零改动。',
     '',
@@ -118,29 +116,34 @@ function formatLegacyMigrationDetail(summary: LegacyRootInspectionSummary): stri
   return lines.join('\n')
 }
 
-function describeRefusalMessage(code: string, reason: string, rootPath: string): { message: string; detail: string } {
+/** Machine facts for the diagnostic log only — never rendered on the seller surface. */
+function formatLegacyMigrationLog(summary: LegacyRootInspectionSummary): string {
+  return `sage shell: legacy root migration confirmation required; root=${summary.canonicalRoot}; generation=${summary.activeProfileGeneration ?? 'unknown'}; entries=${String(summary.topLevelEntries.length)}; files=${String(summary.regularFileCount)}; dirs=${String(summary.directoryCount)}\n`
+}
+
+function describeRefusalMessage(code: string): { message: string; detail: string } {
   switch (code) {
     case 'root-owner-invalid':
       return {
         // The machine code stays in `data-reason` and the log; the headline states the fact the
         // user must act on. Stitch 01b: 无法验证此数据目录归属.
         message: '无法验证此数据目录归属',
-        detail: `目录：${rootPath}\n系统无法确认此数据目录的所属关系。为保护您的历史会话与数据安全，Sage 已中止自动加载。完整诊断信息已写入本机诊断日志，未改动任何既有文件。`,
+        detail: '系统无法确认此数据目录的所属关系。为保护您的历史会话与数据安全，Sage 已中止自动加载。完整诊断信息已写入本机诊断日志，未改动任何既有文件。',
       }
     case 'root-mixed-state':
       return {
         message: '数据目录状态不一致',
-        detail: `目录：${rootPath}\n说明：当前目录状态无法被系统识别。为保护您的数据边界，Sage 拒绝在此目录启动。完整诊断信息已写入本机诊断日志，未改动任何既有文件。`,
+        detail: '当前数据目录的状态无法被识别。为保护您的数据安全，Sage 拒绝在此目录启动。完整诊断信息已写入本机诊断日志，未改动任何既有文件。',
       }
     case 'owner-seal-unavailable':
       return {
-        message: '安全存储模块不可用',
-        detail: `目录：${rootPath}\n请确认当前系统安全组件可用后重试，或切换至新目录启动。完整诊断信息已写入本机诊断日志，未改动任何既有文件。`,
+        message: '本机安全保护暂不可用',
+        detail: '请确认当前系统安全功能可用后重试，或选择新的空数据目录启动。完整诊断信息已写入本机诊断日志，未改动任何既有文件。',
       }
     default:
       return {
         message: '数据目录启动条件受限',
-        detail: `目录：${rootPath}\nSage 未自动改写或认领此目录。完整诊断信息已写入本机诊断日志，未改动任何既有文件。`,
+        detail: 'Sage 未自动改写或认领此目录。完整诊断信息已写入本机诊断日志，未改动任何既有文件。',
       }
   }
 }
@@ -174,11 +177,14 @@ async function pickAndRelaunchCleanRoot(
     input.exit(0)
     return { state: 'exited', exitCode: 0, reason: 'clean-root-relaunch' }
   }
+  try {
+    input.writeLog(`sage shell: clean-root candidate rejected; root=${targetRoot}\n`)
+  } catch { /* best-effort */ }
   await input.showMessageBox({
     type: 'warning',
     title: '所选目录不可用作全新数据目录',
     message: '请选择一个为空且不与当前数据目录重叠的文件夹。',
-    detail: `所选路径：${targetRoot}\n说明：请另选空目录后重试。`,
+    detail: '说明：请另选一个空文件夹后重试。',
     buttons: ['重新选择'],
     defaultId: 0,
     cancelId: 0,
@@ -193,11 +199,11 @@ async function refuseAndExit(
   reason: string,
 ): Promise<StartupRootGateOutcome> {
   try {
-    input.writeLog(`sage shell: startup root refused (${code}: ${reason})\n`)
+    input.writeLog(`sage shell: startup root refused (${code}: ${reason}); root=${input.paths.root}\n`)
   } catch { /* best-effort */ }
   try {
     await input.whenReady()
-    const copy = describeRefusalMessage(code, reason, input.paths.root)
+    const copy = describeRefusalMessage(code)
     for (;;) {
       const { response } = await input.showMessageBox({
         type: 'error',
@@ -263,12 +269,15 @@ export async function runStartupRootGate(input: StartupRootGateInput): Promise<S
     }
 
     await input.whenReady()
+    try {
+      input.writeLog(formatLegacyMigrationLog(inspected.summary))
+    } catch { /* best-effort */ }
     for (;;) {
       const { response } = await input.showMessageBox({
         type: 'warning',
         title: 'Sage 数据目录归属维护确认',
         message: '检测到未绑定归属记录的既有 Sage 数据目录',
-        detail: formatLegacyMigrationDetail(inspected.summary),
+        detail: formatLegacyMigrationDetail(),
         buttons: ['确认归属并绑定此目录', '选择独立新空目录启动', '取消并退出'],
         defaultId: 2,
         cancelId: 2,

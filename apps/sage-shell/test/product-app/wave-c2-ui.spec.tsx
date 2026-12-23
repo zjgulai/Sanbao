@@ -176,10 +176,10 @@ describe('Wave C2 UI closure (BC-11, BC-13, BC-14, BC-15)', () => {
     await act(async () => {
       setValue(root.querySelector<HTMLInputElement>('input[placeholder="https://example.com/kb/connect"]')!, 'https://api.githubcopilot.com/mcp/')
     })
-    const oauthBtn = Array.from(root.querySelectorAll('button')).find((b) => b.textContent === 'OAuth 2.1 授权')!
+    const oauthBtn = Array.from(root.querySelectorAll('button')).find((b) => b.textContent === '浏览器安全登录授权')!
     await act(async () => { oauthBtn.click() })
     expect(onOAuthAuthorize).toHaveBeenCalledWith({ serverName: 'github', url: 'https://api.githubcopilot.com/mcp/' })
-    expect(root.textContent).toContain('MCP_OAUTH_GITHUB_ACCESS')
+    expect(root.textContent).toContain('授权完成（已安全保存到本机）')
 
     const saveBtn = Array.from(root.querySelectorAll('button')).find((b) => b.textContent === '保存连接器')!
     await act(async () => { saveBtn.click() })
@@ -211,11 +211,11 @@ describe('Wave C2 UI closure (BC-11, BC-13, BC-14, BC-15)', () => {
     await act(async () => {
       setValue(root.querySelector<HTMLInputElement>('input[aria-label="自动化名称"]')!, '工作日 Cron 巡检')
       setValue(root.querySelector<HTMLSelectElement>('select[aria-label="选择协作流程"]')!, 'pb-1')
-      const cronBtn = Array.from(root.querySelectorAll('button')).find((b) => b.textContent === 'Cron 表达式')!
+      const cronBtn = Array.from(root.querySelectorAll('button')).find((b) => b.textContent === '自定义时间表达式')!
       cronBtn.click()
     })
     await act(async () => {
-      setValue(root.querySelector<HTMLInputElement>('input[aria-label="Cron 表达式"]')!, '30 9 * * 1-5')
+      setValue(root.querySelector<HTMLInputElement>('input[aria-label="自定义时间表达式"]')!, '30 9 * * 1-5')
       setValue(root.querySelector<HTMLSelectElement>('select[aria-label="漏跑策略"]')!, 'run-once')
     })
     await act(async () => { root.querySelector<HTMLButtonElement>('button[aria-label="保存自动化"]')!.click() })

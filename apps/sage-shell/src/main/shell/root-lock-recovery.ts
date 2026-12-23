@@ -132,12 +132,13 @@ async function pickAndRelaunchCleanRoot(input: RootLockRefusalSurfaceInput): Pro
     input.exit(0)
     return { state: 'exited', exitCode: 0 }
   }
+  writeLogBestEffort(input, `sage shell: clean-root candidate rejected; root=${targetRoot}\n`)
   try {
     await input.showMessageBox({
       type: 'warning',
       title: '所选目录不可用作全新数据目录',
       message: '请选择一个为空且不与当前数据目录重叠的文件夹。',
-      detail: `所选路径：${targetRoot}\n说明：请另选空目录后重试。`,
+      detail: '说明：请另选一个空文件夹后重试。',
       buttons: ['重新选择'],
       defaultId: 0,
       cancelId: 0,

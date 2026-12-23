@@ -252,8 +252,8 @@ export function EnterprisePane({
               </li>
               <li className="matter-row partition-row">
                 <div className="partition-row-main">
-                  <strong>数据根归属与权限封印</strong>
-                  <small>{diagnostics?.dataRoot ? `0600 已封印 · ${sanitizeDisplayDataRoot(diagnostics.dataRoot)}` : '数据根路径待核验'}</small>
+                  <strong>数据目录归属与安全保护</strong>
+                  <small>{diagnostics?.dataRoot ? `仅本机可读 · 已安全保护 · ${sanitizeDisplayDataRoot(diagnostics.dataRoot)}` : '数据目录待核验'}</small>
                 </div>
               </li>
               <li className="matter-row partition-row">

@@ -241,7 +241,7 @@ export function DomainSourcesPanel({ sources, workspaces, onChanged }: {
             onChange={(event) => setSourceType(event.currentTarget.value as DesktopDomainSourceType)}>
             <option value="fs-watch">文件监听</option>
             <option value="schedule">定时提醒绑定</option>
-            <option value="webhook">Webhook（GitHub）</option>
+            <option value="webhook">GitHub 消息回调</option>
           </select>
         </label>
         <label className="workspace-create-field">监听源 ID
@@ -269,12 +269,12 @@ export function DomainSourcesPanel({ sources, workspaces, onChanged }: {
           : null}
         {sourceType === 'webhook'
           ? <>
-            <label className="workspace-create-field">Webhook 密钥
-              <input aria-label="Webhook 密钥" type="password" value={secret} maxLength={256}
+            <label className="workspace-create-field">消息回调密钥
+              <input aria-label="消息回调密钥" type="password" value={secret} maxLength={256}
                 onChange={(event) => setSecret(event.currentTarget.value)} />
             </label>
             <label className="workspace-create-field">触发提示（可选）
-              <input aria-label="Webhook 触发提示" value={prompt} maxLength={1000}
+              <input aria-label="消息回调触发提示" value={prompt} maxLength={1000}
                 onChange={(event) => setPrompt(event.currentTarget.value)} />
             </label>
           </>

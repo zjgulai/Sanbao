@@ -97,9 +97,9 @@ const GROUP_DELIVERABLE_SPEC: Readonly<Record<string, { readonly fileSuffix: str
     fileSuffix: 'data-agent-playbook',
     ext: 'md',
     step1: '统一跨系统业务指标口径、主数据映射关系与数据源时效基线',
-    step2: '编排自动化数据管道、MCP 工具契约、权限最小化边界与异常降级策略',
-    step3: '输出可复用岗位 Playbook 规范、数据质量监控告警表与运行审计回执',
-    templateHeader: '# 数据口径治理与 Agent 运行 Playbook\n\n## 1. 核心业务实体与指标口径定义\n- 指标公式与唯一事实源：\n\n## 2. 工具链/MCP 接口契约与权限边界\n\n## 3. 异常监控、回退机制与验收标准',
+    step2: '编排自动化数据管道、工具接口约定、权限最小化边界与异常降级策略',
+    step3: '输出可复用岗位操作手册、数据质量监控告警表与运行审计回执',
+    templateHeader: '# 数据口径治理与智能体运行手册\n\n## 1. 核心业务实体与指标口径定义\n- 指标公式与唯一事实源：\n\n## 2. 工具链接口约定与权限边界\n\n## 3. 异常监控、回退机制与验收标准',
   },
 }
 
@@ -137,35 +137,35 @@ export const CROSS_BORDER_RELAY_STORIES: Readonly<Record<CrossBorderRelayStory['
   'story-01': {
     storyId: 'story-01',
     title: '工作实录 01：跨境新品 VOC 洞察 → 商业立项 → 毛利与保本 ROAS 定价（3 专家接力）',
-    expertChain: ['听澜 (AGT-006)', '定形 (AGT-009)', '衡价 (AGT-026)'],
+    expertChain: ['听澜', '定形', '衡价'],
     planSteps: [
-      '第 1 棒【听澜 · AGT-006 需求挖掘】：采集目标站点竞品差评 Top 3 与未满足场景 -> 产出 agt-006-voc-product-spec.md（人工闸口 1：确认主攻改良痛点）',
-      '第 2 棒【定形 · AGT-009 商业立项】：承接痛点定义差异化规格与目标 BOM 成本上限 -> 产出立项规格书（人工闸口 2：裁定 Go/No-Go 与目标拿货价）',
-      '第 3 棒【衡价 · AGT-026 定价与 ROAS】：运行确定性毛利与保本 ROAS 引擎 -> 产出《跨境毛利与保本 ROAS 核算表》（人工闸口 3：锁定终端售价与最高 CPA）',
+      '第 1 棒【听澜 · 需求挖掘】：采集目标站点竞品差评 Top 3 与未满足场景 -> 产出 agt-006-voc-product-spec.md（人工闸口 1：确认主攻改良痛点）',
+      '第 2 棒【定形 · 商业立项】：承接痛点定义差异化规格与目标 BOM 成本上限 -> 产出立项规格书（人工闸口 2：裁定 Go/No-Go 与目标拿货价）',
+      '第 3 棒【衡价 · 定价与 ROAS】：运行确定性毛利与保本 ROAS 引擎 -> 产出《跨境毛利与保本 ROAS 核算表》（人工闸口 3：锁定终端售价与最高 CPA）',
     ],
-    handoffPrompt: '【多专家跨境接力 · 工作实录 01】请按「听澜(AGT-006 VOC洞察) -> 定形(AGT-009 商业立项) -> 衡价(AGT-026 毛利与保本ROAS定价，$29.99 / 采购 ¥45 / 头程 ¥18)」三棒接力顺序，输出各阶段标准交付物与 3 个人工决策闸口核对表。',
+    handoffPrompt: '【多专家跨境接力 · 工作实录 01】请按「听澜(VOC洞察) -> 定形(商业立项) -> 衡价(毛利与保本ROAS定价，$29.99 / 采购 ¥45 / 头程 ¥18)」三棒接力顺序，输出各阶段标准交付物与 3 个人工决策闸口核对表。',
   },
   'story-02': {
     storyId: 'story-02',
     title: '工作实录 02：1688 供应商阶梯核价 → FBA 头程材积测算 → 欧盟 VAT 与合规风控（3 专家接力）',
-    expertChain: ['契约 (AGT-015)', '通途 (AGT-019)', '合账 (AGT-042)'],
+    expertChain: ['契约', '通途', '合账'],
     planSteps: [
-      '第 1 棒【契约 · AGT-015 采购核价】：生成 100/500/2000 pcs 阶梯 FOB 报价单 -> 产出 agt-015-supply-rfq-plan.csv（人工闸口 1：选定首批试单 MOQ）',
-      '第 2 棒【通途 · AGT-019 物流材积】：测算外箱 35×25×15cm 材积重与计费重 -> 产出《头程材积重与运费测算表》（人工闸口 2：确认包装压缩方案）',
-      '第 3 棒【合账 · AGT-042 税务风控】：核对目的国关税、进口 VAT 抵扣与现金流占用 -> 产出 agt-042-finance-compliance-audit.md（人工闸口 3：财务签核净利率）',
+      '第 1 棒【契约 · 采购核价】：生成 100/500/2000 pcs 阶梯 FOB 报价单 -> 产出 agt-015-supply-rfq-plan.csv（人工闸口 1：选定首批试单 MOQ）',
+      '第 2 棒【通途 · 物流材积】：测算外箱 35×25×15cm 材积重与计费重 -> 产出《头程材积重与运费测算表》（人工闸口 2：确认包装压缩方案）',
+      '第 3 棒【合账 · 税务风控】：核对目的国关税、进口 VAT 抵扣与现金流占用 -> 产出 agt-042-finance-compliance-audit.md（人工闸口 3：财务签核净利率）',
     ],
-    handoffPrompt: '【多专家跨境接力 · 工作实录 02】请按「契约(AGT-015 1688阶梯核价) -> 通途(AGT-019 头程材积测算 35x25x15cm) -> 合账(AGT-042 欧盟VAT与合规风控)」三棒接力顺序，输出供应链核价、头程材积与税务合规闭环方案。',
+    handoffPrompt: '【多专家跨境接力 · 工作实录 02】请按「契约(1688阶梯核价) -> 通途(头程材积测算 35x25x15cm) -> 合账(欧盟VAT与合规风控)」三棒接力顺序，输出供应链核价、头程材积与税务合规闭环方案。',
   },
   'story-03': {
     storyId: 'story-03',
     title: '工作实录 03：Amazon 搜索埋词 → 欧美站点 FDA/促销词/商标合规扫描 → 效果广告架构（3 专家接力）',
-    expertChain: ['觅位 (AGT-022)', '安界 (AGT-044)', '点火 (AGT-032)'],
+    expertChain: ['觅位', '安界', '点火'],
     planSteps: [
-      '第 1 棒【觅位 · AGT-022 埋词撰写】：生成高转化核心词矩阵与五点描述初稿 -> 产出 agt-022-channel-listing-pack.md（人工闸口 1：确认卖点排序）',
-      '第 2 棒【安界 · AGT-044 合规扫描】：排查 FDA 医疗宣称、违规促销词与注册商标 -> 产出《欧美站点 Listing 合规扫描表》（人工闸口 2：确认 0 高危违禁词并回写）',
-      '第 3 棒【点火 · AGT-032 广告投放】：结合保本 ROAS 底线设计 SP/SB/SD 分层广告架构 -> 产出 agt-032-growth-campaign-brief.md（人工闸口 3：批准首周日预算与止损 ACOS）',
+      '第 1 棒【觅位 · 埋词撰写】：生成高转化核心词矩阵与五点描述初稿 -> 产出 agt-022-channel-listing-pack.md（人工闸口 1：确认卖点排序）',
+      '第 2 棒【安界 · 合规扫描】：排查 FDA 医疗宣称、违规促销词与注册商标 -> 产出《欧美站点 Listing 合规扫描表》（人工闸口 2：确认 0 高危违禁词并回写）',
+      '第 3 棒【点火 · 广告投放】：结合保本 ROAS 底线设计 SP/SB/SD 分层广告架构 -> 产出 agt-032-growth-campaign-brief.md（人工闸口 3：批准首周日预算与止损 ACOS）',
     ],
-    handoffPrompt: '【多专家跨境接力 · 工作实录 03】请按「觅位(AGT-022 搜索埋词) -> 安界(AGT-044 欧美站点Listing合规扫描) -> 点火(AGT-032 SP/SB/SD效果广告架构)」三棒接力顺序，输出合规高转化 Listing 与广告投放方案。',
+    handoffPrompt: '【多专家跨境接力 · 工作实录 03】请按「觅位(搜索埋词) -> 安界(欧美站点Listing合规扫描) -> 点火(SP/SB/SD效果广告架构)」三棒接力顺序，输出合规高转化 Listing 与广告投放方案。',
   },
 }
 
@@ -223,35 +223,35 @@ export const ALL_CROSS_BORDER_RELAY_STORIES: Readonly<Record<ExtendedRelayStoryI
   'story-04': {
     storyId: 'story-04',
     title: '工作实录 04：大促退货归因分析 → 结构质量改良 → 净利率修复（3 专家接力）',
-    expertChain: ['微澜 (AGT-037)', '匠心 (AGT-012)', '算筹 (AGT-040)'],
+    expertChain: ['微澜', '匠心', '算筹'],
     planSteps: [
-      '第 1 棒【微澜 · AGT-037 退货归因】：拆解 Prime Day / 黑五退货原因 Top 5 与批次缺陷分布 -> 产出 agt-037-return-attribution.md（人工闸口 1：锁定主因缺陷）',
-      '第 2 棒【匠心 · AGT-012 质量改良】：制定包材加固与公差改进方案并核算 BOM 增量 -> 产出 agt-012-dvt-improvement.md（人工闸口 2：批准改良打样）',
-      '第 3 棒【算筹 · AGT-040 利润修复】：重算退货率下降 5% 后的单件净利与保本 ROAS -> 产出《退货率敏感度与净利修复表》（人工闸口 3：更新财务预算）',
+      '第 1 棒【微澜 · 退货归因】：拆解 Prime Day / 黑五退货原因 Top 5 与批次缺陷分布 -> 产出 agt-037-return-attribution.md（人工闸口 1：锁定主因缺陷）',
+      '第 2 棒【匠心 · 质量改良】：制定包材加固与公差改进方案并核算 BOM 增量 -> 产出 agt-012-dvt-improvement.md（人工闸口 2：批准改良打样）',
+      '第 3 棒【算筹 · 利润修复】：重算退货率下降 5% 后的单件净利与保本 ROAS -> 产出《退货率敏感度与净利修复表》（人工闸口 3：更新财务预算）',
     ],
-    handoffPrompt: '【多专家跨境接力 · 工作实录 04】请按「微澜(AGT-037 退货归因) -> 匠心(AGT-012 质量与包装改良) -> 算筹(AGT-040 净利与ROAS修复，售价 $34.99 / 采购 ¥48 / 头程 ¥18)」三棒接力顺序，输出退货治理与利润修复闭环方案。',
+    handoffPrompt: '【多专家跨境接力 · 工作实录 04】请按「微澜(退货归因) -> 匠心(质量与包装改良) -> 算筹(净利与ROAS修复，售价 $34.99 / 采购 ¥48 / 头程 ¥18)」三棒接力顺序，输出退货治理与利润修复闭环方案。',
   },
   'story-05': {
     storyId: 'story-05',
     title: '工作实录 05：海外红人 BD 建联 → 阶梯佣金合同风控 → 全漏斗 ROI 归因（3 专家接力）',
-    expertChain: ['破圈 (AGT-030)', '法度 (AGT-043)', '数枢 (AGT-046)'],
+    expertChain: ['破圈', '法度', '数枢'],
     planSteps: [
-      '第 1 棒【破圈 · AGT-030 红人建联】：筛选 TikTok/YouTube 垂类达人并定制前 3 秒黄金 Hook Brief -> 产出 agt-030-influencer-brief.md（人工闸口 1：确认达人名单与寄样预算）',
-      '第 2 棒【法度 · AGT-043 合同风控】：拟定保底播放量条款、素材授权期与 FTC 披露合规要求 -> 产出 agt-043-kol-contract-checklist.md（人工闸口 2：法务签核合同模板）',
-      '第 3 棒【数枢 · AGT-046 归因复盘】：建立红人专属折扣码与外链 UTM 归因看板 -> 产出 agt-046-attribution-playbook.md（人工闸口 3：裁定复投达人池）',
+      '第 1 棒【破圈 · 红人建联】：筛选 TikTok/YouTube 垂类达人并定制前 3 秒黄金 Hook Brief -> 产出 agt-030-influencer-brief.md（人工闸口 1：确认达人名单与寄样预算）',
+      '第 2 棒【法度 · 合同风控】：拟定保底播放量条款、素材授权期与 FTC 披露合规要求 -> 产出 agt-043-kol-contract-checklist.md（人工闸口 2：法务签核合同模板）',
+      '第 3 棒【数枢 · 归因复盘】：建立红人专属折扣码与外链 UTM 归因看板 -> 产出 agt-046-attribution-playbook.md（人工闸口 3：裁定复投达人池）',
     ],
-    handoffPrompt: '【多专家跨境接力 · 工作实录 05】请按「破圈(AGT-030 红人建联Brief) -> 法度(AGT-043 FTC合规与阶梯佣金合同) -> 数枢(AGT-046 全漏斗ROI归因)」三棒接力顺序，输出海外红人营销全流程交付包。',
+    handoffPrompt: '【多专家跨境接力 · 工作实录 05】请按「破圈(红人建联Brief) -> 法度(FTC合规与阶梯佣金合同) -> 数枢(全漏斗ROI归因)」三棒接力顺序，输出海外红人营销全流程交付包。',
   },
   'story-06': {
     storyId: 'story-06',
     title: '工作实录 06：多语种客诉 L1-L3 分级响应 → 售后补救授权 → VOC 反哺产研（3 专家接力）',
-    expertChain: ['暖言 (AGT-036)', '守诺 (AGT-038)', '听澜 (AGT-006)'],
+    expertChain: ['暖言', '守诺', '听澜'],
     planSteps: [
-      '第 1 棒【暖言 · AGT-036 多语种响应】：按 L1 物流查询 / L2 功能异常 / L3 安全合规分级生成英德法日回复模板 -> 产出 agt-036-multilingual-care-sop.md（人工闸口 1：审定高危安抚话术）',
-      '第 2 棒【守诺 · AGT-038 售后补救】：制定免退货补发、部分退款与延保授权矩阵 -> 产出 agt-038-remedy-matrix.md（人工闸口 2：锁定客服单笔赔付上限）',
-      '第 3 棒【听澜 · AGT-006 反哺产研】：将高频客诉转化为下一代产品改进 Spec 条目 -> 产出 agt-006-voc-feedback-loop.md（人工闸口 3：并入下一代立项池）',
+      '第 1 棒【暖言 · 多语种响应】：按 L1 物流查询 / L2 功能异常 / L3 安全合规分级生成英德法日回复模板 -> 产出 agt-036-multilingual-care-sop.md（人工闸口 1：审定高危安抚话术）',
+      '第 2 棒【守诺 · 售后补救】：制定免退货补发、部分退款与延保授权矩阵 -> 产出 agt-038-remedy-matrix.md（人工闸口 2：锁定客服单笔赔付上限）',
+      '第 3 棒【听澜 · 反哺产研】：将高频客诉转化为下一代产品改进 Spec 条目 -> 产出 agt-006-voc-feedback-loop.md（人工闸口 3：并入下一代立项池）',
     ],
-    handoffPrompt: '【多专家跨境接力 · 工作实录 06】请按「暖言(AGT-036 多语种L1-L3分级话术) -> 守诺(AGT-038 售后补救授权矩阵) -> 听澜(AGT-006 客诉反哺下一代Spec)」三棒接力顺序，输出跨境客服升级与产研闭环方案。',
+    handoffPrompt: '【多专家跨境接力 · 工作实录 06】请按「暖言(多语种L1-L3分级话术) -> 守诺(售后补救授权矩阵) -> 听澜(客诉反哺下一代Spec)」三棒接力顺序，输出跨境客服升级与产研闭环方案。',
   },
 }
 
@@ -278,11 +278,11 @@ export const SLASH_COMMAND_REGISTRY: readonly SlashCommandSpec[] = [
   { command: '/review', syntax: '/review [方案或Listing文本]', category: '多专家协同与治理', summary: '启动 Ultra Review 三视角跨境互审（合规风控 + 财务毛利 + 转化与退货视角）' },
   { command: '/dream', syntax: '/dream [会话或业务笔记]', category: '多专家协同与治理', summary: '执行 Dreams 记忆睡眠整合，去重提炼 3 张可复用跨境知识卡片' },
   { command: '/goal', syntax: '/goal [目标与收敛阈值]', category: '执行模式与规划', summary: '开启 Goal 目标驱动收敛模式（含机器可判定阈值、maxRounds=3 与重启暂停保护）' },
-  { command: '/loop', syntax: '/loop [周期如2h] [巡检任务]', category: '执行模式与规划', summary: '生成错峰 cron 节拍与 7 天自动过期的跨境价格/库存/差评定时巡检契约' },
+  { command: '/loop', syntax: '/loop [周期如2h] [巡检任务]', category: '执行模式与规划', summary: '生成错峰定时巡检节拍与 7 天自动过期的跨境价格/库存/差评定时巡检约定' },
   { command: '/flow', syntax: '/flow [跨境SOP名称]', category: '多专家协同与治理', summary: '生成 WakerFlow 七要素确定性业务流编排表与 completed-with-failures 容错计划' },
   { command: '/insights', syntax: '/insights', category: '多专家协同与治理', summary: '生成 Insights 六维效能与安全审计度量看板（算子覆盖率/合规率/回执率/零明文审计）' },
   { command: '/usage', syntax: '/usage', category: '多专家协同与治理', summary: '运行 Magpie 本地用量账本核算器（统计 Input/Output/CacheRead 90%折扣与 USD/CNY 双币种成本）' },
-  { command: '/model', syntax: '/model [fast|balanced|deep|模型名]', category: '执行模式与规划', summary: '生成 Magpie 跨中转站模型路由与三档分流推荐矩阵（含 127.0.0.1:3425 网关与主备容灾诊断）' },
+  { command: '/model', syntax: '/model [fast|balanced|deep|模型名]', category: '执行模式与规划', summary: '生成多模型路由与三档分流推荐矩阵（含本机模型网关与主备容灾诊断）' },
 ]
 
 export function formatSlashCommandHelpMarkdown(): string {
@@ -351,13 +351,13 @@ export function buildCrossBorderWakerFlow(rawFlow: string): {
     ['1. Flow ID & Version', flowId, '唯一固化流程标识，支持跨事项重放'],
     ['2. Trigger（触发契约）', '手动 /flow 或立项事项激活', '显式触发，禁止后台静默自启动'],
     ['3. Input Schema（输入契约）', 'SKU 名称 + 售价$ + 采购¥ + 头程¥ + 外箱cm', '缺失参数时使用确定性基准值并明示'],
-    ['4. Expert Chain（专家编排）', '契约(AGT-015) -> 通途(AGT-019) -> 安界(AGT-044)', '三棒岗位专家责任与边界隔离'],
+    ['4. Expert Chain（专家编排）', '契约 -> 通途 -> 安界', '三棒岗位专家责任与边界隔离'],
     ['5. Deterministic Tools（确定性算子）', 'quote_csv + volumetric_shipping + listing_compliance', '100% 走本地确定性引擎核算'],
     ['6. Stage Gates（人工闸口）', 'Gate 1 核价签核 / Gate 2 包装确认 / Gate 3 合规放行', '未过人工闸口禁止进入源文件回写'],
     ['7. Failure Policy（容错降级）', 'completed-with-failures', '单步受阻时保留已完成阶段产物并具名标注阻塞原因'],
   ]
   const ownerExpertIds = ['AGT-015', 'AGT-019', 'AGT-044'] as const
-  const handoffContract = 'AGT-015(1688阶梯报价单.csv) -> AGT-019(头程材积重核算表.md) -> AGT-044(欧美站点合规终审回执.md)'
+  const handoffContract = '契约(1688阶梯报价单.csv) -> 通途(头程材积重核算表.md) -> 安界(欧美站点合规终审回执.md)'
   return {
     flowId,
     failurePolicy: 'completed-with-failures',
@@ -365,13 +365,13 @@ export function buildCrossBorderWakerFlow(rawFlow: string): {
     ownerExpertIds,
     handoffContract,
     planSteps: [
-      'Flow 阶段 1【契约 · ownerExpertId:AGT-015】：执行 1688 阶梯 MOQ 与 FOB 美元报价单算子 -> 产出 1688阶梯报价单.csv（Stage Gate 1）',
-      'Flow 阶段 2【通途 · ownerExpertId:AGT-019】：接收报价单并执行外箱材积重与头程运费算子 -> 产出 头程材积重核算表.md（Stage Gate 2）',
-      'Flow 阶段 3【安界 · ownerExpertId:AGT-044】：接收材积核算表并执行欧美站点违禁词扫描与 Outcome 5-Rubric 终验 -> 产出 欧美站点合规终审回执.md（Stage Gate 3 · completed-with-failures）',
+      'Flow 阶段 1【契约 · 采购核价】：执行 1688 阶梯 MOQ 与 FOB 美元报价单算子 -> 产出 1688阶梯报价单.csv（Stage Gate 1）',
+      'Flow 阶段 2【通途 · 头程材积】：接收报价单并执行外箱材积重与头程运费算子 -> 产出 头程材积重核算表.md（Stage Gate 2）',
+      'Flow 阶段 3【安界 · 合规终审】：接收材积核算表并执行欧美站点违禁词扫描与 Outcome 5-Rubric 终验 -> 产出 欧美站点合规终审回执.md（Stage Gate 3 · completed-with-failures）',
     ],
     flowMarkdown: [
       `【WakerFlow 七要素跨境业务流】${topic}（Flow ID: ${flowId}）`,
-      '- 编排链路：契约(AGT-015 采购核价) -> 通途(AGT-019 头程材积) -> 安界(AGT-044 合规终审)',
+      '- 编排链路：契约(采购核价) -> 通途(头程材积) -> 安界(合规终审)',
       '- 容错契约：completed-with-failures（任一子阶段被拒或超限不丢失前序已落盘产物）。',
     ].join('\n'),
     tableColumns: ['WakerFlow 七要素维度', '契约配置值', '治理与执行保障说明'],

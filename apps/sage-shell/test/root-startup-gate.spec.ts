@@ -229,6 +229,7 @@ describe('BR-76 + BR-78 startup root seal & interactive legacy-root migration ga
     const beforeEntries = readdirSync(paths.root).sort()
     const releaseLock = vi.fn()
     const exit = vi.fn()
+    const logs: string[] = []
     const outcome = await runStartupRootGate({
       paths,
       trialMode: false,
@@ -237,9 +238,11 @@ describe('BR-76 + BR-78 startup root seal & interactive legacy-root migration ga
       cipher,
       whenReady: async () => undefined,
       showMessageBox: async (opts) => {
-        expect(opts.detail).toContain(paths.root)
-        expect(opts.detail).toContain('remint-74c89e870fe3d6dc5ea42e9daba596b704d50c96')
+        expect(opts.message).toBe('检测到未绑定归属记录的既有 Sage 数据目录')
+        expect(opts.detail).not.toContain(paths.root)
+        expect(opts.detail).not.toContain('remint-74c89e870fe3d6dc5ea42e9daba596b704d50c96')
         expect(opts.detail).not.toContain('legacy-corp')
+        expect(opts.detail).not.toMatch(/0600|root-lock\.json|pid/iu)
         return { response: 2 }
       },
       showOpenDialog: async () => ({ canceled: true, filePaths: [] }),
@@ -247,12 +250,15 @@ describe('BR-76 + BR-78 startup root seal & interactive legacy-root migration ga
       releaseLock,
       relaunch: () => undefined,
       exit,
-      writeLog: () => undefined,
+      writeLog: (line) => { logs.push(line) },
     })
 
     expect(outcome).toEqual({ state: 'exited', exitCode: 2, reason: 'migration-cancelled' })
     expect(releaseLock).toHaveBeenCalledTimes(1)
     expect(exit).toHaveBeenCalledWith(2)
+    // Machine facts moved off the dialog into the diagnostic log only.
+    expect(logs.some((line) => line.includes(paths.root))).toBe(true)
+    expect(logs.some((line) => line.includes('remint-74c89e870fe3d6dc5ea42e9daba596b704d50c96'))).toBe(true)
     expect(existsSync(rootOwnerPath(paths.root))).toBe(false)
     expect(existsSync(rootMigrationBackupPath(paths.root))).toBe(false)
     expect(readdirSync(paths.root).sort()).toEqual(beforeEntries)
@@ -386,6 +392,7 @@ describe('BR-76 + BR-78 startup root seal & interactive legacy-root migration ga
     const releaseLock = vi.fn()
     const exit = vi.fn()
     const messages: string[] = []
+    const details: string[] = []
     const lockedOutcome = await runStartupRootGate({
       paths,
       trialMode: false,
@@ -395,6 +402,7 @@ describe('BR-76 + BR-78 startup root seal & interactive legacy-root migration ga
       whenReady: async () => undefined,
       showMessageBox: async (opts) => {
         messages.push(opts.message)
+        details.push(opts.detail ?? '')
         expect(opts.buttons).not.toContain('确认归属并绑定此目录')
         return { response: 1 }
       },
@@ -406,6 +414,11 @@ describe('BR-76 + BR-78 startup root seal & interactive legacy-root migration ga
       writeLog: () => undefined,
     })
     expect(lockedOutcome).toEqual({ state: 'exited', exitCode: 2, reason: 'root-migration-required' })
+    // Refusal dialogs carry seller language only; root path and machine codes stay in logs.
+    for (const text of [...messages, ...details]) {
+      expect(text).not.toContain(paths.root)
+      expect(text).not.toMatch(/0600|root-lock\.json|pid/iu)
+    }
     expect(releaseLock).toHaveBeenCalledTimes(1)
     expect(exit).toHaveBeenCalledWith(2)
     expect(existsSync(rootOwnerPath(paths.root))).toBe(false)

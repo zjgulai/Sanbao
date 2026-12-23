@@ -171,7 +171,7 @@ export function SchedulePanel({ catalog, matterRef, onRefresh }: {
             <option value="every_seconds">固定间隔循环（每 N 分钟）</option>
             <option value="daily">每天固定时间</option>
             <option value="weekly">每周指定星期</option>
-            <option value="cron">Cron 表达式</option>
+            <option value="cron">自定义时间表达式</option>
           </select>
         </label>
         {cadence === 'after_seconds'
@@ -207,14 +207,14 @@ export function SchedulePanel({ catalog, matterRef, onRefresh }: {
           : null}
         {cadence === 'cron'
           ? <>
-            <label className="workspace-create-field">Cron 表达式
-              <input aria-label="Cron 表达式" value={cronExpr} maxLength={128} placeholder="0 9 * * 1-5"
+            <label className="workspace-create-field">自定义时间表达式
+              <input aria-label="自定义时间表达式" value={cronExpr} maxLength={128} placeholder="0 9 * * 1-5"
                 onChange={(event) => setCronExpr(event.currentTarget.value)} />
             </label>
             <p className="page-note" role="status">
               {validCron
-                ? `Cron 预览：5 段表达式（${cronTokens.join(' ')}），时区 ${timeZone.trim()}。`
-                : '请输入 5 段空格分隔的 Cron 表达式（分 时 日 月 周）。'}
+                ? `自定义时间预览：5 段表达式（${cronTokens.join(' ')}），时区 ${timeZone.trim()}。`
+                : '请输入 5 段空格分隔的自定义时间表达式（分 时 日 月 周）。'}
             </p>
           </>
           : null}

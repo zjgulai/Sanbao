@@ -146,17 +146,27 @@ export interface SellerTextScanResult {
   readonly allMatches: readonly SellerSanitizationHit[]
 }
 
+/**
+ * Every occurrence of one rule in `text`, in order.
+ *
+ * A fresh global regex per call: a shared `g` regex keeps `lastIndex` between calls, so a repeated
+ * scan would silently skip hits. `matchAll` also counts repeated occurrences instead of only the first.
+ */
+function allRuleMatches(rule: SellerSanitizationRule, text: string): readonly string[] {
+  const globalFlags = rule.flags.includes('g') ? rule.flags : `${rule.flags}g`
+  return [...text.matchAll(new RegExp(rule.pattern, globalFlags))].map((match) => match[0])
+}
+
 export function scanSellerText(text: string, path = '$'): SellerTextScanResult {
   const hardBlocks: SellerSanitizationHit[] = []
   const uiWarnings: SellerSanitizationHit[] = []
   for (const rule of ALL_SANITIZATION_RULES) {
-    const match = rule.regex.exec(text)
-    if (match !== null) {
+    for (const matched of allRuleMatches(rule, text)) {
       const hit: SellerSanitizationHit = {
         ruleId: rule.ruleId,
         severity: rule.severity,
         path,
-        match: match[0],
+        match: matched,
       }
       if (rule.severity === 'hard_block') {
         hardBlocks.push(hit)

@@ -45,7 +45,7 @@ function surfaceHarness(
     revealDataRoot: () => { events.push('reveal') },
     relaunch: (targetRoot) => { events.push(`relaunch:${targetRoot}`) },
     exit: (code) => { events.push(`exit:${code}`) },
-    writeLog: (line) => { events.push(`log:${line.startsWith('sage shell: startup root lock refused (holder-stale:')}`) },
+    writeLog: (line) => { events.push(`log:${line.trim()}`) },
   }
   return { events, input: { ...base, ...overrides } }
 }
@@ -55,17 +55,20 @@ describe('startup root-lock refusal surface', () => {
     const h = surfaceHarness(staleRefusal(), {
       showMessageBox: async (options) => {
         h.events.push(`box:${options.title}:${options.message}:${options.buttons.join('/')}`)
-        expect(options.detail).toContain('/Users/ll/Library/Application Support/Sage/root-lock.json')
-        expect(options.detail).toContain('pid 11156')
-        expect(options.detail).toContain('不会自动删除残留锁')
+        expect(options.detail).toContain('不会自动清理该标记')
+        expect(options.detail).not.toContain('/Users/ll')
+        expect(options.detail).not.toContain('root-lock.json')
+        expect(options.detail).not.toContain('11156')
+        expect(options.detail).not.toMatch(/pid/iu)
         return { response: 2 }
       },
     })
     await surfaceRootLockRefusal(h.input)
     expect(h.events).toEqual([
-      'log:true',
+      'log:sage shell: startup root lock refused (holder-stale: stale（pid 11156，进程已不存在）)',
+      'log:sage shell: lock file /Users/ll/Library/Application Support/Sage/root-lock.json; holder pid 11156; acquiredAt 2026-12-15T01:02:03.000Z',
       'ready',
-      'box:Sage 无法启动:检测到上次异常退出残留的数据目录锁（pid 11156）:打开数据目录/选择独立新空目录启动/退出',
+      'box:Sage 无法启动:上次异常退出留下了数据目录占用标记:打开数据目录/选择独立新空目录启动/退出',
       'exit:2',
     ])
   })
@@ -82,14 +85,19 @@ describe('startup root-lock refusal surface', () => {
     const h = surfaceHarness(live, {
       showMessageBox: async (options) => {
         h.events.push(`box:${options.message}:${options.buttons.join('/')}`)
+        expect(options.detail).not.toContain('/root')
+        expect(options.detail).not.toContain('root-lock.json')
+        expect(options.detail).not.toContain('22222')
+        expect(options.detail).not.toMatch(/pid/iu)
         return { response: 1 }
       },
     })
     await surfaceRootLockRefusal(h.input)
     expect(h.events).toEqual([
-      'log:false',
+      'log:sage shell: startup root lock refused (holder-alive: busy（pid 22222）)',
+      'log:sage shell: lock file /root/root-lock.json; holder pid 22222; acquiredAt 2026-12-15T01:02:03.000Z',
       'ready',
-      'box:检测到另一个 Sage 进程正在使用此数据目录（pid 22222）:打开数据目录/退出',
+      'box:另一个 Sage 正在使用此数据目录:打开数据目录/退出',
       'exit:2',
     ])
   })

@@ -212,11 +212,11 @@ function MarketDetailView({ entry, onBackToMarket, onInstallExtension }: {
         onClick={() => runMarketInstall(entry.install)}>获取</button>
     </header>
     {entry.install?.kind === 'mcp-save'
-      ? <section className="extension-detail-section" aria-label="一站式凭据绑定">
-          <h2>访问凭据（可选一站式填入）</h2>
+      ? <section className="extension-detail-section" aria-label="访问密钥绑定">
+          <h2>访问密钥（可选，可直接填入）</h2>
           <p className="page-note">{entry.install.authHint ?? `服务地址：${entry.install.save.url ?? ''}`}</p>
-          <label className="mcp-field">访问密钥（Bearer）
-            <input type="password" aria-label="连接器访问凭据" placeholder="如有 API Key 可在此直接填入（留空直接连接公开服务）"
+          <label className="mcp-field">访问密钥
+            <input type="password" aria-label="连接器访问凭据" placeholder="如有访问密钥可在此直接填入（留空即可连接公开服务）"
               value={bearerToken} onChange={(e) => setBearerToken(e.currentTarget.value)} />
           </label>
         </section>

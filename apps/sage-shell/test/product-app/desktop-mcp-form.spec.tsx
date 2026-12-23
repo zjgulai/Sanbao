@@ -45,7 +45,7 @@ const selectValue = async (select: HTMLSelectElement, value: string) => {
 describe('the add-custom-MCP form V2 wrapper (MKB-09 / ADR-0588)', () => {
   it('retires SSE transport, keeps serverNamePreview helper, and renders presets + segmented tabs', async () => {
     expect(serverNamePreview('kb-agent-qa')).toBe('kb_agent_qa')
-    expect(MCP_JSON_PARSE_ERROR_NOTICE).toContain('JSON 语法解析失败')
+    expect(MCP_JSON_PARSE_ERROR_NOTICE).toContain('粘贴内容格式无法识别')
 
     const onClose = vi.fn()
     const container = await mount(createElement(McpForm, { onClose }))
@@ -67,7 +67,7 @@ describe('the add-custom-MCP form V2 wrapper (MKB-09 / ADR-0588)', () => {
     await selectValue(select, 'streamable-http')
     expect(container.querySelector('input[placeholder="https://example.com/kb/connect"]')).not.toBeNull()
 
-    const jsonTab = Array.from(container.querySelectorAll('[role="radio"]')).find((b) => b.textContent === 'JSON 导入') as HTMLElement
+    const jsonTab = Array.from(container.querySelectorAll('[role="radio"]')).find((b) => b.textContent === '粘贴导入') as HTMLElement
     await click(jsonTab)
     await setInputValue(container.querySelector('textarea')!, '{broken')
     await click(Array.from(container.querySelectorAll('button')).find((b) => b.textContent === '解析并填入表单')!)
@@ -79,7 +79,7 @@ describe('the add-custom-MCP form V2 wrapper (MKB-09 / ADR-0588)', () => {
       mcpServers: { legacy: { type: 'sse', url: 'https://legacy.example/sse' } },
     }))
     await click(Array.from(container.querySelectorAll('button')).find((b) => b.textContent === '解析并填入表单')!)
-    expect(container.textContent).toContain('已停止支持 SSE')
+    expect(container.textContent).toContain('旧版连接方式已停用')
   })
 
   it('probes via /.sage/extensions/mcp without saving, posts save, and shows named refusals', async () => {
@@ -142,7 +142,7 @@ describe('the add-custom-MCP form V2 wrapper (MKB-09 / ADR-0588)', () => {
       },
     }))
     expect(container.querySelector<HTMLInputElement>('input[placeholder="例如：kb-agent-qa"]')?.disabled).toBe(true)
-    expect(container.textContent).toContain('已写入凭据库 MCP_KB_NATIVO_AUTH')
+    expect(container.textContent).toContain('已安全保存到本机')
     expect(container.querySelector('button')?.parentElement).not.toBeNull()
   })
 

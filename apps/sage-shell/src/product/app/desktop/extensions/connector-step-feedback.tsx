@@ -54,7 +54,7 @@ export function ConnectorStepFeedback({
   const oauthStatusText = oauthState.status === 'idle'
     ? '未发起'
     : oauthState.status === 'ok'
-      ? `授权完成（已写入凭据库 ${oauthState.ref ?? ''}）`
+      ? '授权完成（已安全保存到本机）'
       : oauthState.status === 'timeout'
         ? '授权结果待核对'
         : `授权未完成${oauthState.detail ? `（${oauthState.detail}）` : ''}`

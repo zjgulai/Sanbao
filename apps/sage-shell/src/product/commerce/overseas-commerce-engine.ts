@@ -658,7 +658,7 @@ export function distillCrossBorderMemoryDream(input: { readonly text: string }):
   return {
     cardCount: rows.length,
     dreamSummaryMarkdown: [
-      '【Dreams 记忆睡眠整合与知识卡片提炼】已从当前上下文去重、消解冲突并提炼 3 张可复用跨境知识卡片（可在知识中心点击「+沉淀卡片」写入 0600 notebook.json）：',
+      '【Dreams 记忆睡眠整合与知识卡片提炼】已从当前上下文去重、消解冲突并提炼 3 张可复用跨境知识卡片（可在知识中心点击「+沉淀卡片」写入本机知识库）：',
       ...rows.map((r) => `- **${r[0]}（${r[1]} · ${r[2]}）**：${r[3]}`),
     ].join('\n'),
     tableColumns: ['知识卡片 ID', '卡片主题', '生效作用域', '蒸馏沉淀规则（Deduplicated Rule）'],
@@ -767,10 +767,10 @@ export function evaluateCrossBorderTeamInsights(input?: {
   const healthScore = hasEvidence ? 100 : 68
   const auditStatus = hasEvidence ? 'COMPLIANT_SEALED' : 'REVIEW_REQUIRED'
   const rows: (readonly [string, string, string, string])[] = [
-    ['M1. 确定性算子覆盖率', '100% (8/8 算子就绪)', '毛利/材积/合规/报价/Outcome/Harness/Review/Dream', '消除财务与材积口头估算幻觉'],
+    ['M1. 确定性算子覆盖率', '100% (8/8 算子就绪)', '毛利/材积/合规/报价/结果评测/复盘/知识沉淀', '消除财务与材积口头估算幻觉'],
     ['M2. 岗位专家 SOP 装配率', '100% (53/53 专家)', '8 大领域群 · 53 套三步计划 + 6 条跨专家接力链', '0 默认提示词误触发，职责边界清晰'],
     ['M3. 受保护准入路由覆盖率', '100% (0 direct-bypass)', '68 条路由契约 · 受保护写准入与预检绑定', '所有写操作强制经过身份与策略核验'],
-    ['M4. 持久化存储封存率', input?.domainStores !== undefined ? `100% ($SAGE_ROOT 0700/0600 · 10 账本累计 ${String(Object.values(input.domainStores).reduce((a, b) => a + b, 0))} 条)` : '100% ($SAGE_ROOT 0700/0600)', 'matters / plans / knowledge / rules-memory / credentials', '随机 tmp + rename 原子写，损坏自动备份 .corrupt-*'],
+    ['M4. 持久化存储封存率', input?.domainStores !== undefined ? `100% (本机受保护存储 · 10 账本累计 ${String(Object.values(input.domainStores).reduce((a, b) => a + b, 0))} 条)` : '100% (本机受保护存储)', 'matters / plans / knowledge / rules-memory / credentials', '随机 tmp + rename 原子写，损坏自动备份 .corrupt-*'],
     [
       'M5. 源文件回写安全率',
       input?.rework !== undefined && input.rework.total > 0
@@ -789,7 +789,7 @@ export function evaluateCrossBorderTeamInsights(input?: {
     insightsMarkdown: [
       `【Insights 六维效能与安全审计看板】综合健康度：${String(healthScore)}/100（状态：${auditStatus}）${trimmed ? ` · 关联上下文：${trimmed.slice(0, 40)}` : ' · 未传入具体业务证据'}`,
       hasEvidence
-        ? '- 全部 6 项核心治理指标（算子覆盖、53 专家装配、路由准入、0700/0600 原子落盘、Listing v1.1 回写闸门、零明文凭证）均处于受控封存状态。'
+        ? '- 全部 6 项核心治理指标（算子覆盖、53 专家装配、路由准入、本机受保护存储、Listing v1.1 写回校验、零明文凭证）均处于受控封存状态。'
         : '- 当前未传入具体业务审计上下文，已按诚实真值原则标记为 REVIEW_REQUIRED（68/100），请补充审计范围后复核。',
     ].join('\n'),
     tableColumns: ['效能与安全审计指标', '当前读数', '证据源与覆盖范围', '治理结论'],

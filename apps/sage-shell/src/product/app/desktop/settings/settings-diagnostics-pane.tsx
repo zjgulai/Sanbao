@@ -26,14 +26,21 @@ export function DiagnosticsPane({
 }): ReactNode {
   const copy = useDesktopCopy()
   const [checkedAt, setCheckedAt] = useState<string | null>(null)
+  const keychainStatus = diagnostics?.rootSealSummary?.keychainStatus
+  const keychainOk = keychainStatus?.includes('已绑定') === true || (diagnostics?.manifestVerified === true)
+  const keychainNote = keychainStatus === undefined
+    ? (diagnostics?.manifestVerified === true ? '本机保护就绪' : '待核验')
+    : keychainStatus.includes('已绑定')
+      ? '已绑定本机安全存储'
+      : '本机安全存储暂不可用'
   const checks = [
-    { id: 'db', label: '本地数据库', ok: diagnostics?.dataRoot !== null && diagnostics?.dataRoot !== undefined && diagnostics.dataRoot !== '', note: diagnostics?.dataRoot ? '已挂载且权限 0600' : '待读取' },
-    { id: 'keychain', label: '系统钥匙串', ok: diagnostics?.rootSealSummary?.keychainStatus?.includes('已绑定') ?? (diagnostics?.manifestVerified === true), note: diagnostics?.rootSealSummary?.keychainStatus ?? (diagnostics?.manifestVerified ? '硬件绑定就绪' : '待核验') },
+    { id: 'db', label: '本地数据库', ok: diagnostics?.dataRoot !== null && diagnostics?.dataRoot !== undefined && diagnostics.dataRoot !== '', note: diagnostics?.dataRoot ? '已就绪 · 仅本机可读' : '待读取' },
+    { id: 'keychain', label: '本机安全存储', ok: keychainOk, note: keychainNote },
     { id: 'cloud', label: '云端目录连通性', ok: diagnostics?.manifestVerified === true, note: diagnostics?.manifestVerified ? '主进程运行通道正常' : '离线或待连接' },
     { id: 'calc', label: '离线核算引擎', ok: true, note: '四大跨境确定性核算器就绪' },
   ]
   const displayVersion = diagnostics?.appVersion ?? '未读到'
-  const signingNote = diagnostics?.build?.notarized ? 'Apple 公证最新 · Developer ID: KUCMBTLGS8' : summarizeBuildPosture(diagnostics)
+  const signingNote = diagnostics?.build?.notarized ? 'Apple 公证最新正式版' : summarizeBuildPosture(diagnostics)
   return (
     <section className="settings-pane" aria-label={copy.settings.diagnosticsTitle}>
       <h1>{copy.settings.diagnosticsTitle}</h1>

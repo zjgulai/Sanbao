@@ -191,17 +191,17 @@ describe('Wave R1 shell alignment (Stitch 2.7)', () => {
       },
     }))
 
-    const guide = container.querySelector('[aria-label="API Key 配置引导"]')!
+    const guide = container.querySelector('[aria-label="模型密钥配置引导"]')!
     expect(guide.textContent).toContain('未配置可用模型')
-    expect(guide.textContent).toContain('仅保存在本机受保护凭据库，不写入前端状态或明文日志')
+    expect(guide.textContent).toContain('仅保存在本机安全存储，不明文显示，也不会写入日志')
     expect(guide.textContent).toContain('保存并连接')
 
-    const input = guide.querySelector<HTMLInputElement>('input[aria-label="DeepSeek API Key"]')!
-    const submit = guide.querySelector<HTMLButtonElement>('button[aria-label="保存 API Key"]')!
+    const input = guide.querySelector<HTMLInputElement>('input[aria-label="模型服务密钥"]')!
+    const submit = guide.querySelector<HTMLButtonElement>('button[aria-label="保存模型密钥"]')!
     setInputValue(input, 'sk-test-secret-value')
     await click(submit)
 
-    expect(guide.querySelector('[role="status"]')?.textContent).toContain('正在将密钥写入本机受保护凭据库')
+    expect(guide.querySelector('[role="status"]')?.textContent).toContain('正在将密钥保存到本机安全存储')
     expect(submit.textContent).toContain('正在保存…')
 
     await act(async () => {

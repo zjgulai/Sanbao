@@ -523,15 +523,15 @@ export function ProfilePane({
       {diagnostics !== undefined
         ? <section className="settings-observed-group settings-observed-card" aria-label="数据根归属门控">
           <div className="models-section-head">
-            <h3>数据根归属门控与客户端公证</h3>
+            <h3>数据目录归属与版本验证</h3>
             <span className="settings-policy-badge" data-seal-state={diagnostics.dataRoot !== '' ? 'sealed' : 'pending'}>
-              {diagnostics.dataRoot !== '' ? `0600 已封印 · Sage v${displayVersion}` : '待核验'}
+              {diagnostics.dataRoot !== '' ? `仅本机可读 · Sage v${displayVersion}` : '待核验'}
             </span>
           </div>
           <p className="settings-observed-note">
             {`Sage v${displayVersion} · ${diagnostics.build?.notarized === true ? '已公证正式发行版' : '本机权限与安全启动保护已启用'}`}
           </p>
-          <details className="matter-admin-details">
+          <details className="matter-admin-details" data-tech-detail="true">
             <summary>查看归属回执</summary>
             <p className="settings-observed-note ds1-num">{`数据位置：${sanitizeDisplayDataRoot(diagnostics.rootSealSummary?.displayRootPath ?? diagnostics.dataRoot)} · 清单校验：${diagnostics.manifestSha256Short ?? '未读到'}`}</p>
           </details>

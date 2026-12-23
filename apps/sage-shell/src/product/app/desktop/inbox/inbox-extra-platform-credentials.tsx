@@ -45,7 +45,7 @@ export function InboxExtraPlatformCredentials({
       return
     }
     if (JSON.stringify({ verifyKey: secret, secret, ...(accessToken === '' ? {} : { accessToken }) }).length > 512) {
-      setDtNotice('凭据材料超长：合成值需在 512 字符以内，请缩短参数。')
+      setDtNotice('密钥内容过长：请控制在 512 字符以内。')
       return
     }
     setDtBusy(true)
@@ -106,8 +106,8 @@ export function InboxExtraPlatformCredentials({
     {dtOpen
       ? <div className="inbox-channel-form" role="form" aria-label="钉钉机器人授权">
         <label className="inbox-field">
-          <span>加签密钥（Secret）</span>
-          <input type="password" value={dtSecret} aria-label="钉钉加签密钥" aria-required="true" placeholder="SECxxxxxxxxxxxxxxxx"
+          <span>加签密钥</span>
+          <input type="password" value={dtSecret} aria-label="钉钉加签密钥" aria-required="true" placeholder="例如：SEC 开头的加签密钥"
             onChange={(event) => setDtSecret(event.currentTarget.value)} />
         </label>
         <label className="inbox-field">

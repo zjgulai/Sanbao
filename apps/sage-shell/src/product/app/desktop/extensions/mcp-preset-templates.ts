@@ -55,7 +55,7 @@ export const MCP_PRESET_TEMPLATES: readonly McpPresetTemplate[] = [
     id: 'kb-agent-qa',
     displayName: '广告投放知识库',
     summary: '接入本地广告投放知识图谱与方法论检索服务，支持 11 个工具。',
-    setupNote: '请将 <AD_PROJECT_ROOT> 替换为本机项目绝对路径；若需允许提案写入队列，可在高级区补充 staging 目录。',
+    setupNote: '请将示例中的项目路径占位符替换为本机项目目录；若需允许提案写入队列，可在高级区补充队列目录。',
     draft: {
       serverName: 'kb-agent-qa',
       displayName: '广告投放知识库',
@@ -75,7 +75,7 @@ export const MCP_PRESET_TEMPLATES: readonly McpPresetTemplate[] = [
     id: 'kb-nativo',
     displayName: 'NativeAgent知识库',
     summary: '接入项目 AI 组织与工程方法远程知识库，支持检索与质量回执。',
-    setupNote: '请在 Authorization 输入框粘贴访问密钥原文，系统将安全写入本地凭据库并自动脱敏引用。',
+    setupNote: '请在下方授权请求头中粘贴访问密钥原文，系统会安全保存到本机，不会明文回显。',
     draft: {
       serverName: 'kb-nativo',
       displayName: 'NativeAgent知识库',
@@ -103,7 +103,7 @@ export const MCP_PRESET_TEMPLATES: readonly McpPresetTemplate[] = [
     id: 'kb-agent-qa-prod',
     displayName: '广告投放知识库（云端）',
     summary: '接入远程广告投放知识图谱与方法论检索服务，支持 10 个只读工具。',
-    setupNote: '请在 Authorization 输入框粘贴访问密钥原文，系统将安全写入本地凭据库并自动脱敏引用。',
+    setupNote: '请在下方授权请求头中粘贴访问密钥原文，系统会安全保存到本机，不会明文回显。',
     draft: {
       serverName: 'kb-agent-qa-prod',
       displayName: '广告投放知识库（云端）',
@@ -131,7 +131,7 @@ export const MCP_PRESET_TEMPLATES: readonly McpPresetTemplate[] = [
     id: 'content-audit',
     displayName: '守衡 · 内容审核',
     summary: '接入多模态品牌图文与素材合规审核服务，支持 7 个工具与 1–20 图幂等审核。',
-    setupNote: '请在 Authorization 输入框粘贴成员静态 Bearer 密钥，系统将安全写入本地凭据库并自动脱敏引用。',
+    setupNote: '请在下方授权请求头中粘贴成员访问密钥，系统会安全保存到本机，不会明文回显。',
     draft: {
       serverName: 'content-audit',
       displayName: '守衡 · 内容审核',
@@ -159,7 +159,7 @@ export const MCP_PRESET_TEMPLATES: readonly McpPresetTemplate[] = [
     id: 'ad-growth',
     displayName: '双脑增长与数据枢纽',
     summary: '接入跨境增长分析、投放合规诊断与数据枢纽服务，支持按岗位分包加载。',
-    setupNote: '请在 Authorization 输入框粘贴访问密钥原文，系统将安全写入本地凭据库并自动脱敏引用。',
+    setupNote: '请在下方授权请求头中粘贴访问密钥原文，系统会安全保存到本机，不会明文回显。',
     draft: {
       serverName: 'ad-growth',
       displayName: '双脑增长与数据枢纽',

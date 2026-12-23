@@ -16,8 +16,8 @@ const INTERVAL_MINUTES_ERROR = '间隔分钟数需填写 1 到 10080 的整数�
 const DAILY_TIME_ERROR = '每日执行时间须符合 HH:MM（00:00–23:59）。'
 const MONTHLY_SCHEDULE_ERROR = '每月执行日需为 1–28 的整数，执行时间须符合 HH:MM。'
 const WEEKLY_SCHEDULE_ERROR = '请至少选择一天并填写合法的 HH:MM 执行时间。'
-const CRON_EXPR_ERROR = 'Cron 表达式须包含 5 段有效字段（分 时 日 月 周）。'
-const CRON_WAKE_LIMIT_ERROR = '当前 Cron 展开超过系统后台唤醒上限（512 个时间点），请改用「按间隔」或精简 Cron 表达式。'
+const CRON_EXPR_ERROR = '自定义时间表达式须包含 5 段有效内容（分 时 日 月 周）。'
+const CRON_WAKE_LIMIT_ERROR = '当前自定义时间规则展开超过系统后台唤醒上限（512 个时间点），请改用「按间隔」或精简表达式。'
 const THRESHOLD_ERROR = '阈值需为 1 到 100 的整数；留空表示不监控。'
 
 const WEEKDAY_OPTIONS = [
@@ -281,7 +281,7 @@ export function AutomationForm({
         ['daily', '每日'],
         ['monthly', '每月'],
         ['weekly', '每周'],
-        ['cron', 'Cron 表达式'],
+        ['cron', '自定义时间表达式'],
       ] as const).map(([kind, label]) => (
         <button key={kind} type="button" aria-pressed={scheduleKind === kind} className={scheduleKind === kind ? 'active' : ''}
           disabled={busy} onClick={() => setScheduleKind(kind)}>{label}</button>
@@ -327,8 +327,8 @@ export function AutomationForm({
               </FormField>
             </>
             : scheduleKind === 'cron'
-              ? <FormField label="5 段 Cron 表达式（分 时 日 月 周）" variant="mcp">
-                <input aria-label="Cron 表达式" type="text" value={cronExpression} placeholder="例如：0 9 * * 1-5" disabled={busy}
+              ? <FormField label="5 段自定义时间表达式（分 时 日 月 周）" variant="mcp">
+                <input aria-label="自定义时间表达式" type="text" value={cronExpression} placeholder="例如：0 9 * * 1-5（工作日每天 9 点）" disabled={busy}
                   onChange={(event) => setCronExpression(event.target.value)} />
               </FormField>
               : <p className="page-note">手动触发的自动化不会到点运行，只能在定义列表里点「立即运行」。</p>}

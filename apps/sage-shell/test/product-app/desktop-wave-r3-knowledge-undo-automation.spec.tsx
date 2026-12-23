@@ -374,9 +374,9 @@ describe('Wave R3 · Stitch 2.7 知识授权范围(39/39b/42)、工作区撤销�
 
     // Advanced disclosure exposes Cron & wakeWhenClosed
     const cronBtn = Array.from(modal.querySelectorAll<HTMLButtonElement>('button'))
-      .find((btn) => btn.textContent === 'Cron 表达式')!
+      .find((btn) => btn.textContent === '自定义时间表达式')!
     await act(async () => { cronBtn.click() })
-    expect(modal.querySelector('input[aria-label="高级 Cron 表达式"]')).not.toBeNull()
+    expect(modal.querySelector('input[aria-label="高级自定义时间表达式"]')).not.toBeNull()
     expect(modal.querySelector('input[aria-label="应用关闭时后台定时唤醒"]')).not.toBeNull()
 
     // Bidirectional workflow link works

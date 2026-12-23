@@ -32,10 +32,6 @@ const REDLINE_STATE_LABEL: Readonly<Record<ExcelRedlineRow['state'], string>> = 
   'not-evaluated': '未评估',
 }
 
-function shortHash(value: string): string {
-  return value.startsWith('sha256:') ? value.slice(7, 19) : value.slice(0, 12)
-}
-
 function formulaText(formula: string | null): string {
   if (formula === null) return '—'
   return formula.startsWith('=') ? formula : `=${formula}`
@@ -224,7 +220,7 @@ export function ExcelDiffPanel({
         <p className="excel-diff-meta">
           <span>{`原文件 ${String(review.originalBytes)} B · 修改稿 ${String(review.draftBytes)} B`}</span>
           <span className="excel-diff-sha-badge" data-integrity="sha256">
-            {`SHA-256 完整校验 · ${shortHash(review.originalSha256)} → ${shortHash(review.draftSha256)}`}
+            内容完整性已校验
           </span>
         </p>
         <details className="sage-tech-detail" data-tech-detail="true">

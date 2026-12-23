@@ -571,8 +571,8 @@ describe('Wave F1 (ADR-0698) fixture-free runtime closure', () => {
     })
 
     const section = () => container.querySelector('section.sg-credential-guide')!
-    const input = () => container.querySelector<HTMLInputElement>('input[aria-label="DeepSeek API Key"]')!
-    const submit = () => container.querySelector<HTMLButtonElement>('button[aria-label="保存 API Key"]')!
+    const input = () => container.querySelector<HTMLInputElement>('input[aria-label="模型服务密钥"]')!
+    const submit = () => container.querySelector<HTMLButtonElement>('button[aria-label="保存模型密钥"]')!
     expect(section().getAttribute('data-phase')).toBe('idle')
 
     // 401 rejected -> auth_failed, onSaved NOT called.

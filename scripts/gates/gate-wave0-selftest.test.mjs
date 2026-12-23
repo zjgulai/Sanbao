@@ -179,14 +179,52 @@ test('A3 术语：块注释不破坏行号', () => {
   assert.equal(fragments[0].line, 4)
 })
 
-test('A3 术语：20 个禁用词全部在册（含 WP13.5 场景内部词）', () => {
-  assert.equal(FORBIDDEN_TERMS.length, 20)
+test('A3 术语：原 20 个禁用词与 SANBAO-15/35 工程黑话词全部在册', () => {
   for (const term of [
     'MCP', 'BVS', 'design_only', 'Playbook', 'Host', 'DSH', 'Harness', 'Provider', 'generation', 'requestId', 'connectionId', 'data_achieve', 'Apify',
     '经营流', '价值流', 'CVS', 'FLOW-', 'SCN-', '九场景', '业务场景',
+    'PID', 'hash', 'root-lock.json', '0600', 'Seatbelt', 'LaunchAgent', 'LaunchAgents', 'PKCE', 'HMAC', 'SKILL.md', 'read_only', 'partial_blocked', 'RFC 8707', 'Cron',
   ]) {
     assert.ok(FORBIDDEN_TERMS.includes(term), term)
   }
+  assert.equal(FORBIDDEN_TERMS.length, 20 + 14)
+})
+
+test('A3 术语：新增工程黑话按词边界判红，普通词不误报', () => {
+  assert.equal(containsTerm('PID 控制器', 'PID'), true)
+  assert.equal(containsTerm('PIDGIN 语言', 'PID'), false)
+  assert.equal(containsTerm('请检查 root-lock.json', 'root-lock.json'), true)
+  assert.equal(containsTerm('文件权限 0600', '0600'), true)
+  assert.equal(containsTerm('系统后台唤醒 LaunchAgents', 'LaunchAgents'), true)
+  assert.equal(containsTerm('每日 Cron 调度', 'Cron'), true)
+  assert.equal(containsTerm('Cronut 甜甜圈', 'Cron'), false)
+  assert.equal(containsTerm('hash 校验', 'hash'), true)
+  assert.equal(containsTerm('hashtag 话题', 'hash'), false)
+})
+
+test('A3 术语：卖家文案中的工程黑话判红，data-tech-detail 折叠区豁免', () => {
+  const cases = [
+    ['<p>当前 PID 为 1234</p>', false],
+    ['<p aria-label="root-lock.json 已损坏">说明</p>', false],
+    ['<details data-tech-detail="true"><summary>技术详情</summary><p>PID 1234 · root-lock.json · 0600</p></details>', true],
+    ['<p>受 Seatbelt 沙箱保护</p>', false],
+    ['<p>请检查 ~/Library/LaunchAgents 权限</p>', false],
+  ]
+  for (const [text, expectPass] of cases) {
+    const res = checkUiTerminology({ files: [{ path: 'apps/sage-shell/src/product/app/desktop/x.tsx', text }] })
+    assert.equal(res.passed, expectPass, text)
+  }
+})
+
+test('A3 术语：commerce 经营域文案源纳入扫描且纯结构 ID 豁免', () => {
+  const leak = checkUiTerminology({
+    files: [{ path: 'apps/sage-shell/src/product/commerce/overseas-commerce-catalogs.ts', text: "const card = { title: '请到 AGT-006 查看' }" }],
+  })
+  assert.equal(leak.passed, false, 'AGT-006 inside visible commerce title must be red')
+  const structural = checkUiTerminology({
+    files: [{ path: 'apps/sage-shell/src/product/commerce/overseas-commerce-catalogs.ts', text: "const ownerExpertIds = ['AGT-015', 'AGT-019']" }],
+  })
+  assert.equal(structural.passed, true, structural.violations.join(' | '))
 })
 
 test('A3 术语：WP13.5 场景内部词在 JSX/资产中判红，TS 枚举键不误报', () => {

@@ -348,9 +348,9 @@ describe('E2E-12 UI flows across RepoWiki, Knowledge CRUD, Automation/Playbook e
     await act(async () => { setValue(select, 'cron') })
     await fillTitleAndPrompt('6')
     await act(async () => {
-      setValue(root.querySelector('input[aria-label="Cron 表达式"]') as HTMLInputElement, '15 8 * * 1,4')
+      setValue(root.querySelector('input[aria-label="自定义时间表达式"]') as HTMLInputElement, '15 8 * * 1,4')
     })
-    expect(root.textContent).toContain('Cron 预览：5 段表达式')
+    expect(root.textContent).toContain('自定义时间预览：5 段表达式')
     await click(root.querySelector('button[aria-label="创建本机提醒"]'))
     await act(async () => { await Promise.resolve() })
 
@@ -386,7 +386,7 @@ describe('E2E-12 UI flows across RepoWiki, Knowledge CRUD, Automation/Playbook e
     await act(async () => {
       setValue(root.querySelector('select[aria-label="监听源类型"]') as HTMLSelectElement, 'webhook')
       setValue(root.querySelector('input[aria-label="监听源 ID"]') as HTMLInputElement, 'gh-main')
-      setValue(root.querySelector('input[aria-label="Webhook 密钥"]') as HTMLInputElement, 'sec-123')
+      setValue(root.querySelector('input[aria-label="消息回调密钥"]') as HTMLInputElement, 'sec-123')
       setValue(root.querySelector('select[aria-label="绑定工作区"]') as HTMLSelectElement, 'ws-eu')
     })
     await click(root.querySelector('button[aria-label="保存监听源"]'))

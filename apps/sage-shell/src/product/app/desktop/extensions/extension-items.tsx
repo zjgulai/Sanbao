@@ -345,7 +345,7 @@ export function McpServerDetail({ server, onBack, onEdit, onProbe, onQuickBindKb
       </dl>
       {server.credentialRefs !== undefined && server.credentialRefs.length > 0
         ? <div className="sg-mcp-tool-chips" aria-label="凭据引用">
-          {server.credentialRefs.map((ref) => <span key={ref} className="sg-mcp-cred-badge">已写入凭据库 {ref}</span>)}
+          {server.credentialRefs.map((ref) => <span key={ref} className="sg-mcp-cred-badge">已安全保存到本机</span>)}
         </div>
         : null}
     </section>

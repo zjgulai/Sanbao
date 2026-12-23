@@ -177,11 +177,11 @@ export function McpFormV2({
     if (!parsed.ok) {
       setNoticeReason(parsed.reason)
       if (parsed.reason === 'mcp-transport-sse-retired') {
-        setNotice('已停止支持 SSE 传输方式，请改为本地命令或 HTTP 流式连接。')
+        setNotice('旧版连接方式已停用，请改用本地程序或远程服务连接。')
       } else if (parsed.reason === 'mcp-json-invalid') {
-        setNotice('JSON 语法解析失败；本次修改不会保存或导入。')
+        setNotice('粘贴内容格式无法识别；本次修改不会保存或导入。')
       } else {
-        setNotice(explainRefusal('JSON 配置解析失败', parsed.reason))
+        setNotice(explainRefusal('连接配置解析失败', parsed.reason))
       }
       return
     }
@@ -210,12 +210,12 @@ export function McpFormV2({
     const cleanUrl = url.trim()
     if (!/^[A-Za-z0-9_-]{1,32}$/u.test(cleanName)) {
       setNoticeReason('mcp-name-invalid')
-      setNotice('请先填写 1 至 32 位连接器标识，再发起 OAuth 2.1 授权。')
+      setNotice('请先填写 1 至 32 位连接器标识，再发起浏览器安全登录授权。')
       return
     }
     if (cleanUrl === '') {
       setNoticeReason('mcp-oauth-url-invalid')
-      setNotice('请先填写 Streamable HTTP 服务端点 URL。')
+      setNotice('请先填写远程服务地址。')
       return
     }
     setBusy(true)
@@ -240,15 +240,15 @@ export function McpFormV2({
             : [...rows, authRow]
         })
         setOauthState({ status: 'ok', ref: outcome.credentialRef })
-        setNotice(`已完成浏览器安全授权并写入凭据库 ${outcome.credentialRef}（资源：${outcome.resource}）。`)
+        setNotice('已完成浏览器安全登录授权并安全保存。')
       } else if (outcome.kind === 'refused' || outcome.kind === 'unavailable') {
         setOauthState({ status: 'failed', detail: explainRefusal('授权未通过', outcome.code) })
         setNoticeReason(outcome.code)
-        setNotice(explainRefusal('OAuth 2.1 授权失败', outcome.code))
+        setNotice(explainRefusal('浏览器安全登录授权失败', outcome.code))
       } else {
         setOauthState({ status: 'failed' })
         setNoticeReason('mcp-oauth-failed')
-        setNotice(explainRefusal('OAuth 2.1 授权失败', 'mcp-oauth-failed'))
+        setNotice(explainRefusal('浏览器安全登录授权失败', 'mcp-oauth-failed'))
       }
     } finally {
       setBusy(false)
@@ -272,15 +272,15 @@ export function McpFormV2({
         setSaveState({ status: 'saved', restartRequired: outcome.restartRequired !== false })
         setNotice(
           outcome.recoveredAfterTimeout === true
-            ? `保存请求响应超时，但已核实连接器 ${draft.displayName || draft.serverName} 已落盘，重启应用后挂载工具。`
-            : `已保存连接器 ${draft.displayName || draft.serverName}，重启应用后挂载工具。`,
+            ? `保存响应超时，但已核实连接 ${draft.displayName || draft.serverName} 已保存，重启 Sage 后生效。`
+            : `已保存连接 ${draft.displayName || draft.serverName}，重启 Sage 后生效。`,
         )
       } else {
         const code = outcome.code ?? 'mcp-save-failed'
         setNoticeReason(code)
         if (code === 'mcp-save-timeout') {
           setSaveState({ status: 'timeout' })
-          setNotice('结果待核对：保存请求超时，配置可能尚未落盘。请先核对连接列表再决定是否重试；不要重建。')
+          setNotice('结果待核对：保存响应超时，配置可能尚未保存。请先核对连接列表再决定是否重试；不要重复创建。')
           return
         }
         setSaveState({ status: 'failed', detail: code })
@@ -313,7 +313,7 @@ export function McpFormV2({
   return <section className="sg-mcp-v2" aria-label="配置外部连接">
     {restartPending
       ? <div className="sg-mcp-banner" role="status">
-        <span className="sg-mcp-banner-copy">配置已落盘，需要重启 Sage 以挂载新连接器工具。</span>
+        <span className="sg-mcp-banner-copy">配置已保存，需要重启 Sage 后新连接才会生效。</span>
         {onRestartHost !== undefined
           ? <Button variant="primary" onClick={() => setConfirmKind('restart')} disabled={busy}>立即重启 Sage</Button>
           : null}
@@ -338,16 +338,16 @@ export function McpFormV2({
     </div>
 
     <SegmentedControl
-      options={[{ value: 'form', label: '表单配置' }, { value: 'json', label: 'JSON 导入' }] as const}
+      options={[{ value: 'form', label: '表单配置' }, { value: 'json', label: '粘贴导入' }] as const}
       value={tab}
       onChange={setTab}
       label="配置方式" />
 
     {tab === 'json'
       ? <div className="sg-mcp-v2">
-        <FormField label="粘贴连接配置 JSON">
+        <FormField label="粘贴连接配置文本">
           <textarea className="sg-field sg-field-multiline" value={jsonInput}
-            placeholder="支持完整 mcpServers 配置，将无损保留工作目录与请求头"
+            placeholder="支持粘贴完整的连接配置，将保留工作目录与请求头设置"
             aria-describedby={noticeReason === 'mcp-json-invalid' || noticeReason === 'mcp-transport-sse-retired' || noticeReason === 'mcp-json-empty' ? 'mcp-form-v2-notice' : undefined}
             onChange={(e) => setJsonInput(e.target.value)} />
         </FormField>
@@ -359,7 +359,7 @@ export function McpFormV2({
       : <div className="sg-mcp-v2">
         <div className="mcp-a18b-head">
           <strong>1. 基本信息与目标服务</strong>
-          <span className="market-badge" data-badge="info">显示名称 ≠ 执行目标</span>
+          <span className="market-badge" data-badge="info">显示名称与连接标识可分别填写</span>
         </div>
         {editingServer !== undefined ? (
           <p className="mcp-a18b-rebind-warn" role="note">
@@ -379,8 +379,8 @@ export function McpFormV2({
         <FormField label="连接方式">
           <select className="sg-select" value={transport}
             onChange={(e) => setTransport(e.target.value as 'stdio' | 'streamable-http')}>
-            <option value="stdio">本地程序接入（命令行）</option>
-            <option value="streamable-http">远程流式 HTTP</option>
+            <option value="stdio">本地程序接入</option>
+            <option value="streamable-http">远程服务接入</option>
           </select>
         </FormField>
         <details className="sg-mcp-advanced" open={editingServer !== undefined || connectorType !== '' || accountId !== ''}>
@@ -438,7 +438,7 @@ export function McpFormV2({
                 {envMode === 'replace' ? <>
                   {envRows.map((row) => (
                     <div key={row.id} className="sg-mcp-kv-row">
-                      <input className="sg-field" aria-label="环境变量名称" placeholder="API_KEY" value={row.name}
+                      <input className="sg-field" aria-label="环境变量名称" placeholder="例如：服务密钥名称" value={row.name}
                         onChange={(e) => setEnvRows(envRows.map((r) => (r.id === row.id ? { ...r, name: e.target.value } : r)))} />
                       <input className="sg-field" aria-label="环境变量取值"
                         type={/KEY|TOKEN|SECRET|PASS|PWD/iu.test(row.name) ? 'password' : 'text'}
@@ -475,19 +475,22 @@ export function McpFormV2({
               <span className="sg-mcp-preset-desc">支持浏览器安全登录授权</span>
               <Button variant="secondary" disabled={busy || url.trim() === ''}
                 onClick={() => { void handleOAuthAuthorize() }}>
-                OAuth 2.1 授权
+                浏览器安全登录授权
               </Button>
             </div>
             <details className="sg-mcp-advanced" open={editingServer !== undefined || oauthClientId !== '' || headerRows.length > 0}>
-              <summary>高级连接参数：授权标识与自定义请求头</summary>
-              <FormField label="OAuth Client ID（可选）">
-                <input className="sg-field" aria-label="OAuth Client ID（可选）" value={oauthClientId}
-                  placeholder="留空时自动尝试动态注册"
+              <summary>高级连接参数：登录授权与自定义请求头</summary>
+              <FormField label="授权应用编号（可选）">
+                <input className="sg-field" aria-label="授权应用编号（可选）" value={oauthClientId}
+                  placeholder="留空时自动尝试登记应用"
                   onChange={(e) => setOauthClientId(e.target.value)} />
               </FormField>
-              <span className="sage-tech-inline" data-tech-detail="true">协议标准：OAuth 2.1 · PKCE S256 · RFC 8707</span>
+              <details className="sg-mcp-advanced" data-tech-detail="true">
+                <summary>查看连接协议说明</summary>
+                <span className="sage-tech-inline">协议标准：OAuth 2.1 · PKCE S256 · RFC 8707</span>
+              </details>
               <div className="sg-mcp-kv-list">
-                <span className="sg-field-label">HTTP 请求头</span>
+                <span className="sg-field-label">自定义请求头</span>
                 {headerRows.map((row) => (
                   <div key={row.id} className="sg-mcp-kv-row">
                     <input className="sg-field" aria-label="请求头名称" value={row.name}
@@ -498,7 +501,7 @@ export function McpFormV2({
                       placeholder={row.configured === true ? '已加密保存 · 留空保持不变' : '填写请求头取值'}
                       onChange={(e) => setHeaderRows(headerRows.map((r) => (r.id === row.id ? { ...r, value: e.target.value } : r)))} />
                     {row.configured === true && row.credentialRef != null
-                      ? <span className="sg-mcp-cred-badge">已写入凭据库 {row.credentialRef}</span>
+                      ? <span className="sg-mcp-cred-badge">已安全保存到本机</span>
                       : <Button variant="ghost" onClick={() => setHeaderRows(headerRows.filter((r) => r.id !== row.id))}>移除</Button>}
                   </div>
                 ))}
@@ -527,7 +530,7 @@ export function McpFormV2({
       ? <div className="sg-mcp-probe-card" data-ok={String(probeResult.ok)}>
         <span className="sg-mcp-probe-meta">
           {probeResult.ok ? '连接成功' : '连接失败'} · {String(probeResult.durationMs)} ms
-          {probeResult.stage !== undefined ? ` · 阶段 ${probeResult.stage}` : ''}
+          {probeResult.stage !== undefined ? ` · ${probeResult.stage === 'connect' ? '连接检查' : '工具列表检查'}` : ''}
         </span>
         {probeResult.message !== undefined ? <p className="sg-dialog-message">{probeResult.message}</p> : null}
         {probeResult.toolNames !== undefined && probeResult.toolNames.length > 0

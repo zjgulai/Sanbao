@@ -35,7 +35,7 @@ export function RemoteApprovalArming({
         type="text"
         value={principalId}
         aria-label={`远程审批主体 ${channel.name}`}
-        placeholder="IM 发信人主体 ID（如 ou_xxx）"
+        placeholder="发信人账号标识（例如 ou_xxx）"
         onChange={(event) => setPrincipalId(event.currentTarget.value)}
       />
       <button

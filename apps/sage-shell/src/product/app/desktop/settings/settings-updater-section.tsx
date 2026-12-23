@@ -223,7 +223,7 @@ export function SettingsUpdaterSection({
         ) : (
           <ul className="workspace-list">
             <li className="matter-row partition-row"><div className="partition-row-main"><strong>Side-Chat 独立侧边追问</strong><small>支持在不中断主任务的情况下检索规则并采纳建议。</small></div></li>
-            <li className="matter-row partition-row"><div className="partition-row-main"><strong>高危写入 CAS 校验与审批记忆</strong><small>本地文件回写前强制校验 SHA-256，防止并发覆盖。</small></div></li>
+            <li className="matter-row partition-row"><div className="partition-row-main"><strong>安全写回与审批记忆</strong><small>本地文件写回前自动校验内容完整性，防止并发覆盖。</small></div></li>
             <li className="matter-row partition-row"><div className="partition-row-main"><strong>实时用量浮层与离线诊断导出</strong><small>展示非缓存输入与缓存读取占比，诊断包自动脱敏。</small></div></li>
           </ul>
         )}
@@ -236,7 +236,7 @@ export function SettingsUpdaterSection({
         </details>
         <details className="matter-admin-details">
           <summary>隐私政策</summary>
-          <p className="page-note">API Key 由系统安全钥匙串单向加密托管，诊断包与轨迹导出自动剥离本机路径与密钥片段。</p>
+          <p className="page-note">模型密钥由本机安全存储加密保管，诊断包与轨迹导出自动剥离本机路径与密钥片段。</p>
         </details>
         <details className="matter-admin-details">
           <summary>第三方开源许可声明</summary>

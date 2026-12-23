@@ -13,7 +13,9 @@
  * 2. 承载可见语义的 JSX 属性字面量（`aria-label` / `title` / `placeholder` / `alt` / `label` /
  *    `summary` / `aria-description` / `aria-valuetext`）；
  * 3. 文案字典文件里的全部字符串字面量（`copy-catalog.ts` / `copy-catalog-en.ts` /
- *    `reason-copy.ts`）。
+ *    `reason-copy.ts`）；
+ * 3b. 跨境经营域文案源 `src/product/commerce/` 里的全部字符串字面量（快照/诊断/命令文案
+ *    直接进入卖家可见面；纯结构 ID 值仍按下方白名单豁免）。
  * 4. 技能目录与预设连接器的用户可见标题/简介字段（T-W8-01）：
  *    `paper2skills.json` 的 `title` / `summaryZh`、`skill-display-names.json` 的 `names` 值、
  *    `skill-sop-catalog-a/b/c.ts` 的 `title` / `summary`、生成的 `skill-display-titles.ts`
@@ -38,9 +40,13 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
 const DESKTOP_ROOT = 'apps/sage-shell/src/product/app/desktop'
+const COMMERCE_ROOT = 'apps/sage-shell/src/product/commerce'
 
-/** 卖家可见禁用词。命中即判红。 */
-export const FORBIDDEN_TERMS = Object.freeze([
+/**
+ * A3 核心 20 词（WP13.4）。卖家可见文案与技能执行正文（`SKILL.md` 方法体）共用同一份语义。
+ * 技能方法体不是卖家可见面，新增的工程黑话词不得拿来校验它。
+ */
+export const A3_CORE_TERMS = Object.freeze([
   'MCP',
   'BVS',
   'design_only',
@@ -62,6 +68,27 @@ export const FORBIDDEN_TERMS = Object.freeze([
   '九场景',
   '业务场景',
 ])
+
+/** Wave H2-Desktop SANBAO-15/35 扩充的非契约卖家 UI 工程黑话词（只用于卖家可见文案与资产）。 */
+export const SANBAO_UI_JARGON_TERMS = Object.freeze([
+  'PID',
+  'hash',
+  'root-lock.json',
+  '0600',
+  'Seatbelt',
+  'LaunchAgent',
+  'LaunchAgents',
+  'PKCE',
+  'HMAC',
+  'SKILL.md',
+  'read_only',
+  'partial_blocked',
+  'RFC 8707',
+  'Cron',
+])
+
+/** 卖家可见禁用词全集。命中即判红。 */
+export const FORBIDDEN_TERMS = Object.freeze([...A3_CORE_TERMS, ...SANBAO_UI_JARGON_TERMS])
 
 /** D04-05 卖家脱敏契约全量 24 条正则规则（对齐 sage-d04-05-seller-sanitization-v1.json）。 */
 export const D04_05_FORBIDDEN_RULES = Object.freeze([
@@ -126,8 +153,15 @@ const LINE_COMMENT = /\/\/[^\n]*/gu
 /** Folded technical-detail blocks may span lines; their whole body is whitelisted. */
 const TECH_DETAIL_BLOCK = /<details\b[^>]*?(?:data-tech-detail\s*=\s*["']true["']|sage-tech-detail-flat)[^>]*>[\s\S]*?<\/details>/gu
 
-/** 大写专名按词边界匹配，避免子串噪声。 */
-const WORD_BOUNDARY_TERMS = new Set(['Host', 'MCP', 'BVS', 'DSH', 'Harness', 'Provider', 'Apify', 'CVS'])
+/** 大写专名与易误伤英文短语按词边界匹配，避免子串噪声。 */
+const WORD_BOUNDARY_TERMS = new Set([
+  'Host', 'MCP', 'BVS', 'DSH', 'Harness', 'Provider', 'Apify', 'CVS',
+  'PID', 'hash', 'root-lock.json', '0600', 'Seatbelt', 'LaunchAgent', 'LaunchAgents',
+  'PKCE', 'HMAC', 'SKILL.md', 'read_only', 'partial_blocked', 'RFC 8707', 'Cron',
+])
+
+/** 跨境经营域里的纯结构 ID 值（如 ownerExpertIds 数组），属于代码数据而非卖家文案。 */
+const COMMERCE_STRUCTURAL_LITERAL = /^(?:AGT-\d+|MGT-\d+|specialist-seat-\d+|SKILL-[A-Z0-9-]+)$/u
 
 /**
  * 剥掉注释与 `data-reason` 属性值，剩下的就是候选文案面。
@@ -332,18 +366,20 @@ export function collectTerminologySkillCopy(repoRoot) {
 }
 
 export function collectTerminologyFiles(repoRoot) {
-  const root = join(repoRoot, DESKTOP_ROOT)
-  if (!existsSync(root)) return []
-  return readdirSync(root, { recursive: true })
-    .filter((entry) => SOURCE_FILE.test(entry) && !TEST_FILE.test(entry))
-    .map((entry) => {
+  const collected = []
+  for (const base of [DESKTOP_ROOT, COMMERCE_ROOT]) {
+    const root = join(repoRoot, base)
+    if (!existsSync(root)) continue
+    for (const entry of readdirSync(root, { recursive: true })) {
+      if (!SOURCE_FILE.test(entry) || TEST_FILE.test(entry)) continue
       const absolute = join(root, entry)
-      return {
+      collected.push({
         path: relative(repoRoot, absolute).split('\\').join('/'),
         text: readFileSync(absolute, 'utf8'),
-      }
-    })
-    .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
+      })
+    }
+  }
+  return collected.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
 }
 
 /** T-W6-03: the user-visible copy fields of the registry assets. Technical ids, skill ids, file
@@ -433,6 +469,11 @@ export function isDictionaryFile(path) {
   return TERMINOLOGY_DICTIONARIES.some((entry) => path.endsWith(entry))
 }
 
+/** 该文件是否属于跨境经营域文案源（按字典式字符串面扫描）。 */
+export function isCommerceFile(path) {
+  return path.startsWith(`${COMMERCE_ROOT}/`)
+}
+
 /**
  * @param {{files: Array<{path: string, text: string}>, assets?: Array<{path: string, field: string, text: string}>, assetIssues?: string[]}} input
  * @returns {{passed: boolean, violations: string[], note: string}}
@@ -453,10 +494,12 @@ export function checkUiTerminology({ files, assets = [], assetIssues = [] }) {
   }
   for (const file of files) {
     const dictionary = isDictionaryFile(file.path)
+    const commerce = isCommerceFile(file.path)
     if (dictionary) dictionaryCount += 1
-    const fragments = extractVisibleCopy(file.text, { dictionary })
+    const fragments = extractVisibleCopy(file.text, { dictionary: dictionary || commerce })
     scannedFragments += fragments.length
     for (const fragment of fragments) {
+      if (commerce && COMMERCE_STRUCTURAL_LITERAL.test(fragment.text)) continue
       for (const term of FORBIDDEN_TERMS) {
         if (!containsTerm(fragment.text, term)) continue
         violations.push(
@@ -490,9 +533,9 @@ export function checkUiTerminology({ files, assets = [], assetIssues = [] }) {
   return {
     passed: violations.length === 0,
     violations,
-    note: `扫描 ${String(files.length)} 个源文件（含 ${String(dictionaryCount)} 份文案字典）、${String(scannedFragments)} 段卖家可见文案，`
+    note: `扫描 ${String(files.length)} 个源文件（含 ${String(dictionaryCount)} 份文案字典与 commerce 文案源）、${String(scannedFragments)} 段卖家可见文案，`
       + `${String(assets.length)} 个资产可见字段；`
       + `${String(FORBIDDEN_TERMS.length)} 个禁用词 + ${String(D04_05_FORBIDDEN_RULES.length)} 条 D04-05 脱敏规则；`
-      + '白名单：data-reason 属性、[data-tech-detail="true"]、.sage-tech-detail-flat、代码标识符、IPC 通道名、路径、测试文件、资产技术字段（ID / skillId / installSpec / 状态枚举）',
+      + '白名单：data-reason 属性、[data-tech-detail="true"]、.sage-tech-detail-flat、代码标识符、IPC 通道名、路径、测试文件、commerce 纯结构 ID 值、资产技术字段（ID / skillId / installSpec / 状态枚举）',
   }
 }
