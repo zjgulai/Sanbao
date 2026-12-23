@@ -240,7 +240,7 @@ export function patchSpreadsheetBytes(
   }
 
   const formulaCachesBySheet = new Map<string, Map<string, number>>()
-  for (let pass = 0; pass < 3; pass += 1) {
+  for (let pass = 0; pass < 16; pass += 1) {
     for (const [sheetName, fMap] of formulas) {
       for (const [ref, expr] of fMap) {
         const evaluated = evaluateSpreadsheetFormula(expr, sheetName, values)
