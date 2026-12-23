@@ -137,11 +137,7 @@ function extractPermissionAndQuotaSummary(pulled: DesktopStoreAccessPlanPullResp
 } {
   const payload = pulled.envelope.payload
   const scope = payload.operating_scope
-  const accountLabel = typeof scope.account_label === 'string' && scope.account_label.trim() !== ''
-    ? scope.account_label.trim()
-    : typeof scope.account_name === 'string' && scope.account_name.trim() !== ''
-      ? scope.account_name.trim()
-      : payload.account_id
+  const accountLabel = payload.account_id
 
   let reservedCredits: number | null = null
   for (const key of ['reserved_credits', 'credit_reservation', 'quota_credits', 'budget_credits']) {

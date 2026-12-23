@@ -256,7 +256,7 @@ export function renderSecondaryDesktopPage(ctx: SecondaryDesktopPageContext): Re
         onKnowledgeChanged={refreshNow}
         onCreateViaChat={(extKind) => {
           const prompt = extKind === '技能'
-            ? '请协助我创建一个新的本机技能包（包含标准 frontmatter 与触发条件说明的 SKILL.md），目标场景是：'
+            ? '请协助我创建一个新的本机技能包（包含标准格式与触发条件说明的技能说明文件），目标场景是：'
             : '请协助我梳理本机插件扩展需求与接口方案，目标场景是：'
           changeDraft(draft.trim() === '' ? prompt : `${draft}\n${prompt}`)
           setNotice(`已填入${extKind}创建引导草稿，补充目标场景后即可发送。`)

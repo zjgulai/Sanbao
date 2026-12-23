@@ -129,7 +129,7 @@ describe('the extension-management page and market shell (Loop-Q R11 line A)', (
     expect(items[0]!.textContent).toContain('通过对话创建')
     expect(items[0]!.textContent).toContain('在新任务中创建个性化技能，并保存在本地使用。')
     expect(items[1]!.textContent).toContain('导入本地技能')
-    expect(items[1]!.textContent).toContain('选择包含 SKILL.md 的技能文件夹，仅安装到本机。')
+    expect(items[1]!.textContent).toContain('选择包含技能说明文件的技能文件夹，仅安装到本机。')
     await click(items[1] as HTMLElement)
     expect(statusNote(container).textContent).toBe('可在扩展市场安装连接器与技能包，或直接在代码文件夹管理本地扩展。')
   })

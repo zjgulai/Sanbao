@@ -486,7 +486,8 @@ describe('AP-T03 + AP-T04: Store V2 AccessPlan full closed-loop over Mock Store 
       const previewBody = (await previewRes.json()) as StoreAccessPlanPreviewRead
       expect(previewBody.state).toBe('read')
       expect(previewBody.planCode).toBe(PLAN_CODE)
-      expect(previewBody.accountLabel).toBe('Sage 跨境旗舰计费账户')
+      // Ghost operating_scope.account_label is ignored; only the verified payload.account_id is used.
+      expect(previewBody.accountLabel).toBe(ACCOUNT_ID)
       expect(previewBody.quotaSummary.reservedCredits).toBe(120)
       expect(previewBody.reusedComponents.map((c) => c.slug)).toEqual(['AGT-001'])
       expect(previewBody.addedComponents.map((c) => c.slug)).toEqual(
