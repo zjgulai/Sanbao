@@ -302,7 +302,7 @@ describe('S002 首次引导', () => {
     expect(container.textContent).toContain('已保存')
   })
 
-  it('使用其他模型服务 completes the guide and asks the host for 设置 › 模型', async () => {
+  it('使用其他模型服务 stays on step 2, expands same-screen options, and never marks completed', async () => {
     const saves: Array<Record<string, unknown>> = []
     const controller = fakeSettingsController({ ...ONBOARDING_DEFAULTS, step: 2 }, saves)
     const onFinished = vi.fn()
@@ -312,11 +312,23 @@ describe('S002 首次引导', () => {
       credential: fakeCredentialController(), onFinished, onConfigureModels,
     }))
     await settle()
-    await click(button(container, '使用其他模型服务'))
+    const toggle = button(container, '使用其他模型服务')
+    await click(toggle)
     await settle()
-    expect(saves.at(-1)).toMatchObject({ completed: true, step: 3 })
-    expect(onFinished).toHaveBeenCalledTimes(1)
-    expect(onConfigureModels).toHaveBeenCalledTimes(1)
+    expect(container.textContent).toContain('第 2 步，共 3 步')
+    expect(saves.at(-1)).toEqual({ step: 2, markets: [], channels: [], categories: [] })
+    expect(saves.at(-1)).not.toHaveProperty('completed')
+    expect(onFinished).not.toHaveBeenCalled()
+    expect(onConfigureModels).not.toHaveBeenCalled()
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+    expect(toggle.getAttribute('aria-controls')).toBe('onboarding-other-models')
+    const panel = container.querySelector('#onboarding-other-models')!
+    expect(panel).not.toBeNull()
+    expect(panel.textContent).toContain('其他模型服务')
+    expect(panel.textContent).toContain('阿里云百炼 - 中国')
+    await click(button(panel, 'OpenAI'))
+    expect(panel.textContent).toContain('已选择「OpenAI」')
+    expect(container.textContent).toContain('第 2 步，共 3 步')
   })
 
   it('常用起点 fills all three pick lists and persists as ordinary selections', async () => {

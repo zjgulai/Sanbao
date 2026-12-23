@@ -24,6 +24,7 @@ import { NotificationCenterPage } from '../inbox/notification-center-page.js'
 import { ExtensionsPage } from '../knowledge/monitor-and-search-pages.js'
 import type { ExtensionTab } from '../knowledge/monitor-and-search-pages.js'
 import { WorkflowsPane } from '../extensions/workflows-pane.js'
+import { deriveStoreAutomationWorkflowOptions } from '../extensions/store-workflow-catalog.js'
 import { AutomationPage, KnowledgePage } from '../knowledge/observed-pages.js'
 import { MatterPartitionPage } from '../matter/matter-partition-page.js'
 import { AllTasksEntry } from '../session/all-tasks-entry.js'
@@ -39,6 +40,8 @@ import { DesktopSettingsView, type SettingsPane } from '../settings/settings-vie
 import { WorkspacePage } from '../workspace/workspace-and-matter-pages.js'
 import { useDesktopCopy } from './i18n.js'
 import { explainRefusal } from './reason-copy.js'
+
+const STORE_AUTOMATION_WORKFLOW_OPTIONS = deriveStoreAutomationWorkflowOptions()
 
 function SecondaryFallbackPage({ page, onBack }: { readonly page: Page; readonly onBack: () => void }): ReactNode {
   const copy = useDesktopCopy()
@@ -344,7 +347,7 @@ export function renderSecondaryDesktopPage(ctx: SecondaryDesktopPageContext): Re
         onArtifactRestored={() => refreshNow()}
         onPromoteArtifactToAutomation={(seed) => { setAutomationSeed(seed); setPage('自动化') }}
         automationModalContext={{
-          workflowOptions: [{ workflowSlug: 'user-sentiment-analysis', name: '用户情绪分析' }],
+          workflowOptions: STORE_AUTOMATION_WORKFLOW_OPTIONS,
           onSaved: () => { void refreshNow() },
           onOpenWorkflow: (workflowSlug) => { setAutomationSeed({ workflowSlug }); setPage('工作流') },
           onOpenAutomationPage: () => setPage('自动化'),
@@ -470,7 +473,7 @@ export function renderSecondaryDesktopPage(ctx: SecondaryDesktopPageContext): Re
         {...(state.kind === 'read' && state.domain !== undefined ? { domain: state.domain } : {})}
         {...(state.kind === 'read' && state.scheduleCatalog !== undefined ? { schedule: state.scheduleCatalog } : {})}
         {...(state.kind === 'read' ? { scheduleMatterRef: state.activeContext?.state === 'active' ? state.activeContext.matterId : null } : {})}
-        workflowOptions={[{ workflowSlug: 'user-sentiment-analysis', name: '用户情绪分析' }]}
+        workflowOptions={STORE_AUTOMATION_WORKFLOW_OPTIONS}
         {...(automationSeed?.workflowSlug === undefined ? {} : { initialWorkflowSlug: automationSeed.workflowSlug })}
         {...(automationSeed?.name === undefined || automationSeed?.instruction === undefined ? {} : { initialDraft: { name: automationSeed.name, instruction: automationSeed.instruction } })}
         onConsumedDraft={() => setAutomationSeed(null)}

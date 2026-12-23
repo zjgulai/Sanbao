@@ -35,6 +35,7 @@ import {
 import type { StoreRunnableWorkflowOption } from './store-run-panel.js'
 import {
   STORE_CANONICAL_WORKFLOWS,
+  deriveStoreRunnableWorkflows,
   mergeDynamicWorkflowCatalog,
 } from './store-workflow-catalog.js'
 import { StoreWorkflowSection } from './store-workflow-section.js'
@@ -136,7 +137,7 @@ export function WorkflowsPane({
     readonly text: string
     readonly tone: 'ok' | 'warning'
   } | null>(null)
-  const [activeStoreWorkflowSlug, setActiveStoreWorkflowSlug] = useState<string>('user-sentiment-analysis')
+  const [activeStoreWorkflowSlug, setActiveStoreWorkflowSlug] = useState<string | null>(null)
 
   const loadDynamicCatalog = useCallback(async () => {
     if (unavailableReason !== undefined) return
@@ -167,6 +168,8 @@ export function WorkflowsPane({
   const [focusFilter, setFocusFilter] = useState<string>('all')
   const [platformFilter, setPlatformFilter] = useState<'all' | PlatformTag>('all')
   const [viewFilter, setViewFilter] = useState<WorkflowViewFilter>('all')
+  const [liveOnly, setLiveOnly] = useState(false)
+  const [roadmapExpanded, setRoadmapExpanded] = useState(false)
   const [selectedSlug, setSelectedSlug] = useState<string | null>(() => (
     initialWorkflowSlug !== undefined && initialWorkflowSlug !== null && initialWorkflowSlug !== ''
       ? initialWorkflowSlug
@@ -193,14 +196,10 @@ export function WorkflowsPane({
     return mergeDynamicWorkflowCatalog(base, dynamicSnapshot?.items ?? null, localSignups)
   }, [catalog, dynamicSnapshot, localSignups])
 
-  const runnableWorkflowOptions = useMemo<readonly StoreRunnableWorkflowOption[]>(() => {
-    return items
-      .filter((item) => item.status === 'live')
-      .map((item) => ({
-        slug: canonicalStoreWorkflowSlug(item.backendSlug ?? item.slug),
-        title: item.title,
-      }))
-  }, [items])
+  const runnableWorkflowOptions = useMemo<readonly StoreRunnableWorkflowOption[]>(
+    () => deriveStoreRunnableWorkflows(items),
+    [items],
+  )
 
   const scenarioOptions = useMemo(() => {
     const canonicalByZh = new Map<string, BusinessScenarioCategory>(
@@ -242,12 +241,27 @@ export function WorkflowsPane({
       }
       if (viewFilter === 'used' && item.used !== true) return false
       if (viewFilter === 'scheduled' && item.scheduled !== true && !scheduledSlugs.has(item.slug)) return false
+      if (liveOnly && item.status !== 'live') return false
       if (keyword === '') return true
       return item.title.toLowerCase().includes(keyword)
         || item.summary.toLowerCase().includes(keyword)
         || item.scenario.toLowerCase().includes(keyword)
     })
-  }, [focusFilter, items, platformFilter, query, scenarioFilter, scheduledSlugs, viewFilter])
+  }, [focusFilter, items, liveOnly, platformFilter, query, scenarioFilter, scheduledSlugs, viewFilter])
+
+  const liveFilteredItems = useMemo(
+    () => filteredItems.filter((item) => item.status === 'live'),
+    [filteredItems],
+  )
+  const upcomingFilteredItems = useMemo(
+    () => filteredItems.filter((item) => item.status !== 'live'),
+    [filteredItems],
+  )
+  useEffect(() => {
+    if (liveFilteredItems.length === 0 && upcomingFilteredItems.length > 0) {
+      setRoadmapExpanded(true)
+    }
+  }, [liveFilteredItems.length, upcomingFilteredItems.length])
 
   const selectedItem = selectedSlug === null
     ? null
@@ -259,6 +273,7 @@ export function WorkflowsPane({
     setFocusFilter('all')
     setPlatformFilter('all')
     setViewFilter('all')
+    setLiveOnly(false)
   }
 
   const selectScenario = (nextScenario: string): void => {
@@ -330,11 +345,84 @@ export function WorkflowsPane({
     && viewFilter === 'all'
     && focusFilter === 'all'
     && platformFilter === 'all'
+    && !liveOnly
     && items.every((item) => item.scenario !== activeCategory.nameZh)
 
   const showStaleBanner = storeResilience?.mode === 'workflows_refresh_failed' || catalogStatus === 'stale'
   const showReadFailedPanel = storeResilience?.mode === 'workflows_read_failed'
     || (storeResilience === undefined && catalogStatus === 'empty-unreachable')
+
+  const renderWorkflowCard = (item: WorkflowCatalogItem): ReactNode => (
+    <article
+      key={item.slug}
+      className={selectedSlug === item.slug ? 'wf-card is-active' : 'wf-card'}
+      data-workflow-slug={item.slug}
+      data-selected={selectedSlug === item.slug ? 'true' : undefined}>
+      <div className="wf-card-head">
+        <div className="wf-card-head-copy">
+          <h3>{item.title}</h3>
+          <span className="wf-card-scenario">{item.scenario}</span>
+        </div>
+        <span className="wf-status-pill" data-status={item.status}>{item.badgeLabel}</span>
+      </div>
+      <p className="wf-card-summary">{item.summary}</p>
+      {item.unitPrice !== undefined && item.unitPrice !== null ? (
+        <p className="wf-card-scenario ds1-num">
+          {item.priceLabel}
+          {item.trialAvailable === true ? ' · 首次免费试用' : ''}
+        </p>
+      ) : null}
+      {item.signup?.registered === true ? (
+        <p className="wf-card-scenario" data-signup-state={item.signup.syncState}>
+          {item.signup.receiptText}
+        </p>
+      ) : null}
+      <div className="wf-card-foot">
+        <button
+          type="button"
+          className="text-button"
+          aria-label={`查看「${item.title}」工作流详情`}
+          onClick={() => setSelectedSlug(item.slug)}>
+          {item.status === 'live' ? '示例试跑（免授权）' : '查看详情'}
+        </button>
+        {item.status === 'live'
+          ? <button type="button" className="primary-button" onClick={() => activateWorkflow(item)}>使用</button>
+          : item.signup?.registered === true
+            ? (
+              <button
+                type="button"
+                className="wf-disabled-cta ds1-solid-disabled"
+                disabled
+                data-signup-state={item.signup.syncState}
+                title={item.signup.receiptText}
+              >
+                已登记需求
+              </button>
+            )
+            : item.signupEligible === true
+              ? (
+                <button
+                  type="button"
+                  className="sg-button wf-signup-cta"
+                  disabled={signingUpSlug === item.slug}
+                  onClick={() => { void handleSignup(item) }}
+                >
+                  {signingUpSlug === item.slug ? '登记中…' : '登记需求'}
+                </button>
+              )
+              : (
+                <button
+                  type="button"
+                  className="wf-disabled-cta ds1-solid-disabled"
+                  disabled
+                  title="该工作流筹备中，开放后即可启用"
+                >
+                  登记需求
+                </button>
+              )}
+      </div>
+    </article>
+  )
 
   return (
     <section className="workflows-pane" aria-label="工作流">
@@ -507,6 +595,16 @@ export function WorkflowsPane({
                 {entry.label}
               </button>)}
             </div>
+            <div className="wf-scenario-chips" role="group" aria-label="可试跑筛选">
+              <button
+                type="button"
+                className={liveOnly ? 'wf-chip is-active' : 'wf-chip'}
+                aria-pressed={liveOnly}
+                data-testid="wf-live-only-toggle"
+                onClick={() => setLiveOnly((prev) => !prev)}>
+                仅看可试跑
+              </button>
+            </div>
           </div>
 
           {showCategoryOnboarding && activeCategory !== undefined
@@ -536,77 +634,38 @@ export function WorkflowsPane({
                 <p>换个关键词或经营场景试试，或清空当前筛选条件。</p>
                 <button type="button" className="sg-button" onClick={clearFilters}>清空搜索</button>
               </div>
-              : <div className="wf-card-grid">
-                {filteredItems.map((item) => <article
-                  key={item.slug}
-                  className={selectedSlug === item.slug ? 'wf-card is-active' : 'wf-card'}
-                  data-workflow-slug={item.slug}
-                  data-selected={selectedSlug === item.slug ? 'true' : undefined}>
-                  <div className="wf-card-head">
-                    <div className="wf-card-head-copy">
-                      <h3>{item.title}</h3>
-                      <span className="wf-card-scenario">{item.scenario}</span>
-                    </div>
-                    <span className="wf-status-pill" data-status={item.status}>{item.badgeLabel}</span>
+              : <>
+                {liveFilteredItems.length > 0 ? (
+                  <div className="wf-card-grid" data-section="live">
+                    {liveFilteredItems.map(renderWorkflowCard)}
                   </div>
-                  <p className="wf-card-summary">{item.summary}</p>
-                  {item.unitPrice !== undefined && item.unitPrice !== null ? (
-                    <p className="wf-card-scenario ds1-num">
-                      {item.priceLabel}
-                      {item.trialAvailable === true ? ' · 首次免费试用' : ''}
-                    </p>
-                  ) : null}
-                  {item.signup?.registered === true ? (
-                    <p className="wf-card-scenario" data-signup-state={item.signup.syncState}>
-                      {item.signup.receiptText}
-                    </p>
-                  ) : null}
-                  <div className="wf-card-foot">
+                ) : null}
+                {upcomingFilteredItems.length > 0 ? (
+                  <section
+                    className="wf-roadmap-section"
+                    aria-labelledby="wf-roadmap-toggle"
+                    data-section="roadmap"
+                    style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                     <button
+                      id="wf-roadmap-toggle"
                       type="button"
                       className="text-button"
-                      aria-label={`查看「${item.title}」工作流详情`}
-                      onClick={() => setSelectedSlug(item.slug)}>
-                      {item.status === 'live' ? '示例试跑（免授权）' : '查看详情'}
+                      aria-expanded={roadmapExpanded}
+                      aria-controls="wf-roadmap-grid"
+                      style={{ alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                      onClick={() => setRoadmapExpanded((prev) => !prev)}>
+                      <Icon name={roadmapExpanded ? 'chevron-up' : 'down'} size={14} />
+                      <span>筹备中路线图</span>
+                      <span className="wf-tab-count">{String(upcomingFilteredItems.length)}</span>
                     </button>
-                    {item.status === 'live'
-                      ? <button type="button" className="primary-button" onClick={() => activateWorkflow(item)}>使用</button>
-                      : item.signup?.registered === true
-                        ? (
-                          <button
-                            type="button"
-                            className="wf-disabled-cta ds1-solid-disabled"
-                            disabled
-                            data-signup-state={item.signup.syncState}
-                            title={item.signup.receiptText}
-                          >
-                            已登记需求
-                          </button>
-                        )
-                        : item.signupEligible === true
-                          ? (
-                            <button
-                              type="button"
-                              className="sg-button wf-signup-cta"
-                              disabled={signingUpSlug === item.slug}
-                              onClick={() => { void handleSignup(item) }}
-                            >
-                              {signingUpSlug === item.slug ? '登记中…' : '登记需求'}
-                            </button>
-                          )
-                          : (
-                            <button
-                              type="button"
-                              className="wf-disabled-cta ds1-solid-disabled"
-                              disabled
-                              title="该工作流筹备中，开放后即可启用"
-                            >
-                              登记需求
-                            </button>
-                          )}
-                  </div>
-                </article>)}
-              </div>}
+                    <div id="wf-roadmap-grid" hidden={!roadmapExpanded}>
+                      <div className="wf-card-grid">
+                        {upcomingFilteredItems.map(renderWorkflowCard)}
+                      </div>
+                    </div>
+                  </section>
+                ) : null}
+              </>}
 
           <WorkflowDetailDrawer
             item={selectedItem}
@@ -623,9 +682,9 @@ export function WorkflowsPane({
 
       <div ref={storeSectionRef} tabIndex={-1}>
         <StoreWorkflowSection
-          activeWorkflowSlug={activeStoreWorkflowSlug}
+          {...(activeStoreWorkflowSlug === null ? {} : { activeWorkflowSlug: activeStoreWorkflowSlug })}
           runnableWorkflows={runnableWorkflowOptions}
-          onSelectWorkflow={setActiveStoreWorkflowSlug}
+          onSelectWorkflow={(slug) => setActiveStoreWorkflowSlug(slug)}
           {...(activeBillingAccounts !== undefined ? { billingAccounts: activeBillingAccounts } : {})}
           onBillingAccountChanged={(projection) => setActiveBillingAccounts(projection)}
           {...(onOpenExpert === undefined ? {} : { onOpenExpert })}

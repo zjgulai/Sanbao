@@ -47,16 +47,18 @@ import {
 } from './store-run-contract.js'
 import type { StoreOccurrenceReplacementRequest } from './store-run-lifecycle-cards.js'
 import { StoreRunPanel, type StoreRunnableWorkflowOption } from './store-run-panel.js'
+import {
+  STORE_CANONICAL_WORKFLOWS,
+  deriveStoreRunnableWorkflows,
+} from './store-workflow-catalog.js'
 import { explainRefusal, recordRefusal } from '../ui/reason-copy.js'
 import { StatePanel } from '../ui/state-panel.js'
 
 const EMPTY_ESTIMATE: StoreEstimate = { state: 'unavailable' }
 const POLL_MS = 4000
 
-const DEFAULT_RUNNABLE_WORKFLOWS: readonly StoreRunnableWorkflowOption[] = [
-  { slug: 'user-sentiment-analysis', title: '用户情绪分析' },
-  { slug: 'content-review', title: '商品内容合规预审' },
-]
+const DEFAULT_RUNNABLE_WORKFLOWS: readonly StoreRunnableWorkflowOption[] = deriveStoreRunnableWorkflows(STORE_CANONICAL_WORKFLOWS)
+const DEFAULT_WORKFLOW_SLUG = DEFAULT_RUNNABLE_WORKFLOWS[0]?.slug ?? ''
 
 const REFUSAL_TITLE: Readonly<Record<string, string>> = {
   'cloud-not-configured': '本机还没有配置云端 Store 地址',
@@ -113,7 +115,7 @@ export function StoreWorkflowSection({
 }: StoreWorkflowSectionProps): ReactNode {
   const [probe, setProbe] = useState<'loading' | 'ready' | { readonly code: string }>('loading')
   const [selectedWorkflow, setSelectedWorkflow] = useState<string>(
-    () => canonicalStoreWorkflowSlug(activeWorkflowSlug ?? 'user-sentiment-analysis'),
+    () => canonicalStoreWorkflowSlug(activeWorkflowSlug ?? DEFAULT_WORKFLOW_SLUG),
   )
   const [localBillingAccounts, setLocalBillingAccounts] = useState<BillingAccountProjection | null>(
     billingAccounts ?? null,
@@ -592,7 +594,10 @@ export function StoreWorkflowSection({
   const activeOption = workflowOptions.find(
     (item) => canonicalStoreWorkflowSlug(item.slug) === selectedWorkflow,
   )
-  const sectionLabel = activeOption?.title ?? '用户情绪分析'
+  const selectedCatalogItem = STORE_CANONICAL_WORKFLOWS.find(
+    (item) => canonicalStoreWorkflowSlug(item.backendSlug ?? item.slug) === selectedWorkflow,
+  )
+  const sectionLabel = activeOption?.title ?? selectedCatalogItem?.title ?? '工作流'
 
   if (probe === 'loading') {
     return <section className="usage-card sage-store-section" aria-label={sectionLabel}>

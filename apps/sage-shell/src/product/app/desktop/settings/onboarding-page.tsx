@@ -4,7 +4,8 @@
  *  → 你的业务与第一个任务. Step 2 embeds the same InstanceCredentialCard the settings models
  *  pane uses — one credential surface, not a second implementation. Skipping the credential
  *  step does NOT write `credentialPromptDismissed`: that flag belongs to the home guide card,
- *  which stays the persistent entry (「可跳过但留入口」).
+ *  which stays the persistent entry (「可跳过但留入口」). 「使用其他模型服务」 expands the
+ *  provider entry on step 2 itself without leaving the guide or writing `completed` (SANBAO-18).
  *
  *  Step 3's market / channel / category pick lists are the closed option sets from
  *  `ONBOARDING_*` in contracts; the theme pick writes the real theme preference
@@ -31,6 +32,7 @@ import type { InstanceCredentialController } from './instance-credential.js'
 import type { SettingsController } from './settings-controller.js'
 import { useDesktopCopy } from '../ui/i18n.js'
 import { InstanceCredentialCard } from './settings-models-controls.js'
+import { PROVIDER_GROUPS } from './settings-models.js'
 
 const TOTAL_STEPS = 3
 
@@ -91,18 +93,20 @@ const ONBOARDING_PRESETS: readonly {
   { label: 'TikTok Shop · 东南亚 · 3C', markets: ['东南亚'], channels: ['TikTok Shop'], categories: ['3C 配件'] },
 ]
 
-export function OnboardingPage({ controller, preferences, credential, onFinished, onConfigureModels }: {
+export function OnboardingPage({ controller, preferences, credential, onFinished }: {
   readonly controller: SettingsController
   readonly preferences: DevicePreferencesController
   readonly credential: InstanceCredentialController
   readonly onFinished: () => void
-  /** 「使用其他模型服务」: completes the guide, then lands on 设置 › 模型. Absent keeps the
-   *  plain finish path (specs and any host that cannot deep-link). */
+  /** Retained for host compatibility. 「使用其他模型服务」 now expands the provider entry on
+   *  step 2 without leaving the guide, writing `completed`, or invoking this callback (SANBAO-18). */
   readonly onConfigureModels?: () => void
 }): ReactNode {
   const copy = useDesktopCopy()
   const [hydrated, setHydrated] = useState<OnboardingSettingsValues | null>(null)
   const [step, setStep] = useState(1)
+  const [otherModelsOpen, setOtherModelsOpen] = useState(false)
+  const [selectedOtherModel, setSelectedOtherModel] = useState<string | null>(null)
   const [roleTitle, setRoleTitle] = useState('')
   const [markets, setMarkets] = useState<readonly string[]>([])
   const [channels, setChannels] = useState<readonly string[]>([])
@@ -178,12 +182,12 @@ export function OnboardingPage({ controller, preferences, credential, onFinished
     onFinished()
   }
 
-  /** 「使用其他模型服务」 exits the whole guide into 设置 › 模型 — the user asked for model
-   *  configuration, so the guide completes and the deep link lands them there in one move. */
-  const exitToModels = async () => {
-    await saveOnboarding({ completed: true, step: TOTAL_STEPS, ...selections })
-    onFinished()
-    onConfigureModels?.()
+  /** 「使用其他模型服务」: expands the other-model entry on step 2 itself. Keeping the user on
+   *  step 2 and never writing `completed` avoids marking onboarding done before they finish. */
+  const toggleOtherModels = async () => {
+    setOtherModelsOpen((prev) => !prev)
+    const saved = await saveOnboarding({ step: 2, ...selections })
+    setStatus(saved ? null : '引导进度未能保存；本次仍可继续。')
   }
 
   const pickTheme = (value: ThemeChoice) => {
@@ -239,6 +243,37 @@ export function OnboardingPage({ controller, preferences, credential, onFinished
         <h1 className="onboarding-title">{copy.firstRun.onboardingModelsTitle}</h1>
         <p className="onboarding-lede">{copy.firstRun.onboardingModelsLead}</p>
         <InstanceCredentialCard controller={credential} />
+        {otherModelsOpen ? (
+          <section id="onboarding-other-models" className="onboarding-other-models" aria-label="其他模型服务" role="region">
+            <h2>其他模型服务</h2>
+            <p className="page-note">
+              当前引导保持在第 2 步，不会提前标记完成；选择要使用的其他模型服务后，可填写密钥或继续下一步。
+            </p>
+            {PROVIDER_GROUPS.map((group) => (
+              <div key={group.group} className="onboarding-group">
+                <span className="page-note">{group.group}</span>
+                <div className="onboarding-chips" role="group" aria-label={`其他模型服务 · ${group.group}`}>
+                  {group.names.map((name) => (
+                    <button
+                      key={name}
+                      type="button"
+                      className={selectedOtherModel === name ? 'onboarding-chip is-selected' : 'onboarding-chip'}
+                      aria-pressed={selectedOtherModel === name}
+                      onClick={() => setSelectedOtherModel(name)}
+                    >
+                      {name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+            {selectedOtherModel !== null ? (
+              <p className="page-note" role="status">
+                {`已选择「${selectedOtherModel}」：配置入口在「设置 › 模型」，引导仍停留在第 2 步。`}
+              </p>
+            ) : null}
+          </section>
+        ) : null}
         <div className="onboarding-actions">
           <button type="button" className="sg-button sg-button-secondary onboarding-skip" onClick={() => { void goNext() }} disabled={saving}>稍后再说</button>
           <div className="onboarding-actions-right">
@@ -246,10 +281,12 @@ export function OnboardingPage({ controller, preferences, credential, onFinished
             <button type="button" className="sg-button" aria-label="下一步：你的业务与第一个任务" onClick={() => { void goNext() }} disabled={saving}>下一步</button>
           </div>
         </div>
-        {onConfigureModels === undefined ? null : (
-          <p className="onboarding-alt"><button type="button" className="text-button"
-            onClick={() => { void exitToModels() }} disabled={saving}>使用其他模型服务</button></p>
-        )}
+        <p className="onboarding-alt"><button type="button" className="text-button"
+          aria-expanded={otherModelsOpen}
+          aria-controls="onboarding-other-models"
+          onClick={() => { void toggleOtherModels() }} disabled={saving}>
+          {otherModelsOpen ? '收起其他模型服务' : '使用其他模型服务'}
+        </button></p>
       </section> : null}
       {step === 3 ? <section className="onboarding-step">
         <h1 className="onboarding-title">{copy.firstRun.onboardingBusinessTitle}</h1>

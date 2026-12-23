@@ -326,10 +326,55 @@ export function buildStoreWorkflowCatalog(actorRole: StoreActorRole = 'seller'):
       ...(presentation.used === undefined ? {} : { used: presentation.used }),
     })
   }
-  return Object.freeze(items)
+  return Object.freeze(sortWorkflowCatalogLiveFirst(items))
 }
 
 export const STORE_CANONICAL_WORKFLOWS: readonly WorkflowCatalogItem[] = buildStoreWorkflowCatalog('seller')
+
+export interface StoreWorkflowRunnableOption {
+  readonly slug: string
+  readonly title: string
+}
+
+export interface StoreWorkflowAutomationOption {
+  readonly workflowSlug: string
+  readonly name: string
+}
+
+/** Stable partition: live workflows always lead; relative order inside each group is preserved. */
+export function sortWorkflowCatalogLiveFirst(
+  items: readonly WorkflowCatalogItem[],
+): readonly WorkflowCatalogItem[] {
+  const live: WorkflowCatalogItem[] = []
+  const upcoming: WorkflowCatalogItem[] = []
+  for (const item of items) {
+    if (item.status === 'live') live.push(item)
+    else upcoming.push(item)
+  }
+  return [...live, ...upcoming]
+}
+
+/** Single-source runnable workflow options for Store quote/run surfaces; never injects static slugs. */
+export function deriveStoreRunnableWorkflows(
+  items: readonly WorkflowCatalogItem[] = STORE_CANONICAL_WORKFLOWS,
+): readonly StoreWorkflowRunnableOption[] {
+  return sortWorkflowCatalogLiveFirst(items)
+    .filter((item) => item.status === 'live')
+    .map((item) => ({
+      slug: canonicalStoreWorkflowSlug(item.backendSlug ?? item.slug),
+      title: item.title,
+    }))
+}
+
+/** Single-source automation workflow options derived from the same store catalog. */
+export function deriveStoreAutomationWorkflowOptions(
+  items: readonly WorkflowCatalogItem[] = STORE_CANONICAL_WORKFLOWS,
+): readonly StoreWorkflowAutomationOption[] {
+  return deriveStoreRunnableWorkflows(items).map((option) => ({
+    workflowSlug: option.slug,
+    name: option.title,
+  }))
+}
 
 function formatUnitPrice(slug: string, unitPrice: number): string {
   const unit = isContentReviewWorkflow(slug) ? '图' : '份'
@@ -435,5 +480,5 @@ export function mergeDynamicWorkflowCatalog(
     }
   }
 
-  return merged
+  return sortWorkflowCatalogLiveFirst(merged)
 }
