@@ -17,6 +17,7 @@ import {
 import { dirname, join, relative } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { pruneInstalledDependencyClosure } from './node-closure.mjs'
+import { slimPayload } from './payload-slimming.mjs'
 import { collectRuntimeGraph } from './runtime-graph.mjs'
 import {
   loadConfig,
@@ -376,6 +377,10 @@ async function produce() {
       pathToFileURL(join(shellRoot, 'lib', 'profile', 'installed-profile-normalization.js')).href
     )
     normalizationModule.normalizeInstalledProfile(join(appRuntime, 'node_modules'), { architecture: config.arch })
+    // Wave S2-Desktop (ADR-0705): slim .map/.DS_Store/biblio.dbf and build-machine paths
+    // AFTER offline node_modules install + normalization and BEFORE writeRuntimePackage closure
+    // digest so the sealed manifest matches the shipped tree byte-for-byte.
+    slimPayload(appRuntime)
     writeRuntimePackage(appRuntime)
     const runtimeMetadata = removeMacosMetadata(appRuntime)
     if (runtimeMetadata > 0) {
@@ -432,6 +437,11 @@ async function produce() {
           env: isolatedInstallEnvironment({ home: materializeHome, temporary: materializeTmp }),
           timeout: PROFILE_TREE_PHASE_TIMEOUT_MS,
         })
+        // Wave S2-Desktop (ADR-0705): the profile tree is a separate install from app-runtime.
+        // Slim it inside the materialize transaction (after offline install, before normalization
+        // and runtime artifact attestation) so profile-template ships without source maps or
+        // LibreOffice example biblio while its attestation/manifest bind the exact shipped bytes.
+        slimPayload(profileDir)
         assertNotInterrupted()
         // The profile tree's post-install normalization runs inside materializeProfile's
         // transaction (one definition, every install path). It runs *after* this callback

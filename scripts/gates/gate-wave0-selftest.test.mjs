@@ -209,8 +209,8 @@ test('A3 术语：大写专名按词边界匹配', () => {
   assert.equal(containsTerm('Providers 列表', 'Provider'), false)
 })
 
-test('A3 术语：D04-05 全量 18 条脱敏规则精准拦截卖家可见文案与资产，内部代码键不误报', () => {
-  assert.equal(D04_05_FORBIDDEN_RULES.length, 18)
+test('A3 术语：D04-05 全量 24 条脱敏规则精准拦截卖家可见文案与资产，内部代码键不误报', () => {
+  assert.equal(D04_05_FORBIDDEN_RULES.length, 24)
   const samples = [
     ['RULE-STORE-ROUTE-CODE', '请前往 ST-03 我的能力页查看状态'],
     ['RULE-DOMAIN-CODE', '隶属产研能力域 D04-05 目录导购'],
@@ -230,8 +230,14 @@ test('A3 术语：D04-05 全量 18 条脱敏规则精准拦截卖家可见文案
     ['RULE-INTERNAL-SOURCE-REPO', '方法抽取自 paper_to_skills 候选库'],
     ['RULE-CLEANROOM-RED-SOURCE', '引用 SRC-015 与 BOS 众智之门字段'],
     ['RULE-REAL-ASIN-LITERAL', `对标竞品 ${'B0' + 'SYNTH009'} 评论转化表现`],
+    ['RULE-OFFICIAL-REVIEW-ID', '官方复盘编号 ORV-20261222-ABC123 待核验'],
+    ['RULE-INTERNAL-FLOW-ID', '内部链路 FLOW-ABC123 正在执行'],
+    ['RULE-MGT-SKILL-SLOT-ID', '管理席技能槽 SKILL-MGT-001-01 已挂载'],
+    ['RULE-SOURCE-CATALOG-ID', '来源目录 SRC-0150 已登记'],
+    ['RULE-INTERNAL-COST-MICROS', '底层字段 cost_micros 已上报'],
+    ['RULE-INTERNAL-PROTOCOL-JARGON', '协议层 Cordis 已连接'],
   ]
-  assert.equal(samples.length, 18)
+  assert.equal(samples.length, 24)
   for (const [ruleId, sample] of samples) {
     const jsxRes = checkUiTerminology({
       files: [{ path: 'apps/sage-shell/src/product/app/desktop/x.tsx', text: `<p>${sample}</p>` }],

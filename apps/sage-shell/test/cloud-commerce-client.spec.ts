@@ -134,7 +134,7 @@ describe('BC-19 cloud commerce client (BR-21 main-owned transport)', () => {
 
   it('passes every contract refusal code through unchanged, bound to its documented HTTP status', async () => {
     const entries = Object.entries(SERVER_REFUSAL_HTTP)
-    expect(entries).toHaveLength(23)
+    expect(entries).toHaveLength(30)
     for (const [code, status] of entries) {
       const { client } = make(async () => refused(code, status))
       expect(await client.account(), code).toEqual({ state: 'refused', code })

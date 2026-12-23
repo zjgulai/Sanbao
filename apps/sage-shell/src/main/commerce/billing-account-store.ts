@@ -59,7 +59,7 @@ export interface BillingAccountPersistenceStore {
   readonly readProjection: (options?: {
     readonly includeEmpty?: boolean
     readonly syncState?: 'ok' | 'failed' | 'auth_error'
-    readonly syncErrorKind?: 'signed_out' | 'token_expired' | 'website_unlinked' | 'network_failed'
+    readonly syncErrorKind?: 'signed_out' | 'token_expired' | 'website_unlinked' | 'network_failed' | 'upgrade_required'
   }) => BillingAccountProjection | null
   readonly selectAccount: (input: {
     readonly accountId: string
@@ -211,7 +211,7 @@ function buildProjectionFromDoc(
   doc: PersistedBillingAccountDocument,
   options?: {
     readonly syncState?: 'ok' | 'failed' | 'auth_error'
-    readonly syncErrorKind?: 'signed_out' | 'token_expired' | 'website_unlinked' | 'network_failed'
+    readonly syncErrorKind?: 'signed_out' | 'token_expired' | 'website_unlinked' | 'network_failed' | 'upgrade_required'
   },
 ): BillingAccountProjection {
   const derived = resolveBillingAccountState({

@@ -51,6 +51,7 @@ import {
   bearerTokenAllowsDesktopStoreScope,
   parseDesktopAccessPlanArtifactResponse,
 } from './desktop-store-access-plan.js'
+import { protocolNegotiationHeaders } from './desktop-protocol.js'
 
 const ARTIFACT_SLUG_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/u
 const MAX_ARTIFACT_BUNDLE_BYTES = 4 * 1024 * 1024
@@ -67,6 +68,7 @@ export interface DirectArtifactPullerDeps {
   readonly rootGeneration?: () => number | null
   readonly fetchImpl?: (url: string, init: RequestInit) => Promise<Response>
   readonly timeoutMs?: number
+  readonly desktopVersion?: string
 }
 
 /**
@@ -79,6 +81,7 @@ export function createDirectAccessPlanArtifactPuller(
 ): AccessPlanArtifactPullFn {
   const fetchFn = deps.fetchImpl ?? ((url: string, init: RequestInit) => fetch(url, init))
   const timeoutMs = deps.timeoutMs ?? ARTIFACT_FETCH_TIMEOUT_MS
+  const negotiationHeaders = protocolNegotiationHeaders(deps.desktopVersion)
 
   const resolveOrigin = (): { readonly ok: true; readonly origin: string } | { readonly ok: false; readonly code: string } => {
     if (typeof deps.baseUrl === 'string' && deps.baseUrl.trim() !== '') {
@@ -142,6 +145,7 @@ export function createDirectAccessPlanArtifactPuller(
         cache: 'no-store',
         signal: AbortSignal.timeout(timeoutMs),
         headers: {
+          ...negotiationHeaders,
           accept: 'application/json',
           authorization: `Bearer ${token}`,
           'x-billing-account': accountId,
@@ -178,7 +182,7 @@ export function createDirectAccessPlanArtifactPuller(
             : { state: 'refused', code: parsedJson.code, retryAfterSeconds }
         }
       }
-      const fallbackCode = `store-http-${String(response.status)}`
+      const fallbackCode = response.status === 426 ? 'UPGRADE_REQUIRED' : `store-http-${String(response.status)}`
       return retryAfterSeconds === undefined
         ? { state: 'refused', code: fallbackCode }
         : { state: 'refused', code: fallbackCode, retryAfterSeconds }
@@ -212,6 +216,7 @@ export interface MainAccessPlanWiringDeps {
   readonly receiptQueue?: AccessPlanReceiptQueue
   readonly fetchImpl?: (url: string, init: RequestInit) => Promise<Response>
   readonly pullArtifact?: AccessPlanArtifactPullFn
+  readonly desktopVersion?: string
   readonly supplementalSpecsForPlan?: (
     pulled: DesktopStoreAccessPlanPullResponse,
   ) => AccessPlanComponentSupplementalSpecs | undefined
@@ -248,6 +253,7 @@ export function createMainAccessPlanSessionHandlers(
       ...(deps.buildStampBaseUrl === undefined ? {} : { buildStampBaseUrl: deps.buildStampBaseUrl }),
       ...(deps.baseUrl === undefined ? {} : { baseUrl: deps.baseUrl }),
       ...(deps.fetchImpl === undefined ? {} : { fetchImpl: deps.fetchImpl }),
+      ...(deps.desktopVersion === undefined ? {} : { desktopVersion: deps.desktopVersion }),
       accessToken: () => {
         const session = deps.vault?.identitySession() ?? null
         if (session === null || session.issuer === 'urn:sage:local-byok') return null

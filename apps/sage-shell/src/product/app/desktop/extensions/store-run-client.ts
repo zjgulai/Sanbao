@@ -81,7 +81,7 @@ export interface StoreUploadedFileReceipt {
   readonly id: string
   readonly filename: string
   readonly size: number
-  readonly contentType: 'image/png' | 'image/jpeg' | 'image/webp'
+  readonly contentType: 'image/png' | 'image/jpeg' | 'image/webp' | 'text/csv' | 'application/x-ndjson'
   readonly expiresAt: string
 }
 
@@ -343,6 +343,7 @@ export function exportStoreDraft(draftId: string, format: 'copy' | 'export'): Pr
 }
 
 const CHUNK_RAW_BYTES = 1800
+const VOC_DATASET_MAX_BYTES = 10 * 1024 * 1024
 let clientTransferSeq = 0
 
 function encodeBytesBase64(bytes: Uint8Array): string {
@@ -355,7 +356,10 @@ function encodeBytesBase64(bytes: Uint8Array): string {
 function parseUploadedReceipt(input: unknown): StoreUploadedFileReceipt | null {
   const f = isRecord(input) && isRecord(input.file) ? input.file : input
   if (!isRecord(f) || !isNonEmptyString(f.id) || !isNonEmptyString(f.filename) || !isSafeCount(f.size)) return null
-  if (f.content_type !== 'image/png' && f.content_type !== 'image/jpeg' && f.content_type !== 'image/webp') return null
+  if (
+    f.content_type !== 'image/png' && f.content_type !== 'image/jpeg' && f.content_type !== 'image/webp'
+    && f.content_type !== 'text/csv' && f.content_type !== 'application/x-ndjson'
+  ) return null
   if (!isNonEmptyString(f.expires_at)) return null
   return { id: f.id, filename: f.filename, size: f.size, contentType: f.content_type, expiresAt: f.expires_at }
 }
@@ -473,6 +477,63 @@ export async function uploadAndQuoteContentReview(input: {
   return { state: 'read', data: { quote: quoteRes.data, fileIds: uploadRes.data.fileIds } }
 }
 
+export async function uploadStoreVocDatasetFile(
+  file: StoreUploadableImageBlob,
+): Promise<StoreCall<StoreUploadedFileReceipt>> {
+  const lower = file.name.toLowerCase()
+  if (!lower.endsWith('.csv') && !lower.endsWith('.jsonl')) {
+    return { state: 'refused', code: 'INPUT_INVALID' }
+  }
+  if (file.size <= 0 || file.size > VOC_DATASET_MAX_BYTES) {
+    return { state: 'refused', code: 'INPUT_INVALID' }
+  }
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  if (bytes.byteLength <= CHUNK_RAW_BYTES) {
+    return action(
+      { action: 'store-upload-file', filename: file.name, base64Data: encodeBytesBase64(bytes), purpose: 'voc_dataset' },
+      parseUploadedReceipt,
+    )
+  }
+  const transferId = `voc-${String(Date.now())}-${String(++clientTransferSeq)}`
+  const totalChunks = Math.ceil(bytes.byteLength / CHUNK_RAW_BYTES)
+  let finalFile: StoreUploadedFileReceipt | null = null
+  for (let idx = 0; idx < totalChunks; idx += 1) {
+    const slice = bytes.subarray(idx * CHUNK_RAW_BYTES, Math.min(bytes.byteLength, (idx + 1) * CHUNK_RAW_BYTES))
+    const isLast = idx === totalChunks - 1
+    if (!isLast) {
+      const staged = await action(
+        {
+          action: 'store-upload-chunk',
+          transferId,
+          filename: file.name,
+          chunkIndex: idx,
+          totalChunks,
+          base64Chunk: encodeBytesBase64(slice),
+          purpose: 'voc_dataset',
+        },
+        (d) => (isRecord(d) && d.staged === true ? d : null),
+      )
+      if (staged.state !== 'read') return staged
+    } else {
+      const done = await action(
+        {
+          action: 'store-upload-chunk',
+          transferId,
+          filename: file.name,
+          chunkIndex: idx,
+          totalChunks,
+          base64Chunk: encodeBytesBase64(slice),
+          purpose: 'voc_dataset',
+        },
+        parseUploadedReceipt,
+      )
+      if (done.state !== 'read') return done
+      finalFile = done.data
+    }
+  }
+  return finalFile === null ? { state: 'refused', code: 'cloud-response-invalid' } : { state: 'read', data: finalFile }
+}
+
 export async function parseLocalSentimentReviewSample(
   file: StoreUploadableImageBlob,
   days: 30 | 90,
@@ -483,7 +544,11 @@ export async function parseLocalSentimentReviewSample(
   readonly productRef: string
 }>> {
   const bytes = new Uint8Array(await file.arrayBuffer())
-  if (bytes.byteLength <= 0 || bytes.byteLength > 8 * 1024 * 1024) {
+  const lowerName = file.name.toLowerCase()
+  const maxBytes = lowerName.endsWith('.csv') || lowerName.endsWith('.jsonl')
+    ? VOC_DATASET_MAX_BYTES
+    : 8 * 1024 * 1024
+  if (bytes.byteLength <= 0 || bytes.byteLength > maxBytes) {
     return { state: 'refused', code: 'INPUT_INVALID' }
   }
   const parseSample = (d: unknown) => {

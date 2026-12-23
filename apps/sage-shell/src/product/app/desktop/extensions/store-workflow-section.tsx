@@ -29,6 +29,7 @@ import {
   selectStoreBillingAccount,
   startStoreRun,
   uploadAndQuoteContentReview,
+  uploadStoreVocDatasetFile,
   type StoreUploadableImageBlob,
 } from './store-run-client.js'
 import {
@@ -126,7 +127,7 @@ export function StoreWorkflowSection({
   const [occurrenceReplacements, setOccurrenceReplacements] = useState<Readonly<Record<string, StoreOccurrenceReplacementView>>>({})
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
-  const lastSentimentRequest = useRef<{ readonly productRef: string; readonly days: 30 | 90 } | null>(null)
+  const lastSentimentRequest = useRef<{ readonly productRef: string; readonly days: 30 | 90; readonly fileIds?: readonly string[] } | null>(null)
   const lastQuoteInput = useRef<StoreQuoteFormInput | null>(null)
 
   useEffect(() => {
@@ -206,6 +207,7 @@ export function StoreWorkflowSection({
   const switchWorkflow = (slug: string): void => {
     const next = canonicalStoreWorkflowSlug(slug)
     setSelectedWorkflow(next)
+    lastSentimentRequest.current = null
     setQuote(null)
     setRun(null)
     setMessage(null)
@@ -224,12 +226,24 @@ export function StoreWorkflowSection({
   }
 
   const executeQuote = (input: StoreQuoteFormInput): void => {
-    lastQuoteInput.current = input
-    if (input.productRef !== undefined && (input.days === 30 || input.days === 90)) {
-      lastSentimentRequest.current = { productRef: input.productRef, days: input.days }
+    const canonical = canonicalStoreWorkflowSlug(input.workflow ?? selectedWorkflow)
+    const lastSampleFileIds = lastSentimentRequest.current?.fileIds
+    const effectiveInput = input.fileIds === undefined
+      && lastSampleFileIds !== undefined
+      && lastSampleFileIds.length > 0
+      && (canonical === 'user-sentiment-analysis' || canonical === 'voc-nps-estimation' || canonical === 'voc-opportunity-insight')
+      ? { ...input, fileIds: lastSampleFileIds }
+      : input
+    lastQuoteInput.current = effectiveInput
+    if (effectiveInput.productRef !== undefined && (effectiveInput.days === 30 || effectiveInput.days === 90)) {
+      lastSentimentRequest.current = {
+        productRef: effectiveInput.productRef,
+        days: effectiveInput.days,
+        ...(effectiveInput.fileIds === undefined ? {} : { fileIds: effectiveInput.fileIds }),
+      }
     }
     setBusy(true); setMessage(null)
-    void quoteStoreWorkflow(input).then((result) => {
+    void quoteStoreWorkflow(effectiveInput).then((result) => {
       setBusy(false)
       if (result.state === 'read') { setQuote(result.data); return }
       setMessage(refusal('报价没有生成', result.code))
@@ -237,10 +251,12 @@ export function StoreWorkflowSection({
   }
 
   const quoteSentimentLegacy = (productRef: string, days: 30 | 90): void => {
+    const fileIds = lastSentimentRequest.current?.fileIds
     executeQuote({
       workflow: selectedWorkflow,
       productRef,
       days,
+      ...(fileIds === undefined || fileIds.length === 0 ? {} : { fileIds }),
       ...(estimate.state === 'ok' ? { estimatedReviews: estimate.estimatedReviews } : {}),
     })
   }
@@ -325,7 +341,12 @@ export function StoreWorkflowSection({
     const last = lastSentimentRequest.current
     if (last === null) { setMessage('先填写商品并预估评论量。'); return }
     setBusy(true); setMessage(null)
-    void quoteStoreWorkflow({ workflow: 'user-sentiment-analysis', productRef: last.productRef, days: 90 }).then((result) => {
+    void quoteStoreWorkflow({
+      workflow: 'user-sentiment-analysis',
+      productRef: last.productRef,
+      days: 90,
+      ...(last.fileIds === undefined || last.fileIds.length === 0 ? {} : { fileIds: last.fileIds }),
+    }).then((result) => {
       if (result.state !== 'read') { setBusy(false); setMessage(refusal('放宽时间窗没有成功', result.code)); return }
       setQuote(result.data)
       start(result.data.quoteId)
@@ -444,13 +465,36 @@ export function StoreWorkflowSection({
 
   const handleParseReviewSample = (file: StoreUploadableImageBlob, days: 30 | 90): void => {
     setBusy(true); setMessage(null)
-    void parseLocalSentimentReviewSample(file, days).then((result) => {
-      setBusy(false)
+    void parseLocalSentimentReviewSample(file, days).then(async (result) => {
       if (result.state !== 'read') {
+        setBusy(false)
         setMessage(refusal('解析本地评论样本未完成', result.code))
         return
       }
-      lastSentimentRequest.current = { productRef: result.data.productRef, days }
+      let vocFileId: string | null = null
+      const lowerName = file.name.toLowerCase()
+      if (lowerName.endsWith('.csv') || lowerName.endsWith('.jsonl')) {
+        const uploaded = await uploadStoreVocDatasetFile(file)
+        if (uploaded.state !== 'read') {
+          setBusy(false)
+          lastSentimentRequest.current = null
+          setMessage(refusal('上传本地评论数据集未完成', uploaded.code))
+          return
+        }
+        vocFileId = uploaded.data.id
+      }
+      setBusy(false)
+      lastSentimentRequest.current = {
+        productRef: result.data.productRef,
+        days,
+        ...(vocFileId === null ? {} : { fileIds: [vocFileId] }),
+      }
+      lastQuoteInput.current = {
+        workflow: selectedWorkflow,
+        productRef: result.data.productRef,
+        days,
+        ...(vocFileId === null ? {} : { fileIds: [vocFileId] }),
+      }
       setEstimate({
         state: 'ok',
         estimatedReviews: result.data.validReviews,
@@ -462,7 +506,11 @@ export function StoreWorkflowSection({
         : result.data.tier === 'low'
           ? '30–49 条有效评论（样本偏少）'
           : '样本充足（>= 50 条）'
-      setMessage(`已解析本地样本：有效评论 ${String(result.data.validReviews)} 条 · ${tierText}。`)
+      setMessage(
+        vocFileId === null
+          ? `已解析本地样本：有效评论 ${String(result.data.validReviews)} 条 · ${tierText}。`
+          : `已解析并上传本地样本（${vocFileId.slice(0, 8)}）：有效评论 ${String(result.data.validReviews)} 条 · ${tierText}。`,
+      )
     })
   }
 

@@ -63,7 +63,7 @@ export const FORBIDDEN_TERMS = Object.freeze([
   '业务场景',
 ])
 
-/** D04-05 卖家脱敏契约全量 18 条正则规则（对齐 sage-d04-05-seller-sanitization-v1.json）。 */
+/** D04-05 卖家脱敏契约全量 24 条正则规则（对齐 sage-d04-05-seller-sanitization-v1.json）。 */
 export const D04_05_FORBIDDEN_RULES = Object.freeze([
   { id: 'RULE-STORE-ROUTE-CODE', pattern: /\bST-0[1-6]\b/u },
   { id: 'RULE-DOMAIN-CODE', pattern: /\bD(?:0[1-9]|10)(?:-\d{2})?\b/u },
@@ -83,6 +83,13 @@ export const D04_05_FORBIDDEN_RULES = Object.freeze([
   { id: 'RULE-INTERNAL-SOURCE-REPO', pattern: /\b(?:paper_to_skills|paper2skills)\b/iu },
   { id: 'RULE-CLEANROOM-RED-SOURCE', pattern: /(?:\bBOS\b|\bSRC-015\b|众智之门)/u },
   { id: 'RULE-REAL-ASIN-LITERAL', pattern: /\bB0[A-Z0-9]{8}\b/u },
+  // 新增的 6 条规则（v1.2）
+  { id: 'RULE-OFFICIAL-REVIEW-ID', pattern: /\bORV-\d{8}-[A-Z0-9-]+\b/u },
+  { id: 'RULE-INTERNAL-FLOW-ID', pattern: /\bFLOW-[A-Z0-9-]+\b/u },
+  { id: 'RULE-MGT-SKILL-SLOT-ID', pattern: /\bSKILL-MGT-\d+-[A-Z0-9-]+\b/u },
+  { id: 'RULE-SOURCE-CATALOG-ID', pattern: /\bSRC-\d{3,4}\b/u },
+  { id: 'RULE-INTERNAL-COST-MICROS', pattern: /\bcost_micros\b/u },
+  { id: 'RULE-INTERNAL-PROTOCOL-JARGON', pattern: /\b(?:MCP|JSON-RPC|Cordis)\b/u },
 ])
 
 /** 文案字典：整份字面量都是卖家可见文案。 */

@@ -34,6 +34,10 @@ export const STORE_APPEAL_MAX_FILE_BYTES = 5 * 1024 * 1024
 export const STORE_MAX_DELIVERABLE_DOWNLOAD_BYTES = 8 * 1024 * 1024
 export const SYNTHETIC_BENCHMARK_ASIN = 'SYN0000101' as const
 export const SYNTHETIC_BENCHMARK_URL = 'https://www.amazon.com/dp/SYN0000101' as const
+export const VOC_DATASET_MAX_BYTES = 10 * 1024 * 1024 // 10 MiB
+export const VOC_DATASET_MIME_TYPES = Object.freeze(['text/csv', 'application/x-ndjson'] as const)
+export type VocDatasetMimeType = typeof VOC_DATASET_MIME_TYPES[number]
+const REAL_ASIN_RE = /\bB0[A-Z0-9]{8}\b/u
 
 const STORE_DELIVERABLES_SCHEMA = 'sage.commerce.store-deliverables.v1' as const
 const STORE_EDIT_DRAFTS_SCHEMA = 'sage.commerce.store-edit-drafts.v1' as const
@@ -48,13 +52,15 @@ const RUN_ID_RE = /^R[0-9A-Z]{9}$/u
 let atomicFileSeq = 0
 
 export type StoreImageMimeType = 'image/png' | 'image/jpeg' | 'image/webp'
+export type StoreUploadedFileType = StoreImageMimeType | VocDatasetMimeType
+export type StoreUploadPurpose = 'input' | 'appeal' | 'voc_dataset'
 
 export interface DesktopStoreUploadedFile {
   readonly id: string; readonly filename: string; readonly size: number
-  readonly content_type: StoreImageMimeType; readonly expires_at: string
+  readonly content_type: StoreUploadedFileType; readonly expires_at: string
 }
 export interface DesktopStoreUploadFileInput {
-  readonly filename: string; readonly bytes: Uint8Array; readonly purpose?: 'input' | 'appeal'
+  readonly filename: string; readonly bytes: Uint8Array; readonly purpose?: StoreUploadPurpose
 }
 export interface DesktopStoreReviewItemLocation {
   readonly kind: 'text_span' | 'image_region' | 'unknown'; readonly quote: string; readonly region: string
@@ -292,14 +298,23 @@ export function computeDocumentRevisionId(content: Uint8Array | string): string 
 }
 
 export function validateStoreUploadFile(input: DesktopStoreUploadFileInput):
-  | { readonly ok: true; readonly filename: string; readonly purpose: 'input' | 'appeal'; readonly contentType: StoreImageMimeType; readonly bytes: Uint8Array }
+  | { readonly ok: true; readonly filename: string; readonly purpose: StoreUploadPurpose; readonly contentType: StoreUploadedFileType; readonly bytes: Uint8Array }
   | { readonly ok: false; readonly code: 'INPUT_INVALID' } {
-  const purpose = input.purpose ?? 'input'
-  if (purpose !== 'input' && purpose !== 'appeal') return { ok: false, code: 'INPUT_INVALID' }
-  const maxBytes = purpose === 'input' ? STORE_UPLOAD_MAX_FILE_BYTES : STORE_APPEAL_MAX_FILE_BYTES
+  const purpose: StoreUploadPurpose = input.purpose ?? 'input'
+  if (purpose !== 'input' && purpose !== 'appeal' && purpose !== 'voc_dataset') {
+    return { ok: false, code: 'INPUT_INVALID' }
+  }
+  const maxBytes = purpose === 'voc_dataset'
+    ? VOC_DATASET_MAX_BYTES
+    : (purpose === 'appeal' ? STORE_APPEAL_MAX_FILE_BYTES : STORE_UPLOAD_MAX_FILE_BYTES)
   const filename = cleanStoreUploadFilename(input.filename)
   if (filename === null || !(input.bytes instanceof Uint8Array) || input.bytes.byteLength <= 0 || input.bytes.byteLength > maxBytes) {
     return { ok: false, code: 'INPUT_INVALID' }
+  }
+  if (purpose === 'voc_dataset') {
+    const result = validateVocDatasetFile(filename, input.bytes)
+    if (!result.ok) return result
+    return { ok: true, filename, purpose, contentType: result.contentType, bytes: input.bytes }
   }
   const extMime = expectedMimeForExtension(filename)
   const magicMime = sniffStoreImageMime(input.bytes)
@@ -308,10 +323,10 @@ export function validateStoreUploadFile(input: DesktopStoreUploadFileInput):
 }
 
 export function validateStoreUploadBatch(files: readonly DesktopStoreUploadFileInput[]):
-  | { readonly ok: true; readonly items: readonly { readonly filename: string; readonly purpose: 'input' | 'appeal'; readonly contentType: StoreImageMimeType; readonly bytes: Uint8Array }[] }
+  | { readonly ok: true; readonly items: readonly { readonly filename: string; readonly purpose: StoreUploadPurpose; readonly contentType: StoreUploadedFileType; readonly bytes: Uint8Array }[] }
   | { readonly ok: false; readonly code: 'INPUT_INVALID' } {
   if (!Array.isArray(files) || files.length < STORE_UPLOAD_MIN_FILES || files.length > STORE_UPLOAD_MAX_FILES) return { ok: false, code: 'INPUT_INVALID' }
-  const items: Array<{ readonly filename: string; readonly purpose: 'input' | 'appeal'; readonly contentType: StoreImageMimeType; readonly bytes: Uint8Array }> = []
+  const items: Array<{ readonly filename: string; readonly purpose: StoreUploadPurpose; readonly contentType: StoreUploadedFileType; readonly bytes: Uint8Array }> = []
   for (const raw of files) {
     const checked = validateStoreUploadFile(raw)
     if (!checked.ok) return checked
@@ -321,7 +336,7 @@ export function validateStoreUploadBatch(files: readonly DesktopStoreUploadFileI
 }
 
 export function buildStoreMultipartBody(input: {
-  readonly purpose: 'input' | 'appeal'; readonly filename: string; readonly contentType: StoreImageMimeType; readonly bytes: Uint8Array; readonly boundary?: string
+  readonly purpose: StoreUploadPurpose; readonly filename: string; readonly contentType: StoreUploadedFileType; readonly bytes: Uint8Array; readonly boundary?: string
 }): { readonly contentTypeHeader: string; readonly body: Uint8Array } {
   const boundary = input.boundary ?? `----SageStoreUpload${String(Date.now())}${String(++atomicFileSeq)}`
   const safeDispName = input.filename.replaceAll('\\', '\\\\').replaceAll('"', '\\"')
@@ -338,8 +353,17 @@ export function parseUploadedStoreFile(body: unknown): DesktopStoreUploadedFile 
   if (!isRecord(body) || !isRecord(body.file)) return null
   const f = body.file
   if (!isNonEmptyString(f.id) || !isNonEmptyString(f.filename) || !isSafeCount(f.size) || f.size <= 0 || !isNonEmptyString(f.expires_at)) return null
-  if (f.content_type !== 'image/png' && f.content_type !== 'image/jpeg' && f.content_type !== 'image/webp') return null
-  return { id: f.id, filename: f.filename, size: f.size, content_type: f.content_type, expires_at: f.expires_at }
+  const allowedMimeTypes: readonly StoreUploadedFileType[] = [
+    'image/png', 'image/jpeg', 'image/webp', ...VOC_DATASET_MIME_TYPES,
+  ]
+  if (typeof f.content_type !== 'string' || !(allowedMimeTypes as readonly string[]).includes(f.content_type)) return null
+  return {
+    id: f.id,
+    filename: f.filename,
+    size: f.size,
+    content_type: f.content_type as StoreUploadedFileType,
+    expires_at: f.expires_at,
+  }
 }
 
 export function parseAccessPlanArtifactResponse(expectedPlanCode: string, body: unknown): {
@@ -392,52 +416,89 @@ export interface ParsedLocalReviewSample {
 export function parseLocalReviewSampleBytes(input: {
   readonly filename: string; readonly bytes: Uint8Array; readonly days: 30 | 90; readonly nowMs?: number
 }): { readonly ok: true; readonly data: ParsedLocalReviewSample } | { readonly ok: false; readonly code: 'INPUT_INVALID' } {
-  if (input.bytes.byteLength <= 0 || input.bytes.byteLength > STORE_MAX_DELIVERABLE_DOWNLOAD_BYTES) return { ok: false, code: 'INPUT_INVALID' }
   const lower = input.filename.toLowerCase()
-  let table: string[][] = []
-  if (lower.endsWith('.xlsx')) {
-    const wb = readXlsxWorkbook(Buffer.from(input.bytes))
-    if (wb.state !== 'read' || wb.sheets.length === 0) return { ok: false, code: 'INPUT_INVALID' }
-    const byRow = new Map<number, Map<number, string>>()
-    let maxCol = 0
-    for (const [ref, cell] of wb.sheets[0]!.cells.entries()) {
-      const m = /^([A-Z]+)(\d+)$/u.exec(ref)
-      if (m === null) continue
-      let col = 0
-      for (const ch of m[1]!) col = col * 26 + (ch.charCodeAt(0) - 64)
-      const rowNum = Number.parseInt(m[2]!, 10)
-      if (!byRow.has(rowNum)) byRow.set(rowNum, new Map())
-      byRow.get(rowNum)!.set(col - 1, cell.value)
-      if (col > maxCol) maxCol = col
-    }
-    for (const r of [...byRow.keys()].sort((a, b) => a - b)) {
-      const arr = Array.from({ length: maxCol }, (_, idx) => byRow.get(r)!.get(idx) ?? '')
-      if (arr.some((v) => v.trim() !== '')) table.push(arr)
-    }
-  } else if (lower.endsWith('.csv')) {
-    table = parseCsvRows(Buffer.from(input.bytes).toString('utf8'))
-  } else return { ok: false, code: 'INPUT_INVALID' }
-
-  if (table.length === 0) return { ok: false, code: 'INPUT_INVALID' }
-  const firstRow = table[0]!.map((c) => c.trim().toLowerCase())
-  const hasHeader = firstRow.some((h) => ['text', 'body', 'review', 'content', 'rating', '评论', '内容', '星级'].includes(h))
-  const header = hasHeader ? firstRow : []
-  const dataRows = hasHeader ? table.slice(1) : table
-  const textIdx = header.findIndex((h) => ['text', 'body', 'review', 'content', '评论', '内容'].includes(h))
-  const ratingIdx = header.findIndex((h) => ['rating', 'stars', 'score', '星级', '评分'].includes(h))
-  const dateIdx = header.findIndex((h) => ['date', 'reviewed_at', 'created_at', '日期', '时间'].includes(h))
+  const maxBytes = lower.endsWith('.csv') || lower.endsWith('.jsonl')
+    ? VOC_DATASET_MAX_BYTES
+    : STORE_MAX_DELIVERABLE_DOWNLOAD_BYTES
+  if (input.bytes.byteLength <= 0 || input.bytes.byteLength > maxBytes) return { ok: false, code: 'INPUT_INVALID' }
   const cutoffMs = (input.nowMs ?? Date.now()) - input.days * 24 * 3600 * 1000
   const normalizedRows: Array<{ id: string; rating: string; date: string; text: string }> = []
-  for (const row of dataRows) {
-    const body = (textIdx >= 0 ? (row[textIdx] ?? '') : (row.find((c) => c.trim().length > 0) ?? '')).trim()
-    if (body === '') continue
-    const rawDate = dateIdx >= 0 ? (row[dateIdx] ?? '').trim() : ''
-    if (rawDate !== '') {
-      const parsedDate = Date.parse(rawDate)
-      if (Number.isFinite(parsedDate) && parsedDate < cutoffMs) continue
+  if (lower.endsWith('.jsonl')) {
+    const text = Buffer.from(input.bytes).toString('utf8')
+    const lines = text.split(VOC_LINE_SPLIT_RE).map((line) => line.trim()).filter((line) => line !== '')
+    if (lines.length === 0) return { ok: false, code: 'INPUT_INVALID' }
+    const pickString = (record: Record<string, unknown>, keys: readonly string[]): string => {
+      for (const key of keys) {
+        const value = record[key]
+        if (typeof value === 'string') return value
+        if (typeof value === 'number' && Number.isFinite(value)) return String(value)
+      }
+      return ''
     }
-    const rawRating = ratingIdx >= 0 ? (row[ratingIdx] ?? '5').trim() : '5'
-    normalizedRows.push({ id: `rev-${String(normalizedRows.length + 1)}`, rating: rawRating === '' ? '5' : rawRating, date: rawDate, text: body.slice(0, 800) })
+    for (const line of lines) {
+      let parsed: unknown
+      try { parsed = JSON.parse(line) } catch { return { ok: false, code: 'INPUT_INVALID' } }
+      if (!isRecord(parsed)) return { ok: false, code: 'INPUT_INVALID' }
+      const record = parsed as Record<string, unknown>
+      const body = pickString(record, ['text', 'body', 'review', 'content', '评论', '内容']).trim()
+      if (body === '') continue
+      const rawDate = pickString(record, ['date', 'reviewed_at', 'created_at', '日期', '时间']).trim()
+      if (rawDate !== '') {
+        const parsedDate = Date.parse(rawDate)
+        if (Number.isFinite(parsedDate) && parsedDate < cutoffMs) continue
+      }
+      const rawRating = pickString(record, ['rating', 'stars', 'score', '星级', '评分']).trim()
+      normalizedRows.push({
+        id: `rev-${String(normalizedRows.length + 1)}`,
+        rating: rawRating === '' ? '5' : rawRating,
+        date: rawDate,
+        text: body.slice(0, 800),
+      })
+    }
+  } else {
+    let table: string[][] = []
+    if (lower.endsWith('.xlsx')) {
+      const wb = readXlsxWorkbook(Buffer.from(input.bytes))
+      if (wb.state !== 'read' || wb.sheets.length === 0) return { ok: false, code: 'INPUT_INVALID' }
+      const byRow = new Map<number, Map<number, string>>()
+      let maxCol = 0
+      for (const [ref, cell] of wb.sheets[0]!.cells.entries()) {
+        const m = /^([A-Z]+)(\d+)$/u.exec(ref)
+        if (m === null) continue
+        let col = 0
+        for (const ch of m[1]!) col = col * 26 + (ch.charCodeAt(0) - 64)
+        const rowNum = Number.parseInt(m[2]!, 10)
+        if (!byRow.has(rowNum)) byRow.set(rowNum, new Map())
+        byRow.get(rowNum)!.set(col - 1, cell.value)
+        if (col > maxCol) maxCol = col
+      }
+      for (const r of [...byRow.keys()].sort((a, b) => a - b)) {
+        const arr = Array.from({ length: maxCol }, (_, idx) => byRow.get(r)!.get(idx) ?? '')
+        if (arr.some((v) => v.trim() !== '')) table.push(arr)
+      }
+    } else if (lower.endsWith('.csv')) {
+      table = parseCsvRows(Buffer.from(input.bytes).toString('utf8'))
+    } else return { ok: false, code: 'INPUT_INVALID' }
+
+    if (table.length === 0) return { ok: false, code: 'INPUT_INVALID' }
+    const firstRow = table[0]!.map((c) => c.trim().toLowerCase())
+    const hasHeader = firstRow.some((h) => ['text', 'body', 'review', 'content', 'rating', '评论', '内容', '星级'].includes(h))
+    const header = hasHeader ? firstRow : []
+    const dataRows = hasHeader ? table.slice(1) : table
+    const textIdx = header.findIndex((h) => ['text', 'body', 'review', 'content', '评论', '内容'].includes(h))
+    const ratingIdx = header.findIndex((h) => ['rating', 'stars', 'score', '星级', '评分'].includes(h))
+    const dateIdx = header.findIndex((h) => ['date', 'reviewed_at', 'created_at', '日期', '时间'].includes(h))
+    for (const row of dataRows) {
+      const body = (textIdx >= 0 ? (row[textIdx] ?? '') : (row.find((c) => c.trim().length > 0) ?? '')).trim()
+      if (body === '') continue
+      const rawDate = dateIdx >= 0 ? (row[dateIdx] ?? '').trim() : ''
+      if (rawDate !== '') {
+        const parsedDate = Date.parse(rawDate)
+        if (Number.isFinite(parsedDate) && parsedDate < cutoffMs) continue
+      }
+      const rawRating = ratingIdx >= 0 ? (row[ratingIdx] ?? '5').trim() : '5'
+      normalizedRows.push({ id: `rev-${String(normalizedRows.length + 1)}`, rating: rawRating === '' ? '5' : rawRating, date: rawDate, text: body.slice(0, 800) })
+    }
   }
   const validReviews = normalizedRows.length
   const esc = (v: string) => `"${sanitizeSpreadsheetText(v).replaceAll('"', '""')}"`
@@ -481,6 +542,45 @@ function writeSafeBytesAtomic(filePath: string, bytes: Uint8Array, fileMode = 0o
 
 const writeSafeJson0600 = (filePath: string, payload: unknown): boolean =>
   writeSafeBytesAtomic(filePath, Buffer.from(`${JSON.stringify(payload, null, 2)}\n`, 'utf8'), 0o600, 0o700)
+
+const VOC_LINE_SPLIT_RE = /\r\n|[\n\r\v\f\x1c\x1d\x1e\u0085\u2028\u2029]/u
+
+/** voc_dataset 文件验证，与 Sage-2.0/backend/store_runs.py::_sniff_voc_dataset 1:1 对齐 */
+function validateVocDatasetFile(filename: string, bytes: Uint8Array):
+  | { readonly ok: true; readonly contentType: VocDatasetMimeType }
+  | { readonly ok: false; readonly code: 'INPUT_INVALID' } {
+  for (let index = 0; index < Math.min(bytes.byteLength, 4096); index += 1) {
+    if (bytes[index] === 0x00) return { ok: false, code: 'INPUT_INVALID' }
+  }
+  let content: string
+  try {
+    content = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)
+  } catch {
+    return { ok: false, code: 'INPUT_INVALID' }
+  }
+  if (REAL_ASIN_RE.test(content)) return { ok: false, code: 'INPUT_INVALID' }
+  const lines = content.split(VOC_LINE_SPLIT_RE).map(line => line.trim()).filter(line => line !== '')
+  if (lines.length === 0) return { ok: false, code: 'INPUT_INVALID' }
+  const lowerName = filename.toLowerCase()
+  const firstLine = lines[0]
+  if (firstLine === undefined) return { ok: false, code: 'INPUT_INVALID' }
+  if (lowerName.endsWith('.jsonl') || firstLine.startsWith('{')) {
+    for (const line of lines.slice(0, 50)) {
+      try {
+        const parsed: unknown = JSON.parse(line)
+        if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return { ok: false, code: 'INPUT_INVALID' }
+      } catch {
+        return { ok: false, code: 'INPUT_INVALID' }
+      }
+    }
+    return { ok: true, contentType: 'application/x-ndjson' }
+  }
+  if (lowerName.endsWith('.csv') || firstLine.includes(',')) {
+    if (lines.length < 2 || !firstLine.includes(',')) return { ok: false, code: 'INPUT_INVALID' }
+    return { ok: true, contentType: 'text/csv' }
+  }
+  return { ok: false, code: 'INPUT_INVALID' }
+}
 
 function isPathInsideDir(parentDir: string, candidatePath: string): boolean {
   const rel = relative(resolve(parentDir), resolve(candidatePath))
@@ -528,10 +628,12 @@ function resolveBoundWorkspaceRootFromDisk(sageRoot: string | undefined): string
 }
 
 export function readLocalImagesForUpload(
-  filePaths: readonly string[], purpose: 'input' | 'appeal' = 'input',
+  filePaths: readonly string[], purpose: StoreUploadPurpose = 'input',
 ): { readonly ok: true; readonly files: readonly DesktopStoreUploadFileInput[] } | { readonly ok: false; readonly code: 'INPUT_INVALID' } {
   if (!Array.isArray(filePaths) || filePaths.length < STORE_UPLOAD_MIN_FILES || filePaths.length > STORE_UPLOAD_MAX_FILES) return { ok: false, code: 'INPUT_INVALID' }
-  const maxBytes = purpose === 'input' ? STORE_UPLOAD_MAX_FILE_BYTES : STORE_APPEAL_MAX_FILE_BYTES
+  const maxBytes = purpose === 'voc_dataset'
+    ? VOC_DATASET_MAX_BYTES
+    : (purpose === 'appeal' ? STORE_APPEAL_MAX_FILE_BYTES : STORE_UPLOAD_MAX_FILE_BYTES)
   const files: DesktopStoreUploadFileInput[] = []
   for (const rawPath of filePaths) {
     if (typeof rawPath !== 'string' || rawPath.trim() === '') return { ok: false, code: 'INPUT_INVALID' }
@@ -552,7 +654,7 @@ export function readLocalImagesForUpload(
 }
 
 interface StagedTransfer {
-  readonly filename: string; readonly purpose: 'input' | 'appeal' | 'sample'
+  readonly filename: string; readonly purpose: StoreUploadPurpose | 'sample'
   readonly totalChunks: number; readonly chunks: Buffer[]; totalBytes: number; updatedAtMs: number
 }
 
@@ -762,7 +864,9 @@ export function createStoreFilesAndDeliverablesRuntime(deps: StoreFilesAndDelive
       try { chunkBuf = Buffer.from(action.base64Chunk, 'base64') } catch { return { state: 'refused', code: 'INPUT_INVALID' } }
       if (chunkBuf.byteLength === 0) return { state: 'refused', code: 'INPUT_INVALID' }
       const purpose = action.purpose ?? 'input'
-      const maxBytes = purpose === 'appeal' ? STORE_APPEAL_MAX_FILE_BYTES : STORE_UPLOAD_MAX_FILE_BYTES
+      const maxBytes = purpose === 'voc_dataset'
+        ? VOC_DATASET_MAX_BYTES
+        : (purpose === 'appeal' ? STORE_APPEAL_MAX_FILE_BYTES : STORE_UPLOAD_MAX_FILE_BYTES)
       let transfer = stagedTransfers.get(action.transferId)
       if (action.chunkIndex === 0) {
         if (stagedTransfers.size >= MAX_STAGED_TRANSFERS && !stagedTransfers.has(action.transferId)) return { state: 'refused', code: 'RATE_LIMITED' }

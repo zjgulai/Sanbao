@@ -27,6 +27,12 @@ import {
   type BillingAccountRole,
 } from '../../domain/billing-account-state.js'
 import { validateMarketHttpsUrl } from '../market/safe-fetch.js'
+import {
+  protocolNegotiationHeaders,
+  resolveSageDesktopVersion,
+} from './desktop-protocol.js'
+
+export { CURRENT_SAGE_CONTRACT_EPOCH } from './desktop-protocol.js'
 
 export const CLOUD_COMMERCE_TIMEOUT_MS = 10_000
 export const CLOUD_COMMERCE_MAX_BODY_BYTES = 256 * 1024
@@ -45,6 +51,7 @@ export const SERVER_REFUSAL_HTTP = Object.freeze({
   'desktop-token-audience-mismatch': 401,
   'desktop-token-client-mismatch': 401,
   'desktop-token-expired': 401,
+  'desktop-token-revoked': 401,
   'desktop-token-not-yet-valid': 401,
   'desktop-token-scope-denied': 403,
   'desktop-account-not-linked': 403,
@@ -53,7 +60,13 @@ export const SERVER_REFUSAL_HTTP = Object.freeze({
   'desktop-account-not-provisioned': 403,
   'desktop-method-not-allowed': 405,
   'desktop-request-invalid': 400,
+  'desktop-content-type-required': 415,
+  'desktop-request-too-large': 413,
   'desktop-order-not-found': 404,
+  HOST_VERSION_UNSUPPORTED: 426,
+  UPGRADE_REQUIRED: 426,
+  OFFICIAL_REVIEW_PUBLISH_REQUIRED: 409,
+  SEPARATION_OF_DUTIES_VIOLATION: 409,
   'desktop-auth-unconfigured': 503,
   'desktop-jwks-unavailable': 503,
   ACCOUNT_CONTEXT_REQUIRED: 400,
@@ -127,6 +140,8 @@ export interface CloudSubscription {
   readonly renewal: Readonly<Record<string, unknown>> | null
   readonly capabilities: { readonly cancel: boolean; readonly upgrade: boolean; readonly paymentMethod: boolean; readonly manualPayment: boolean }
 }
+
+export const SAGE_DESKTOP_VERSION = resolveSageDesktopVersion()
 
 export interface CloudBilling {
   readonly account: { readonly id: string; readonly displayName: string }
@@ -203,6 +218,11 @@ export interface CloudOrderDetail {
   readonly reviewReasons: readonly string[]
 }
 
+export interface CloudTokenRevocation {
+  readonly revoked: true
+  readonly jti: boolean
+}
+
 export interface CloudCommerceClient {
   readonly account: () => Promise<CloudResult<CloudAccount>>
   readonly billing: () => Promise<CloudResult<CloudBilling>>
@@ -210,6 +230,7 @@ export interface CloudCommerceClient {
   readonly usage: (offset: number) => Promise<CloudResult<CloudUsagePage>>
   readonly orders: (offset: number) => Promise<CloudResult<CloudOrdersPage>>
   readonly orderDetail: (orderId: string) => Promise<CloudResult<CloudOrderDetail>>
+  readonly revokeToken: (reason?: string) => Promise<CloudResult<CloudTokenRevocation>>
 }
 
 export interface CloudCommerceClientDeps {
@@ -221,6 +242,7 @@ export interface CloudCommerceClientDeps {
   readonly rootGeneration: () => number | null
   readonly timeoutMs?: number
   readonly signal?: AbortSignal
+  readonly desktopVersion?: string
 }
 
 export type CloudBaseUrlResolution =
@@ -694,7 +716,7 @@ function isWebsiteCatchAll(body: unknown): boolean {
     && body.error.code === 'AUTH_REQUIRED' && typeof body.request_id === 'string'
 }
 
-function classifyFailure(status: number, body: unknown): CloudRefusalCode {
+export function classifyFailure(status: number, body: unknown): CloudRefusalCode {
   if (exact(body, ['state', 'code']) && body.state === 'refused' && typeof body.code === 'string'
     && Object.hasOwn(SERVER_REFUSAL_HTTP, body.code)) {
     const code = body.code as ServerRefusalCode
@@ -706,6 +728,7 @@ function classifyFailure(status: number, body: unknown): CloudRefusalCode {
     if (SERVER_REFUSAL_HTTP[code] === status) return code
   }
   if (status === 429) return 'cloud-rate-limited'
+  if (status === 426) return 'UPGRADE_REQUIRED'
   return status === 401 && isWebsiteCatchAll(body) ? 'cloud-route-missing' : 'cloud-response-invalid'
 }
 
@@ -721,6 +744,7 @@ export function createCloudCommerceClient(deps: CloudCommerceClientDeps): CloudC
   }
   const fetchImpl = deps.fetchImpl ?? ((url, init) => fetch(url, init))
   const timeoutMs = deps.timeoutMs ?? CLOUD_COMMERCE_TIMEOUT_MS
+  const negotiationHeaders = protocolNegotiationHeaders(deps.desktopVersion)
 
   async function get<T>(path: string, parse: (body: unknown) => T | null, accountBound: boolean): Promise<CloudResult<T>> {
     const token = deps.accessToken()
@@ -731,6 +755,7 @@ export function createCloudCommerceClient(deps: CloudCommerceClientDeps): CloudC
     const headers: Record<string, string> = {
       accept: 'application/json',
       authorization: `Bearer ${token}`,
+      ...negotiationHeaders,
     }
     if (accountBound) {
       const accountId = deps.billingAccountId?.()?.trim() ?? null
@@ -794,5 +819,58 @@ export function createCloudCommerceClient(deps: CloudCommerceClientDeps): CloudC
     orderDetail: (orderId) => UUID.test(orderId)
       ? get(`/api/desktop/orders/${orderId}`, parseOrderDetail, true)
       : Promise.resolve(refuse('cloud-request-invalid')),
+    revokeToken: async (reason) => {
+      const token = deps.accessToken()
+      if (token === null || token === '') return refuse('cloud-signed-out')
+      const generation = deps.rootGeneration()
+      if (generation === null) return refuse('cloud-root-closed')
+      let normalizedReason = 'desktop_self_logout'
+      if (reason !== undefined) {
+        if (typeof reason !== 'string' || reason.trim() === '' || reason.trim().length > 200) {
+          return refuse('cloud-request-invalid')
+        }
+        normalizedReason = reason.trim()
+      }
+      const headers: Record<string, string> = {
+        ...negotiationHeaders,
+        accept: 'application/json',
+        authorization: `Bearer ${token}`,
+        'content-type': 'application/json',
+      }
+      let response: Response
+      let text: string | 'too-large'
+      try {
+        response = await fetchImpl(`${base}/api/desktop/token/revoke`, {
+          method: 'POST',
+          redirect: 'manual',
+          credentials: 'omit',
+          headers,
+          body: JSON.stringify({ reason: normalizedReason }),
+          signal: deps.signal === undefined
+            ? AbortSignal.timeout(timeoutMs)
+            : AbortSignal.any([deps.signal, AbortSignal.timeout(timeoutMs)]),
+        })
+        text = await readBoundedCloudBody(response)
+      } catch {
+        return refuse('cloud-unreachable')
+      }
+      if (deps.rootGeneration() !== generation) return refuse('cloud-generation-stale')
+      if (text === 'too-large') return refuse('cloud-response-too-large')
+      let body: unknown
+      try { body = JSON.parse(text) } catch { body = undefined }
+      if (response.status !== 200) {
+        const code = classifyFailure(response.status, body)
+        if (response.status === 429) {
+          const rawRetryAfter = response.headers.get('retry-after')
+          if (rawRetryAfter !== null) return refuse(code, parseRetryAfterSeconds(rawRetryAfter))
+        }
+        return refuse(code)
+      }
+      if (body === undefined || !exact(body, ['state', 'revoked', 'jti'])) return refuse('cloud-response-invalid')
+      if (body.state !== 'revoked' || body.revoked !== true || typeof body.jti !== 'boolean') {
+        return refuse('cloud-response-invalid')
+      }
+      return { state: 'read', data: { revoked: true, jti: body.jti } }
+    },
   }
 }

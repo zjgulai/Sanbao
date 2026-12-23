@@ -1,0 +1,80 @@
+/**
+ * Wave S2-Desktop (ADR-0705): single protocol negotiation source for all desktop cloud clients.
+ *
+ * Version floor is owned by `packaging-sage/product.json` (the packaged runtime's
+ * `app-runtime/package.json` is stamped from it). An explicit `app.getVersion()` override is
+ * accepted only when it satisfies the >= 0.2.11 protocol floor so a dev shell package version
+ * can never negotiate below the backend floor.
+ */
+import { existsSync, readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+export const CURRENT_SAGE_CONTRACT_EPOCH = '1.3' as const
+const MINIMUM_DESKTOP_VERSION: readonly [number, number, number] = [0, 2, 11]
+const FALLBACK_DESKTOP_VERSION = '0.2.11'
+
+function parseSemver(raw: unknown): readonly [number, number, number] | null {
+  if (typeof raw !== 'string') return null
+  const match = /^v?(\d+)\.(\d+)\.(\d+)(?:-[0-9A-Za-z.-]+)?$/u.exec(raw.trim())
+  if (match === null) return null
+  return [Number(match[1]), Number(match[2]), Number(match[3])]
+}
+
+function atLeastMinimum(version: readonly [number, number, number]): boolean {
+  const [major, minor, patch] = version
+  const [minMajor, minMinor, minPatch] = MINIMUM_DESKTOP_VERSION
+  if (major !== minMajor) return major > minMajor
+  if (minor !== minMinor) return minor > minMinor
+  return patch >= minPatch
+}
+
+function readManifestVersion(path: string): string | null {
+  if (!existsSync(path)) return null
+  try {
+    const parsed = JSON.parse(readFileSync(path, 'utf8')) as { readonly version?: unknown }
+    return typeof parsed.version === 'string' ? parsed.version : null
+  } catch {
+    return null
+  }
+}
+
+let cachedDefaultVersion: string | null = null
+
+function resolveDefaultDesktopVersion(): string {
+  if (cachedDefaultVersion !== null) return cachedDefaultVersion
+  const moduleDir = dirname(fileURLToPath(import.meta.url))
+  // Packaged `app-runtime/package.json` is stamped from `packaging-sage/product.json` by
+  // writeRuntimePackage; in a dev checkout `apps/sage-shell/package.json` is below the
+  // protocol floor and is rejected before `product.json` is read.
+  const candidates = [
+    readManifestVersion(join(moduleDir, '..', '..', '..', 'package.json')),
+    readManifestVersion(join(moduleDir, '..', '..', '..', '..', '..', 'packaging-sage', 'product.json')),
+  ]
+  for (const candidate of candidates) {
+    if (candidate === null) continue
+    const parsed = parseSemver(candidate)
+    if (parsed !== null && atLeastMinimum(parsed)) {
+      cachedDefaultVersion = candidate
+      return candidate
+    }
+  }
+  cachedDefaultVersion = FALLBACK_DESKTOP_VERSION
+  return cachedDefaultVersion
+}
+
+export function resolveSageDesktopVersion(override?: string | null): string {
+  if (typeof override === 'string' && override.trim() !== '') {
+    const candidate = override.trim()
+    const parsed = parseSemver(candidate)
+    if (parsed !== null && atLeastMinimum(parsed)) return candidate
+  }
+  return resolveDefaultDesktopVersion()
+}
+
+export function protocolNegotiationHeaders(desktopVersion?: string | null): Record<string, string> {
+  return {
+    'X-Sage-Desktop-Version': resolveSageDesktopVersion(desktopVersion),
+    'X-Sage-Contract-Epoch': CURRENT_SAGE_CONTRACT_EPOCH,
+  }
+}

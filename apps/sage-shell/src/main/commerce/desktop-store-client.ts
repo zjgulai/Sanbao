@@ -36,6 +36,7 @@ import {
   normalizeCloudCommerceOrigin,
   parseRetryAfterSeconds,
   readBoundedCloudBody,
+  validateLoopbackHttpOrigin,
 } from './cloud-commerce-client.js'
 import {
   assertControlledStoreOrigin,
@@ -58,6 +59,8 @@ import {
   type DesktopStoreUploadFileInput,
   type DesktopStoreUploadedFile,
 } from './store-files-and-deliverables.js'
+
+import { protocolNegotiationHeaders } from './desktop-protocol.js'
 
 export type {
   DesktopStoreReviewItem,
@@ -164,6 +167,35 @@ export interface DesktopStoreDraftExport {
   readonly draft_id: string; readonly title: string; readonly body: string; readonly expert_id: string; readonly state: 'reviewed_ready'
 }
 
+export interface DesktopStoreMatterBinding {
+  readonly binding_id: string
+  readonly matter_ref: string
+  readonly display_matter_ref: string
+  readonly execution_context: string
+  readonly re_executed: boolean
+  readonly additional_credits_charged: number
+  readonly requires_independent_receiver_acceptance: boolean
+  readonly requires_independent_recipient_acceptance: boolean
+  readonly recipient_acceptance_state: string
+  readonly bound_by_id: string
+  readonly independent_recipient_id: string | null
+  readonly recipient_decided_at: string | null
+  readonly created_at: string
+}
+
+export interface DesktopStoreMatterEnvelope {
+  readonly run_id: string
+  readonly workflow: string
+  readonly run_state: string
+  readonly execution_mode: string
+  readonly execution_context: string
+  readonly auto_create_matter: boolean
+  readonly stop_and_release_audit: Readonly<Record<string, unknown>>
+  readonly matter_binding: DesktopStoreMatterBinding | null
+  readonly bound_matters: readonly DesktopStoreMatterBinding[]
+  readonly idempotent_replay?: boolean
+}
+
 export interface DesktopStoreWorkflowCatalogWireItem {
   readonly slug: string; readonly uiSlug: string; readonly status: 'listed' | 'preparing'
   readonly name_zh: string; readonly name_en: string; readonly runnable: boolean
@@ -197,6 +229,8 @@ export type DesktopStoreAction =
 
 export interface DesktopStoreClientDeps {
   readonly baseUrl?: string
+  /** Packaged builds require controlled HTTPS origins; unpackaged dev/E2E runs may target explicit loopback HTTP. */
+  readonly isPackaged?: boolean
   readonly accessToken: () => string | null
   readonly rootGeneration: () => number | null
   /** Optional explicit `X-Billing-Account` UUID provider; falls back to `/api/desktop/store/accounts`. */
@@ -205,6 +239,7 @@ export interface DesktopStoreClientDeps {
   readonly timeoutMs?: number
   readonly signal?: AbortSignal
   readonly nowMs?: () => number
+  readonly desktopVersion?: string
 }
 
 export interface DesktopStoreAccessPlanCallOptions {
@@ -242,9 +277,20 @@ export interface DesktopStoreClient {
     receipt: AccessReceiptReportRequestWire,
     options?: { readonly billingAccountId?: string },
   ) => Promise<DesktopStoreResult<DesktopStoreAccessReceiptReportResponse>>
+  readonly bindMatter: (
+    runId: string,
+    matterRef: string,
+    clientRequestId?: string,
+  ) => Promise<DesktopStoreResult<DesktopStoreMatterEnvelope>>
+  readonly confirmMatterReceipt: (
+    runId: string,
+    decision?: 'accept' | 'reject',
+    clientRequestId?: string,
+  ) => Promise<DesktopStoreResult<DesktopStoreMatterEnvelope>>
 }
 
 const ACCESS_PLAN_ARTIFACT_SLUG_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/u
+const DESKTOP_STORE_MATTER_REF_RE = /^#?[A-Z]{1,4}-\d{1,6}$/u
 
 const RUN_ID = /^R[0-9A-Z]{9}$/u
 const QUOTE_ID = /^[0-9A-Z]{2,8}$/u
@@ -613,19 +659,85 @@ function parseDraftExport(value: unknown): DesktopStoreDraftExport | null {
   return { draft_id: draft.draft_id, title: draft.title, body: draft.body, expert_id: draft.expert_id, state: draft.state }
 }
 
+function parseMatterBinding(value: unknown): DesktopStoreMatterBinding | null {
+  if (!isRecord(value)) return null
+  if (!text(value.binding_id) || !text(value.matter_ref) || !text(value.display_matter_ref)) return null
+  if (!text(value.execution_context) || typeof value.re_executed !== 'boolean') return null
+  if (!nonNegInt(value.additional_credits_charged)) return null
+  if (typeof value.requires_independent_receiver_acceptance !== 'boolean') return null
+  if (typeof value.requires_independent_recipient_acceptance !== 'boolean') return null
+  if (!text(value.recipient_acceptance_state) || !text(value.bound_by_id)) return null
+  if (!textOrNull(value.independent_recipient_id) || !textOrNull(value.recipient_decided_at)) return null
+  if (!text(value.created_at)) return null
+  return {
+    binding_id: value.binding_id,
+    matter_ref: value.matter_ref,
+    display_matter_ref: value.display_matter_ref,
+    execution_context: value.execution_context,
+    re_executed: value.re_executed,
+    additional_credits_charged: value.additional_credits_charged,
+    requires_independent_receiver_acceptance: value.requires_independent_receiver_acceptance,
+    requires_independent_recipient_acceptance: value.requires_independent_recipient_acceptance,
+    recipient_acceptance_state: value.recipient_acceptance_state,
+    bound_by_id: value.bound_by_id,
+    independent_recipient_id: value.independent_recipient_id,
+    recipient_decided_at: value.recipient_decided_at,
+    created_at: value.created_at,
+  }
+}
+
+function parseMatterEnvelope(body: unknown): DesktopStoreMatterEnvelope | null {
+  if (!isRecord(body)) return null
+  if (!text(body.run_id) || !RUN_ID.test(body.run_id)) return null
+  if (!text(body.workflow) || !text(body.run_state)) return null
+  if (!text(body.execution_mode) || !text(body.execution_context)) return null
+  if (typeof body.auto_create_matter !== 'boolean') return null
+  if (!isRecord(body.stop_and_release_audit)) return null
+  let matterBinding: DesktopStoreMatterBinding | null = null
+  if (body.matter_binding !== null) {
+    matterBinding = parseMatterBinding(body.matter_binding)
+    if (matterBinding === null) return null
+  }
+  if (!Array.isArray(body.bound_matters)) return null
+  const boundMatters: DesktopStoreMatterBinding[] = []
+  for (const raw of body.bound_matters) {
+    const parsed = parseMatterBinding(raw)
+    if (parsed === null) return null
+    boundMatters.push(parsed)
+  }
+  if (body.idempotent_replay !== undefined && typeof body.idempotent_replay !== 'boolean') return null
+  return {
+    run_id: body.run_id,
+    workflow: body.workflow,
+    run_state: body.run_state,
+    execution_mode: body.execution_mode,
+    execution_context: body.execution_context,
+    auto_create_matter: body.auto_create_matter,
+    stop_and_release_audit: body.stop_and_release_audit,
+    matter_binding: matterBinding,
+    bound_matters: boundMatters,
+    ...(body.idempotent_replay === undefined ? {} : { idempotent_replay: body.idempotent_replay }),
+  }
+}
+
 function refusalCode(status: number, body: unknown): string {
   if (isRecord(body)) {
     if (isRecord(body.error) && typeof body.error.code === 'string' && body.error.code !== '') return body.error.code
     if (body.state === 'refused' && typeof body.code === 'string' && body.code !== '') return body.code
   }
   if (status >= 500 || status === 429) return `store-http-${String(status)}`
-  return status === 401 ? 'desktop-bearer-required' : 'cloud-response-invalid'
+  if (status === 401) return 'desktop-bearer-required'
+  if (status === 426) return 'UPGRADE_REQUIRED'
+  return 'cloud-response-invalid'
 }
 
 export function createDesktopStoreClient(deps: DesktopStoreClientDeps): DesktopStoreClient {
-  const base = normalizeCloudCommerceOrigin(deps.baseUrl ?? PRODUCTION_CLOUD_COMMERCE_BASE_URL)
+  const rawBase = deps.baseUrl ?? PRODUCTION_CLOUD_COMMERCE_BASE_URL
+  const loopbackOrigin = deps.isPackaged === false ? validateLoopbackHttpOrigin(rawBase) : { ok: false as const }
+  const base = loopbackOrigin.ok ? loopbackOrigin.origin : normalizeCloudCommerceOrigin(rawBase)
   const fetchImpl = deps.fetchImpl ?? ((url, init) => fetch(url, init))
   const timeoutMs = deps.timeoutMs ?? DESKTOP_STORE_TIMEOUT_MS
+  const negotiationHeaders = protocolNegotiationHeaders(deps.desktopVersion)
   let discoveredAccountId: string | undefined
 
   async function call<T>(
@@ -665,7 +777,7 @@ export function createDesktopStoreClient(deps: DesktopStoreClientDeps): DesktopS
     generation: number,
     account: string | null,
   ): Promise<DesktopStoreResult<T>> {
-    const headers: Record<string, string> = { accept: 'application/json', authorization: `Bearer ${token}`, ...(init.extraHeaders ?? {}) }
+    const headers: Record<string, string> = { ...negotiationHeaders, accept: 'application/json', authorization: `Bearer ${token}`, ...(init.extraHeaders ?? {}) }
     if (account !== null) headers['x-billing-account'] = account
     if (init.body !== undefined && init.rawBody === undefined) headers['content-type'] = 'application/json'
     let response: Response
@@ -730,7 +842,9 @@ export function createDesktopStoreClient(deps: DesktopStoreClientDeps): DesktopS
     | { readonly ok: true; readonly token: string; readonly generation: number; readonly accountId: string }
     | { readonly ok: false; readonly code: string }
   > {
-    const originCheck = assertControlledStoreOrigin(base)
+    const originCheck = loopbackOrigin.ok
+      ? { ok: true as const, origin: loopbackOrigin.origin }
+      : assertControlledStoreOrigin(base)
     if (!originCheck.ok) return { ok: false, code: originCheck.code }
     const token = deps.accessToken()
     if (token === null || token === '') return { ok: false, code: 'cloud-signed-out' }
@@ -849,6 +963,41 @@ export function createDesktopStoreClient(deps: DesktopStoreClientDeps): DesktopS
         parseDesktopAccessReceiptReportResponse, auth.token, auth.generation, auth.accountId,
       )
       return outcome.state === 'read' && outcome.data.plan_code !== planCode ? refused('cloud-response-invalid') : outcome
+    },
+    bindMatter: (runId, matterRef, clientRequestId) => {
+      if (!RUN_ID.test(runId) || typeof matterRef !== 'string') return Promise.resolve(refused('cloud-request-invalid'))
+      const normalizedRef = matterRef.trim()
+      if (!DESKTOP_STORE_MATTER_REF_RE.test(normalizedRef)) return Promise.resolve(refused('INVALID_MATTER_REF'))
+      if (clientRequestId !== undefined && !UUID.test(clientRequestId)) return Promise.resolve(refused('cloud-request-invalid'))
+      return call(
+        `/api/desktop/store/runs/${runId}/bind-matter`,
+        {
+          method: 'POST',
+          body: {
+            matter_ref: normalizedRef,
+            ...(clientRequestId === undefined ? {} : { client_request_id: clientRequestId }),
+          },
+        },
+        parseMatterEnvelope,
+        'required',
+      )
+    },
+    confirmMatterReceipt: (runId, decision = 'accept', clientRequestId) => {
+      if (!RUN_ID.test(runId)) return Promise.resolve(refused('cloud-request-invalid'))
+      if (decision !== 'accept' && decision !== 'reject') return Promise.resolve(refused('cloud-request-invalid'))
+      if (clientRequestId !== undefined && !UUID.test(clientRequestId)) return Promise.resolve(refused('cloud-request-invalid'))
+      return call(
+        `/api/desktop/store/runs/${runId}/confirm-matter-receipt`,
+        {
+          method: 'POST',
+          body: {
+            decision,
+            ...(clientRequestId === undefined ? {} : { client_request_id: clientRequestId }),
+          },
+        },
+        parseMatterEnvelope,
+        'required',
+      )
     },
   }
 }

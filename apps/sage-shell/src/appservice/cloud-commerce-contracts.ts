@@ -103,7 +103,7 @@ export type CloudCommerceAction =
     readonly action: 'store-upload-file'
     readonly filename: string
     readonly base64Data: string
-    readonly purpose?: 'input' | 'appeal'
+    readonly purpose?: 'input' | 'appeal' | 'voc_dataset'
   }
   | {
     readonly action: 'store-upload-chunk'
@@ -112,12 +112,12 @@ export type CloudCommerceAction =
     readonly chunkIndex: number
     readonly totalChunks: number
     readonly base64Chunk: string
-    readonly purpose?: 'input' | 'appeal' | 'sample'
+    readonly purpose?: 'input' | 'appeal' | 'sample' | 'voc_dataset'
   }
   | {
     readonly action: 'store-upload-files'
     readonly filePaths: readonly string[]
-    readonly purpose?: 'input' | 'appeal'
+    readonly purpose?: 'input' | 'appeal' | 'voc_dataset'
   }
   | {
     readonly action: 'store-parse-review-sample'
@@ -516,7 +516,7 @@ export function parseCloudCommerceAction(body: string): CloudCommerceAction | un
     if (!keys.every((k) => k === 'action' || k === 'filename' || k === 'base64Data' || k === 'purpose')) return undefined
     if (typeof record.filename !== 'string' || record.filename.trim() === '' || record.filename.length > 120) return undefined
     if (typeof record.base64Data !== 'string' || record.base64Data === '' || !/^[A-Za-z0-9+/=]+$/u.test(record.base64Data)) return undefined
-    if (record.purpose !== undefined && record.purpose !== 'input' && record.purpose !== 'appeal') return undefined
+    if (record.purpose !== undefined && record.purpose !== 'input' && record.purpose !== 'appeal' && record.purpose !== 'voc_dataset') return undefined
     return {
       action: 'store-upload-file',
       filename: record.filename.trim(),
@@ -533,7 +533,7 @@ export function parseCloudCommerceAction(body: string): CloudCommerceAction | un
     if (typeof record.totalChunks !== 'number' || !Number.isSafeInteger(record.totalChunks) || record.totalChunks < 1 || record.totalChunks > 12_000) return undefined
     if (typeof record.chunkIndex !== 'number' || !Number.isSafeInteger(record.chunkIndex) || record.chunkIndex < 0 || record.chunkIndex >= record.totalChunks) return undefined
     if (typeof record.base64Chunk !== 'string' || record.base64Chunk === '' || record.base64Chunk.length > 3600 || !/^[A-Za-z0-9+/=]+$/u.test(record.base64Chunk)) return undefined
-    if (record.purpose !== undefined && record.purpose !== 'input' && record.purpose !== 'appeal' && record.purpose !== 'sample') return undefined
+    if (record.purpose !== undefined && record.purpose !== 'input' && record.purpose !== 'appeal' && record.purpose !== 'sample' && record.purpose !== 'voc_dataset') return undefined
     return {
       action: 'store-upload-chunk',
       transferId: record.transferId,
@@ -552,7 +552,7 @@ export function parseCloudCommerceAction(body: string): CloudCommerceAction | un
       if (typeof entry !== 'string' || entry.trim() === '' || entry.length > 512 || entry.includes('\u0000')) return undefined
       paths.push(entry.trim())
     }
-    if (record.purpose !== undefined && record.purpose !== 'input' && record.purpose !== 'appeal') return undefined
+    if (record.purpose !== undefined && record.purpose !== 'input' && record.purpose !== 'appeal' && record.purpose !== 'voc_dataset') return undefined
     return {
       action: 'store-upload-files',
       filePaths: paths,

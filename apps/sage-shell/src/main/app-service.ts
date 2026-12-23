@@ -1576,7 +1576,9 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
       // refresh-token revocation so old sessions cannot be used during the 5s network window and a
       // concurrent relogin can never be killed by a delayed unconditional signOut().
       const lease = typeof vault.sessionLease === 'function' ? vault.sessionLease() : null
-      const refreshToken = vault.refreshMaterial()?.refreshToken ?? null
+      const material = vault.refreshMaterial()
+      const accessToken = material?.accessToken ?? null
+      const refreshToken = material?.refreshToken ?? null
       const active = options.activeMatterContext
       const snapshot = active?.snapshot()
       if (active !== undefined && snapshot !== undefined && snapshot !== null) {
@@ -1595,6 +1597,11 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
       if (lease !== null && typeof vault.clearIfCurrent === 'function') vault.clearIfCurrent(lease)
       else vault.signOut()
       options.onSessionEnded?.('sign-out')
+      if (accessToken !== null && accessToken !== '' && options.revokeCloudToken !== undefined) {
+        // Wave S2-Desktop (ADR-0705): notify cloud to write DesktopTokenRevocation before
+        // refresh-token revocation. Local sign-out is already complete and network failure never blocks it.
+        await options.revokeCloudToken(accessToken, 'desktop_self_logout').catch(() => undefined)
+      }
       if (refreshToken !== null) {
         await adapter.revokeRefreshToken(refreshToken)
       }

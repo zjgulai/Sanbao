@@ -69,6 +69,8 @@ export interface SageAppServiceOptions {
   /** BR-71/78: one device-level end path for sign-out and identity loss; main wires it
    *  to the device-auth facade so a later business gate cannot outlive the session. */
   readonly onSessionEnded?: (reason: 'sign-out' | 'identity-lost') => void
+  /** Wave S2-Desktop (ADR-0705): best-effort cloud token self-revocation (`POST /api/desktop/token/revoke`) on sign-out. */
+  readonly revokeCloudToken?: (accessToken: string, reason?: string) => Promise<void>
   /** BR-71: a completed device-level sign-in re-arms business availability. */
   readonly onSessionStarted?: () => void
   /** BR-72: root eligibility + access-generation gate shared across projection reads and SSE. */

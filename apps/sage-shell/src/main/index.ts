@@ -989,7 +989,7 @@ async function main(paths: SagePaths, trialScope: TrialScope, startup: ElectronS
     // so local matters/knowledge/calculators stay reachable instead of a login lock-out.
     enterOfflineSovereign: () => (enterOfflineSovereignSession(vault, new Date()) === null ? null : vault.identitySession()?.sessionRef ?? null),
   })
-  const cloudCommerce = createCloudCommerceSessionService({ isPackaged: app.isPackaged, env: process.env, sageRoot: paths.root, vault, identitySessions, rootEligibility, openExternal: (url) => shell.openExternal(url), localOperationRecovery, accessPlanHandlers: createMainAccessPlanSessionHandlers({ paths, hostVersion: app.getVersion(), isPackaged: app.isPackaged, env: process.env, resourcesPath: process.resourcesPath, vault, rootEligibility, connectorSecretCipher, playbookWiring, automationStore: automationWiring.automationStore, deepLinkIntake: storeDeepLinkIntake, ledgerStore: wave2Runtime.ledger }) })
+  const cloudCommerce = createCloudCommerceSessionService({ isPackaged: app.isPackaged, env: process.env, sageRoot: paths.root, vault, identitySessions, rootEligibility, openExternal: (url) => shell.openExternal(url), localOperationRecovery, onCloudSessionInvalidated: (reason) => { cloudCommerce.cancelPending(); void rootLifecycle.onSessionEnded(reason) }, accessPlanHandlers: createMainAccessPlanSessionHandlers({ paths, hostVersion: app.getVersion(), isPackaged: app.isPackaged, env: process.env, resourcesPath: process.resourcesPath, vault, rootEligibility, connectorSecretCipher, playbookWiring, automationStore: automationWiring.automationStore, deepLinkIntake: storeDeepLinkIntake, ledgerStore: wave2Runtime.ledger }) })
   if (hydratedFromDisk) void identitySessions.ensureFresh().catch(() => undefined)
 
   const w4Main = installW4MainWiring({
@@ -1027,6 +1027,7 @@ async function main(paths: SagePaths, trialScope: TrialScope, startup: ElectronS
     provisionTrialRoot: (now) => claimAndProvisionTrialRootSync(paths, now),
     cloudCommerceRead: cloudCommerce.read,
     cloudCommerceAction: cloudCommerce.action,
+    revokeCloudToken: cloudCommerce.revokeToken,
     identityFreshness: () => identitySessions.ensureFresh(),
     identityFailure: () => identitySessions.lastFailure(''),
     activeMatterContext,

@@ -443,10 +443,10 @@ export function StoreRunQuoteSteps(props: StoreRunPanelProps): ReactNode {
               </div>
               {sentimentMode && onParseReviewSample !== undefined ? (
                 <label>
-                  <span>可选：导入本地评论样本（CSV / XLSX）</span>
+                  <span>可选：导入本地评论样本（CSV / JSONL / XLSX）</span>
                   <input
                     type="file"
-                    accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                    accept=".csv,.jsonl,.xlsx,text/csv,application/x-ndjson,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                     aria-label="上传本地评论样本文件"
                     disabled={busy}
                     onChange={(event) => {

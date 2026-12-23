@@ -77,6 +77,40 @@ export interface CloudCommerceSessionDeps {
   readonly billingAccountStore?: BillingAccountPersistenceStore
   readonly storeCatalogStore?: StoreWorkflowCatalogStore
   readonly resolveWorkspaceRoot?: () => string | null
+  readonly desktopVersion?: string
+  readonly onCloudSessionInvalidated?: (reason: 'identity-lost' | 'sign-out') => void
+}
+
+const SESSION_AUTH_REFUSAL_CODES: ReadonlySet<string> = new Set([
+  'desktop-bearer-required',
+  'desktop-token-malformed',
+  'desktop-token-unsupported-algorithm',
+  'desktop-token-unknown-key',
+  'desktop-token-signature-invalid',
+  'desktop-token-issuer-mismatch',
+  'desktop-token-audience-mismatch',
+  'desktop-token-client-mismatch',
+  'desktop-token-expired',
+  'desktop-token-revoked',
+  'desktop-token-not-yet-valid',
+])
+const UPGRADE_REQUIRED_REFUSAL_CODES: ReadonlySet<string> = new Set([
+  'HOST_VERSION_UNSUPPORTED',
+  'UPGRADE_REQUIRED',
+])
+
+function isDesktopSessionAuthRefusal(code: string): boolean {
+  return SESSION_AUTH_REFUSAL_CODES.has(code)
+}
+
+function isUpgradeRequiredRefusal(code: string): boolean {
+  return UPGRADE_REQUIRED_REFUSAL_CODES.has(code)
+}
+
+function refusalCodeOfOutcome(value: unknown): string | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null
+  const record = value as { readonly state?: unknown; readonly code?: unknown }
+  return record.state === 'refused' && typeof record.code === 'string' ? record.code : null
 }
 
 function isRateLimitedRefusal(code: string): boolean {
@@ -139,9 +173,14 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
     const current = deps.vault.sessionLease()
     return current?.epoch === lease.epoch && current.sessionRef === lease.sessionRef
   }
+  const invalidateCloudSession = (lease: VaultLease): void => {
+    // Never clear a lease a concurrent sign-out or relogin already replaced.
+    if (deps.vault.clearIfCurrent(lease)) deps.onCloudSessionInvalidated?.('identity-lost')
+  }
   const clientDeps = (baseUrl: string, signal: AbortSignal, lease: VaultLease) => ({
     baseUrl,
     isPackaged: deps.isPackaged,
+    ...(deps.desktopVersion === undefined ? {} : { desktopVersion: deps.desktopVersion }),
     ...(deps.fetchImpl === undefined ? {} : { fetchImpl: deps.fetchImpl }),
     signal,
     accessToken: () => sameLease(lease) ? deps.vault.refreshMaterial()?.accessToken ?? null : null,
@@ -254,6 +293,17 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
         }
         if (deps.rootEligibility.admit(root.generation).state !== 'admitted') return cloudRefusal('cloud-generation-stale')
         if (!sameLease(lease) || controller.signal.aborted) return cloudRefusal('cloud-session-stale')
+        const refusal = refusalCodeOfOutcome(result)
+        if (refusal !== null && isDesktopSessionAuthRefusal(refusal)) {
+          const honest = request.resource === 'billing-accounts' && billingStore !== undefined
+            ? { state: 'read' as const, data: billingStore.readProjection({ syncState: 'auth_error', syncErrorKind: 'token_expired' }) }
+            : result
+          invalidateCloudSession(lease)
+          return Response.json(honest)
+        }
+        if (refusal !== null && isUpgradeRequiredRefusal(refusal) && request.resource === 'billing-accounts' && billingStore !== undefined) {
+          return Response.json({ state: 'read', data: billingStore.readProjection({ syncState: 'auth_error', syncErrorKind: 'upgrade_required' }) })
+        }
         return Response.json(result)
       } catch {
         if (request.resource === 'store-workflows') {
@@ -362,6 +412,8 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
         }
         if (deps.rootEligibility.admit(root.generation).state !== 'admitted') return cloudRefusal('cloud-generation-stale')
         if (!sameLease(lease) || controller.signal.aborted) return cloudRefusal('cloud-session-stale')
+        const refusal = refusalCodeOfOutcome(result)
+        if (refusal !== null && isDesktopSessionAuthRefusal(refusal)) invalidateCloudSession(lease)
         return Response.json(result)
       } catch {
         if (action.action === 'store-signup' && catalogStore !== undefined) {
@@ -374,6 +426,24 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
         return cloudRefusal('cloud-unreachable')
       }
       finally { pending.delete(controller) }
+    },
+    async revokeToken(accessToken: string, reason = 'desktop_self_logout'): Promise<void> {
+      const token = typeof accessToken === 'string' ? accessToken.trim() : ''
+      if (token === '') return
+      const config = resolveApiConfig()
+      if (!config.ok) return
+      if (deps.rootEligibility.current() === null) return
+      const client = createCloudCommerceClient({
+        baseUrl: config.baseUrl,
+        isPackaged: deps.isPackaged,
+        ...(deps.desktopVersion === undefined ? {} : { desktopVersion: deps.desktopVersion }),
+        ...(deps.fetchImpl === undefined ? {} : { fetchImpl: deps.fetchImpl }),
+        timeoutMs: 3_000,
+        accessToken: () => token,
+        billingAccountId: () => null,
+        rootGeneration: () => deps.rootEligibility.current()?.generation ?? null,
+      })
+      await client.revokeToken(reason).catch(() => undefined)
     },
   }
 }
@@ -399,6 +469,11 @@ async function readBillingAccounts(
       await catalogStore.flushPendingSignups((entry) => store.signup(entry)).catch(() => 0)
     }
     return { state: 'read' as const, data: projection }
+  }
+  if (isDesktopSessionAuthRefusal(outcome.code)) return outcome
+  if (isUpgradeRequiredRefusal(outcome.code)) {
+    const upgraded = billingStore?.readProjection({ syncState: 'auth_error', syncErrorKind: 'upgrade_required' }) ?? null
+    return upgraded !== null ? { state: 'read' as const, data: upgraded } : outcome
   }
   if (isRateLimitedRefusal(outcome.code)) {
     const cached = billingStore?.readProjection({ syncState: 'failed', syncErrorKind: 'network_failed' }) ?? null

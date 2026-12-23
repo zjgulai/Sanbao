@@ -13,6 +13,7 @@
  */
 import { isRecord } from '../../base/record.js'
 import { readBoundedCloudBody } from './cloud-commerce-client.js'
+import { protocolNegotiationHeaders } from './desktop-protocol.js'
 
 export const DESKTOP_GOVERNANCE_TIMEOUT_MS = 10_000
 export const DESKTOP_GOVERNANCE_MAX_BODY_BYTES = 256 * 1024
@@ -64,6 +65,7 @@ export interface DesktopGovernanceClientDeps {
   readonly fetchImpl?: (url: string, init: RequestInit) => Promise<Response>
   readonly timeoutMs?: number
   readonly signal?: AbortSignal
+  readonly desktopVersion?: string
 }
 
 export interface DesktopGovernanceClient {
@@ -134,14 +136,21 @@ function parseObject(value: unknown): Record<string, unknown> | null {
 }
 
 function refusalCode(status: number, body: unknown): string {
-  if (isRecord(body) && typeof body.code === 'string' && body.code !== '') return body.code
-  return status === 401 ? 'desktop-bearer-required' : 'cloud-response-invalid'
+  if (isRecord(body)) {
+    if (isRecord(body.error) && typeof body.error.code === 'string' && body.error.code !== '') return body.error.code
+    if (typeof body.code === 'string' && body.code !== '') return body.code
+  }
+  if (status === 401) return 'desktop-bearer-required'
+  if (status === 426) return 'UPGRADE_REQUIRED'
+  if (status >= 500 || status === 429) return `store-http-${String(status)}`
+  return 'cloud-response-invalid'
 }
 
 export function createDesktopGovernanceClient(deps: DesktopGovernanceClientDeps): DesktopGovernanceClient {
   const base = deps.baseUrl.replace(/\/$/u, '')
   const fetchImpl = deps.fetchImpl ?? ((url, init) => fetch(url, init))
   const timeoutMs = deps.timeoutMs ?? DESKTOP_GOVERNANCE_TIMEOUT_MS
+  const negotiationHeaders = protocolNegotiationHeaders(deps.desktopVersion)
   let accountId: string | undefined
 
   async function call<T>(
@@ -160,7 +169,7 @@ export function createDesktopGovernanceClient(deps: DesktopGovernanceClientDeps)
       if ('code' in resolved) return refused(resolved.code)
       account = resolved.id
     }
-    const headers: Record<string, string> = { accept: 'application/json', authorization: `Bearer ${token}` }
+    const headers: Record<string, string> = { ...negotiationHeaders, accept: 'application/json', authorization: `Bearer ${token}` }
     if (account !== null) headers['x-billing-account'] = account
     if (init.body !== undefined) headers['content-type'] = 'application/json'
     let response: Response

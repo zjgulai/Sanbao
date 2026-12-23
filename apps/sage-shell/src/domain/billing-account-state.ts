@@ -63,7 +63,7 @@ export interface BillingAccountProjection {
   readonly needsInitialSelection: boolean
   readonly fallbackNotice: BillingFallbackNotice | null
   readonly syncState?: 'ok' | 'failed' | 'auth_error'
-  readonly syncErrorKind?: 'signed_out' | 'token_expired' | 'website_unlinked' | 'network_failed'
+  readonly syncErrorKind?: 'signed_out' | 'token_expired' | 'website_unlinked' | 'network_failed' | 'upgrade_required'
   readonly lastSyncedAt?: string | null
   readonly activeQuoteBlock?: BillingQuoteBlockContext | null
   readonly initialModal?: 'none' | 'switcher' | 'first-select' | 'switch-confirm'
@@ -349,6 +349,7 @@ export function parseBillingAccountProjection(raw: unknown): BillingAccountProje
   const syncState = raw.syncState === 'failed' || raw.syncState === 'auth_error' ? raw.syncState : 'ok'
   const syncErrorKind = raw.syncErrorKind === 'signed_out' || raw.syncErrorKind === 'token_expired'
     || raw.syncErrorKind === 'website_unlinked' || raw.syncErrorKind === 'network_failed'
+    || raw.syncErrorKind === 'upgrade_required'
     ? raw.syncErrorKind
     : undefined
   return {

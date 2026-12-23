@@ -239,20 +239,26 @@ export function BillingAccountStatusView({
   readonly onRelogin?: () => void
 }): ReactNode {
   if (projection.syncState === 'auth_error') {
+    const needsUpgrade = projection.syncErrorKind === 'upgrade_required'
     const title = projection.syncErrorKind === 'signed_out'
       ? '尚未登录 Sage 云端账号'
       : projection.syncErrorKind === 'website_unlinked'
         ? '当前账号尚未关联官网计费账户'
-        : '云端登录已过期'
+        : needsUpgrade
+          ? '当前桌面端版本需要升级'
+          : '云端登录已过期'
+    const detail = needsUpgrade
+      ? '本机任务、草稿与已下载成果均不受影响；安装最新版本桌面端后即可恢复云端同步。'
+      : '本机任务、草稿与已下载成果均不受影响；重新登录后即可同步余额与账单。'
     return (
       <div className="ds1-state-wrap" data-ds1-screen="ds1-b3a">
         <StatePanel
           tone="denied"
           icon="user"
           title={title}
-          detail="本机任务、草稿与已下载成果均不受影响；重新登录后即可同步余额与账单。"
-          primary={{ label: '重新登录 Sage 账号', onClick: () => onRelogin?.() }}
-          secondary={{ label: '重试同步', onClick: onRefresh }}
+          detail={detail}
+          primary={{ label: needsUpgrade ? '刷新状态' : '重新登录 Sage 账号', onClick: () => (needsUpgrade ? onRefresh() : onRelogin?.()) }}
+          secondary={{ label: needsUpgrade ? '前往官网下载' : '重试同步', onClick: needsUpgrade ? () => onOpenWebsite?.() : onRefresh }}
         />
       </div>
     )
