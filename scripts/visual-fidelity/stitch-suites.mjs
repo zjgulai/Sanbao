@@ -13,7 +13,7 @@ export const BASELINE_RENDER_SUMMARY_REL_PATH =
 const NEW_TASK_SCREEN_ID = 'node_7122358522196340610'
 const WORKFLOW_SCREEN_ID = 'node_8551278938256812716'
 const EXPERTS_SCREEN_ID = 'node_16841272954448933559'
-const SETTINGS_APPEARANCE_SCREEN_ID = 'node_5121386754694372002'
+const SETTINGS_BILLING_SCREEN_ID = 'node_13479630322728804461'
 
 export const PILOT_SCREENS = [
   {
@@ -54,8 +54,8 @@ export const PILOT_SCREENS = [
   },
   {
     id: 'settings-billing-1440x900',
-    screenId: SETTINGS_APPEARANCE_SCREEN_ID,
-    title: 'App端 · 68 设置与外观',
+    screenId: SETTINGS_BILLING_SCREEN_ID,
+    title: 'App端 · A13 账号与设置 › 用量与账单',
     viewport: { width: 1440, height: 900 },
     appPage: '账号与设置',
     appPageMatch: 'page',
@@ -87,7 +87,7 @@ export const APP13_SCREENS = [
   { id: 'app13-in-progress-1440x900', screenId: 'node_8555411049583612665', title: 'App端 · 15 进行中总览', viewport: { width: 1440, height: 900 }, appPage: '进行中', appPageMatch: 'page', controlScreenId: NEW_TASK_SCREEN_ID },
   { id: 'app13-workspace-1440x900', screenId: 'node_18230488464774649683', title: 'App端 · 16 工作区总览', viewport: { width: 1440, height: 900 }, appPage: '工作区', appPageMatch: 'page', controlScreenId: NEW_TASK_SCREEN_ID },
   { id: 'app13-all-tasks-1440x900', screenId: 'node_7307877746428915611', title: 'App端 · 15b 全部任务列表', viewport: { width: 1440, height: 900 }, appPage: '全部任务', appPageMatch: 'page', controlScreenId: EXPERTS_SCREEN_ID },
-  { id: 'app13-settings-billing-1440x900', screenId: SETTINGS_APPEARANCE_SCREEN_ID, title: 'App端 · 68 设置与外观', viewport: { width: 1440, height: 900 }, appPage: '账号与设置', appPageMatch: 'page', controlCandidateId: 'control-app-newtask-1440x900' },
+  { id: 'app13-settings-billing-1440x900', screenId: SETTINGS_BILLING_SCREEN_ID, title: 'App端 · A13 账号与设置 › 用量与账单', viewport: { width: 1440, height: 900 }, appPage: '账号与设置', appPageMatch: 'page', controlCandidateId: 'control-app-newtask-1440x900' },
 ]
 
 const CANONICAL_BASELINE_REUSE_DIR = 'tmp/stitch-baseline-27'

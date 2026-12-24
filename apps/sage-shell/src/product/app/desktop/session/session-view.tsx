@@ -12,7 +12,7 @@ import { SessionHeaderState } from './session-header-actions.js'
 import { deriveWorkflowProgressSteps, SessionWorkflowProgressRail } from './session-workflow-progress-rail.js'
 import { TerminalSection, JobsSection, SideChatsSection, SessionArchiveSection, MaterialsSection, OrchestrationSection } from './session-rail-sections.js'
 import { SessionActionDock } from './session-action-dock.js'
-import { SessionQuoteCard } from './session-quote-card.js'
+import { SessionQuoteCard, buildQuoteAdminReminder, copyAdminReminderText } from './session-quote-card.js'
 import type { BillingQuoteBlockContext } from '../../../../domain/billing-account-state.js'
 import { MAX_VISIBLE_TURNS, SessionMainColumn } from './session-main-column.js'
 import { assembleConversation, type FailureAction } from './session-assembly.js'
@@ -160,6 +160,7 @@ export interface DesktopSessionViewProps {
   readonly contextUsageRatio?: number | null
   readonly billingQuoteBlock?: BillingQuoteBlockContext | null
   readonly onSwitchPersonalAccount?: () => void
+  readonly onNotifyAdmin?: () => void
   readonly onOpenWebsiteCredits?: () => void
   readonly foldReplyProcess?: boolean
   readonly memoryHints?: readonly string[]
@@ -179,7 +180,7 @@ export function DesktopSessionView({
   runs = null, anchors = null, selectedInputs = [], onReadRuns, onMoreRuns, onReadRunDetail, onReadAnchors, onLocateAnchor,
   onSelectInput, onClearInput, onObserve, observeBusy, observeNote, onOpenExternal, onSuggest, onBusinessAction, onApplyContentReview, onRetryTurn, onConfigureModels, onOpenOrchestration, onStopExecution, initialWorkflowIntakeTitle = null, usage, onOpenBilling,
   readoutKnowledge, onOpenConnectors, companionInitialUrl,
-  dockInComposer = false, localTokenWarning = null, suggestions, promptSuggestionsEnabled, openRailOrchestrationTick = 0, currentDraft, headerZone0, contextWarningPercent = 75, contextUsageRatio = null, billingQuoteBlock = null, onSwitchPersonalAccount, onOpenWebsiteCredits, foldReplyProcess = true, memoryHints, newMemoryReceipt = null,
+  dockInComposer = false, localTokenWarning = null, suggestions, promptSuggestionsEnabled, openRailOrchestrationTick = 0, currentDraft, headerZone0, contextWarningPercent = 75, contextUsageRatio = null, billingQuoteBlock = null, onSwitchPersonalAccount, onNotifyAdmin, onOpenWebsiteCredits, foldReplyProcess = true, memoryHints, newMemoryReceipt = null,
 }: DesktopSessionViewProps): ReactNode {
   const hasDesktopRailContent = (artifacts?.state === 'read' && artifacts.cards.length > 0)
     || (attachments?.state === 'read' && attachments.items.length > 0)
@@ -532,7 +533,7 @@ export function DesktopSessionView({
       <SessionHeaderState state={state} label={label} {...(agentPreset === undefined ? {} : { agentPreset })} />
       {onOpenOrchestration !== undefined
         ? <div className="sage-session-mode-switch" role="tablist" aria-label="会话视图切换">
-          <button type="button" role="tab" aria-selected="true" className="sage-session-mode-tab" data-mode="chat">对话</button>
+          <button type="button" role="tab" aria-selected="true" className="sage-session-mode-tab" data-mode="chat" onClick={(event) => { event.currentTarget.focus() }}>对话</button>
           <button type="button" role="tab" aria-selected="false" className="sage-session-mode-tab" data-mode="orchestration" aria-label="切换至编排视图" onClick={onOpenOrchestration}>编排</button>
         </div>
         : null}
@@ -564,6 +565,14 @@ export function DesktopSessionView({
           deliverableSummary={billingQuoteBlock.workflowTitle}
           basisSummary="企业账户报价校验"
           quoteBlockContext={billingQuoteBlock}
+          onNotifyAdmin={() => {
+            if (onNotifyAdmin !== undefined) {
+              onNotifyAdmin()
+              return
+            }
+            const summary = buildQuoteAdminReminder(billingQuoteBlock)
+            void copyAdminReminderText(summary).then(setReplyNote)
+          }}
           {...(onOpenBilling === undefined ? {} : { onOpenBilling })}
           {...(onSwitchPersonalAccount === undefined ? {} : { onSwitchPersonal: onSwitchPersonalAccount })}
           {...(onOpenWebsiteCredits === undefined ? {} : { onOpenWebsiteCredits })}

@@ -497,7 +497,11 @@ export function UsageBillingPage({ usage, tokens, localTokenLimits, routeMetrics
   const hasCtxBreakdown = sysTok !== null || toolTok !== null || msgTok !== null
   const ctxSum = (sysTok ?? 0) + (toolTok ?? 0) + (msgTok ?? 0)
 
-  return <section className="welcome-content partition-page usage-page" aria-label={copy.settings.usageTitle}>
+  return <section
+    className="welcome-content partition-page usage-page"
+    aria-label={copy.settings.usageTitle}
+    style={{ gap: '12px', paddingTop: '16px', paddingBottom: '48px' }}
+  >
     <PageHeader
       title={copy.settings.usageTitle}
       subtitle={copy.settings.usageSubtitle}
@@ -507,10 +511,10 @@ export function UsageBillingPage({ usage, tokens, localTokenLimits, routeMetrics
           className={`primary-button${syncOffline ? ' ds1-solid-disabled' : ''}`}
           aria-label="前往官网加购额度"
           disabled={syncOffline}
-          title={syncOffline ? '余额同步恢复后可加购 Credits' : undefined}
+          title={syncOffline ? '余额同步恢复后可加购 credits' : undefined}
           onClick={() => setTopupOpen(true)}
         >
-          加购 Credits
+          加购 credits
         </button>
       }
     />

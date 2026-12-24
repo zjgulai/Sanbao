@@ -569,8 +569,25 @@ function ToolResultTableField({ field, onSuggest }: {
   readonly onSuggest?: (text: string, forceAppend?: boolean) => void
 }): ReactNode {
   const [expanded, setExpanded] = useState(false)
+  const [copyNote, setCopyNote] = useState<{ readonly text: string; readonly isError: boolean } | null>(null)
   const truncated = !expanded && field.rows.length > TOOL_TABLE_PREVIEW_ROWS
   const visibleRows = truncated ? field.rows.slice(0, TOOL_TABLE_PREVIEW_ROWS) : field.rows
+  const handleCopyCsv = (): void => {
+    const csv = [field.columns.join(','), ...field.rows.map((r) => r.map((c) => `"${String(c).replaceAll('"', '""')}"`).join(','))].join('\n')
+    const writeText = globalThis.navigator?.clipboard?.writeText
+    if (typeof writeText !== 'function') {
+      setCopyNote({ text: '未能写入系统剪贴板，请检查权限或直接导出文件', isError: true })
+      return
+    }
+    try {
+      void Promise.resolve(writeText.call(globalThis.navigator.clipboard, csv)).then(
+        () => setCopyNote({ text: '已复制 CSV', isError: false }),
+        () => setCopyNote({ text: '未能写入系统剪贴板，请检查权限或直接导出文件', isError: true }),
+      )
+    } catch {
+      setCopyNote({ text: '未能写入系统剪贴板，请检查权限或直接导出文件', isError: true })
+    }
+  }
   return <div className="tool-result-table-wrap">
     <table className="tool-result-table">
       <thead><tr>{field.columns.map((column, index) => <th key={index}>{column}</th>)}</tr></thead>
@@ -586,10 +603,10 @@ function ToolResultTableField({ field, onSuggest }: {
           </button>
         : null}
       <button type="button" className="text-button" aria-label="复制表格CSV"
-        onClick={() => {
-          const csv = [field.columns.join(','), ...field.rows.map((r) => r.map((c) => `"${String(c).replaceAll('"', '""')}"`).join(','))].join('\n')
-          try { void globalThis.navigator?.clipboard?.writeText(csv) } catch {}
-        }}>复制 CSV</button>
+        onClick={handleCopyCsv}>复制 CSV</button>
+      {copyNote !== null
+        ? <span className="control-note" role={copyNote.isError ? 'alert' : 'status'} data-csv-copy-status={copyNote.isError ? 'error' : 'ok'}>{copyNote.text}</span>
+        : null}
       {onSuggest !== undefined
         ? <>
           <button type="button" className="text-button" aria-label="将表格带入输入框"

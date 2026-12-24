@@ -252,8 +252,8 @@ export function ModelsProviderFormModal({
                       })}
                     </>
                 : DEEPSEEK_MODEL_OPTIONS.map(name =>
-                  <button type="button" role="menuitemcheckbox" aria-checked="false" tabIndex={-1} key={name}
-                    onClick={() => undefined}>
+                  <button type="button" role="menuitemcheckbox" aria-checked="false" aria-disabled="true" disabled tabIndex={-1} key={name}
+                    className="ds1-solid-disabled">
                     <span>{name}</span>
                   </button>)}
             </ModelSelectMenu>

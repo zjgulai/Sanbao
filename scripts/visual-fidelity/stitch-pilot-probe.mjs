@@ -170,6 +170,25 @@ async function run() {
     }
     const anchorFound = await waitAnchor(win, t.appPage)
     if (!anchorFound) throw new Error(`anchor not found after opening ${t.appPage} (${t.id})`)
+    if (t.id.includes('settings-billing')) {
+      const billingClicked = await win.webContents.executeJavaScript(`(() => {
+        const navItem = document.querySelector('[aria-label="设置项 用量与账单"]') ?? document.querySelector('[aria-label="打开用量与账单"]')
+        if (navItem === null || navItem === undefined) return false
+        navItem.click()
+        return true
+      })()`).catch(() => false)
+      if (!billingClicked) throw new Error(`settings billing nav control not found (${t.id})`)
+      const billingDeadline = Date.now() + 12_000
+      let billingReady = false
+      while (Date.now() < billingDeadline) {
+        billingReady = await win.webContents.executeJavaScript(
+          `((document.querySelector('main.product-surface') ?? document.querySelector('main') ?? document.body).innerText ?? '').includes('用量与账单')`,
+        ).catch(() => false)
+        if (billingReady) break
+        await sleep(100)
+      }
+      if (!billingReady) throw new Error(`billing anchor not found after opening settings billing (${t.id})`)
+    }
     await dbg.sendCommand('Emulation.setDeviceMetricsOverride', {
       width: t.viewport.width,
       height: t.viewport.height,

@@ -88,6 +88,24 @@ export interface SessionQuoteCardProps {
   readonly onOpenWebsiteCredits?: () => void
 }
 
+export function buildQuoteAdminReminder(quoteBlockContext: BillingQuoteBlockContext): string {
+  const accountName = quoteBlockContext.billingAccountName ?? '众妙之门 · 企业'
+  return `加购提醒：工作流「${quoteBlockContext.workflowTitle}」预计需要 ${String(quoteBlockContext.requiredCredits)} credits，当前计费账户「${accountName}」可用额度不足，请企业管理员协助加购或调整上限。`
+}
+
+export async function copyAdminReminderText(summary: string): Promise<string> {
+  const writeText = globalThis.navigator?.clipboard?.writeText
+  if (typeof writeText !== 'function') {
+    return `当前环境暂不支持自动复制，请手动复制以下加购提醒：${summary}`
+  }
+  try {
+    await writeText.call(globalThis.navigator.clipboard, summary)
+    return '已复制加购提醒摘要，可直接发给企业管理员'
+  } catch {
+    return `当前环境未能写入剪贴板，请手动复制以下加购提醒：${summary}`
+  }
+}
+
 export function SessionQuoteCard({
   title,
   deliverableSummary,
@@ -106,6 +124,7 @@ export function SessionQuoteCard({
   onOpenWebsiteCredits,
 }: SessionQuoteCardProps): ReactNode {
   const [detailsOpen, setDetailsOpen] = useState(false)
+  const [notifyNotice, setNotifyNotice] = useState<string | null>(null)
   if (quoteBlockContext !== undefined && quoteBlockContext !== null) {
     const r = quoteBlockContext.reason
     const isCap = r === 'member_shared_cap_reached'
@@ -165,16 +184,24 @@ export function SessionQuoteCard({
           {isCap || isMemberLow ? (
             <>
               {isMemberLow
-                ? <button type="button" className="text-button" onClick={() => onNotifyAdmin?.()}>提醒管理员加购</button>
+                ? <button type="button" className="text-button" onClick={() => {
+                  if (onNotifyAdmin !== undefined) {
+                    onNotifyAdmin()
+                    return
+                  }
+                  const summary = buildQuoteAdminReminder(quoteBlockContext)
+                  void copyAdminReminderText(summary).then(setNotifyNotice)
+                }}>提醒管理员加购</button>
                 : null}
               <button type="button" className="primary-button" onClick={() => onSwitchPersonal?.()}>切换为个人计费账户</button>
             </>
           ) : (
             <button type="button" className="primary-button" onClick={() => (onOpenWebsiteCredits ?? onOpenBilling)?.()}>
-              {isNoSeat ? '前往官网企业控制台 ↗' : '前往官网加购 Credits ↗'}
+              {isNoSeat ? '前往官网企业控制台 ↗' : '前往官网加购 credits ↗'}
             </button>
           )}
         </div>
+        {notifyNotice !== null ? <p className="control-note" role="status" data-notify-admin-status="true">{notifyNotice}</p> : null}
       </section>
     )
   }

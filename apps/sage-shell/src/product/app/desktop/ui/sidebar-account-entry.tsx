@@ -77,14 +77,43 @@ export function AccountEntry({
   const [updateNote, setUpdateNote] = useState<string | null>(null)
   const [liveProjection, setLiveProjection] = useState<BillingAccountProjection | null>(null)
   const [liveBilling, setLiveBilling] = useState<DesktopCloudBillingSnapshot | null>(() => cloudBilling ?? monitor?.cloudBilling ?? null)
+  const [localByokMode, setLocalByokMode] = useState(false)
   const [switchingAccountId, setSwitchingAccountId] = useState<string | null>(null)
   const [accountSwitchNote, setAccountSwitchNote] = useState<{ readonly text: string; readonly reason?: string } | null>(null)
   const [preferenceState, setPreferenceState] = useState(() => preferences.snapshot())
   useEffect(() => preferences.subscribe(setPreferenceState), [preferences])
   useEffect(() => {
     const nextBilling = cloudBilling ?? monitor?.cloudBilling ?? null
-    if (nextBilling !== null) setLiveBilling(nextBilling)
+    if (nextBilling !== null) {
+      setLiveBilling(nextBilling)
+      setLocalByokMode(false)
+    }
   }, [cloudBilling, monitor?.cloudBilling])
+
+  const authState = account.read.kind === 'read' ? account.read.state.auth : null
+  const hasStaticBilling = cloudBilling !== undefined && cloudBilling !== null
+    || billingAccounts !== undefined && billingAccounts !== null
+    || monitor?.cloudBilling !== undefined && monitor?.cloudBilling !== null
+    || monitor?.billingAccounts !== undefined && monitor?.billingAccounts !== null
+
+  useEffect(() => {
+    if (authState !== 'signed-in') {
+      setLocalByokMode(false)
+      return undefined
+    }
+    if (hasStaticBilling) return undefined
+    const controller = new AbortController()
+    void fetchDesktopCloudBilling(controller.signal).then((billRes) => {
+      if (controller.signal.aborted) return
+      if (billRes.kind === 'refused' && billRes.code === 'cloud-signed-out') {
+        setLocalByokMode(true)
+      } else if (billRes.kind === 'read') {
+        setLiveBilling(billRes.snapshot)
+        setLocalByokMode(false)
+      }
+    }).catch(() => undefined)
+    return () => { controller.abort() }
+  }, [authState, hasStaticBilling])
 
   const loadMenuBilling = useCallback(async (signal?: AbortSignal) => {
     const [acctRes, billRes] = await Promise.all([
@@ -150,8 +179,15 @@ export function AccountEntry({
     if (event.nativeEvent.isComposing) return
     if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close() }
   }
+  const effectiveProjection = liveProjection ?? billingAccounts ?? monitor?.billingAccounts ?? null
+  const activeBillingAccount = effectiveProjection?.accounts.find((a) => a.accountId === effectiveProjection.activeBillingAccountId) ?? null
+  const matchedBilling = liveBilling !== null && (activeBillingAccount === null || liveBilling.accountId === activeBillingAccount.accountId)
+    ? liveBilling
+    : null
   const identity = account.read.kind === 'read'
-    ? ({ 'signed-in': '已登录', 'signed-out': '未登录', pending: '登录中' } as const)[account.read.state.auth]
+    ? (account.read.state.auth === 'signed-in' && localByokMode && matchedBilling === null && activeBillingAccount === null
+      ? '本机密钥直连'
+      : ({ 'signed-in': '已登录', 'signed-out': '未登录', pending: '登录中' } as const)[account.read.state.auth])
     : '身份状态未知'
   const runtime = account.read.kind === 'read'
     ? ({ ready: '已连接', recovering: '恢复中', unavailable: '未连接' } as const)[account.read.state.runtime]
@@ -162,11 +198,6 @@ export function AccountEntry({
   const footerSummary = roundUsage !== null && roundUsage > 0
     ? `${identity} · 本期 ${roundUsage.toLocaleString('en-US')}`
     : identity
-  const effectiveProjection = liveProjection ?? billingAccounts ?? monitor?.billingAccounts ?? null
-  const activeBillingAccount = effectiveProjection?.accounts.find((a) => a.accountId === effectiveProjection.activeBillingAccountId) ?? null
-  const matchedBilling = liveBilling !== null && (activeBillingAccount === null || liveBilling.accountId === activeBillingAccount.accountId)
-    ? liveBilling
-    : null
   const activePlanLine = matchedBilling !== null || activeBillingAccount !== null
     ? (() => {
         const plan = matchedBilling?.planLabel ?? activeBillingAccount?.planLabel ?? copy.shell.accountPlanHint

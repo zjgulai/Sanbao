@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 
 import type { DesktopUsage } from '../client/client.js'
 import { Icon } from '../ui/icons.js'
-import { SessionQuoteCard } from './session-quote-card.js'
+import { SessionQuoteCard, copyAdminReminderText } from './session-quote-card.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 import { saveDesktopPlaybook } from '../experts/playbook-actions.js'
 import {
@@ -54,13 +54,14 @@ function isPlanDraftModified(plan: DesktopPlan, steps: readonly EditablePlanStep
   return steps.some((step, idx) => step.sourceStepNo !== plan.steps[idx]?.stepNo || step.title !== plan.steps[idx]?.title)
 }
 
-export function SessionPlanCard({ plans, matterRef, usage, knowledgeBasisSummary, memoryHints, onOpenBilling, onPlansChanged, onReplan }: {
+export function SessionPlanCard({ plans, matterRef, usage, knowledgeBasisSummary, memoryHints, onOpenBilling, onNotifyAdmin, onPlansChanged, onReplan }: {
   readonly plans?: DesktopPlans | null
   readonly matterRef?: string
   readonly usage?: DesktopUsage
   readonly knowledgeBasisSummary?: string
   readonly memoryHints?: readonly string[]
   readonly onOpenBilling?: () => void
+  readonly onNotifyAdmin?: () => void
   readonly onPlansChanged?: () => void
   readonly onReplan?: (prompt: string) => void
 }): ReactNode {
@@ -322,6 +323,14 @@ export function SessionPlanCard({ plans, matterRef, usage, knowledgeBasisSummary
             busy={busyKey !== null}
             onAccept={() => { void acceptPlan(plan.planId) }}
             onReject={() => setDismissedQuoteIds((prev) => new Set([...prev, plan.planId]))}
+            onNotifyAdmin={() => {
+              if (onNotifyAdmin !== undefined) {
+                onNotifyAdmin()
+                return
+              }
+              const summary = `加购提醒：方案「${plan.title}」需要管理员补充额度后继续执行。`
+              void copyAdminReminderText(summary).then(setNote)
+            }}
             {...(onOpenBilling === undefined ? {} : { onOpenBilling })}
           />
           : null}

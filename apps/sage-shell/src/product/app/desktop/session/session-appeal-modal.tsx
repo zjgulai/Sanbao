@@ -1,7 +1,8 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import type { DesktopArtifactCard } from '../client/client.js'
 import { Icon } from '../ui/icons.js'
+import { isImeComposing } from '../ui/keyboard-guards.js'
 
 /**
  * app_a09: Structured delivery appeal modal.
@@ -53,6 +54,10 @@ export function SessionAppealModal({
   ))
   const [selectedCategories, setSelectedCategories] = useState<readonly string[]>([])
   const [detail, setDetail] = useState('')
+  const closeRef = useRef(onClose)
+  closeRef.current = onClose
+  const busyRef = useRef(busy)
+  busyRef.current = busy
 
   useEffect(() => {
     if (!open) return
@@ -62,6 +67,22 @@ export function SessionAppealModal({
       return cards[0] === undefined ? [] : [cards[0].artifactId]
     })
   }, [open, cards])
+
+  useEffect(() => {
+    if (!open) return undefined
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape' || event.defaultPrevented || isImeComposing(event) || busyRef.current) return
+      event.preventDefault()
+      event.stopPropagation()
+      closeRef.current()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      if (opener?.isConnected === true) opener.focus()
+    }
+  }, [open])
 
   if (!open) return null
 
@@ -92,12 +113,6 @@ export function SessionAppealModal({
     <div
       className="sg-dialog-backdrop"
       role="presentation"
-      onKeyDown={(event) => {
-        if (event.key === 'Escape' && !busy) {
-          event.preventDefault()
-          onClose()
-        }
-      }}
     >
       <div className="sg-dialog appeal-dialog" role="dialog" aria-modal="true" aria-label="申诉这次交付">
         <div className="sage-chat-card-head">

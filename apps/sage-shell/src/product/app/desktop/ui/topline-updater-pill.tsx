@@ -1,6 +1,7 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { DesktopAppUpdaterStatus } from '../client/client-readout-parsers.js'
 import { runDesktopUpdaterAction } from '../session/governance.js'
+import { isImeComposing } from './keyboard-guards.js'
 
 /** Wave M2 (`app_25` / ADR-0693): 4-state topline updater pill with inline restart confirmation. */
 export function ToplineUpdaterPill({
@@ -12,6 +13,24 @@ export function ToplineUpdaterPill({
 }): ReactNode {
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [busy, setBusy] = useState(false)
+  const triggerRef = useRef<HTMLButtonElement | null>(null)
+  const isPopoverOpen = updater?.state === 'downloaded' && confirmOpen
+
+  useEffect(() => {
+    if (!isPopoverOpen) return undefined
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : triggerRef.current
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape' || event.defaultPrevented || isImeComposing(event)) return
+      event.preventDefault()
+      event.stopPropagation()
+      setConfirmOpen(false)
+      if (opener?.isConnected === true) opener.focus()
+      else triggerRef.current?.focus()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [isPopoverOpen])
+
   if (updater === undefined) return null
   if (
     updater.state !== 'available'
@@ -47,6 +66,7 @@ export function ToplineUpdaterPill({
   return (
     <span className="updater-popover-wrap">
       <button
+        ref={triggerRef}
         type="button"
         className="shell-status"
         data-updater-pill={updater.state}

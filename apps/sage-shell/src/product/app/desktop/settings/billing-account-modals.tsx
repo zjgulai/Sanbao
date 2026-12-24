@@ -1,5 +1,5 @@
 /** Wave M3 (ADR-0694): DS1-A2/A3/A4/A5b/A5c/B3a/B5 billing account selector, modals & state panels. */
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type {
   BillingAccountEntry,
   BillingAccountProjection,
@@ -10,6 +10,7 @@ import { formatDesktopCreditDisplay, type DesktopCloudBillingSnapshot } from '..
 import { runDesktopUpdaterAction } from '../session/governance.js'
 import { Button } from '../ui/button.js'
 import { Icon } from '../ui/icons.js'
+import { isImeComposing } from '../ui/keyboard-guards.js'
 import { StatePanel } from '../ui/state-panel.js'
 
 export const BILLING_ROLE_LABEL: Readonly<Record<BillingAccountEntry['role'], string>> = {
@@ -117,6 +118,7 @@ export function FirstAccountModal({
   errorText = null,
   errorReason,
   onConfirm,
+  onCancel,
 }: {
   readonly accounts: readonly BillingAccountEntry[]
   readonly initialSelectedId?: string | null
@@ -124,6 +126,7 @@ export function FirstAccountModal({
   readonly errorText?: string | null
   readonly errorReason?: string | null
   readonly onConfirm: (accountId: string) => void
+  readonly onCancel?: () => void
 }): ReactNode {
   const activeAccounts = accounts.filter((a) => a.status === 'active')
   const [selected, setSelected] = useState<string>(
@@ -131,6 +134,25 @@ export function FirstAccountModal({
       ? initialSelectedId
       : activeAccounts[0]?.accountId ?? ''),
   )
+  const cancelRef = useRef(onCancel)
+  cancelRef.current = onCancel
+  const busyRef = useRef(busy)
+  busyRef.current = busy
+  useEffect(() => {
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape' || event.defaultPrevented || isImeComposing(event) || busyRef.current) return
+      if (cancelRef.current === undefined) return
+      event.preventDefault()
+      event.stopPropagation()
+      cancelRef.current()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      if (opener?.isConnected === true && cancelRef.current !== undefined) opener.focus()
+    }
+  }, [])
   return (
     <div className="ds1-modal-backdrop" role="presentation" data-ds1-modal="first-select">
       <div className="ds1-modal-card is-first-select" role="dialog" aria-modal="true" aria-label="选择默认计费账户">
@@ -195,6 +217,24 @@ export function SwitchAccountConfirmModal({
   readonly onCancel: () => void
   readonly onConfirm: (targetAccountId: string) => void
 }): ReactNode {
+  const cancelRef = useRef(onCancel)
+  cancelRef.current = onCancel
+  const busyRef = useRef(busy)
+  busyRef.current = busy
+  useEffect(() => {
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape' || event.defaultPrevented || isImeComposing(event) || busyRef.current) return
+      event.preventDefault()
+      event.stopPropagation()
+      cancelRef.current()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      if (opener?.isConnected === true) opener.focus()
+    }
+  }, [])
   return (
     <div className="ds1-modal-backdrop" role="presentation" data-ds1-modal="switch-confirm">
       <div className="ds1-modal-card is-switch-confirm" role="dialog" aria-modal="true" aria-label="确认切换默认计费账户？">
@@ -524,7 +564,7 @@ export function CloudLedgerKpiCard({
       <h2>云端可用余额</h2>
       <p className="usage-kpi-value ds1-num">
         <strong data-ledger-available="true">{available}</strong>
-        <span>Credits</span>
+        <span>credits</span>
       </p>
       <p className="usage-kpi-sub ds1-num" data-ledger-breakdown="true">
         {`本期已消耗 ${consumed} · 预留冻结 ${reserved}${sharedQuota === '—' ? '' : ` · 共享池配额 ${sharedQuota}`}`}

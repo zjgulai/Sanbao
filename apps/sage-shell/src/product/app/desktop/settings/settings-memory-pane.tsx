@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import {
   MEMORY_CATEGORY_LABELS,
@@ -9,6 +9,7 @@ import {
   type MemoryReadResult,
 } from './memory-directory.js'
 import { useDesktopCopy } from '../ui/i18n.js'
+import { isImeComposing } from '../ui/keyboard-guards.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 
 /** S070 (Figma 设置 › 记忆): the personal-memory pane over `/.sage/memory`.
@@ -48,6 +49,29 @@ export function MemoryPane(): ReactNode {
   // W5 (ADR-0510): irreversible ledger writes arm first, execute on the second click.
   // One pending confirm at a time; the key names which row is armed.
   const [armed, setArmed] = useState<string | null>(null)
+  const clearAllTriggerRef = useRef<HTMLButtonElement | null>(null)
+  const restoreClearAllFocusRef = useRef(false)
+  const busyRef = useRef(busy)
+  busyRef.current = busy
+
+  useEffect(() => {
+    if (armed !== 'clear-all') {
+      if (restoreClearAllFocusRef.current) {
+        restoreClearAllFocusRef.current = false
+        clearAllTriggerRef.current?.focus()
+      }
+      return undefined
+    }
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape' || event.defaultPrevented || isImeComposing(event) || busyRef.current) return
+      event.preventDefault()
+      event.stopPropagation()
+      restoreClearAllFocusRef.current = true
+      setArmed(null)
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [armed])
 
   const reload = () => {
     void fetchMemory().then(setSnapshot)
@@ -96,6 +120,7 @@ export function MemoryPane(): ReactNode {
         <span className="settings-saved-pill">✓ 已保存</span>
         {items.length > 0 && armed !== 'clear-all'
           ? <button
+              ref={clearAllTriggerRef}
               type="button"
               className="text-button danger-button"
               disabled={busy}

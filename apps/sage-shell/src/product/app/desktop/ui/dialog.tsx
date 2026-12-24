@@ -48,9 +48,10 @@ export function Modal({ onClose, closeOnBackdrop = true, closeOnEsc = true, role
 
     const onKey = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') {
-        if (isImeComposing(event)) return
+        if (event.defaultPrevented || isImeComposing(event)) return
         if (escRef.current && stack[stack.length - 1] === token) {
           event.preventDefault()
+          event.stopPropagation()
           closeRef.current?.()
         }
         return

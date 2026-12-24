@@ -1,9 +1,10 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { Button } from '../ui/button.js'
 import { ConfirmDialog } from '../ui/dialog.js'
 import { FormField } from '../ui/form-field.js'
 import { SegmentedControl } from '../ui/choice-controls.js'
+import { isImeComposing } from '../ui/keyboard-guards.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 import { hasDirtyFormChanged } from './dirty-form-guard.js'
 import { authorizeDesktopMcpOAuth, type DesktopMcpWriteOutcome } from './mcp-actions.js'
@@ -133,6 +134,27 @@ export function McpFormV2({
       additionalWritableRoots: writableRootsText.split('\n').map((s) => s.trim()).filter(Boolean).slice(0, 4),
     },
   )
+
+  const escStateRef = useRef({ dirty, busy, confirmKind, onClose })
+  escStateRef.current = { dirty, busy, confirmKind, onClose }
+
+  useEffect(() => {
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape' || event.defaultPrevented || isImeComposing(event)) return
+      const current = escStateRef.current
+      if (current.confirmKind !== null || current.busy) return
+      event.preventDefault()
+      event.stopPropagation()
+      if (current.dirty) setConfirmKind('discard')
+      else current.onClose()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      if (opener?.isConnected === true) opener.focus()
+    }
+  }, [])
 
   const buildCurrentDraft = (): McpFormV2Draft => ({
     serverName: serverName.trim(),
@@ -371,7 +393,7 @@ export function McpFormV2({
             onChange={(e) => setDisplayName(e.target.value)} />
         </FormField>
         <FormField label="执行目标（连接标识，保存后不可改）">
-          <input className="sg-field" value={serverName} placeholder="例如：kb-agent-qa"
+          <input className="sg-field" value={serverName} placeholder="例如：cross-border-sop-kb"
             disabled={editingServer !== undefined}
             aria-describedby={noticeReason === 'mcp-name-invalid' || noticeReason === 'mcp-name-taken' ? 'mcp-form-v2-notice' : undefined}
             onChange={(e) => setServerName(e.target.value)} />

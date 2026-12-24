@@ -476,7 +476,7 @@ export function WorkflowsPane({
       ) : storeResilience?.mode === 'workflows_access_denied' ? (
         <WorkflowsAccessDeniedPanel
           subVariant={storeResilience.subVariant}
-          onApplyBeta={() => onOpenExternal?.('https://sagegogo.com/pages/billing.html#credits')}
+          onApplyBeta={() => onOpenExternal?.('https://sagegogo.com/store/#apply')}
           onTryDemo={() => onOpenMarket?.()}
         />
       ) : storeResilience?.mode === 'workflows_slow_loading' ? (
@@ -511,7 +511,8 @@ export function WorkflowsPane({
               type="button"
               role="tab"
               aria-selected={true}
-              className="wf-tab is-active">
+              className="wf-tab is-active"
+              onClick={(event) => { event.currentTarget.focus() }}>
               <span>工作流</span>
               <span className="wf-tab-count">{String(items.length)}</span>
             </button>

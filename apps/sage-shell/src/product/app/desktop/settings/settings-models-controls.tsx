@@ -1,10 +1,11 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { buildMagpieExportLink } from '../../../models/relay-hub-engine.js'
 import { INSTANCE_CREDENTIAL_NAME, type InstanceCredentialController, type InstanceCredentialRead, type InstanceCredentialSaveOutcome } from './instance-credential.js'
 import type { ModelRouteDraftProfile, ModelRouteRead, ModelRoutesController } from './model-routes.js'
 import type { ModelProviderId } from './settings-models.js'
 import { Icon } from '../ui/icons.js'
 import { useDesktopCopy } from '../ui/i18n.js'
+import { isImeComposing } from '../ui/keyboard-guards.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 
 export type ModelsPanel = 'provider' | 'type' | 'models' | 'api-type'
@@ -271,6 +272,23 @@ export function ModelRouteRow({
   readonly onSetDefaultSuccess: (key: string) => void
 }): ReactNode {
   const status = routeTestLabel(row.test, row.credential?.configured ?? true)
+  const moreTriggerRef = useRef<HTMLButtonElement | null>(null)
+  const closeMenuRef = useRef(onCloseMenu)
+  closeMenuRef.current = onCloseMenu
+  useEffect(() => {
+    if (!menuOpen) return undefined
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : moreTriggerRef.current
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape' || event.defaultPrevented || isImeComposing(event)) return
+      event.preventDefault()
+      event.stopPropagation()
+      closeMenuRef.current()
+      if (opener?.isConnected === true) opener.focus()
+      else moreTriggerRef.current?.focus()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [menuOpen])
   return <li className="settings-models-row" data-model-route={row.route}>
     <div className="settings-models-row-main">
       <strong>{row.displayName ?? row.route}</strong>
@@ -293,7 +311,7 @@ export function ModelRouteRow({
       </button>
       <button type="button" className="text-button" aria-label={`快捷编辑 ${row.route}`}
         onClick={onEdit}>编辑</button>
-      <button type="button" className="text-button" aria-label={`${row.route} 更多操作`}
+      <button ref={moreTriggerRef} type="button" className="text-button" aria-label={`${row.route} 更多操作`}
         aria-haspopup="menu" aria-expanded={menuOpen} onClick={onToggleMenu}><Icon name="more" size={16} /></button>
       {menuOpen
         ? <>
@@ -310,7 +328,7 @@ export function ModelRouteRow({
                 onClick={onUnsetCredential}>清除密钥</button>
               : null}
             {row.baseURL !== null
-              ? <button type="button" role="menuitem" aria-label={`导出Magpie链接 ${row.route}`}
+              ? <button type="button" role="menuitem" aria-label={`导出脱敏导入链接 ${row.route}`}
                 onClick={() => {
                   onCloseMenu()
                   const link = buildMagpieExportLink(row)
@@ -321,9 +339,9 @@ export function ModelRouteRow({
                       () => onNotice(`已生成脱敏分享链接（剪贴板未授权，请手动复制）：${link}`),
                     )
                   } else {
-                    onNotice(`已生成并复制脱敏分享链接：${link}`)
+                    onNotice(`已生成脱敏分享链接（剪贴板不可用，请手动复制）：${link}`)
                   }
-                }}>复制 Magpie 导入链接</button>
+                }}>复制脱敏导入链接</button>
               : null}
             {(row.modelIds?.length ?? 0) > 0
               ? <>

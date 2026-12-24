@@ -344,11 +344,12 @@ export function AppearancePane({ controller: suppliedController, leaves, setting
             return <label key={key} htmlFor={id}>
               <span>{FIELD_LABELS[key]}</span>
               <select
+                key={unavailable ? 'lang-unavailable' : 'lang-zh'}
                 id={id}
                 name={key}
-                value={unavailable ? '' : 'zh'}
-                disabled={unavailable || snapshot.saving}
-                onChange={() => undefined}
+                defaultValue={unavailable ? '' : 'zh'}
+                disabled
+                aria-disabled="true"
               >
                 {unavailable ? <option value="">暂不可选</option> : null}
                 <option value="zh">简体中文（当前完整支持）</option>

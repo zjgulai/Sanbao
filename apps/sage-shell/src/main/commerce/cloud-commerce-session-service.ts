@@ -57,7 +57,7 @@ export const cloudRefusal = (code: string): Response => Response.json({ state: '
 const WEBSITE_SECTION_PATHS: Readonly<Record<CloudCommerceWebsiteSection, string>> = {
   'billing-credits': '/pages/billing.html#credits',
   'enterprise-console': '/pages/enterprise.html',
-  'enterprise-members': '/pages/team.html#members',
+  'enterprise-members': '/pages/profile.html#organization',
   'enterprise-quota': '/pages/billing.html#quota',
   'enterprise-offboarding': '/pages/profile.html#organization',
   'store-apply': '/pages/store.html#apply',
@@ -229,6 +229,19 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
       const config = resolveApiConfig()
       if (!config.ok) {
         if (deps.rootEligibility.current() === null) return cloudRefusal('cloud-root-closed')
+        if (deps.vault.identitySession()?.issuer === 'urn:sage:local-byok') {
+          if (request.resource === 'store-workflows') {
+            const cached = catalogStore?.readCachedCatalog('cloud-signed-out') ?? null
+            return cached !== null
+              ? Response.json({ state: 'read', data: cached })
+              : Response.json({ state: 'refused', code: 'cloud-signed-out', cacheState: 'empty-unreachable' })
+          }
+          if (request.resource === 'billing-accounts') {
+            const persisted = billingStore?.readProjection({ syncState: 'auth_error', syncErrorKind: 'signed_out' }) ?? null
+            if (persisted !== null) return Response.json({ state: 'read', data: persisted })
+          }
+          return cloudRefusal('cloud-signed-out')
+        }
         if (request.resource === 'store-workflows') {
           const cached = catalogStore?.readCachedCatalog(config.code) ?? null
           return cached !== null
