@@ -173,8 +173,8 @@ export function scheduleM61ScenarioAutoDrive(
       pollUntil(() => {
         if (!clickExtensionTab('扩展包')) return false
         const cardBtn = document.querySelector<HTMLButtonElement>('[data-extension-id="nexscope"] button')
-          ?? Array.from(document.querySelectorAll<HTMLButtonElement>('.extensions-page button'))
-            .find((el) => el.textContent?.toLowerCase().includes('nexscope') === true)
+          ?? Array.from(document.querySelectorAll<HTMLButtonElement>('.extensions-page [data-extension-id] button'))
+            .find((el) => el.closest('[data-extension-id]')?.getAttribute('data-extension-id') === 'nexscope')
         if (cardBtn === null || cardBtn === undefined) return false
         cardBtn.click()
         return true

@@ -68,7 +68,10 @@ interface RawCandidateSnippet {
 }
 
 function extractRegexSnippets(goalText: string, assistantReply?: string | null): RawCandidateSnippet[] {
-  const rawGoal = goalText.replace(/<sage_context_bar>[\s\S]*?<\/sage_context_bar>/gu, '').trim()
+  const rawGoal = goalText
+    .replace(/<sage_output_guideline>[\s\S]*?<\/sage_output_guideline>/giu, '')
+    .replace(/<sage_context_bar>[\s\S]*?<\/sage_context_bar>/giu, '')
+    .trim()
   const rawSnippets: RawCandidateSnippet[] = []
   if (rawGoal.length >= 8) {
     const firstSentence = rawGoal.split(/[。\n！？!?]/u)[0]?.trim() ?? ''
@@ -215,7 +218,12 @@ export function parseLlmDistillCandidates(rawText: string): readonly RawCandidat
 }
 
 function buildDistillPrompt(goalText: string, assistantReply?: string | null): string {
-  const goal = goalText.replace(/<sage_context_bar>[\s\S]*?<\/sage_context_bar>/gu, '').replace(/\s+/gu, ' ').trim().slice(0, 600)
+  const goal = goalText
+    .replace(/<sage_output_guideline>[\s\S]*?<\/sage_output_guideline>/giu, '')
+    .replace(/<sage_context_bar>[\s\S]*?<\/sage_context_bar>/giu, '')
+    .replace(/\s+/gu, ' ')
+    .trim()
+    .slice(0, 600)
   const reply = (assistantReply ?? '').replace(/\s+/gu, ' ').trim().slice(0, 1200)
   return [
     '你是桌面工作台长期记忆提炼器。从下面对话回合中提炼 0 到 3 条值得跨会话保留的用户稳定偏好、经营背景或经验教训。',

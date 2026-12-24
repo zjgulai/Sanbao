@@ -122,7 +122,7 @@ export function EnterprisePane({
   const grants = activeApprovalGrants ?? []
   const c07Rows = diagnostics?.c07AuditRows ?? []
 
-  const allAuditRows: ReadonlyArray<ExportableAuditRow & { readonly id: string; readonly kind: 'c07' | 'refusal' | 'grant' }> = [
+  const allAuditRows: ReadonlyArray<ExportableAuditRow & { readonly id: string; readonly kind: 'c07' | 'refusal' | 'grant'; readonly reasonCode?: string }> = [
     ...c07Rows.map((row, idx) => ({
       id: `c07:${row.at}:${row.toolName}:${String(idx)}`,
       kind: 'c07' as const,
@@ -139,7 +139,10 @@ export function EnterprisePane({
       at: item.at,
       title: item.what,
       decisionLabel: '已拒答',
-      detail: `原因码：${item.code}`,
+      detail: item.code === 'cloud-signed-out'
+        ? '当前未登录云端账号，企业审计同步暂不可用'
+        : explainRefusal(item.what, item.code),
+      reasonCode: item.code,
     })),
     ...grants.map((grant) => ({
       id: `grant:${grant.grantId}`,
@@ -265,7 +268,7 @@ export function EnterprisePane({
               <li className="matter-row partition-row">
                 <div className="partition-row-main">
                   <strong>脱敏拒答与审计追踪</strong>
-                  <small>主进程统一剥离密钥与未授权路径，以结构化原因码留痕</small>
+                  <small>主进程统一剥离密钥与未授权路径，并保留脱敏审计记录</small>
                 </div>
               </li>
             </ul>
@@ -307,7 +310,7 @@ export function EnterprisePane({
               ? <p className="page-note">当前筛选条件下暂无本地审计记录。</p>
               : <ul className="workspace-list" aria-label="本机审计明细列表">
                 {auditRows.map((row) => (
-                  <li key={row.id} className="matter-row partition-row" data-audit-kind={row.kind}>
+                  <li key={row.id} className="matter-row partition-row" data-audit-kind={row.kind} {...(row.reasonCode === undefined ? {} : { 'data-reason': row.reasonCode })}>
                     <div className="partition-row-main">
                       <strong>{`${row.kindLabel} · ${row.title}`}</strong>
                       <small className="ds1-num">{`${row.detail} · ${row.at}`}</small>

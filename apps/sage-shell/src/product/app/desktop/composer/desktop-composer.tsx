@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ComposerBindingsRow } from './composer-bindings-row.js'
 import { ComposerChipStrip } from './composer-chip-strip.js'
 import { FirstConnectGuide } from './first-connect-guide.js'
@@ -91,9 +91,12 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
     ...(onClearPendingKnowledgeBaseIds === undefined ? {} : { onClearPendingBaseIds: onClearPendingKnowledgeBaseIds }),
     ...(onRefreshState === undefined ? {} : { onRefreshState }),
   })
-  const composing = useRef(false); const inputRef = useRef<HTMLTextAreaElement>(null); const focusInput = () => inputRef.current?.focus({ preventScroll: true })
+  const composing = useRef(false); const composerCardRef = useRef<HTMLDivElement>(null); const inputRef = useRef<HTMLTextAreaElement>(null); const focusInput = () => inputRef.current?.focus({ preventScroll: true })
   const [openEntry, setOpenEntry] = useState<'materials' | 'expert' | 'inputs' | null>(null)
   const [slashActive, setSlashActive] = useState(0)
+  const [slashDismissedFor, setSlashDismissedFor] = useState<string | null>(null)
+  const [slashPlacement, setSlashPlacement] = useState<'above' | 'below'>('above')
+  const [slashMaxHeight, setSlashMaxHeight] = useState<number>(320)
   const [reasoningDepth, setReasoningDepth] = useState<'fast' | 'deep'>('fast')
   const { mode, pickMode, closeMode, skill, setSkill, plugin, setPlugin } = useComposerModeAndSelections({
     inputSelections, sessionPlanMode, hasSession, focusInput, setNotice, onRefreshState,
@@ -137,7 +140,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
       if (matterRef !== undefined) {
         void createDesktopPlan({ matterRef, title: spec.specTitle, steps: [...spec.planSteps] }).then((res) => {
           if (res.kind === 'ok') {
-            setNotice(`已创建 Spec 规格驱动计划「${spec.specTitle}」（${res.planId}）。`)
+            setNotice(`已创建四段式业务规格计划「${spec.specTitle}」（${res.planId}）。`)
             onRefreshState?.()
           } else {
             setNotice(res.kind === 'refused'
@@ -214,13 +217,13 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
     if (trimmed.startsWith('/review')) {
       const payload = trimmed.slice('/review'.length).trim() || '（当前未提供待评审 Listing 或业务方案文本，请补充后再评审）'
       const rev = evaluateUltraReviewTriad({ text: payload })
-      changeDraft(`【Ultra Review 三视角跨境评审】当前裁决：${rev.verdict}（通过 ${String(rev.passedLenses)}/3 视角）。\n${payload}`)
+      changeDraft(`【三视角交叉复核】当前裁决：${rev.verdict}（通过 ${String(rev.passedLenses)}/3 视角）。\n${payload}`)
       return true
     }
     if (trimmed.startsWith('/dream')) {
       const payload = trimmed.slice('/dream'.length).trim()
       if (payload === '') {
-        changeDraft('【Dreams 记忆睡眠整合与知识卡片提炼】请在 `/dream` 后粘贴需要蒸馏沉淀的真实分析或定价复盘文本。')
+        changeDraft('【长期记忆归纳与知识卡片提炼】请在 `/dream` 后粘贴需要蒸馏沉淀的真实分析或定价复盘文本。')
         return true
       }
       const dream = distillCrossBorderMemoryDream({ text: payload })
@@ -253,7 +256,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
       if (matterRef !== undefined) {
         void createDesktopPlan({ matterRef, title: wf.flowTitle, steps: [...wf.planSteps] }).then((res) => {
           if (res.kind === 'ok') {
-            setNotice(`已创建 WakerFlow 七要素业务流计划「${wf.flowTitle}」（${res.planId}）。`)
+            setNotice(`已创建跨境七步业务流计划「${wf.flowTitle}」（${res.planId}）。`)
             onRefreshState?.()
           }
         })
@@ -312,12 +315,32 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
     canSubmit === false ? SUBMIT_GATE_LABEL[submitBlocked ?? 'matter-not-ready'] :
     null
   const slashPrefix = draft.trimStart().startsWith('/') && !draft.includes('\n') ? draft.trimStart().split(/\s+/u)[0]!.toLowerCase() : null
-  const slashSuggestions = slashPrefix !== null
+  const slashSuggestions = slashPrefix !== null && slashDismissedFor !== draft
     ? buildComposerSlashSuggestions({
       slashPrefix, sessionCommands, registry: SLASH_COMMAND_REGISTRY.filter((item) => item.command.startsWith(slashPrefix)),
       inputSelections, readoutKnowledge, activeSkillName: skill?.name ?? null,
     })
     : []
+  const slashOpen = slashSuggestions.length > 0
+  useLayoutEffect(() => {
+    if (!slashOpen || typeof window === 'undefined') return
+    const rect = composerCardRef.current?.getBoundingClientRect()
+    const placeBelow = !sessionColumn || (rect !== undefined && rect.top < 380)
+    setSlashPlacement(placeBelow ? 'below' : 'above')
+    const avail = rect === undefined
+      ? 320
+      : placeBelow ? window.innerHeight - rect.bottom - 16 : rect.top - 56
+    setSlashMaxHeight(Math.max(120, Math.min(320, Math.floor(avail))))
+  }, [slashOpen, sessionColumn, draft])
+  useEffect(() => {
+    if (!slashOpen || typeof document === 'undefined') return
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || isImeComposing(event) || composing.current) return
+      event.preventDefault(); event.stopPropagation(); setSlashDismissedFor(draft)
+    }
+    document.addEventListener('keydown', onEscape)
+    return () => document.removeEventListener('keydown', onEscape)
+  }, [slashOpen, draft])
   const activeSlashIndex = slashSuggestions.length > 0
     ? Math.min(slashActive, slashSuggestions.length - 1)
     : 0
@@ -338,7 +361,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
   }
   return <div className={sessionColumn ? 'home-composer home-composer--session' : 'home-composer'} data-send-readiness={sendBlocked !== null ? sendBlocked : undefined} data-composer-state={composerState}>
     {sessionColumn ? null : <FirstConnectGuide expert={activeExpert ?? null} {...(readoutKnowledge === undefined ? {} : { readoutKnowledge })} {...(onOpenConnectors === undefined ? {} : { onOpenConnectors })} />}
-    <div className={dragActive ? 'composer composer-with-context composer-drop-hover' : 'composer composer-with-context'}
+    <div ref={composerCardRef} className={dragActive ? 'composer composer-with-context composer-drop-hover' : 'composer composer-with-context'}
       onDragOver={(event) => {
         if (!event.dataTransfer.types.includes('Files')) return
         event.preventDefault()
@@ -354,7 +377,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
         setDragActive(false)
         void adoptDroppedFiles([...event.dataTransfer.files])
       }}>
-      {slashSuggestions.length > 0 && <div className="composer-slash-menu" role="listbox" aria-label="斜杠指令候选列表">
+      {slashOpen && <div className="composer-slash-menu" role="listbox" aria-label="斜杠指令候选列表" data-placement={slashPlacement} style={{ maxHeight: `${String(slashMaxHeight)}px` }}>
         <ComposerSlashMenu items={slashSuggestions} activeIndex={activeSlashIndex} onPick={handlePickSlashItem} />
       </div>}
       <ComposerChipStrip

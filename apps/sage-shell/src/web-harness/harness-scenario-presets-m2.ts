@@ -28,7 +28,7 @@ export const M2_SCENARIO_META: ReadonlyArray<{
   { id: '68b-appearance-switched', label: '29 · 68b 五主题横卡与切换回执', defaultPage: '账号与设置', summary: '840×70px 横卡单选、实时头像预览与即时生效回执条' },
   { id: '25-updater-ready-account', label: '30 · 25 顶栏更新已就绪与账号菜单', defaultPage: '新任务', summary: '更新已就绪胶囊四态重启确认浮层与左下角账号菜单' },
   { id: '25b-usage-context-popover', label: '31 · 25b 实时用量与上下文占用浮层', defaultPage: '新任务', summary: '无可见 token 字样的输入/输出/缓存读/上下文百分比浮层' },
-  { id: '65-topup-credits-modal', label: '32 · 65 用量账单与加购确认弹窗', defaultPage: '用量与账单', summary: 'A13 计费主体 + 460px 加购 Credits 官网跳转确认窗' },
+  { id: '65-topup-credits-modal', label: '32 · 65 用量账单与加购确认弹窗', defaultPage: '用量与账单', summary: 'A13 计费主体 + 460px 加购 credits 官网跳转确认窗' },
   { id: 'a13-context-warning-75', label: '33 · A13 上下文 75% 琥珀预警联动', defaultPage: '新任务', summary: '会话上下文占用 78% 触发顶栏下方琥珀色压缩提醒条' },
 ]
 

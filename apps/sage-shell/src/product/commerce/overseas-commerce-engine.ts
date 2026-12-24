@@ -427,13 +427,13 @@ export function evaluateCommercePromptTools(
     })
   }
 
-  if (/【Ultra\s*Review\s*三视角跨境评审】|\/review/iu.test(text)) {
+  if (/【(?:Ultra\s*Review\s*三视角跨境评审|三视角交叉复核)】|\/review/iu.test(text)) {
     const rev = evaluateUltraReviewTriad({ text })
-    blocks.push(`【Sage Ultra Review 三视角评审结论】总体裁决：${rev.verdict}（通过视角：${String(rev.passedLenses)}/3）。`)
+    blocks.push(`【Sage 三视角交叉复核结论】总体裁决：${rev.verdict}（通过视角：${String(rev.passedLenses)}/3）。`)
     declarations.push({
       resultId: `commerce-review-${String(Date.now())}`,
       tool: 'sage.commerce.ultra_review',
-      title: `Ultra Review 三视角跨境评审表（${rev.verdict}）`,
+      title: `三视角交叉复核表（${rev.verdict}）`,
       at: now,
       type: 'table',
       columns: rev.tableColumns,
@@ -441,13 +441,13 @@ export function evaluateCommercePromptTools(
     })
   }
 
-  if (/【Dreams\s*记忆睡眠整合与知识卡片|\/dream/iu.test(text)) {
+  if (/【(?:Dreams\s*记忆睡眠整合|长期记忆归纳)与知识卡片|\/dream/iu.test(text)) {
     const dream = distillCrossBorderMemoryDream({ text })
-    blocks.push(`【Sage Dreams 记忆睡眠整合结果】已提炼 ${String(dream.cardCount)} 张候选跨境知识卡片（可在知识中心落盘）。`)
+    blocks.push(`【Sage 长期记忆归纳结果】已提炼 ${String(dream.cardCount)} 张候选跨境知识卡片（可在知识中心落盘）。`)
     declarations.push({
       resultId: `commerce-dream-${String(Date.now())}`,
       tool: 'sage.commerce.memory_dream',
-      title: `Dreams 记忆整合与知识卡片表（${String(dream.cardCount)} 张卡片）`,
+      title: `长期记忆归纳与知识卡片表（${String(dream.cardCount)} 张卡片）`,
       at: now,
       type: 'table',
       columns: dream.tableColumns,
@@ -469,13 +469,13 @@ export function evaluateCommercePromptTools(
     })
   }
 
-  if (/【WakerFlow\s*七要素跨境业务流】|\/flow/iu.test(text)) {
+  if (/【(?:WakerFlow\s*七要素|跨境七步)跨境?业务流】|\/flow/iu.test(text)) {
     const wf = buildCrossBorderWakerFlow(text)
-    blocks.push(`【Sage WakerFlow 七要素业务流编排】Flow ID：${wf.flowId}（容错策略：${wf.failurePolicy}）。`)
+    blocks.push(`【Sage 跨境七步业务流编排】Flow ID：${wf.flowId}（容错策略：${wf.failurePolicy}）。`)
     declarations.push({
       resultId: `commerce-flow-${String(Date.now())}`,
       tool: 'sage.commerce.waker_flow',
-      title: `WakerFlow 七要素跨境业务流编排表（${wf.flowId}）`,
+      title: `跨境七步业务流编排表（${wf.flowId}）`,
       at: now,
       type: 'table',
       columns: wf.tableColumns,
@@ -497,13 +497,13 @@ export function evaluateCommercePromptTools(
     })
   }
 
-  if (/【Magpie\s*本地用量与缓存账单核算|\/usage/iu.test(text)) {
+  if (/【(?:Magpie\s*)?本地用量(?:账本|与缓存账单)核算|\/usage/iu.test(text)) {
     const u = estimateSessionUsageLedger({ text })
     blocks.push(`【Sage 本地用量与缓存账单结果】缓存命中率 ${String(u.cacheHitRatePercent)}%，估算成本 ${String(u.estimatedCostUsd)}（¥${String(u.estimatedCostCny)}）。`)
     declarations.push({
       resultId: `commerce-usage-${String(Date.now())}`,
       tool: 'sage.commerce.usage_ledger',
-      title: `Magpie 本地用量与缓存账单表（命中率 ${String(u.cacheHitRatePercent)}% · ${String(u.estimatedCostUsd)}）`,
+      title: `本地用量账本与缓存账单表（命中率 ${String(u.cacheHitRatePercent)}% · ${String(u.estimatedCostUsd)}）`,
       at: now,
       type: 'table',
       columns: u.tableColumns,
@@ -511,13 +511,13 @@ export function evaluateCommercePromptTools(
     })
   }
 
-  if (/【Magpie\s*跨中转站模型路由与三档分流矩阵】|\/model/iu.test(text)) {
+  if (/【(?:Magpie\s*)?跨中转站模型路由与三档分流矩阵】|\/model/iu.test(text)) {
     const mr = evaluateModelRoutingMatrix(text)
     blocks.push(`【Sage 跨中转站模型路由诊断】推荐档位：${mr.recommendedTier.toUpperCase()}。`)
     declarations.push({
       resultId: `commerce-model-routing-${String(Date.now())}`,
       tool: 'sage.commerce.model_routing',
-      title: `Magpie 跨中转站模型路由与三档分流矩阵（推荐：${mr.recommendedTier.toUpperCase()}）`,
+      title: `跨中转站模型路由与三档分流矩阵（推荐：${mr.recommendedTier.toUpperCase()}）`,
       at: now,
       type: 'table',
       columns: mr.tableColumns,
@@ -633,7 +633,7 @@ export function evaluateUltraReviewTriad(input: { readonly text: string }): {
   return {
     verdict: lens1Pass && passedLenses >= 2 ? 'APPROVED' : 'CHANGES_REQUESTED',
     passedLenses,
-    tableColumns: ['Ultra Review 审查视角', '结论', '取证锚点（零无证据指摘）', '修正建议'],
+    tableColumns: ['三视角交叉复核维度', '结论', '取证锚点（零无证据指摘）', '修正建议'],
     tableRows: rows,
   }
 }
@@ -658,7 +658,7 @@ export function distillCrossBorderMemoryDream(input: { readonly text: string }):
   return {
     cardCount: rows.length,
     dreamSummaryMarkdown: [
-      '【Dreams 记忆睡眠整合与知识卡片提炼】已从当前上下文去重、消解冲突并提炼 3 张可复用跨境知识卡片（可在知识中心点击「+沉淀卡片」写入本机知识库）：',
+      '【长期记忆归纳与知识卡片提炼】已从当前上下文去重、消解冲突并提炼 3 张可复用跨境知识卡片（可在知识中心点击「+沉淀卡片」写入本机知识库）：',
       ...rows.map((r) => `- **${r[0]}（${r[1]} · ${r[2]}）**：${r[3]}`),
     ].join('\n'),
     tableColumns: ['知识卡片 ID', '卡片主题', '生效作用域', '蒸馏沉淀规则（Deduplicated Rule）'],

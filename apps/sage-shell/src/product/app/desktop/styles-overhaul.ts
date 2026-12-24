@@ -246,9 +246,22 @@ export const SAGE_DESKTOP_OVERHAUL_CSS: string = `
   background: var(--sage-surface);
   box-shadow: var(--sage-shadow);
 }
+.sage-desktop .composer-slash-menu[data-placement="below"] {
+  bottom: auto;
+  top: calc(100% + 8px);
+}
+.sage-desktop .composer-slash-menu > [role="group"] {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
 /* P2 composer: slash options carry command + args + summary (registry summary field was
  *  previously unrendered); category stays in /help output only. */
 .sage-desktop .composer-slash-option {
+  flex-shrink: 0;
+  min-height: 36px;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -549,7 +562,7 @@ export const SAGE_DESKTOP_OVERHAUL_CSS: string = `
 .sage-desktop .extension-card .market-card-badges { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px; flex-shrink: 0; }
 .sage-desktop .extension-card-desc { margin: 0; font-size: var(--sage-fs-body-sm); line-height: 20px; color: var(--sage-muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 40px; }
 .sage-desktop .extension-card-meta { font-size: var(--sage-fs-sm); color: var(--sage-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sage-desktop .extension-card .market-card-actions { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--sage-divider-hairline); width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sage-desktop .extension-card .market-card-actions { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--sage-divider-hairline); width: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; row-gap: 8px; }
 .sage-desktop .extension-detail-summary { margin: 4px 0 0; font-size: var(--sage-fs-body); line-height: 22px; color: var(--sage-ink); }
 .sage-desktop .extension-facts { display: grid; gap: 0; margin: 0; }
 .sage-desktop .extension-facts > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--sage-divider-hairline); font-size: var(--sage-fs-body-sm); line-height: 20px; }

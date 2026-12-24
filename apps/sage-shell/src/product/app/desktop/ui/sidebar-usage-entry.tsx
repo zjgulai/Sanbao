@@ -226,7 +226,7 @@ export function UsageEntry({
           </span>
           <div className="usage-metric-grid ds1-num">
             <div className="usage-metric-cell">
-              <span className="usage-metric-label">可用 Credits</span>
+              <span className="usage-metric-label">可用 credits</span>
               <span className="usage-metric-val ds1-num" data-cloud-available="true">{cloudAvailable}</span>
             </div>
             <div className="usage-metric-cell">

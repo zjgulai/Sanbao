@@ -73,12 +73,12 @@ export const MCP_PRESET_TEMPLATES: readonly McpPresetTemplate[] = [
   },
   {
     id: 'kb-nativo',
-    displayName: 'NativeAgent知识库',
+    displayName: '跨境团队协同知识库',
     summary: '接入项目 AI 组织与工程方法远程知识库，支持检索与质量回执。',
     setupNote: '请在下方授权请求头中粘贴访问密钥原文，系统会安全保存到本机，不会明文回显。',
     draft: {
       serverName: 'kb-nativo',
-      displayName: 'NativeAgent知识库',
+      displayName: '跨境团队协同知识库',
       transport: 'streamable-http',
       command: '',
       args: [],
@@ -86,7 +86,7 @@ export const MCP_PRESET_TEMPLATES: readonly McpPresetTemplate[] = [
       env: [],
       envMode: 'preserve',
       additionalWritableRoots: [],
-      url: 'https://agent.sagegogo.com/kb/mcp/',
+      url: 'https://agent.sagegogo.com/kb/connect/',
       headers: [
         {
           id: 1,
@@ -114,7 +114,7 @@ export const MCP_PRESET_TEMPLATES: readonly McpPresetTemplate[] = [
       env: [],
       envMode: 'preserve',
       additionalWritableRoots: [],
-      url: 'https://ad.sagegogo.com/mcp/',
+      url: 'https://ad.sagegogo.com/connect/',
       headers: [
         {
           id: 1,
@@ -142,7 +142,7 @@ export const MCP_PRESET_TEMPLATES: readonly McpPresetTemplate[] = [
       env: [],
       envMode: 'preserve',
       additionalWritableRoots: [],
-      url: 'https://ca.luteos.com/mcp',
+      url: 'https://ca.luteos.com/connect',
       headers: [
         {
           id: 1,
@@ -170,7 +170,7 @@ export const MCP_PRESET_TEMPLATES: readonly McpPresetTemplate[] = [
       env: [],
       envMode: 'preserve',
       additionalWritableRoots: [],
-      url: 'https://aigc.sagegogo.com/mcp',
+      url: 'https://aigc.sagegogo.com/connect',
       headers: [
         {
           id: 1,

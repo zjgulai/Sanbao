@@ -70,6 +70,12 @@ export const SHELL_RUNTIME_LABEL: Record<SageRuntimeStatus, string> = {
 
 export type DesktopShellGate = 'login' | 'onboarding' | 'shell'
 
+function isDraftHintNotice(text: string): boolean {
+  return text.includes('建议已填入草稿，尚未发送。')
+    || text.includes('已将所选内容追加至当前草稿，尚未发送。')
+    || text.includes('草稿已保留')
+}
+
 export function deriveDesktopShellGate(input: {
   readonly accountRead: DesktopBootstrapRead | { readonly kind: 'loading' }
   readonly trialEntry: boolean
@@ -249,7 +255,12 @@ export function DesktopPage({
     ...(selectedPresetId === undefined ? {} : { agentPreset: selectedPresetId }),
   })
   const sessionKey = session?.context.matterRef ?? null
-  useEffect(() => { setComposeNew(false) }, [sessionKey])
+  const noticeRef = useRef(notice)
+  noticeRef.current = notice
+  useEffect(() => {
+    setComposeNew(false)
+    if (sessionKey !== null && isDraftHintNotice(noticeRef.current)) setNotice('')
+  }, [sessionKey])
   // S001: signed-out opens the designed login surface; trial enters for this session only.
   const [trialEntry, setTrialEntry] = useState(false)
   // S002: the first-run guide gate rides the state poll — no extra request. 'loading' renders
@@ -568,6 +579,7 @@ export function DesktopPage({
               }}
               onRetryTurn={(promptText) => {
                 changeDraft(stripInjectedUserContext(promptText).displayUserText)
+                if (isDraftHintNotice(notice)) setNotice('')
                 void actOnSession('send')
               }}
               onConfigureModels={() => navigate('账号与设置', 'models')} onStopExecution={() => { void actOnSession('stop') }}
@@ -652,7 +664,12 @@ export function DesktopPage({
           executing={session?.execution === 'executing'} paused={session?.paused === true} contextUsage={session?.contextUsage ?? null} {...(state.kind === 'read' && state.localTokenLimits !== undefined ? { localTokenLimits: state.localTokenLimits } : {})} workspaceRoot={session?.context.workspaceRoot}
           approvals={session?.approvals ?? null} clarifications={session?.clarifications ?? null} {...(state.kind === 'read' && state.usage !== undefined ? { usage: state.usage } : {})} onOpenBilling={() => navigate('用量与账单')} onDockSettled={() => refreshNow()}
           {...(session === undefined ? {} : { onAnswerApproval: (requestId, outcome, grantScopes, capabilityLease) => runSessionControl(() => answerDesktopApproval(session.context.matterRef, requestId, outcome, grantScopes, capabilityLease)), onWithdrawApproval: (requestId) => runSessionControl(() => withdrawDesktopApproval(session.context.matterRef, requestId)), onAnswerClarification: (requestId, answers: readonly DesktopClarificationAnswer[]) => runSessionControl(() => answerDesktopClarification(session.context.matterRef, requestId, answers)), onExpandKnowledgeScope: (connectorId) => expandConnectorKnowledgeScope(connectorId, readoutKnowledge) })}
-          onAction={(kind, actionOpts) => kind === 'send' && taskSurface && (session === undefined || composing) && canQuickStart ? beginQuickStart(draft) : actOnSession(kind, { ...(actionOpts ?? {}), ...(!expertLocked && selectedPresetId !== undefined ? { agentPreset: selectedPresetId } : {}) })}
+          onAction={(kind, actionOpts) => {
+            if (kind === 'send' && isDraftHintNotice(notice)) setNotice('')
+            return kind === 'send' && taskSurface && (session === undefined || composing) && canQuickStart
+              ? beginQuickStart(draft)
+              : actOnSession(kind, { ...(actionOpts ?? {}), ...(!expertLocked && selectedPresetId !== undefined ? { agentPreset: selectedPresetId } : {}) })
+          }}
           expertLocked={expertLocked} modelRoutesController={modelRoutesController} onConfigureModels={() => navigate('账号与设置', 'models')}
           {...(catalogDefault !== undefined ? { catalogDefault } : {})}
           {...(state.kind === 'read' && state.inputSelections !== undefined ? { inputSelections: state.inputSelections } : {})}

@@ -20,7 +20,7 @@ export interface RelayHubPreset {
 export const RELAY_HUB_PRESETS: readonly RelayHubPreset[] = [
   {
     presetId: 'magpie-local',
-    label: '本机 Magpie 网关 (127.0.0.1:3425)',
+    label: '本地多模型网关 (127.0.0.1:3425)',
     provider: 'openai-compatible',
     apiType: 'Chat Completions API',
     endpoint: 'http://127.0.0.1:3425/v1',
@@ -34,7 +34,7 @@ export const RELAY_HUB_PRESETS: readonly RelayHubPreset[] = [
       'claude-opus-4-20250514',
       'gpt-4o',
     ],
-    note: '直连本机 Magpie 多协议网关，共享订阅桥接与 group/auto-* 智能容灾路由组',
+    note: '直连本地多模型网关，共享多协议转接与智能容灾路由组',
   },
   {
     presetId: 'flagship-pack',
@@ -174,7 +174,7 @@ export function parseMagpieImportPayload(raw: string): ParsedMagpieImport | { re
       const rawModels = params.get('models') ?? ''
       const models = parseBatchModelInput(rawModels)
       const key = params.get('key')?.trim() ?? ''
-      const name = params.get('name')?.trim() || params.get('preset')?.trim() || 'Magpie 导入中转站'
+      const name = params.get('name')?.trim() || params.get('preset')?.trim() || '导入中转站'
       return {
         ok: true,
         displayName: name,
@@ -471,7 +471,7 @@ export function estimateSessionUsageLedger(input: {
     estimatedCostUsd,
     estimatedCostCny,
     usageMarkdown: [
-      `【Magpie 本地用量与缓存账单核算（Usage Ledger · 本地预估器 Estimated）】按 ${String(turns)} 轮会话模型测算：预估输入 ${String(inputTokens)} tok（预计缓存命中率 ${String(cacheHitRatePercent)}%），预估输出 ${String(outputTokens)} tok -> 预估费用 ${String(estimatedCostUsd)}（¥${String(estimatedCostCny)}）。`,
+      `【本地用量账本核算（本地预估器 Estimated）】按 ${String(turns)} 轮会话模型测算：预估输入 ${String(inputTokens)} tok（预计缓存命中率 ${String(cacheHitRatePercent)}%），预估输出 ${String(outputTokens)} tok -> 预估费用 ${String(estimatedCostUsd)}（¥${String(estimatedCostCny)}）。`,
       '- 计量口径说明：以上数值为基于本地会话轮次与字符数的确定性预估（非远端网关账单实测读数）。',
     ].join('\n'),
     tableColumns: ['用量与账单维度', 'Token / 金额读数', '缓存亲和与会话详情', '计费单价口径'],
@@ -517,16 +517,16 @@ export function evaluateModelRoutingMatrix(rawQuery?: string): {
   const rows: (readonly [string, string, string, string])[] = [
     ['Fast 极速低成本档', 'deepseek-flash / gemini-2.5-flash / glm-4.5-flash', 'group/auto-deepseek-flash (多中转站轮询)', '适合高频差评初筛、多语种翻译、定时 Loop 巡检'],
     ['Balanced 均衡主力档', 'claude-sonnet-4-20250514 / gpt-4o / kimi-k2-0711-preview / qwen-max-latest', '主备中转站自动切换 + Session Affinity 锁缓存', '适合 Listing 五点埋词、1688 阶梯报价、日常多轮执行'],
-    ['Deep 深度推理档', 'claude-opus-4-20250514 (high) / o3 / deepseek-v4-pro', '绑定高推理强度 (reasoningEffort=high) + 429 回退', '适合 Spec 契约架构、多专家三棒接力、Ultra Review 终审'],
-    ['本机 Magpie 网关桥接', 'http://127.0.0.1:3425/v1', 'OpenAI / Anthropic / Gemini 双向热转 + 订阅桥接', '在「设置 -> 模型」可一键挂载或粘贴 magpie://import 导入'],
+    ['Deep 深度推理档', 'claude-opus-4-20250514 (high) / o3 / deepseek-v4-pro', '绑定高推理强度 (reasoningEffort=high) + 429 回退', '适合四段式业务规格、多专家三棒接力、三视角交叉复核'],
+    ['本地多模型网关桥接', 'http://127.0.0.1:3425/v1', '多协议双向热转与本地路由桥接', '在「设置 -> 模型」可一键挂载或粘贴导入链接'],
   ]
   return {
     recommendedTier,
     routingMarkdown: [
-      `【Magpie 跨中转站模型路由与三档分流矩阵】当前推荐档位：${recommendedTier.toUpperCase()}${q !== '' ? `（检索词：${q}）` : ''}`,
+      `【跨中转站模型路由与三档分流矩阵】当前推荐档位：${recommendedTier.toUpperCase()}${q !== '' ? `（检索词：${q}）` : ''}`,
       '- 可在输入框底部「默认模型」选择器一键切换 快速档 / 均衡档 / 深度档 或 备选中转站路由。',
     ].join('\n'),
-    tableColumns: ['智能路由档位 (Tier)', '跨中转站主力模型池', 'Magpie 路由与容灾策略', '跨境电商最佳适用场景'],
+    tableColumns: ['智能路由档位 (Tier)', '跨中转站主力模型池', '路由与容灾策略', '跨境电商最佳适用场景'],
     tableRows: rows,
   }
 }

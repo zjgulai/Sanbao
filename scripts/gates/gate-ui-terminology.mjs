@@ -37,7 +37,8 @@
  * 渲染结果。真实 a11y 树由 `all-pages-sweep` 与 agent-desktop 取证管。
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
-import { join, relative } from 'node:path'
+import { join, relative, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 
 const DESKTOP_ROOT = 'apps/sage-shell/src/product/app/desktop'
 const COMMERCE_ROOT = 'apps/sage-shell/src/product/commerce'
@@ -89,6 +90,18 @@ export const SANBAO_UI_JARGON_TERMS = Object.freeze([
 
 /** 卖家可见禁用词全集。命中即判红。 */
 export const FORBIDDEN_TERMS = Object.freeze([...A3_CORE_TERMS, ...SANBAO_UI_JARGON_TERMS])
+
+/** Wave U1 (ADR-0713) 新增卖家可见文案禁用规则：独立导出以兼容既有 34 词与 24 条 D04-05 契约计数。 */
+export const WAVE_U1_FORBIDDEN_RULES = Object.freeze([
+  { id: 'U1-UPPERCASE-CREDITS', term: 'Credits', pattern: /\bCredits\b/u },
+  { id: 'U1-CONTEXT-BAR-TAG', term: '<sage_context_bar', pattern: /<sage_context_bar/iu },
+  { id: 'U1-OUTPUT-GUIDELINE-TAG', term: '<sage_output_guideline', pattern: /<sage_output_guideline/iu },
+  { id: 'U1-WAKERFLOW', term: 'WakerFlow', pattern: /\bWakerFlow\b/u },
+  { id: 'U1-MAGPIE', term: 'Magpie', pattern: /\bMagpie\b/u },
+  { id: 'U1-ULTRA-REVIEW', term: 'Ultra Review', pattern: /\bUltra Review\b/u },
+  { id: 'U1-CASE-CONTROL', term: 'Case Control', pattern: /\bCase Control\b/u },
+  { id: 'U1-SKILLS-ASSEMBLY', term: 'Skills装配', pattern: /Skills装配/u },
+])
 
 /** D04-05 卖家脱敏契约全量 24 条正则规则（对齐 sage-d04-05-seller-sanitization-v1.json Epoch 1.4：
  *  #1..#23 `hard_block`，`#24` `ui_warning`）。 */
@@ -524,6 +537,31 @@ export function checkUiTerminology({ files, assets = [], assetIssues = [] }) {
         violations.push(message)
         if (hit.severity === 'ui_warning') warnings.push(message)
       }
+      for (const rule of WAVE_U1_FORBIDDEN_RULES) {
+        if (rule.pattern.source.startsWith('<')) continue
+        const matched = rule.pattern.exec(fragment.text)
+        if (matched === null) continue
+        violations.push(
+          `卖家可见文案命中 Wave U1 禁用规则 [${rule.id}]「${matched[0]}」：${file.path}:${String(fragment.line)}（${fragment.kind}）→ ${fragment.text.slice(0, 70)}`
+          + '——请改为卖家可理解文案（单位统一小写 credits，内部标签与代号不得透出）',
+        )
+      }
+    }
+    // Tag-leak rules (<sage_context_bar / <sage_output_guideline) cannot rely on `>([^<>]*)<`
+    // because the tag itself contains `<` and `>`; scan stripped lines excluding regex calls.
+    const rawClean = stripToVisibleCopy(file.text)
+    for (const [index, line] of rawClean.split('\n').entries()) {
+      if (TECH_DETAIL_MARKERS.some((marker) => line.includes(marker))) continue
+      if (/\.replace\(\/|\.match\(\/|\.test\(\/|\.exec\(\//u.test(line)) continue
+      for (const rule of WAVE_U1_FORBIDDEN_RULES) {
+        if (!rule.pattern.source.startsWith('<')) continue
+        const matched = rule.pattern.exec(line)
+        if (matched === null) continue
+        violations.push(
+          `卖家可见文案命中 Wave U1 禁用规则 [${rule.id}]「${matched[0]}」：${file.path}:${String(index + 1)}（raw-tag）→ ${line.trim().slice(0, 70)}`
+          + '——请改为卖家可理解文案（单位统一小写 credits，内部标签与代号不得透出）',
+        )
+      }
     }
   }
   for (const asset of assets) {
@@ -540,6 +578,14 @@ export function checkUiTerminology({ files, assets = [], assetIssues = [] }) {
       violations.push(message)
       if (hit.severity === 'ui_warning') warnings.push(message)
     }
+    for (const rule of WAVE_U1_FORBIDDEN_RULES) {
+      const matched = rule.pattern.exec(asset.text)
+      if (matched === null) continue
+      violations.push(
+        `卖家可见资产文案命中 Wave U1 禁用规则 [${rule.id}]「${matched[0]}」：${asset.path}#${asset.field} → ${asset.text.slice(0, 70)}`
+        + '——请改为卖家可理解文案（单位统一小写 credits，内部标签与代号不得透出）',
+      )
+    }
   }
   return {
     passed: violations.length === 0,
@@ -548,8 +594,25 @@ export function checkUiTerminology({ files, assets = [], assetIssues = [] }) {
     note: `扫描 ${String(files.length)} 个源文件（含 ${String(dictionaryCount)} 份文案字典与 commerce 文案源）、${String(scannedFragments)} 段卖家可见文案，`
       + `${String(assets.length)} 个资产可见字段；`
       + `${String(FORBIDDEN_TERMS.length)} 个禁用词 + ${String(D04_05_FORBIDDEN_RULES.length)} 条 D04-05 脱敏规则`
-      + `（${String(D04_05_RULE_SEVERITY_COUNTS.hard_block)} hard_block + ${String(D04_05_RULE_SEVERITY_COUNTS.ui_warning)} ui_warning）；`
+      + `（${String(D04_05_RULE_SEVERITY_COUNTS.hard_block)} hard_block + ${String(D04_05_RULE_SEVERITY_COUNTS.ui_warning)} ui_warning）`
+      + ` + ${String(WAVE_U1_FORBIDDEN_RULES.length)} 条 Wave U1 规则；`
       + `UI 提示 ${String(warnings.length)} 条；`
       + '白名单：data-reason 属性、[data-tech-detail="true"]、.sage-tech-detail-flat、代码标识符、IPC 通道名、路径、测试文件、commerce 纯结构 ID 值、资产技术字段（ID / skillId / installSpec / 状态枚举）',
+  }
+}
+
+if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  const repoRoot = resolve(import.meta.dirname, '../..')
+  const assetCopy = collectTerminologyAssetCopy(repoRoot)
+  const skillCopy = collectTerminologySkillCopy(repoRoot)
+  const result = checkUiTerminology({
+    files: collectTerminologyFiles(repoRoot),
+    assets: [...assetCopy.fragments, ...skillCopy.fragments],
+    assetIssues: [...assetCopy.issues, ...skillCopy.issues],
+  })
+  console.log(result.note)
+  if (!result.passed) {
+    for (const v of result.violations) console.error(v)
+    process.exit(1)
   }
 }

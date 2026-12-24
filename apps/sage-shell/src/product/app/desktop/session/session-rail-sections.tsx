@@ -242,7 +242,7 @@ export function SideChatsSection({
       const outcome = await sendDesktopSideChat(sideChatId, text)
       if (outcome.kind === 'accepted') {
         clearSubmittedDraft(sideChatId, edit)
-        setNote(`已发到侧聊 ${sideChatId}（回执 ${outcome.requestId}）。`)
+        setNote(`已发到侧聊 ${sideChatId}。`)
         if (local.isCurrent() && local.read().viewed?.sideChatId === sideChatId) void refreshViewed(sideChatId)
         if (local.isCurrent()) onChanged?.()
       } else if (outcome.kind === 'unknown') {

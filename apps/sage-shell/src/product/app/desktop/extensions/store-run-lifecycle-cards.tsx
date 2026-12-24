@@ -139,7 +139,7 @@ function describeQuoteBlock(
     case 'admin_enterprise_balance_insufficient':
       return {
         badge: '企业余额不足',
-        detail: `企业账户可用额度不足（需 ${String(quote.maxCredits)} credits，当前可用 ${availableText} credits），请前往官网加购 Credits 后重新报价。`,
+        detail: `企业账户可用额度不足（需 ${String(quote.maxCredits)} credits，当前可用 ${availableText} credits），请前往官网加购 credits 后重新报价。`,
         screen: 'ds1-a6c',
       }
     case 'enterprise_no_shared_seat':
@@ -151,7 +151,7 @@ function describeQuoteBlock(
     case 'personal_balance_insufficient':
       return {
         badge: '余额不足',
-        detail: `当前计费账户可用额度不足（需 ${String(quote.maxCredits)} credits，当前可用 ${availableText} credits），请先加购 Credits 或切换其他计费账户。`,
+        detail: `当前计费账户可用额度不足（需 ${String(quote.maxCredits)} credits，当前可用 ${availableText} credits），请先加购 credits 或切换其他计费账户。`,
         screen: 'a05b',
       }
   }
@@ -280,7 +280,7 @@ export function StoreQuoteConfirmCard({
                 disabled={busy}
                 onClick={() => onOpenWebsite('billing-credits')}
               >
-                前往官网加购 Credits ↗
+                前往官网加购 credits ↗
               </button>
             ) : null}
           </div>

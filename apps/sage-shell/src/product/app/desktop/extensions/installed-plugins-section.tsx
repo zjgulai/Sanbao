@@ -148,7 +148,7 @@ export function InstalledPluginDetail({
       <section aria-label="此扩展包贡献的能力">
         <h2>能力贡献</h2>
         <dl className="market-card-facts">
-          <div><dt>包标识</dt><dd>{plugin.packageName}</dd></div>
+          <div><dt>包标识</dt><dd><details className="sage-tech-detail" data-tech-detail="true"><summary>查看技术标识</summary><span>{plugin.packageName}</span></details></dd></div>
           {capabilityRows(plugin.capabilityCounts, plugin).map((row) => <div key={row.label}>
             <dt>{row.label}</dt><dd>{row.value}</dd>
           </div>)}
@@ -256,7 +256,7 @@ export function InstalledPluginsSection({ projection, query, onOpen, onOpenMarke
               { label: plugin.category, badge: 'info' },
             ]}
             description={plugin.summary}
-            note={`${plugin.packageName} · ${formatPluginVersion(plugin.version)}`}
+            note={`版本 ${formatPluginVersion(plugin.version)}`}
             facts={[
               { label: '贡献能力', value: plugin.contributions },
               { label: '运行状态', value: plugin.runtimeDetail },
@@ -266,17 +266,17 @@ export function InstalledPluginsSection({ projection, query, onOpen, onOpenMarke
         : <p className="page-note">当前筛选条件下没有匹配的预装插件。</p>}
     </section>
 
-    <section className="preset-skills" aria-label="社区已安装插件">
+    <section className="preset-skills" aria-label="已安装扩展包">
       <div className="extensions-header">
         <p className="page-note extensions-section-label">
-          {`社区已安装插件 · ${String(community.length)} 项${projection.pendingRestartCount > 0 ? `（${String(projection.pendingRestartCount)} 项待重启生效）` : ''}`}
+          {`已安装扩展包 · ${String(community.length)} 项${projection.pendingRestartCount > 0 ? `（${String(projection.pendingRestartCount)} 项待重启生效）` : ''}`}
         </p>
         <button type="button" className="text-button" aria-label="前往市场发现更多插件" onClick={onOpenMarket}>
           前往市场发现更多插件
         </button>
       </div>
       {community.length > 0
-        ? <div className="market-snapshot-grid" role="region" aria-label="社区已安装插件列表">
+        ? <div className="market-snapshot-grid" role="region" aria-label="已安装扩展包列表">
           {community.map((plugin) => <ExtensionCard
             key={plugin.id}
             id={plugin.id}
@@ -286,7 +286,7 @@ export function InstalledPluginsSection({ projection, query, onOpen, onOpenMarke
               { label: LIFECYCLE_LABEL[plugin.lifecycleState], badge: 'state' },
             ]}
             description={plugin.summary}
-            note={`${plugin.packageName} · ${formatPluginVersion(plugin.version)}`}
+            note={`版本 ${formatPluginVersion(plugin.version)}`}
             facts={[
               { label: '运行状态', value: plugin.runtimeDetail },
               { label: '贡献能力', value: plugin.contributions },

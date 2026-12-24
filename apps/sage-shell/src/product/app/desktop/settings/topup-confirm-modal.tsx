@@ -64,7 +64,7 @@ export function TopupConfirmModal({
         {cloudBilling !== undefined && cloudBilling !== null
           ? <dl className="market-card-facts ds1-num">
             <div><dt>当前计费主体</dt><dd>{activeAccount?.displayName ?? (cloudBilling.displayName || '当前云端账户')}</dd></div>
-            <div><dt>可用 Credits</dt><dd>{formatDesktopCreditDisplay(cloudBilling.credits.available)}</dd></div>
+            <div><dt>可用 credits</dt><dd>{formatDesktopCreditDisplay(cloudBilling.credits.available)}</dd></div>
             <div><dt>本期已消耗 / 预留</dt><dd>{`${formatDesktopCreditDisplay(cloudBilling.credits.consumed)} / ${formatDesktopCreditDisplay(cloudBilling.credits.reserved)}`}</dd></div>
           </dl>
           : usage !== undefined && usage.state === 'read'
@@ -75,7 +75,7 @@ export function TopupConfirmModal({
             : activeAccount !== undefined && activeAccount !== null
               ? <dl className="market-card-facts ds1-num">
                 <div><dt>当前计费主体</dt><dd>{`${activeAccount.displayName} · ${activeAccount.planLabel}`}</dd></div>
-                <div><dt>当前可用 Credits</dt><dd>{formatDesktopCreditDisplay(activeAccount.availableCredits)}</dd></div>
+                <div><dt>当前可用 credits</dt><dd>{formatDesktopCreditDisplay(activeAccount.availableCredits)}</dd></div>
               </dl>
               : <p className="page-note">当前未读到云端套餐余额，充值与扣费以 Sage 官网账户为准。</p>}
         <p className="page-note">将打开本机默认浏览器前往 Sage 官网账户完成额度加购；实际扣费与结算以云端账户为准。</p>

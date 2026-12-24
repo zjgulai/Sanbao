@@ -44,6 +44,7 @@ export interface DiagnosticsFileEntry {
 
 export function sanitizeMainLogLine(raw: string): string {
   const withoutContext = raw
+    .replace(/<sage_output_guideline>[\s\S]*?<\/sage_output_guideline>/giu, '[REDACTED_OUTPUT_GUIDELINE]')
     .replace(/<sage_context_bar>[\s\S]*?<\/sage_context_bar>/giu, '[REDACTED_CONTEXT_BAR]')
     .replace(/<untrusted_reference[^>]*>[\s\S]*?<\/untrusted_reference>/giu, '[REDACTED_REFERENCE]')
   const secretRedacted = redactOutboundSecrets(withoutContext).redactedText

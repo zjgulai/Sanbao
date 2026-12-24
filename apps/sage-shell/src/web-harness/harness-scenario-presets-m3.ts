@@ -74,7 +74,7 @@ export const M3_SCENARIO_META: ReadonlyArray<{
   { id: 'ds1-a5c-no-billing-account', label: '39 · DS1-A5c 无可用计费账户', defaultPage: '用量与账单', summary: '零可用计费主体引导前往官网开通' },
   { id: 'ds1-a6a-member-cap-reached', label: '40 · DS1-A6a 成员共享上限用完', defaultPage: '新任务', summary: '律衡主责会话三栏 + 成员共享限额用完报价卡' },
   { id: 'ds1-a6b-member-org-low', label: '41 · DS1-A6b 成员遇企业余额不足', defaultPage: '新任务', summary: '律衡主责会话三栏 + 提醒管理员加购或切个人' },
-  { id: 'ds1-a6c-admin-org-low', label: '42 · DS1-A6c 管理员余额不足', defaultPage: '新任务', summary: '律衡主责会话三栏 + 直达官网加购 Credits' },
+  { id: 'ds1-a6c-admin-org-low', label: '42 · DS1-A6c 管理员余额不足', defaultPage: '新任务', summary: '律衡主责会话三栏 + 直达官网加购 credits' },
   { id: 'ds1-b1a-store-unreachable', label: '43 · DS1-B1a 能力市场连不上', defaultPage: '扩展', summary: '无缓存整板 StatePanel 与本地扩展入口' },
   { id: 'ds1-b1b-store-offline-readonly', label: '44 · DS1-B1b 能力市场断网只读', defaultPage: '扩展', summary: '保留缓存目录 + 琥珀横幅 + 实色禁用安装按钮' },
   { id: 'ds1-b2a-workflows-refresh-failed', label: '45 · DS1-B2a 工作流刷新失败保留列表', defaultPage: '工作流', summary: '单行刷新失败条且完整保留卡片与登记需求' },

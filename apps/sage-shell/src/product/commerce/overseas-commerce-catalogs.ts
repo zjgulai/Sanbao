@@ -196,7 +196,7 @@ export function buildWorkspaceRulesGuardrailBlock(input?: {
   const matched = input?.matchedFiles ?? []
   const fileSummary = matched.length > 0
     ? matched.map((f) => `- 已加载工作区规则文件：\`${f.path}\`${f.version !== undefined ? `（version: ${f.version}）` : ''}${f.excerpt !== undefined && f.excerpt.trim() !== '' ? `\n  摘要：${f.excerpt.trim().slice(0, 160)}` : ''}`).join('\n')
-    : '- 当前工作区尚未创建自定义 .sage/rules/ 规则文件，已自动启用内置《跨境电商四层红线规则（cross-border-guardrails.md）》'
+    : '- 当前工作区尚未创建自定义规则文件，已自动启用内置《跨境电商四层红线规则》'
 
   return [
     `【工作区规则约束（Workspace Rules · ${rootLabel}）】`,
@@ -265,7 +265,7 @@ export interface SlashCommandSpec {
 export const SLASH_COMMAND_REGISTRY: readonly SlashCommandSpec[] = [
   { command: '/help', syntax: '/help', category: '执行模式与规划', summary: '展开 Sage.app 全部 20 条斜杠指令速查表与参数语法' },
   { command: '/plan', syntax: '/plan', category: '执行模式与规划', summary: '切换会话进入「计划模式（Plan Mode）」，先只读规划再执行' },
-  { command: '/spec', syntax: '/spec [业务主题]', category: '执行模式与规划', summary: '生成四段式 Spec-Driven 跨境规格契约并在事项中创建三阶段 Spec 计划' },
+  { command: '/spec', syntax: '/spec [业务主题]', category: '执行模式与规划', summary: '生成四段式业务规格契约并在事项中创建三阶段执行计划' },
   { command: '/optimize', syntax: '/optimize [原始需求]', category: '执行模式与规划', summary: '将口语化跨境需求一键改写为角色+目标+核算口径+交付物四段式指令' },
   { command: '/margin', syntax: '/margin [售价USD] [采购CNY] [头程CNY]', category: '跨境确定性算子', summary: '运行跨境毛利、保本 ROAS、保本 ACOS 与最高 CPA 确定性计算器' },
   { command: '/shipping', syntax: '/shipping [长x宽x高cm] [实重kg]', category: '跨境确定性算子', summary: '运行 FBA 头程材积重、计费重、抛货溢价与缩减包装省钱测算' },
@@ -274,14 +274,14 @@ export const SLASH_COMMAND_REGISTRY: readonly SlashCommandSpec[] = [
   { command: '/relay', syntax: '/relay [1~6]', category: '多专家协同与治理', summary: '启动工作实录 01～06 的 3-专家跨境接力计划（含 3 个人工决策闸口）' },
   { command: '/outcome', syntax: '/outcome [交付物摘要]', category: '多专家协同与治理', summary: '运行 Outcome 5 类确定性交付验收表（联动当前事项真实产物数与计划步数）' },
   { command: '/selfcheck', syntax: '/selfcheck [任务文本]', category: '多专家协同与治理', summary: '运行五维可靠性自检（上下文/算子/闸口/受控回写/合规安全）' },
-  { command: '/rules', syntax: '/rules', category: '多专家协同与治理', summary: '经受保护准入探测并读取工作区 AGENTS.md / CLAUDE.md / .sage/rules/ 规则文件' },
-  { command: '/review', syntax: '/review [方案或Listing文本]', category: '多专家协同与治理', summary: '启动 Ultra Review 三视角跨境互审（合规风控 + 财务毛利 + 转化与退货视角）' },
-  { command: '/dream', syntax: '/dream [会话或业务笔记]', category: '多专家协同与治理', summary: '执行 Dreams 记忆睡眠整合，去重提炼 3 张可复用跨境知识卡片' },
+  { command: '/rules', syntax: '/rules', category: '多专家协同与治理', summary: '经受保护准入探测并读取工作区业务规则与团队约定' },
+  { command: '/review', syntax: '/review [方案或Listing文本]', category: '多专家协同与治理', summary: '启动三视角交叉复核（合规风控 + 财务毛利 + 转化与退货视角）' },
+  { command: '/dream', syntax: '/dream [会话或业务笔记]', category: '多专家协同与治理', summary: '执行长期记忆归纳，去重提炼 3 张可复用跨境知识卡片' },
   { command: '/goal', syntax: '/goal [目标与收敛阈值]', category: '执行模式与规划', summary: '开启 Goal 目标驱动收敛模式（含机器可判定阈值、maxRounds=3 与重启暂停保护）' },
   { command: '/loop', syntax: '/loop [周期如2h] [巡检任务]', category: '执行模式与规划', summary: '生成错峰定时巡检节拍与 7 天自动过期的跨境价格/库存/差评定时巡检约定' },
-  { command: '/flow', syntax: '/flow [跨境SOP名称]', category: '多专家协同与治理', summary: '生成 WakerFlow 七要素确定性业务流编排表与 completed-with-failures 容错计划' },
+  { command: '/flow', syntax: '/flow [跨境SOP名称]', category: '多专家协同与治理', summary: '生成跨境七步业务流编排表与失败保留容错计划' },
   { command: '/insights', syntax: '/insights', category: '多专家协同与治理', summary: '生成 Insights 六维效能与安全审计度量看板（算子覆盖率/合规率/回执率/零明文审计）' },
-  { command: '/usage', syntax: '/usage', category: '多专家协同与治理', summary: '运行 Magpie 本地用量账本核算器（统计 Input/Output/CacheRead 90%折扣与 USD/CNY 双币种成本）' },
+  { command: '/usage', syntax: '/usage', category: '多专家协同与治理', summary: '运行本地用量账本核算器（统计输入/输出/缓存命中优惠与双币种估算成本）' },
   { command: '/model', syntax: '/model [fast|balanced|deep|模型名]', category: '执行模式与规划', summary: '生成多模型路由与三档分流推荐矩阵（含本机模型网关与主备容灾诊断）' },
 ]
 
@@ -320,7 +320,7 @@ export function buildCrossBorderSpecContract(rawTopic: string, expertTitle?: str
       '阶段 3【交付物生成与 Outcome 验收】：产出 .md/.csv 标准交付物并执行 Outcome 5-Rubric 核验（人工闸口 3：签核回写）',
     ],
     specMarkdown: [
-      `# 【Spec-Driven 跨境规格驱动契约】${topic}`,
+      `# 【四段式业务规格契约】${topic}`,
       `- 负责角色：${owner}`,
       '## 1. 业务目标与范围（In-Scope）',
       `- 核心任务：围绕「${topic}」产出可直接执行、带确定性核算支撑的落地方案。`,
@@ -345,7 +345,7 @@ export function buildCrossBorderWakerFlow(rawFlow: string): {
   readonly tableColumns: readonly string[]
   readonly tableRows: readonly (readonly string[])[]
 } {
-  const topic = rawFlow.replace(/^\/flow\s*/iu, '').trim() || '欧美新品从 1688 核价、头程材积测算到合规上架全链路 WakerFlow'
+  const topic = rawFlow.replace(/^\/flow\s*/iu, '').trim() || '欧美新品从 1688 核价、头程材积测算到合规上架标准业务流'
   const flowId = 'wf-cross-border-launch-v1'
   const rows: (readonly [string, string, string])[] = [
     ['1. Flow ID & Version', flowId, '唯一固化流程标识，支持跨事项重放'],
@@ -361,7 +361,7 @@ export function buildCrossBorderWakerFlow(rawFlow: string): {
   return {
     flowId,
     failurePolicy: 'completed-with-failures',
-    flowTitle: `WakerFlow 七要素业务流：${topic.slice(0, 28)}`,
+    flowTitle: `跨境七步业务流：${topic.slice(0, 28)}`,
     ownerExpertIds,
     handoffContract,
     planSteps: [
@@ -370,11 +370,11 @@ export function buildCrossBorderWakerFlow(rawFlow: string): {
       'Flow 阶段 3【安界 · 合规终审】：接收材积核算表并执行欧美站点违禁词扫描与 Outcome 5-Rubric 终验 -> 产出 欧美站点合规终审回执.md（Stage Gate 3 · completed-with-failures）',
     ],
     flowMarkdown: [
-      `【WakerFlow 七要素跨境业务流】${topic}（Flow ID: ${flowId}）`,
+      `【跨境七步业务流】${topic}（Flow ID: ${flowId}）`,
       '- 编排链路：契约(采购核价) -> 通途(头程材积) -> 安界(合规终审)',
       '- 容错契约：completed-with-failures（任一子阶段被拒或超限不丢失前序已落盘产物）。',
     ].join('\n'),
-    tableColumns: ['WakerFlow 七要素维度', '契约配置值', '治理与执行保障说明'],
+    tableColumns: ['标准业务流七要素维度', '契约配置值', '治理与执行保障说明'],
     tableRows: rows,
   }
 }
