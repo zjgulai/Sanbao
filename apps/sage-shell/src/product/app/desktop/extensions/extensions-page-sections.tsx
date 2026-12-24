@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-import type { ConnectorSystemCategory, OperationStepReceipt } from '../../../../domain/evo-contracts.js'
+import type { ConnectorInstanceDTO, ConnectorSystemCategory, OperationStepReceipt } from '../../../../domain/evo-contracts.js'
 import type { DesktopReadoutKnowledge } from '../client/client.js'
 import type { ExtensionEntryView, ExtensionsCategoryRead } from './extensions-controller.js'
 import { InstalledPluginDetail, InstalledPluginsSection, type PluginLifecycleAction } from './installed-plugins-section.js'
@@ -19,6 +19,7 @@ import { PresetSkillDetail, PresetSkillGroups } from './preset-skills-view.js'
 import { buildPresetSkillDependencies } from './preset-skill-dependencies.js'
 import type { PresetSkill } from './preset-skills.js'
 import { probeDesktopMcpServer, revokeDesktopMcpOAuth, type DesktopMcpCatalog, type DesktopMcpServer } from '../lifecycle-actions.js'
+import { toConnectorInstanceDTO } from './mcp-actions.js'
 import type { ExtensionKind, ExtensionTab, LocalSkillPick } from './extensions-page.js'
 
 export const EXTENSION_ADD_MENUS: Partial<Record<ExtensionKind, { readonly trigger: string; readonly items: readonly [readonly [string, string], readonly [string, string]] }>> = {
@@ -261,11 +262,18 @@ export function ExtensionsInstalledTabBody({
     {kind === '连接器'
       ? <>
         <div className="sg-facet-row" role="group" aria-label="连接器系统类型筛选">
-          {CONNECTOR_SYSTEM_CATEGORIES.map((item) => (
-            <button key={item.id} type="button" className="sg-facet-chip"
-              aria-pressed={connectorCategory === item.id}
-              onClick={() => setConnectorCategory(item.id)}>{item.label}</button>
-          ))}
+          {CONNECTOR_SYSTEM_CATEGORIES.map((item) => {
+            const count = mcpCatalog?.state === 'read' && item.id !== 'all'
+              ? mcpCatalog.servers.filter((server) => toConnectorInstanceDTO(server).systemCategory === item.id).length
+              : null
+            return (
+              <button key={item.id} type="button" className="sg-facet-chip"
+                aria-pressed={connectorCategory === item.id}
+                onClick={() => setConnectorCategory(item.id)}>
+                {count !== null && count > 0 ? `${item.label} (${String(count)})` : item.label}
+              </button>
+            )
+          })}
         </div>
         <McpServerGrid catalog={mcpCatalog} query={query} category={connectorCategory} onOpen={onOpenMcpServer}
           onEdit={onEditMcpServer}
@@ -352,7 +360,20 @@ export function ExtensionsDetailOverlay({
 }): ReactNode {
   if (detail === null) return null
   if (detail.kind === 'mcp-server') {
-    return <ConnectorDrawer server={detail.server} onClose={onCloseDetail}
+    const dto: ConnectorInstanceDTO = toConnectorInstanceDTO(detail.server)
+    const normalizedServer: DesktopMcpServer = {
+      ...detail.server,
+      connectionId: dto.connectionId,
+      connectorType: dto.connectorType,
+      systemCategory: dto.systemCategory,
+      displayName: dto.displayName,
+      verifiedAccountSummary: dto.verifiedAccountSummary,
+      configState: dto.configState,
+      authState: dto.authState,
+      ...(detail.server.runtimeState === undefined ? {} : { runtimeState: detail.server.runtimeState }),
+      permissionTier: dto.permissionTier,
+    }
+    return <ConnectorDrawer server={normalizedServer} onClose={onCloseDetail}
       onEdit={onEditMcpServer}
       onProbe={probeDesktopMcpServer}
       onRevoke={onRevokeMcpOAuth}

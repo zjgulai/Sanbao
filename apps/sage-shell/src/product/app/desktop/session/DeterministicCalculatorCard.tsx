@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 
 import type {
   DeterministicCalculatorKind,
@@ -9,6 +9,10 @@ import type {
   Procurement1688Outputs,
 } from '../../../../domain/deterministic-calculators.js'
 import type { DeterministicCalculatorCardDTO } from '../../../../domain/evo-contracts.js'
+
+const ABSTAIN_PLACEHOLDER_ROWS: Partial<Readonly<Record<DeterministicCalculatorKind, readonly string[]>>> = {
+  first_leg_dimensional_freight: ['单箱材积重', '阶梯单价', '头程总运费'],
+}
 
 const CALCULATOR_TITLE: Readonly<Record<DeterministicCalculatorKind, string>> = {
   gross_margin_breakeven_roas: '毛利与保本 ROAS',
@@ -67,9 +71,11 @@ function outputRowsOf(invocation: DeterministicCalculatorInvocation): readonly {
 
 export interface DeterministicCalculatorCardProps {
   readonly card: DeterministicCalculatorCardDTO
+  readonly onSuggest?: (text: string) => void
 }
 
-export function DeterministicCalculatorCard({ card }: DeterministicCalculatorCardProps): ReactNode {
+export function DeterministicCalculatorCard({ card, onSuggest }: DeterministicCalculatorCardProps): ReactNode {
+  const [actionNote, setActionNote] = useState<string | null>(null)
   const decidedCount = card.invocations.filter((item) => item.verdict !== 'INDETERMINATE_MISSING_INPUT').length
   const abstainList = card.invocations.filter((item) => item.verdict === 'INDETERMINATE_MISSING_INPUT')
   const metaParts = [
@@ -78,6 +84,15 @@ export function DeterministicCalculatorCard({ card }: DeterministicCalculatorCar
     `${String(decidedCount)} 项已直出`,
     ...(abstainList.length > 0 ? [`${String(abstainList.length)} 项缺参弃权`] : []),
   ]
+  const skuLabel = card.skuRef ?? '当前商品'
+  const triggerAction = (label: string, prompt: string): void => {
+    if (onSuggest !== undefined) {
+      onSuggest(prompt)
+      setActionNote(`已将「${label}」指令填入输入框。`)
+    } else {
+      setActionNote(`已生成「${label}」指令摘要：${prompt}`)
+    }
+  }
 
   return (
     <section
@@ -112,15 +127,27 @@ export function DeterministicCalculatorCard({ card }: DeterministicCalculatorCar
               </div>
 
               {abstain ? (
-                <div className="det-calc-abstain" role="note">
-                  <div className="det-calc-abstain-head">
-                    <strong>无法计算 · 缺少必填依据（不编造默认估算值）</strong>
-                    <span className="det-calc-version">{`公式版本：${invocation.formula_version}`}</span>
+                <>
+                  <div className="det-calc-abstain" role="note">
+                    <div className="det-calc-abstain-head">
+                      <strong>无法计算 · 缺少必填依据（不编造默认估算值）</strong>
+                      <span className="det-calc-version">{`公式版本：${invocation.formula_version}`}</span>
+                    </div>
+                    <p className="det-calc-abstain-list">
+                      {`缺失必填字段：${invocation.missing_fields.join('、')}`}
+                    </p>
                   </div>
-                  <p className="det-calc-abstain-list">
-                    {`缺失必填字段：${invocation.missing_fields.join('、')}`}
-                  </p>
-                </div>
+                  {(ABSTAIN_PLACEHOLDER_ROWS[invocation.calculator_kind] ?? []).length > 0 ? (
+                    <dl className="det-calc-rows det-calc-abstain-rows">
+                      {ABSTAIN_PLACEHOLDER_ROWS[invocation.calculator_kind]!.map((label) => (
+                        <div key={label} className="det-calc-row">
+                          <dt className="det-calc-label">{label}</dt>
+                          <dd className="det-calc-value det-calc-value-missing">-</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  ) : null}
+                </>
               ) : (
                 <>
                   <dl className="det-calc-rows">
@@ -138,6 +165,30 @@ export function DeterministicCalculatorCard({ card }: DeterministicCalculatorCar
           )
         })}
       </div>
+
+      <footer className="det-calc-actions" aria-label="核算后续动作">
+        <button
+          type="button"
+          className="text-button"
+          onClick={() => triggerAction(
+            '补充头程必填依据',
+            `请协助补充 ${skuLabel} 的头程外箱长宽高（cm）与起运港渠道阶梯报价，完成后重算头程材积重与总运费。`,
+          )}
+        >
+          补充头程必填依据
+        </button>
+        <button
+          type="button"
+          className="primary-button"
+          onClick={() => triggerAction(
+            '生成完整利润表',
+            `请基于 ${skuLabel} 的确定性核算结果与已补齐参数生成完整单件利润表与保本 ROAS 明细。`,
+          )}
+        >
+          生成完整利润表
+        </button>
+      </footer>
+      {actionNote !== null ? <p className="det-calc-action-note control-note" role="status">{actionNote}</p> : null}
     </section>
   )
 }

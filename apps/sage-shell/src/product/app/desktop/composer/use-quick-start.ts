@@ -9,7 +9,7 @@ import type { DesktopSession, DesktopSessionAction } from '../session/session.js
 import type { ComposerWorkspacePick } from './composer-workspace-pick.js'
 import type { QuickStartView } from '../desktop-home-content.js'
 import { prepareQuickStart, startQuickMatter, fetchKickoffPlan, QUICK_START_FIELDS, type KickoffPlanState, type QuickStartPrepared } from './quick-start.js'
-import type { KnowledgeSelectionIntent } from '../../../../domain/evo-contracts.js'
+import { parseKnowledgeSelectionIntent, type KnowledgeSelectionIntent } from '../../../../domain/evo-contracts.js'
 import { describeReasonFamily, recordRefusal } from '../ui/reason-copy.js'
 import { useDesktopCopy } from '../ui/i18n.js'
 
@@ -37,14 +37,17 @@ export function useQuickStart({ state, session, actOnSession, refreshNow, setNot
     if (!quickSendPending.current || session === undefined) return
     quickSendPending.current = false
     setQuickStart(null)
-    const selection: KnowledgeSelectionIntent | undefined = (pendingKbIds?.length ?? 0) > 0
-      ? { mode: 'explicit_selected', selectedKbIds: [...pendingKbIds!], strictFailClosed: true }
-      : (pendingKbExcludedIds?.length ?? 0) > 0
+    const rawSelection = pendingKbIds !== undefined && pendingKbIds.length > 0
+      ? { mode: 'explicit_selected', selectedKbIds: pendingKbIds.filter((id) => id !== ''), strictFailClosed: true }
+      : pendingKbExcludedIds !== undefined && pendingKbExcludedIds.length > 0
         ? { mode: 'explicit_none' }
         : undefined
+    const selection: KnowledgeSelectionIntent | null = rawSelection === undefined
+      ? null
+      : parseKnowledgeSelectionIntent(rawSelection)
     void actOnSession('send', {
       ...(agentPreset === undefined ? {} : { agentPreset }),
-      ...(selection === undefined ? {} : { knowledgeSelection: selection }),
+      ...(selection === null ? {} : { knowledgeSelection: selection }),
     })
   }, [session, actOnSession, agentPreset, pendingKbIds, pendingKbExcludedIds])
   const begin = async (text: string): Promise<void> => {

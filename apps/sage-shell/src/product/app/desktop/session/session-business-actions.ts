@@ -6,8 +6,13 @@
  * domain whitelist, the main-owned pending store and the C07 observation decide. A refusal keeps
  * the button's promise honest — no pending item, no green state, no fabricated receipt.
  */
-import type { DiagnosticAction } from '../../../../domain/evo-contracts.js'
-import { isBusinessActionIntent } from '../../../../domain/evo-contracts.js'
+import {
+  BUSINESS_ACTION_INTENTS,
+  isBusinessActionIntent,
+  parseDiagnosticAction,
+  type BusinessActionIntent,
+  type DiagnosticAction,
+} from '../../../../domain/evo-contracts.js'
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../../contracts.js'
 import { isRecord } from '../../../../base/record.js'
 import type { SessionControlResult } from './session-controls.js'
@@ -22,14 +27,21 @@ const TRANSPORT_REFUSALS: Readonly<Record<number, string>> = {
   413: 'request-too-large', 415: 'content-type-rejected',
 }
 
+export function businessActionIntentMeta(intent: string): (typeof BUSINESS_ACTION_INTENTS)[BusinessActionIntent] | null {
+  if (!isBusinessActionIntent(intent)) return null
+  return BUSINESS_ACTION_INTENTS[intent]
+}
+
 export async function prepareDesktopBusinessAction(
   matterRef: string,
   action: DiagnosticAction,
 ): Promise<BusinessActionPrepareResult> {
   // The renderer mirrors the same closed set main enforces. This is a local fast refusal, not the
   // authority: a forged call still meets the main-side check.
-  if (action.availability !== 'ready') return { ok: false, code: 'business-action-unavailable', receiptState: null }
-  if (!isBusinessActionIntent(action.intent)) {
+  const parsed = parseDiagnosticAction(action)
+  if (parsed === null) return { ok: false, code: 'business-action-malformed', receiptState: null }
+  if (parsed.availability !== 'ready') return { ok: false, code: 'business-action-unavailable', receiptState: null }
+  if (businessActionIntentMeta(parsed.intent) === null) {
     return { ok: false, code: 'business-action-intent-not-whitelisted', receiptState: null }
   }
   if (matterRef === '') return { ok: false, code: 'business-action-invalid-matter', receiptState: null }
@@ -37,7 +49,7 @@ export async function prepareDesktopBusinessAction(
     const response = await fetch('/.sage/actions/prepare', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ matterRef, businessAction: action }),
+      body: JSON.stringify({ matterRef, businessAction: parsed }),
       cache: 'no-store',
       signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS),
     })

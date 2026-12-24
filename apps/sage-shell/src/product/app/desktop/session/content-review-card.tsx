@@ -219,8 +219,9 @@ export function ContentReviewCard({ report, onApplyAll, baselineDocument, title 
               onClick={complianceGate.onReplaceSafe}>一键替换为安全表达</button>
             : null}
           <button type="button"
-            className={exportLocked ? 'plugin-uninstall-locked' : 'text-button'}
+            className={exportLocked ? 'ds1-solid-disabled plugin-uninstall-locked' : 'text-button'}
             disabled={exportLocked}
+            aria-disabled={exportLocked ? 'true' : undefined}
             title={exportLocked ? '需合规专家「律衡」复核通过或替换为安全表达后方可导出' : undefined}
             aria-label="导出审核报告"
             onClick={() => {
@@ -314,9 +315,10 @@ export function ContentReviewCard({ report, onApplyAll, baselineDocument, title 
                   </button>
                   <button
                     type="button"
-                    className={exportLocked ? 'plugin-uninstall-locked' : 'text-button'}
+                    className={exportLocked ? 'ds1-solid-disabled plugin-uninstall-locked' : 'text-button'}
                     aria-label={`复制改写建议 ${proposal.proposalId}`}
                     disabled={busy || exportLocked}
+                    aria-disabled={exportLocked ? 'true' : undefined}
                     title={exportLocked ? '需合规专家「律衡」复核通过后方可复制' : undefined}
                     onClick={() => copySuggestion(proposal)}
                   >

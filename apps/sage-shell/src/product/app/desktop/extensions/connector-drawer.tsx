@@ -17,7 +17,17 @@ import { LifecycleBoundaryLegend, OperationReceiptPanel } from '../knowledge/ope
 import { DIRTY_CLOSE_PROMPT_COPY, createDirtyCloseInterceptor } from './dirty-form-guard.js'
 import { ConnectorSelfHealCard } from './connector-self-heal-card.js'
 import { EffectiveToolsetInspector } from './effective-toolset-inspector.js'
-import type { DesktopMcpServer, DesktopMcpWriteOutcome } from './mcp-actions.js'
+import type { ConnectorInstanceDTO, ConnectorSystemCategory, OperationStepReceipt } from '../../../../domain/evo-contracts.js'
+import { toConnectorInstanceDTO, type DesktopMcpServer, type DesktopMcpWriteOutcome } from './mcp-actions.js'
+
+const CONNECTOR_CATEGORY_LABEL: Readonly<Record<ConnectorSystemCategory, string>> = {
+  ecommerce: '电商平台',
+  ads_marketing: '广告营销',
+  data_search: '数据与检索',
+  social_im: '社媒与消息',
+  docs_collab: '文档与协作',
+  erp_logistics: 'ERP 与物流',
+}
 
 export interface ConnectorStateFacts {
   readonly config: '已保存' | '待重启生效'
@@ -76,14 +86,15 @@ export function ConnectorDrawer({
   readonly isDirty?: boolean
   readonly onSaveDirty?: () => void | Promise<void>
 }): ReactNode {
+  const dto: ConnectorInstanceDTO = toConnectorInstanceDTO(server)
   const facts = connectorStateFacts(server)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [dirtyPromptOpen, setDirtyPromptOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<{ readonly text: string; readonly reason?: string } | null>(null)
   const [probe, setProbe] = useState<{ readonly ok: boolean; readonly durationMs: number; readonly message?: string } | null>(null)
-  const [receipts, setReceipts] = useState<readonly import('../../../../domain/evo-contracts.js').OperationStepReceipt[] | null | undefined>(undefined)
-  const title = server.displayName ?? server.serverName
+  const [receipts, setReceipts] = useState<readonly OperationStepReceipt[] | null | undefined>(undefined)
+  const title = dto.displayName
   const boundIds = server.boundKnowledgeBaseIds
   const probeFailureCode = probe !== null && !probe.ok
     ? (probe.message !== undefined && probe.message.trim() !== '' ? probe.message : 'connector-probe-failed')
@@ -220,13 +231,14 @@ export function ConnectorDrawer({
         <dl className="market-card-facts">
           <div><dt>显示名称</dt><dd>{title}</dd></div>
           <div><dt>执行目标</dt><dd>{server.serverName}</dd></div>
+          <div><dt>系统分类</dt><dd data-connector-category={dto.systemCategory}>{CONNECTOR_CATEGORY_LABEL[dto.systemCategory]}</dd></div>
           <div><dt>连接器类型</dt><dd>{server.connectorType ?? '未标注'}</dd></div>
           <div><dt>账号标识</dt><dd>{server.accountId ?? '未标注'}</dd></div>
-          <div><dt>已核验账号</dt><dd>{server.verifiedAccountSummary ?? '未知'}</dd></div>
-          <div><dt>配置</dt><dd data-connector-config={server.state}>{facts.config}</dd></div>
-          <div><dt>授权</dt><dd data-connector-auth={server.authState ?? 'unknown'}>{facts.auth}</dd></div>
+          <div><dt>已核验账号</dt><dd>{dto.verifiedAccountSummary ?? '未知'}</dd></div>
+          <div><dt>配置</dt><dd data-connector-config={dto.configState}>{facts.config}</dd></div>
+          <div><dt>授权</dt><dd data-connector-auth={dto.authState}>{facts.auth}</dd></div>
           <div><dt>运行</dt><dd data-connector-runtime={server.runtimeState ?? server.state}>{facts.runtime}</dd></div>
-          <div><dt>权限档位</dt><dd>{server.permissionTier === 'execute' ? '已声明高危执行（未开放）' : server.permissionTier === 'draft_write' ? '只读 / 写草稿' : '只读'}</dd></div>
+          <div><dt>权限档位</dt><dd data-permission-tier={dto.permissionTier}>{dto.permissionTier === 'execute' ? '已声明高危执行（未开放）' : dto.permissionTier === 'draft_write' ? '只读 / 写草稿' : '只读'}</dd></div>
         </dl>
         <div className="page-tools">
           {onEdit !== undefined
@@ -297,7 +309,7 @@ export function ConnectorDrawer({
         <details className="sage-tech-detail-flat" data-tech-detail="true">
           <summary>技术诊断</summary>
           <dl className="market-card-facts">
-            <div><dt>实例标识</dt><dd>{server.connectionId ?? '未生成'}</dd></div>
+            <div><dt>实例标识</dt><dd>{dto.connectionId}</dd></div>
             <div><dt>执行目标</dt><dd>{server.serverName}</dd></div>
             <div><dt>传输</dt><dd>{server.transport}</dd></div>
             <div><dt>更新时间</dt><dd>{server.updatedAt ?? '未记录'}</dd></div>

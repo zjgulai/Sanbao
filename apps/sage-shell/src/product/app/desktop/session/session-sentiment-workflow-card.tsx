@@ -15,10 +15,14 @@ import {
 import { Icon } from '../ui/icons.js'
 
 const DELIVERABLE_FILES: ReadonlyArray<{ readonly kind: 'report' | 'reviews' | 'topics'; readonly filename: string; readonly summary: string }> = [
-  { kind: 'report', filename: 'SYN0000204-sentiment-report.md', summary: '结构化洞察报告 · 含正负向归因与行动建议' },
-  { kind: 'reviews', filename: 'SYN0000204-clean-reviews.csv', summary: '清洗后有效评论明细（已去重与变体归一）' },
-  { kind: 'topics', filename: 'SYN0000204-topic-coding.csv', summary: '主题编码明细表（带引用行号与原句锚点）' },
+  { kind: 'report', filename: 'SYN0000204-sentiment-report.md', summary: '结构化洞察报告 .md · 含正负向归因与行动建议' },
+  { kind: 'reviews', filename: 'SYN0000204-clean-reviews.csv', summary: '清洗后有效评论明细 .csv（已去重与变体归一）' },
+  { kind: 'topics', filename: 'SYN0000204-topic-coding.csv', summary: '主题编码明细表 .csv（带引用行号与原句锚点）' },
 ]
+
+function handoffExpertLabel(item: (typeof EXPERT_HANDOFFS)[number]): string {
+  return item.expertId === 'AGT-038' ? '回声→质守' : item.expertName
+}
 
 export function SessionSentimentWorkflowCard({
   card,
@@ -216,9 +220,9 @@ export function SessionSentimentWorkflowCard({
           <div className="sage-sentiment-controls-row" role="group" aria-label="样本三档结算模拟">
             <span className="control-note">样本结算档位：</span>
             {([
-              ['ok', '≥50 正常交付'],
-              ['low', '30–49 样本偏少'],
-              ['insufficient', '≤29 全额解冻'],
+              ['ok', '≥50 条 · 正常计费'],
+              ['low', '30–49 条 · 黄标低置信'],
+              ['insufficient', '≤29 条 · 100% 解冻免计费'],
             ] as const).map(([tier, label]) => (
               <button
                 key={tier}
@@ -230,7 +234,7 @@ export function SessionSentimentWorkflowCard({
                 {label}
               </button>
             ))}
-            <span className="sage-tone-badge" data-tone={sampleTierMode === 'insufficient' ? 'warning' : 'success'}>
+            <span className="sage-tone-badge" data-tone={sampleTierMode === 'ok' ? 'success' : 'warning'}>
               {`结算：${chargeText(effectiveRun)}`}
             </span>
           </div>
@@ -281,8 +285,9 @@ export function SessionSentimentWorkflowCard({
                 <div className="control-actions">
                   <button
                     type="button"
-                    className={unlocked ? 'text-button' : 'plugin-uninstall-locked'}
+                    className={unlocked ? 'text-button' : 'ds1-solid-disabled plugin-uninstall-locked'}
                     disabled={!unlocked}
+                    aria-disabled={!unlocked ? 'true' : undefined}
                     title={unlocked ? undefined : '律衡复核通过或替换为安全表达前禁止复制'}
                     onClick={() => setNote('已复制安全修订稿到剪贴板。')}
                   >
@@ -290,8 +295,9 @@ export function SessionSentimentWorkflowCard({
                   </button>
                   <button
                     type="button"
-                    className={unlocked ? 'text-button' : 'plugin-uninstall-locked'}
+                    className={unlocked ? 'text-button' : 'ds1-solid-disabled plugin-uninstall-locked'}
                     disabled={!unlocked}
+                    aria-disabled={!unlocked ? 'true' : undefined}
                     title={unlocked ? undefined : '律衡复核通过或替换为安全表达前禁止导出'}
                     onClick={() => setNote('已导出三件标准产物。')}
                   >
@@ -317,22 +323,25 @@ export function SessionSentimentWorkflowCard({
           <div className="sage-store-result__handoffs" aria-label="五位专家后续接力">
             <p className="control-note">5 位标准专家接力卡（仅出草稿，不改线上店铺）：</p>
             <ul>
-              {EXPERT_HANDOFFS.map((item) => (
-                <li key={item.expertId} className="sage-store-handoff">
-                  <span>{`${item.insight} · ${item.expertName}`}</span>
-                  <button
-                    type="button"
-                    className="text-button"
-                    onClick={() => {
-                      const prompt = `请「${item.expertName}」基于 ${productRef} 的「${item.insight}」结论起草下一步方案草稿。`
-                      onSuggest?.(prompt)
-                      setNote(`已填入「${item.expertName}」接力指令草稿。`)
-                    }}
-                  >
-                    {`交给 ${item.expertName}`}
-                  </button>
-                </li>
-              ))}
+              {EXPERT_HANDOFFS.map((item) => {
+                const label = handoffExpertLabel(item)
+                return (
+                  <li key={item.expertId} className="sage-store-handoff">
+                    <span>{`${item.insight} · ${label}`}</span>
+                    <button
+                      type="button"
+                      className="text-button"
+                      onClick={() => {
+                        const prompt = `请「${label}」基于 ${productRef} 的「${item.insight}」结论起草下一步方案草稿。`
+                        onSuggest?.(prompt)
+                        setNote(`已填入「${label}」接力指令草稿。`)
+                      }}
+                    >
+                      {`交给 ${label}`}
+                    </button>
+                  </li>
+                )
+              })}
             </ul>
           </div>
 

@@ -15,6 +15,7 @@ import { CommerceDiagnosticsCard } from './CommerceDiagnosticsCard.js'
 import { DeterministicCalculatorCard } from './DeterministicCalculatorCard.js'
 import { SessionSentimentWorkflowCard } from './session-sentiment-workflow-card.js'
 import { MarketInsightsCard } from './MarketInsightsCard.js'
+import { ContentReviewCard } from './content-review-card.js'
 import { ReviewReportsSection } from './review-reports-section.js'
 import { ModelQueueCard } from './session-control-sections.js'
 import { SessionFailureCard } from './session-failure-card.js'
@@ -188,11 +189,24 @@ export function renderNode(node: ConversationNode, ctx: RenderNodeContext = {}):
         {...(ctx.visibleDocIds === undefined ? {} : { visibleDocIds: ctx.visibleDocIds })}
         {...(ctx.onOpenDocument === undefined ? {} : { onOpenDocument: ctx.onOpenDocument })}
         {...(ctx.onOpenDocumentRef === undefined ? {} : { onOpenDocumentRef: ctx.onOpenDocumentRef })} />
-    case 'content-review':
+    case 'content-review': {
+      const requiresLvhengGate = node.report.riskSummary === 'has_risk'
+        && node.report.proposals.some((proposal) => /律衡|uwg|医疗|禁词|绝对化|零细菌|合规/iu.test(proposal.ruleCitation))
+      if (requiresLvhengGate) {
+        return <section className="review-section" aria-label="内容审核">
+          <ContentReviewCard
+            report={node.report}
+            complianceGate={{ reviewedByLvheng: false }}
+            {...(ctx.onApplyContentReview === undefined ? {} : { onApplyAll: ctx.onApplyContentReview })}
+          />
+        </section>
+      }
       return <ReviewReportsSection contentReview={node.report}
         {...(ctx.onApplyContentReview === undefined ? {} : { onApplyContentReview: ctx.onApplyContentReview })} />
+    }
     case 'deterministic-calculator':
-      return <DeterministicCalculatorCard card={node.card} />
+      return <DeterministicCalculatorCard card={node.card}
+        {...(ctx.onSelectSuggestion === undefined ? {} : { onSuggest: ctx.onSelectSuggestion })} />
     case 'store-sentiment':
       return <SessionSentimentWorkflowCard card={node.card}
         {...(ctx.onSelectSuggestion === undefined ? {} : { onSuggest: ctx.onSelectSuggestion })} />

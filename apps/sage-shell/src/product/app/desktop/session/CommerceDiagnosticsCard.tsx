@@ -1,6 +1,12 @@
 import type { ReactNode } from 'react'
 
-import type { CommerceDiagnosticsDTO, DiagnosticAction, MetricCell } from '../../../../domain/evo-contracts.js'
+import {
+  metricValue,
+  roasFromBackend,
+  type CommerceDiagnosticsDTO,
+  type DiagnosticAction,
+  type MetricCell,
+} from '../../../../domain/evo-contracts.js'
 import { BusinessActionGroup } from './BusinessActionGroup.js'
 
 /**
@@ -28,8 +34,9 @@ const METRIC_ROWS: readonly {
 const NUMBER_FORMAT = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 })
 
 function metricText(cell: MetricCell, format: 'count' | 'percent' | 'money' | 'ratio'): string {
-  if (cell.state === 'missing') return '-'
-  const value = NUMBER_FORMAT.format(cell.value)
+  const numeric = metricValue(cell)
+  if (numeric === null) return '-'
+  const value = NUMBER_FORMAT.format(numeric)
   if (format === 'percent') return `${value}%`
   return value
 }
@@ -48,8 +55,10 @@ export interface CommerceDiagnosticsCardProps {
 }
 
 export function CommerceDiagnosticsCard({ diagnostics, onInvoke, title = '独立站经营诊断' }: CommerceDiagnosticsCardProps): ReactNode {
+  const adSpendMissing = metricValue(diagnostics.coreMetrics.adSpend) === null
+  const backendRoas = roasFromBackend(diagnostics)
   const cells = METRIC_ROWS.map((row) => ({ ...row, cell: diagnostics.coreMetrics[row.key] }))
-  const anyMissing = cells.some((entry) => entry.cell.state === 'missing')
+  const anyMissing = cells.some((entry) => metricValue(entry.cell) === null)
   return <section className="commerce-diagnostics-card sage-chat-card-l2" data-node-kind="commerce-diagnostics" aria-label="独立站经营诊断">
     <header className="sage-chat-card-head commerce-diagnostics-head">
       <strong>{title}</strong>
@@ -60,14 +69,19 @@ export function CommerceDiagnosticsCard({ diagnostics, onInvoke, title = '独立
     <p className="commerce-diagnostics-note">后端事实直出 · 缺失显示「-」· 不补 0 · 不前端换算</p>
 
     <div className="commerce-metrics" role="list" aria-label="事实度量">
-      {cells.map(({ key, label, format, cell }) => <div className="commerce-metric" role="listitem" key={key}
-        data-metric-key={key} data-metric-state={cell.state}>
-        <span className="commerce-metric-label">{label}</span>
-        <span className={cell.state === 'missing' ? 'commerce-metric-value commerce-metric-missing' : 'commerce-metric-value'}>{metricText(cell, format)}</span>
-        <span className="commerce-metric-meta">{metricMeta(cell)}</span>
-      </div>)}
+      {cells.map(({ key, label, format, cell }) => {
+        const isRoasBlocked = key === 'roas' && (adSpendMissing || backendRoas === null)
+        const displayValue = isRoasBlocked ? '-' : metricText(cell, format)
+        const isMissing = isRoasBlocked || metricValue(cell) === null
+        return <div className="commerce-metric" role="listitem" key={key}
+          data-metric-key={key} data-metric-state={isMissing ? 'missing' : cell.state}>
+          <span className="commerce-metric-label">{label}</span>
+          <span className={isMissing ? 'commerce-metric-value commerce-metric-missing' : 'commerce-metric-value'}>{displayValue}</span>
+          <span className="commerce-metric-meta">{metricMeta(cell)}</span>
+        </div>
+      })}
     </div>
-    {diagnostics.coreMetrics.adSpend.state === 'missing'
+    {adSpendMissing
       ? <p className="commerce-diagnostics-note" role="note">广告花费未接入，暂不计算投产比（避免误导）</p>
       : null}
 

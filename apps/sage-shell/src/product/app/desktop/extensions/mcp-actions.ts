@@ -8,7 +8,13 @@ import type {
   McpProbeResultView,
   McpRouteWriteRequest,
 } from '../../../../appservice/contracts.js'
-import { isConnectorSystemCategory, type ConnectorSystemCategory, type OperationStepReceipt } from '../../../../domain/evo-contracts.js'
+import {
+  inferConnectorSystemCategory,
+  isConnectorSystemCategory,
+  type ConnectorInstanceDTO,
+  type ConnectorSystemCategory,
+  type OperationStepReceipt,
+} from '../../../../domain/evo-contracts.js'
 import { parseOperationStepReceipts } from '../knowledge/operation-receipts.js'
 import { isRecord } from '../../../../base/record.js'
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../../contracts.js'
@@ -40,6 +46,25 @@ export interface DesktopMcpServer {
   readonly allowFeedbackWithReadonly?: boolean
   readonly editableConfig?: McpEditableConfig
   readonly updatedAt?: string
+}
+
+export function toConnectorInstanceDTO(server: DesktopMcpServer): ConnectorInstanceDTO {
+  const boundKnowledgeBaseIds = server.boundKnowledgeBaseIds
+    ?? (server.boundKnowledgeBaseId != null && server.boundKnowledgeBaseId !== '' ? [server.boundKnowledgeBaseId] : [])
+  return {
+    connectionId: server.connectionId ?? server.id,
+    connectorType: server.connectorType ?? server.serverName,
+    systemCategory: server.systemCategory ?? inferConnectorSystemCategory(server),
+    displayName: server.displayName ?? server.serverName,
+    verifiedAccountSummary: server.verifiedAccountSummary ?? null,
+    configState: server.configState ?? (server.state === 'saved' ? 'pending_restart' : 'saved'),
+    authState: server.authState ?? 'unauthorized',
+    runtimeState: server.runtimeState ?? (server.state === 'mounted' ? 'verified_active' : 'unavailable'),
+    permissionTier: server.permissionTier ?? 'read_only',
+    boundKnowledgeBaseIds,
+    affectedExpertIds: server.affectedExpertIds ?? [],
+    affectedWorkflowSlugs: server.affectedWorkflowSlugs ?? [],
+  }
 }
 
 export type DesktopMcpCatalog =

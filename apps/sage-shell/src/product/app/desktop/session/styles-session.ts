@@ -200,5 +200,9 @@ export const SAGE_SESSION_CSS: string = [
   `html[data-sage-style="fashion-editorial"] .sage-desktop .send-button:not(:disabled):hover { background: var(--sage-brand); color: var(--sage-primary-text); box-shadow: none; }`,
   `html[data-sage-style="fashion-editorial"] .sage-desktop .send-button:disabled { background: var(--sage-disabled); color: var(--sage-disabled-text); }`,
   `html[data-sage-style="fashion-editorial"] .sage-desktop .assistant-heading::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 999px; background: var(--sage-brand); flex-shrink: 0; }`,
+  `.sage-desktop .det-calc-card .det-calc-abstain-rows { margin-top: 4px; padding: 4px 8px; border-radius: 6px; background: var(--sage-raised); }`,
+  `.sage-desktop .det-calc-card .det-calc-value-missing { color: var(--sage-muted); font-weight: 500; }`,
+  `.sage-desktop .det-calc-card .det-calc-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; border-top: 1px solid var(--sage-divider-hairline); padding-top: 12px; margin-top: 0; }`,
+  `.sage-desktop .det-calc-card .det-calc-action-note { margin: 0; }`,
   `@media (prefers-reduced-motion: reduce) { .sage-desktop .conversation { scroll-behavior: auto; } .sage-desktop .user-message-actions, .sage-desktop .reply-actions, .sage-desktop .sage-collapsed-turn, .sage-desktop .session-empty .suggestion-card, .sage-desktop .scroll-bottom-pill, .sage-desktop .composer, .sage-desktop .send-button { transition: none; } }`,
 ].join('\n')

@@ -1,6 +1,12 @@
 import type { ReactNode } from 'react'
 
-import type { DiagnosticAction } from '../../../../domain/evo-contracts.js'
+import {
+  BUSINESS_ACTION_INTENTS,
+  isBusinessActionIntent,
+  parseDiagnosticAction,
+  type BusinessActionIntent,
+  type DiagnosticAction,
+} from '../../../../domain/evo-contracts.js'
 import { Icon } from '../ui/icons.js'
 
 /**
@@ -30,7 +36,10 @@ const UNAVAILABLE_COPY: Readonly<Record<'missing_connector' | 'unauthorized', st
 }
 
 export function BusinessActionGroup({ actions, onInvoke, heading = '受控行动' }: BusinessActionGroupProps): ReactNode {
-  if (actions.length === 0) return null
+  const validated = actions
+    .map((raw) => parseDiagnosticAction(raw))
+    .filter((item): item is DiagnosticAction => item !== null)
+  if (validated.length === 0) return null
   let primaryUsed = false
   return <section className="business-action-group sage-chat-card-l1" data-node-kind="business-actions" aria-label="受控行动">
     <div className="sage-chat-card-head">
@@ -38,7 +47,10 @@ export function BusinessActionGroup({ actions, onInvoke, heading = '受控行动
       <span className="business-action-seam-note">仅执行白名单动作</span>
     </div>
     <div className="business-action-row">
-      {actions.map((action) => {
+      {validated.map((action) => {
+        const intentMeta = isBusinessActionIntent(action.intent)
+          ? BUSINESS_ACTION_INTENTS[action.intent as BusinessActionIntent]
+          : null
         if (action.availability !== 'ready') {
           const hint = action.unavailableHint !== undefined && action.unavailableHint.trim() !== ''
             ? action.unavailableHint
@@ -47,6 +59,7 @@ export function BusinessActionGroup({ actions, onInvoke, heading = '受控行动
             <button type="button" className="business-action-button business-action-disabled"
               disabled aria-disabled="true"
               data-availability={action.availability}
+              {...(intentMeta === null ? {} : { 'data-effect-class': intentMeta.effectClass })}
               title={hint} aria-description={hint}>
               {action.label}
             </button>
@@ -60,6 +73,7 @@ export function BusinessActionGroup({ actions, onInvoke, heading = '受控行动
           <button type="button"
             className={primary ? 'primary-button business-action-primary' : 'text-button business-action-secondary'}
             data-availability="ready" data-action-id={action.actionId}
+            {...(intentMeta === null ? {} : { 'data-effect-class': intentMeta.effectClass })}
             {...(dispatchable ? {} : { disabled: true, 'aria-disabled': 'true', title: '受控执行入口尚未接入' })}
             {...(dispatchable ? { onClick: () => { onInvoke(action) } } : {})}>
             {action.label}
