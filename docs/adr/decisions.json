@@ -28378,6 +28378,60 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0712",
+      "title": "ADR-0712 · Sage v0.3.1 公证 GA 发布、Batch 4 真机演练与 Epoch 1.4 双制品更新清单",
+      "status": "accepted（2026-12-24）",
+      "date": "2026-12-24",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "在 fix/stage2-audit-20261223 将 packaging-sage/product.json 与 apps/sage-shell/package.json 由 0.3.0 升至 0.3.1（Sage-0.3.1-arm64.dmg、卷名 Sage 0.3.1），同步 wave-m5 product.json 哈希断言、packaging-sage/README.md、README.md 与 CHANGELOG.md，提交 Commit 1 f6b4cb9c9d41ce4d83d21bf6a42cc54ba8996c7e 且工作树为空后构建。",
+          "constraints": [
+            "保持 Developer ID KUCMBTLGS8、Hardened Runtime、notarized=true 与 sage-notary 配置不变",
+            "冻结文件与历史证据零字节改动；106/106 路由分母与四大临界文件行数零越界"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "在干净 Commit 1 上完成 Developer ID 签名、Sage.app 与 Sage-0.3.1-arm64.dmg 双 Apple 公证（notarytool --keychain-profile sage-notary --wait，均 Accepted，stapler staple 与 validate 通过），在 DMG 装订后生成 Sage-0.3.1-mac.zip 与 Epoch 1.4 双制品 latest-mac.json（dmg_url/dmg_sha256/dmg_size_mb 与 ZIP 字段）并通过 sage-desktop-update-feed-v1 Schema 校验。",
+          "constraints": [
+            "source.commit 必须等于 Commit 1 且 relevantTrackedWorktreeClean=true",
+            "latest-mac.json 必须在 DMG 最终装订定格后生成，防止 DMG 摘要漂移",
+            "schema 校验错误必须为 0，ZIP/DMG 摘要必须与正式产物逐字节一致"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "在公证成品上完成 accept-dmg、独立 desktop-live-check baseline、Drill-1A 真系统 Keychain 25 秒探针、Drill-1B 归属矩阵、Drill-5 进程退出态 sage:// 冷启动 FIFO/负例拒止演练与 Drill-6B 当前编译代码 loopback 302+SHA-256 组件级演练，并输出聚合证据 desktop-batch4-drills.json。",
+          "constraints": [
+            "Drill-1A 绝不传 --use-mock-keychain，必须记录 mockKeychain=false；失败或超时不得伪造成功",
+            "Drill-1B 固定 16 项 partial，须如实记录 artifactValid 与 releaseVerified=false/passed=false，不得声称矩阵通过",
+            "Drill-5 如实标注 earlyQueueFifoDirectObservability=unobservable，仅记录顺序 UI 通知与账本拒止",
+            "Drill-6B 仅标注为组件级证据，非真实 0.3.0 二进制且不证明同源强制；真实 0.3.0 HTTPS direct-200 演练经用户裁决跳过，drill6A 保持 not-run/null"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "运行 promote-evidence.mjs --replace 晋级 17 份验收证据并更新 current-release-manifest.json 至 0.3.1；构建 lockOffline=true 的 sanbao-v2-crowdtest-0.3.1.tar.gz；在 /private/tmp/sage-ga-0.3.1-handoff/ 归档装订 DMG、ZIP、latest-mac.json、众测包与 ga-handoff-manifest.json；清理 packaging-sage/staging、apps/sage-shell/dist/web-harness 与临时挂载卷。",
+          "constraints": [
+            "众测包必须排除 .map、__stitch_v2_png 与 ._*，index.html 外链 https?:// 计数 0，全包 /Users/ 路径计数 0",
+            "晋级证据文件须逐字节匹配 acceptance 与收据，禁止手改证据或伪造摘要",
+            "交接目录中四制品字节数与 64 位 SHA-256 必须可复核"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "提交 Commit 2（晋级证据、manifest、ADR-0712、Note、decisions.json、ADR README、README 与 CHANGELOG），串行实跑 verify-pin 44/44、pnpm run test:gate 与 CI=1 pnpm run gate:strict，通过后 ff-only 合入 main，推送 origin/main 与 origin/fix/stage2-audit-20261223，创建并推送附注标签 v0.3.1；若 gh 已登录则同步 GitHub Release。",
+          "constraints": [
+            "Commit 2 与构建锚点 Commit 1 分离，不得 amend 或重写已公证提交",
+            "门禁结果必须以真实退出码与原始输出为准，通过前不得宣称 81/81 已过",
+            "仅允许 --ff-only 合并与普通推送，严禁 --force；保留审计分支且与最新提交同指",
+            "死守 contracts-pin.json（Epoch 1.4 44/44 ea160fd2）、assets/sage/manifest.json、两份 2026-11-26-billing-accounts-*.json、DESIGN.md、docs/evidence/dev-00/* 零字节改动；106/106 路由、临界文件行数、desktop-bundle.js <= 3,330,000 B 零越界"
+          ]
+        }
+      ]
     }
   ]
 }
