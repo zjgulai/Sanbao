@@ -461,6 +461,57 @@ export function verifyDownloadedAccessPlanArtifact(input: {
     }
   }
 
+  const hasSagepackBundle = hasPresentSagepackBundle(bundle.sagepackBundle)
+  // Security-001: signed sagepack bundles must not coexist with unsigned sidecar payloads or non-official scopes.
+  if (hasSagepackBundle) {
+    if (bundle.files !== undefined) {
+      return {
+        ok: false,
+        code: 'artifact-mixed-unsigned-files-forbidden',
+        message: 'Signed sagepack bundle must not coexist with unsigned bundle.files.',
+      }
+    }
+    if (bundle.contributes !== undefined || bundle.manifest !== undefined) {
+      return {
+        ok: false,
+        code: 'artifact-mixed-unsigned-sidecar-forbidden',
+        message: 'Signed sagepack bundle must not coexist with unsigned contributes or outer manifest sidecar.',
+      }
+    }
+    if (bundle.ownershipScope !== undefined && bundle.ownershipScope !== 'sage_pack') {
+      return {
+        ok: false,
+        code: 'artifact-ownership-scope-mismatch',
+        message: 'Signed sagepack bundle ownershipScope must be sage_pack.',
+      }
+    }
+  }
+
+  // Security-001: signed manifest must match the requested slot kind and slug before any mount.
+  if (isRecord(bundle.sagepackBundle) && isRecord(bundle.sagepackBundle.manifest)) {
+    const manifest = bundle.sagepackBundle.manifest
+    if (
+      manifest.artifact_kind !== undefined
+      && manifest.artifact_kind !== input.item.asset_kind
+    ) {
+      return {
+        ok: false,
+        code: 'artifact-kind-mismatch',
+        message: 'Signed sagepack manifest artifact_kind did not match requested AccessPlan item slot.',
+      }
+    }
+    if (
+      manifest.bundle_id !== undefined
+      && manifest.bundle_id !== input.item.slug
+    ) {
+      return {
+        ok: false,
+        code: 'artifact-slug-mismatch',
+        message: 'Signed sagepack manifest bundle_id did not match requested AccessPlan item slug.',
+      }
+    }
+  }
+
   const lockedSha = input.item.artifact_delivery?.artifact_sha256
   const wireSha = responseDelivery?.artifact_sha256
   if (lockedSha !== undefined && wireSha !== undefined && !constantTimeHex64Equal(lockedSha, wireSha)) {
@@ -472,21 +523,32 @@ export function verifyDownloadedAccessPlanArtifact(input: {
   }
   const expectedSha = lockedSha ?? wireSha ?? null
   const deliveryMode = input.item.artifact_delivery?.delivery_mode ?? responseDelivery?.delivery_mode
+  if (deliveryMode === 'signed_sagepack_archive' && expectedSha === null) {
+    return {
+      ok: false,
+      code: 'artifact-sha256-required',
+      message: 'Signed sagepack archive delivery requires artifact_sha256 (remote Store V2 fail-closed).',
+    }
+  }
 
   const candidateDigests: string[] = []
   const pushDigest = (d: string | null): void => {
     if (d !== null && !candidateDigests.includes(d)) candidateDigests.push(d)
   }
 
-  if (input.item.asset_kind === 'knowledge_base' || deliveryMode === 'signed_sagepack_archive') {
+  if (hasSagepackBundle) {
     pushDigest(computeCanonicalTreeSha256(bundle.sagepackBundle))
+    if (isRecord(bundle.sagepackBundle) && isRecord(bundle.sagepackBundle.manifest)) {
+      const manifestSha = bundle.sagepackBundle.manifest.bundle_sha256
+      if (typeof manifestSha === 'string' && HEX_64_RE.test(manifestSha)) pushDigest(manifestSha)
+    }
+  } else if (input.item.asset_kind === 'knowledge_base' || deliveryMode === 'signed_sagepack_archive') {
     pushDigest(decodeBase64Sha256(bundle.archiveBase64))
     pushDigest(computeCanonicalTreeSha256(bundle))
   } else if (input.item.asset_kind === 'skill' || deliveryMode === 'atomic_skill_bundle') {
     pushDigest(computeCanonicalTreeSha256(bundle.files))
     pushDigest(computeCanonicalTreeSha256(bundle))
   } else {
-    pushDigest(computeCanonicalTreeSha256(bundle.sagepackBundle))
     pushDigest(computeCanonicalTreeSha256(bundle.files))
     pushDigest(decodeBase64Sha256(bundle.archiveBase64))
     pushDigest(computeCanonicalTreeSha256(bundle))

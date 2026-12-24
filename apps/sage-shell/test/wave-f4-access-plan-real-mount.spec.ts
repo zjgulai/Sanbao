@@ -245,6 +245,8 @@ describe('Wave F4 (TKT-F4-03 / B-04): Zero-write preview, /artifacts/<slug> veri
       sop: ['仅引用公开平台官方图文规范与法定标签导则，只读挂载于 sage_pack 作用域。'],
       toolsets: ['knowledge_readonly_retrieve'],
       approvalPolicy: { mode: 'ask-every-write', scopes: ['read_only', 'sage_pack'] },
+      bundleId: 'platform-general-compliance-pack',
+      artifactKind: 'knowledge_base',
       files: [
         {
           path: 'metadata/pack-governance.json',
@@ -274,6 +276,8 @@ describe('Wave F4 (TKT-F4-03 / B-04): Zero-write preview, /artifacts/<slug> veri
       sop: ['只读提供多站点禁用宣称替代建议词表。'],
       toolsets: ['locale_glossary_lookup'],
       approvalPolicy: { mode: 'ask-every-write', scopes: ['read_only'] },
+      bundleId: 'multi-market-locale-glossary',
+      artifactKind: 'extension_package',
       files: [
         { path: 'lexicon/restricted-claims.json', content: JSON.stringify({ market: 'US', terms: ['100% cure'] }) },
       ],
@@ -287,9 +291,6 @@ describe('Wave F4 (TKT-F4-03 / B-04): Zero-write preview, /artifacts/<slug> veri
       name: '多站点禁用宣称词表扩展包',
       requiresHostRestart: false,
       sagepackBundle: extSagepack.bundle,
-      contributes: {
-        agents: [{ id: 'locale-glossary-helper', name: '多语种词表助手', version: '1.0.0' }],
-      },
     }
     const activeExtSha256 = sha256Hex(Buffer.from(canonicalJson(activeExtBundle.sagepackBundle), 'utf8'))
 
@@ -656,9 +657,9 @@ describe('Wave F4 (TKT-F4-03 / B-04): Zero-write preview, /artifacts/<slug> veri
       const extLayers = readExtensionsUserLayer(paths)
       expect(extLayers.entries.agents.state).toBe('read')
       if (extLayers.entries.agents.state === 'read') {
-        expect(extLayers.entries.agents.items.map((a) => a.id)).toEqual(
-          expect.arrayContaining(['locale-glossary-helper', 'creative-compliance-workbench']),
-        )
+        const agentIds = extLayers.entries.agents.items.map((a) => a.id)
+        expect(agentIds).toContain('creative-compliance-workbench')
+        expect(agentIds).not.toContain('locale-glossary-helper')
       }
 
       // (d) Workbench / DutySlot -> honors `seat_id: 'AGT-030'`, updates `profile-current.json` without breaking pointer validation, and binds KB!
@@ -732,6 +733,8 @@ describe('Wave F4 (TKT-F4-03 / B-04): Zero-write preview, /artifacts/<slug> veri
         sop: ['只读合规校验'],
         toolsets: ['kb_read'],
         approvalPolicy: { mode: 'ask-every-write', scopes: ['read_only'] },
+        bundleId: 'tampered-sig-kb',
+        artifactKind: 'knowledge_base',
         files: [{ path: 'clauses/rule.md', content: '# Rule\nStrict clause.' }],
       }, { privateKeyPem: SAGEPACK_TEST_KEY_V1.privateKeyPem, kid: SAGEPACK_TEST_KEY_V1.kid })
       expect(goodPack.ok).toBe(true)

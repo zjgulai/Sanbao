@@ -288,8 +288,10 @@ export function createMainAccessPlanSessionHandlers(
     ...(deps.receiptQueue === undefined ? {} : { receiptQueue: deps.receiptQueue }),
     connectorRegistry,
     activeGenerationPlugins: () => readActiveProfileGenerationPlugins(deps.paths),
-    mountExtensionPackage: (extInput) =>
-      unpackAndMountHostExtensionPackage(deps.paths, {
+    mountExtensionPackage: (extInput) => {
+      const expectedArtifactSha256 = extInput.item?.artifact_delivery?.artifact_sha256
+        ?? extInput.bundle?.expectedArtifactSha256
+      return unpackAndMountHostExtensionPackage(deps.paths, {
         slug: extInput.slug,
         packageName: extInput.packageName,
         version: extInput.item?.pinned_version ?? extInput.spec,
@@ -297,8 +299,12 @@ export function createMainAccessPlanSessionHandlers(
         requiresHostRestart: extInput.bundle?.requiresHostRestart
           ?? extInput.item?.artifact_delivery?.requires_host_restart
           ?? true,
+        expectedSlug: extInput.item?.slug ?? extInput.slug,
+        expectedArtifactKind: 'extension_package',
+        ...(expectedArtifactSha256 === undefined ? {} : { expectedArtifactSha256 }),
         ...(extInput.bundle === undefined ? {} : { bundle: extInput.bundle }),
-      }),
+      })
+    },
     mountConnector: (connInput) => {
       const reg = ensurePendingConnectorPreRegistered(
         { paths: deps.paths, connectorRegistry },

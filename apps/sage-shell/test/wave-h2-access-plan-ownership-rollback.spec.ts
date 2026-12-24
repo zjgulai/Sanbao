@@ -305,6 +305,8 @@ describe('Wave H2 SANBAO-10 / RT-025 / XREPO-05/13 + SANBAO-41: ownership receip
         sop: ['Read-only knowledge pack used to verify safe rollback.'],
         toolsets: ['knowledge_readonly_retrieve'],
         approvalPolicy: { mode: 'ask-every-write', scopes: ['read_only'] },
+        bundleId: 'new-kb',
+        artifactKind: 'knowledge_base',
         files: [
           { path: 'metadata/pack-governance.json', content: canonicalJson({ pack_slug: 'new-kb', ownershipScope: 'sage_pack' }) },
           { path: 'clauses/rollback.md', content: '# Rollback Clause\n\nNewly created knowledge must be removed on rollback.\n' },

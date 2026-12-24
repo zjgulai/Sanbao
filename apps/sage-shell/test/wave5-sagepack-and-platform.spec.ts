@@ -11,9 +11,11 @@ import {
   type SagepackManifest,
 } from '../src/main/knowledge/sagepack-bundle.js'
 import {
+  getActiveSagepackKeyRing,
   SAGEPACK_OFFICIAL_KEY_RING,
   SAGEPACK_OFFICIAL_TRUST_KID,
   SAGEPACK_OFFICIAL_TRUST_RING,
+  SAGEPACK_TEST_TRUST_KID,
   setSagepackTrustRingForTests,
 } from '../src/main/knowledge/sagepack-trust-ring.js'
 import { sha256Hex } from '../src/profile/digest.js'
@@ -364,6 +366,8 @@ describe('Wave 5 SAGE-W5-03 .sagepack signed bundle', () => {
     expect(importSagepack(v1.bundle, { now: '2026-12-15T00:00:00Z' }).ok).toBe(true)
 
     setSagepackTrustRingForTests(null)
+    expect(SAGEPACK_OFFICIAL_KEY_RING.keys.map((key) => key.key_id)).not.toContain(SAGEPACK_TEST_TRUST_KID)
+    expect(getActiveSagepackKeyRing({ includeTestKey: false }).keys.map((key) => key.key_id)).not.toContain(SAGEPACK_TEST_TRUST_KID)
     expect(SAGEPACK_OFFICIAL_KEY_RING.ring_version).toBe('1')
     expect(SAGEPACK_OFFICIAL_TRUST_RING).toBe(SAGEPACK_OFFICIAL_KEY_RING.keys)
     expect(SAGEPACK_OFFICIAL_KEY_RING.keys.length).toBeGreaterThan(0)
@@ -383,7 +387,7 @@ describe('Wave 5 SAGE-W5-03 .sagepack signed bundle', () => {
     ])
     expect(officialKey.public_key_pem.startsWith('-----BEGIN PUBLIC KEY-----')).toBe(true)
     expect(createPublicKey(officialKey.public_key_pem).asymmetricKeyType).toBe('ed25519')
-    expect(importSagepack(v1.bundle)).toEqual({ ok: false, code: 'sagepack-kid-unknown' })
+    expect(importSagepack(v1.bundle, { trustRing: SAGEPACK_OFFICIAL_KEY_RING })).toEqual({ ok: false, code: 'sagepack-kid-unknown' })
     expect(importSagepack({ manifest: v1.bundle.manifest })).toEqual({ ok: false, code: 'sagepack-bundle-invalid' })
   })
 

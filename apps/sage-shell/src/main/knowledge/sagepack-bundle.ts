@@ -191,6 +191,9 @@ export type SagepackExportOutcome =
 export interface SagepackImportOptions {
   readonly trustRing?: readonly OfficialKeyRingEntry[] | OfficialPublicKeyRing
   readonly now?: number | string | Date
+  readonly expectedArtifactKind?: SagepackArtifactKind
+  readonly expectedSlug?: string
+  readonly expectedArtifactSha256?: string
 }
 
 export type SagepackImportOutcome =
@@ -640,6 +643,29 @@ export function importSagepack(
   // (manifest vs payload, with or without signature). Fail closed instead of guessing a digest scope.
   if (manifest.canonical_json_sha256 !== undefined) {
     return { ok: false, code: 'sagepack-canonical-digest-unverified' }
+  }
+
+  // Security-001: bind signed manifest identity to the requested slot, slug and canonical digest.
+  if (options?.expectedArtifactKind !== undefined && manifest.artifact_kind !== options.expectedArtifactKind) {
+    return { ok: false, code: 'sagepack-artifact-kind-mismatch' }
+  }
+  if (options?.expectedSlug !== undefined && manifest.bundle_id !== options.expectedSlug) {
+    return { ok: false, code: 'sagepack-slug-mismatch' }
+  }
+  if (options?.expectedArtifactSha256 !== undefined) {
+    const expectedSha = options.expectedArtifactSha256
+    if (typeof expectedSha !== 'string' || !SHA256_HEX_RE.test(expectedSha)) {
+      return { ok: false, code: 'sagepack-artifact-sha256-mismatch' }
+    }
+    let canonicalBundleSha: string | null = null
+    try {
+      canonicalBundleSha = sha256Hex(Buffer.from(canonicalJson(raw), 'utf8'))
+    } catch {
+      canonicalBundleSha = null
+    }
+    if (canonicalBundleSha !== expectedSha && manifest.bundle_sha256 !== expectedSha) {
+      return { ok: false, code: 'sagepack-artifact-sha256-mismatch' }
+    }
   }
 
   const payloadBytes = decodeStrictBase64(raw.payload)

@@ -101,6 +101,7 @@ const REASON_FAMILIES: readonly { readonly match: RegExp, readonly cause: string
   { match: /knowledge-strict-range-unverified/u, cause: '该连接器的范围尚未验证；请先核对范围后再发送' },
   { match: /knowledge-connection-removed/u, cause: '该连接已移除；请重新连接后再选库' },
   { match: /selection-knowledge-not-listed/u, cause: '所选知识库已不可用；请重新选择' },
+  { match: /sagepack-(?:artifact-kind|slug|artifact-sha256|digest)|artifact-(?:kind|slug|sha256)-mismatch|artifact-sha256-required/u, cause: '制品身份或摘要校验未通过，请重新从商店获取后再试' },
   { match: /invalid|grammar|too-long|too-large|empty|malformed|unsupported|unparseable/u, cause: '填写内容不符合格式要求，请检查后再试' },
   { match: /mgt-advisory-only-unattended-forbidden/u, cause: '管理层专家仅用于顾问会话，不能用于自动执行或后台流程' },
   { match: /denied|forbidden|policy|not-allowed|unauthor|permission/u, cause: '当前账号没有操作权限' },
@@ -111,7 +112,10 @@ const REASON_FAMILIES: readonly { readonly match: RegExp, readonly cause: string
 ]
 
 /** Exact seller-facing copy for the 27 authoritative AccessPlan/Receipt refusal codes.
- *  Kept ahead of the broad regex families so specific codes never fall into a generic bucket. */
+ *  Kept ahead of the broad regex families so specific codes never fall into a generic bucket.
+ *  Also maps the Epoch 1.4 Sage-2.0 422 compatibility code `REQUIRED_DEPENDENCY_UNAVAILABLE`
+ *  (explicit-gap required-dependency refusal) to the same seller-facing copy as
+ *  `EXPLICIT_GAP_NOT_MOUNTABLE`. */
 export const ACCESS_PLAN_REFUSAL_COPY: Readonly<Record<string, string>> = {
   ACCESS_PLAN_EXPIRED_OR_SUPERSEDED: '该接入计划已过期或已被新版本替代，请在 Store 重新生成引用码',
   ACCESS_PLAN_NOT_FOUND: '找不到对应的 Store 接入计划，请核对引用码是否正确',
@@ -121,6 +125,7 @@ export const ACCESS_PLAN_REFUSAL_COPY: Readonly<Record<string, string>> = {
   ACCOUNT_REQUIRED: '还没有选定计费账户；请先选择要使用的计费账户后再试',
   CLAIM_TICKET_EXPIRED: '这次打开的接入确认入口已过有效期；请回到 Store 重新生成并打开',
   EXPLICIT_GAP_NOT_MOUNTABLE: '这个接入项还是占位缺口，暂时不能安装；请等待 Store 上架可安装版本，或联系管理员确认',
+  REQUIRED_DEPENDENCY_UNAVAILABLE: '这个接入项还是占位缺口，暂时不能安装；请等待 Store 上架可安装版本，或联系管理员确认',
   IDEMPOTENCY_CONFLICT: '这次确认和之前提交的内容不一致；请刷新接入计划后重新确认',
   INCOMPLETE_RECEIPT_ITEMS: '接入结果缺少部分条目的回执；请重新打开接入计划并确认最新状态',
   INVALID_CLAIM_TICKET: '这个接入确认入口无效；请回到 Store 重新生成引用码后再打开',

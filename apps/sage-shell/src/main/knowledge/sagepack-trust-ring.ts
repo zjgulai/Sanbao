@@ -36,13 +36,26 @@ export const SAGEPACK_OFFICIAL_KEY_RING_VERSION = '1'
 
 export const SAGEPACK_OFFICIAL_INTRODUCED_EPOCH = '1.4'
 
+export const SAGEPACK_TEST_TRUST_KID = 'sage-trust-test-v1'
+
 /** Compiled-in official verification key(s); private key is held offline and never ships. */
-const OFFICIAL_PUBLIC_KEY_PEM = "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAz44kIGUvwJwF7acMrNuSZ53jl4sXk2EERMOFt+bhXfI=\n-----END PUBLIC KEY-----\n"
+const OFFICIAL_PUBLIC_KEY_PEM = "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAXn8R4e6xCo9PFy87I9b7PQcAefTDIDyB92yq7y+eKBw=\n-----END PUBLIC KEY-----\n"
+
+/** Deterministic test-fixture public key (`sha256('sage-store-wave2-sagepack-ed25519-test-fixture-v1')`); never trusted in production runtime. */
+const TEST_PUBLIC_KEY_PEM = "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAr7gCSg4us7SRVnzcxBTmBi4kFUvW7g0P2byDFsTI8Nk=\n-----END PUBLIC KEY-----\n"
 
 const OFFICIAL_KEY_ENTRY: OfficialKeyRingEntry = Object.freeze({
   key_id: SAGEPACK_OFFICIAL_TRUST_KID,
   signature_alg: 'ed25519',
   public_key_pem: OFFICIAL_PUBLIC_KEY_PEM,
+  status: 'active',
+  introduced_epoch: SAGEPACK_OFFICIAL_INTRODUCED_EPOCH,
+})
+
+const TEST_KEY_ENTRY: OfficialKeyRingEntry = Object.freeze({
+  key_id: SAGEPACK_TEST_TRUST_KID,
+  signature_alg: 'ed25519',
+  public_key_pem: TEST_PUBLIC_KEY_PEM,
   status: 'active',
   introduced_epoch: SAGEPACK_OFFICIAL_INTRODUCED_EPOCH,
 })
@@ -53,9 +66,22 @@ export const SAGEPACK_OFFICIAL_KEY_RING: OfficialPublicKeyRing = Object.freeze({
   keys: Object.freeze([OFFICIAL_KEY_ENTRY]),
 })
 
+/**
+ * Default ring used only by Vitest / `NODE_ENV=test` (or explicit test injection).
+ * Packaged production runtime stays restricted to `SAGEPACK_OFFICIAL_KEY_RING`.
+ */
+export const SAGEPACK_TEST_DEFAULT_KEY_RING: OfficialPublicKeyRing = Object.freeze({
+  ring_version: SAGEPACK_OFFICIAL_KEY_RING_VERSION,
+  keys: Object.freeze([OFFICIAL_KEY_ENTRY, TEST_KEY_ENTRY]),
+})
+
 /** Backwards-compatible view of the official keys array. */
 export const SAGEPACK_OFFICIAL_TRUST_RING: readonly OfficialKeyRingEntry[] =
   SAGEPACK_OFFICIAL_KEY_RING.keys
+
+export function isSagepackTestTrustEnvironment(): boolean {
+  return process.env.NODE_ENV === 'test' || Boolean(process.env.VITEST)
+}
 
 let testRingOverride: OfficialPublicKeyRing | null = null
 
@@ -99,8 +125,12 @@ export function setSagepackTrustRingForTests(
   testRingOverride = ring === null ? null : normalizeKeyRing(ring)
 }
 
-export function getActiveSagepackKeyRing(): OfficialPublicKeyRing {
-  return testRingOverride ?? SAGEPACK_OFFICIAL_KEY_RING
+export function getActiveSagepackKeyRing(
+  options?: { readonly includeTestKey?: boolean },
+): OfficialPublicKeyRing {
+  if (testRingOverride !== null) return testRingOverride
+  const includeTestKey = options?.includeTestKey ?? isSagepackTestTrustEnvironment()
+  return includeTestKey ? SAGEPACK_TEST_DEFAULT_KEY_RING : SAGEPACK_OFFICIAL_KEY_RING
 }
 
 export function getActiveSagepackTrustRing(): readonly OfficialKeyRingEntry[] {

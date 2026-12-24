@@ -239,6 +239,8 @@ describe('AP-T02: 5-Category Coordinator, WP-D08-10 7-Dim Gate, partial_blocked 
         sop: ['Read-only VOC taxonomy synthesis'],
         toolsets: ['voc-taxonomy'],
         approvalPolicy: { mode: 'ask-every-write', scopes: ['voc'] },
+        bundleId: 'kb-signed-voc-pack',
+        artifactKind: 'knowledge_base',
         files: [{ path: 'docs/voc-rubric.md', content: '# VOC Rubric\nNPS tier thresholds.' }],
       }, { privateKeyPem: SAGEPACK_TEST_KEY_V1.privateKeyPem, kid: SAGEPACK_TEST_KEY_V1.kid })
       expect(exportedPack.ok).toBe(true)

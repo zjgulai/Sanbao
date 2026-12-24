@@ -33,7 +33,7 @@ import { buildConnectorSecretRefId } from '../extensions/secret-scrubber.js'
 import { installSkillFiles, skillBodyExists, type SkillInstallFile } from '../extensions/skill-install.js'
 import { readKnowledgeBases } from '../knowledge/knowledge-store.js'
 import type { PlaybookStore } from '../knowledge/playbook-store.js'
-import { importSagepack, type SagepackBundle } from '../knowledge/sagepack-bundle.js'
+import { importSagepack, type SagepackArtifactKind, type SagepackBundle } from '../knowledge/sagepack-bundle.js'
 import { writeControlledFile0600 } from './access-plan-write-guard.js'
 export { writeControlledFile0600 }
 import {
@@ -76,6 +76,9 @@ export interface AccessPlanKnowledgeBundleInput {
   readonly name?: string
   readonly ownershipScope?: AccessPlanOwnershipScopeInput
   readonly sagepackBundle?: SagepackBundle | unknown
+  readonly expectedSlug?: string
+  readonly expectedArtifactKind?: SagepackArtifactKind
+  readonly expectedArtifactSha256?: string
   readonly entries?: readonly { readonly title: string; readonly content: string; readonly sourceRef?: string }[]
 }
 
@@ -107,6 +110,9 @@ export interface AccessPlanPluginBundleInput {
   readonly peerRange?: string | null
   readonly requiresHostRestart?: boolean
   readonly sagepackBundle?: SagepackBundle | unknown
+  readonly expectedSlug?: string
+  readonly expectedArtifactKind?: SagepackArtifactKind
+  readonly expectedArtifactSha256?: string
   readonly manifest?: Readonly<Record<string, unknown>>
   readonly files?: readonly { readonly path: string; readonly content: string | Uint8Array }[]
   readonly contributes?: AccessPlanExtensionContributedCapabilities
@@ -382,16 +388,33 @@ export function unpackAndMountHostExtensionPackage(
     readonly version: string
     readonly planCode?: string
     readonly requiresHostRestart: boolean
+    readonly expectedSlug?: string
+    readonly expectedArtifactKind?: SagepackArtifactKind
+    readonly expectedArtifactSha256?: string
     readonly bundle?: AccessPlanPluginBundleInput
   },
 ): PluginMountAdapterOutcome {
   if (!SAFE_COMPONENT_SLUG_RE.test(input.slug)) return { state: 'failed', code: 'extension-slug-invalid' }
+  if (input.bundle?.sagepackBundle !== undefined && input.bundle?.files !== undefined) {
+    return { state: 'failed', code: 'extension-mixed-unsigned-files-forbidden' }
+  }
+  if (
+    input.bundle?.sagepackBundle !== undefined
+    && (input.bundle?.contributes !== undefined || input.bundle?.manifest !== undefined)
+  ) {
+    return { state: 'failed', code: 'extension-mixed-unsigned-sidecar-forbidden' }
+  }
   const bundle = input.bundle
   const filesToWrite: { readonly path: string; readonly bytes: Uint8Array }[] = []
   let sagepackMeta: Readonly<Record<string, unknown>> | null = null
 
   if (bundle?.sagepackBundle !== undefined) {
-    const verified = importSagepack(bundle.sagepackBundle)
+    const expectedArtifactSha256 = input.expectedArtifactSha256 ?? bundle.expectedArtifactSha256
+    const verified = importSagepack(bundle.sagepackBundle, {
+      expectedArtifactKind: 'extension_package',
+      expectedSlug: input.slug,
+      ...(expectedArtifactSha256 === undefined ? {} : { expectedArtifactSha256 }),
+    })
     if (!verified.ok) return { state: 'failed', code: verified.code }
     for (const file of verified.files) filesToWrite.push({ path: file.path, bytes: file.bytes })
     sagepackMeta = {
@@ -623,7 +646,7 @@ export function inspectExistingAccessPlanComponent(
   if (item.asset_kind === 'knowledge_base') {
     const kbSpec = specs?.knowledgeBases?.[item.slug]
     const isOfficialPack = item.artifact_delivery?.delivery_mode === 'signed_sagepack_archive' || kbSpec?.sagepackBundle !== undefined
-    const rawScope = kbSpec?.ownershipScope ?? (isOfficialPack ? 'sage_pack' : 'org')
+    const rawScope = isOfficialPack ? 'sage_pack' : (kbSpec?.ownershipScope ?? 'org')
     const normalizedScope: KnowledgeOwnershipScope = normalizeKnowledgeOwnershipScope(rawScope) ?? (isOfficialPack ? 'sage_pack' : 'org')
     const bases = readKnowledgeBases(ctx.paths.root)
     const matched = bases.state === 'read'

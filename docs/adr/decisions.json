@@ -28331,6 +28331,53 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0711",
+      "title": "ADR-0711 · Wave H4-Desktop：钉扎生产 .sagepack 官方 Ed25519 公钥、Security-001 强绑定收口与跨栈 Epoch 1.4 实测",
+      "status": "accepted（2026-12-24）",
+      "date": "2026-12-24",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "钉扎生产 .sagepack 官方 Ed25519 公钥：SAGEPACK_OFFICIAL_TRUST_KID 为 sage-official-ed25519-2026-12，SPKI PEM/DER 指纹与 H4-Cloud 一致性实测记录于过程 Note Verification；生产默认信任环 SAGEPACK_OFFICIAL_KEY_RING 与 getActiveSagepackKeyRing({ includeTestKey: false }) 只包含官方公钥；测试密钥 sage-trust-test-v1 仅在 NODE_ENV==='test' || Boolean(process.env.VITEST) 或显式 setSagepackTrustRingForTests() 注入时生效；importSagepack 与下载校验递归拒绝 pinnedPublicKeyPem/publicKeyPem/trustSelfSigned。",
+          "constraints": [
+            "官方 kid 为 sage-official-ed25519-2026-12；官方公钥为 Ed25519 SPKI，完整指纹与 H4-Cloud 证据一致性以过程 Note Verification 为唯一实测来源",
+            "生产默认环及 getActiveSagepackKeyRing({ includeTestKey: false }) 不包含测试密钥；仅 NODE_ENV==='test' || Boolean(process.env.VITEST) 或显式测试注入启用测试密钥",
+            "严禁接受 pinnedPublicKeyPem、publicKeyPem、trustSelfSigned 作为响应、包内或信任根输入"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "Security-001 正式 CLOSED（0 residual medium risks），经独立安全复审确认：摘要（artifact_sha256）、槽位 artifact_kind 与 bundle_id/slug 三重强绑定；signed sagepackBundle 与未签名 files/contributes/manifest 在 verify/hydration/mounter 三层 fail-closed（不写盘、不注册能力）；官方签名 KB ownershipScope 全链路强制 sage_pack；水合/本地挂载/mounter/wiring 以 item.slug/item.asset_kind/item 锁定摘要优先，spec 或 bundle expected* 不得覆盖；负例测试去遮蔽并覆盖三层拒绝；低风险元数据加固项不阻塞 CLOSED，无 sagepackBundle 的 legacy unsigned 路径不在 signed 范围。",
+          "constraints": [
+            "摘要强绑定：canonical bundle 摘要与 manifest.bundle_sha256 校对 expectedArtifactSha256；signed_sagepack_archive 缺摘要 fail-closed；下载层常量时间比较锁定与线上摘要",
+            "槽位 artifact_kind 防串包与 bundle_id slug 防跨包重放：导入层 expectedArtifactKind/expectedSlug，下载层 manifest 与 bundle 外层均匹配 item",
+            "signed sagepackBundle 与未签名 files/contributes/manifest 在 verify/hydration/mounter 三层 fail-closed，禁止写盘与能力注册",
+            "官方签名 KB ownershipScope 在 verify/hydration/mount 全链路强制 sage_pack；非法值返回 artifact-ownership-scope-mismatch",
+            "item.slug、item.asset_kind 与 item 锁定摘要优先，spec/bundle expected* 仅本地无锁定值时回退，不得覆盖 item 锁定身份与摘要",
+            "负例测试必须覆盖远程/本地 kind-confusion、slug 重放、摘要篡改、混合未签名字段、ownershipScope 与 spec.expected* 覆盖；不得虚报未跑门禁或测试数字"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "跨栈 Epoch 1.4 八场景已在真实 PG16:55433 + Django + Sage-2.0 fix/stage2-audit-20261223 归档副本 + 桌面校验器上实测：脚本 epoch14-cross-stack-wire-collision.mjs 退出码 1，7/8 通过（C1/C2/C4/C5/C6/C7/C8 通过，C3 失败），清理通过；C3 因 Sage-2.0 HEAD 3638b3c4 仍返回旧 manifest 与 pinnedPublicKeyPem/publicKeyPem 被桌面端 XREPO-04 fail-closed 阻断（artifact-trust-field-forbidden/sagepack-trust-field-forbidden，未挂载）；C1 原路径实测 401 AUTH_REQUIRED（真实路由 200 state:read）记录 spec_path_mismatch:true；C2 如实记录 wire item 未输出可选 automation_slot 字段（仅第 5 桶映射自动化 storyboard）。",
+          "constraints": [
+            "不得把 C3 fail-closed 计为通过或宣称 8/8；当前真实结果为 7/8、allPassed=false",
+            "不得修改 ../Sage-2.0 或放宽 XREPO-04；C3 须由 Sage-2.0 对齐新 manifest 并移除外部信任字段后复验",
+            "C1 原任务路径与实际客户端路由分开记录，不得将实际路由 200 冒称原路径 200；C2 不得伪造 automation_slot 字段存在"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "文档与门禁口径：ADR 保留稳定决策，过程 Note 作为官方公钥指纹、修复轮与测试读数、跨栈实测回执及 C3 阻断细节的唯一实测读数来源；派生账本 docs/adr/decisions.json 只能由 node scripts/gates/adr-agent-records.mjs --write 生成，禁止手改；最终 5 道发布门禁在干净提交后由 CI/终审命令实测，结果以交付回执与原始日志为准，不预填未实跑数字。",
+          "constraints": [
+            "实测指纹、测试/预检读数与跨栈回执只记录在过程 Note，ADR 不重复复制完整指纹与同一结论",
+            "docs/adr/decisions.json 只能由 adr-agent-records.mjs --write 生成，禁止手改",
+            "最终 5 道发布门禁在干净提交后由 CI/终审命令实测，结果以交付回执与原始日志为准；不得预填未实跑数字"
+          ]
+        }
+      ]
     }
   ]
 }

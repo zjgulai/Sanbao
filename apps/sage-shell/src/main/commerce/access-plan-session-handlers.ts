@@ -351,11 +351,9 @@ export async function hydrateVerifiedArtifactsForConfirm(input: {
       delete knowledgeBases[item.slug]
       continue
     }
-    if (kb.entries !== undefined) {
-      const signedOnly = { ...kb }
-      delete (signedOnly as { entries?: unknown }).entries
-      knowledgeBases[item.slug] = signedOnly
-    }
+    const signedOnly = { ...kb, ownershipScope: 'sage_pack' as const }
+    delete (signedOnly as { entries?: unknown }).entries
+    knowledgeBases[item.slug] = signedOnly
   }
 
   for (const item of pulled.envelope.payload.items) {
@@ -441,11 +439,19 @@ export async function hydrateVerifiedArtifactsForConfirm(input: {
       const signedArchive = isSignedSagepackArchiveItem(item)
         || verified.delivery?.delivery_mode === 'signed_sagepack_archive'
       const hasSagepackBundle = hasPresentSagepackBundle(bundle.sagepackBundle)
+      const bindingSha = verified.verifiedSha256 ?? item.artifact_delivery?.artifact_sha256
+      const sagepackBinding = {
+        expectedSlug: item.slug,
+        expectedArtifactKind: 'knowledge_base' as const,
+        ...(bindingSha === null || bindingSha === undefined ? {} : { expectedArtifactSha256: bindingSha }),
+      }
       const baseKnowledge = {
         name: typeof bundle.name === 'string' && bundle.name.trim() !== '' ? bundle.name.trim() : item.slug,
-        ownershipScope: (typeof bundle.ownershipScope === 'string'
-          ? bundle.ownershipScope
-          : 'sage_pack') as AccessPlanOwnershipScopeInput,
+        ownershipScope: ((signedArchive || hasSagepackBundle)
+          ? 'sage_pack'
+          : typeof bundle.ownershipScope === 'string'
+            ? bundle.ownershipScope
+            : 'sage_pack') as AccessPlanOwnershipScopeInput,
       }
       if (signedArchive) {
         if (!hasSagepackBundle) {
@@ -460,6 +466,7 @@ export async function hydrateVerifiedArtifactsForConfirm(input: {
         knowledgeBases[item.slug] = {
           ...baseKnowledge,
           sagepackBundle: bundle.sagepackBundle,
+          ...sagepackBinding,
         }
       } else {
         if (!hasSagepackBundle && !Array.isArray(bundle.entries)) {
@@ -482,11 +489,28 @@ export async function hydrateVerifiedArtifactsForConfirm(input: {
           : undefined
         knowledgeBases[item.slug] = {
           ...baseKnowledge,
-          ...(hasSagepackBundle ? { sagepackBundle: bundle.sagepackBundle } : {}),
+          ...(hasSagepackBundle ? { sagepackBundle: bundle.sagepackBundle, ...sagepackBinding } : {}),
           ...(parsedEntries === undefined ? {} : { entries: parsedEntries }),
         }
       }
     } else if (item.asset_kind === 'extension_package') {
+      if (hasPresentSagepackBundle(bundle.sagepackBundle) && bundle.files !== undefined) {
+        artifactFailures[item.slug] = {
+          code: 'artifact-mixed-unsigned-files-forbidden',
+          message: 'Downloaded extension bundle mixed signed sagepackBundle with unsigned files; refusing to mount.',
+        }
+        continue
+      }
+      if (
+        hasPresentSagepackBundle(bundle.sagepackBundle)
+        && (bundle.contributes !== undefined || bundle.manifest !== undefined)
+      ) {
+        artifactFailures[item.slug] = {
+          code: 'artifact-mixed-unsigned-sidecar-forbidden',
+          message: 'Downloaded extension bundle mixed signed sagepackBundle with unsigned contributes or manifest sidecar; refusing to mount.',
+        }
+        continue
+      }
       const parsedFiles = Array.isArray(bundle.files)
         ? bundle.files.flatMap((f) => (
             isRecord(f) && typeof f.path === 'string' && typeof f.content === 'string'
@@ -498,13 +522,22 @@ export async function hydrateVerifiedArtifactsForConfirm(input: {
         ? bundle.requiresHostRestart
         : verified.delivery?.requires_host_restart ?? true
       const contributes = parseExtensionContributes(bundle.contributes)
+      const extBindingSha = verified.verifiedSha256 ?? item.artifact_delivery?.artifact_sha256
+      const extSagepackBinding = bundle.sagepackBundle === undefined
+        ? {}
+        : {
+            sagepackBundle: bundle.sagepackBundle,
+            expectedSlug: item.slug,
+            expectedArtifactKind: 'extension_package' as const,
+            ...(extBindingSha === null || extBindingSha === undefined ? {} : { expectedArtifactSha256: extBindingSha }),
+          }
       extensionPackages[item.slug] = {
         packageName: typeof bundle.packageName === 'string' && bundle.packageName.trim() !== ''
           ? bundle.packageName.trim()
           : item.slug,
         ...(typeof bundle.name === 'string' ? { displayName: bundle.name } : {}),
         requiresHostRestart: requiresRestart,
-        ...(bundle.sagepackBundle === undefined ? {} : { sagepackBundle: bundle.sagepackBundle }),
+        ...extSagepackBinding,
         ...(isRecord(bundle.manifest) ? { manifest: bundle.manifest } : {}),
         ...(parsedFiles === undefined ? {} : { files: parsedFiles }),
         ...(contributes === undefined ? {} : { contributes }),

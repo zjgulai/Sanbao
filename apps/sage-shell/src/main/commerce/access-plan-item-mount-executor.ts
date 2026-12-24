@@ -248,15 +248,23 @@ export async function mountSingleAccessPlanItem(
     }
     const adapter = ctx.mountExtensionPackage
       ?? (pkgSpec !== undefined || item.artifact_delivery?.delivery_mode === 'host_extension_bundle'
-        ? (adapterInput: { readonly slug: string; readonly packageName: string; readonly planCode?: string; readonly item?: AccessPlanItemWire; readonly bundle?: AccessPlanPluginBundleInput }) =>
-            unpackAndMountHostExtensionPackage(ctx.paths, {
+        ? (adapterInput: { readonly slug: string; readonly packageName: string; readonly planCode?: string; readonly item?: AccessPlanItemWire; readonly bundle?: AccessPlanPluginBundleInput }) => {
+            const extExpectedSha = item.artifact_delivery?.artifact_sha256
+              ?? adapterInput.item?.artifact_delivery?.artifact_sha256
+              ?? pkgSpec?.expectedArtifactSha256
+              ?? adapterInput.bundle?.expectedArtifactSha256
+            return unpackAndMountHostExtensionPackage(ctx.paths, {
               slug: adapterInput.slug,
               packageName: adapterInput.packageName,
               version: item.pinned_version,
               ...(adapterInput.planCode === undefined ? {} : { planCode: adapterInput.planCode }),
               requiresHostRestart: adapterInput.bundle?.requiresHostRestart ?? adapterInput.item?.artifact_delivery?.requires_host_restart ?? true,
+              expectedSlug: item.slug,
+              expectedArtifactKind: 'extension_package',
+              ...(extExpectedSha === undefined ? {} : { expectedArtifactSha256: extExpectedSha }),
               ...(adapterInput.bundle === undefined ? {} : { bundle: adapterInput.bundle }),
             })
+        }
         : undefined)
 
     if (adapter !== undefined) {
@@ -297,11 +305,18 @@ export async function mountSingleAccessPlanItem(
       return failItem(disposition, null, 'sagepack-bundle-required', 'Signed knowledge pack is missing; refusing unverified content.', input.baseAuthorized)
     }
     // Verify even on the reuse path. A matching local slug is not signature evidence.
-    const verifiedSagepack = kbSpec?.sagepackBundle === undefined ? null : importSagepack(kbSpec.sagepackBundle)
+    const kbExpectedSha = item.artifact_delivery?.artifact_sha256 ?? kbSpec?.expectedArtifactSha256
+    const verifiedSagepack = kbSpec?.sagepackBundle === undefined
+      ? null
+      : importSagepack(kbSpec.sagepackBundle, {
+          expectedArtifactKind: 'knowledge_base',
+          expectedSlug: item.slug,
+          ...(kbExpectedSha === undefined ? {} : { expectedArtifactSha256: kbExpectedSha }),
+        })
     if (verifiedSagepack !== null && !verifiedSagepack.ok) {
       return failItem(disposition, null, verifiedSagepack.code, 'Signed .sagepack bundle verification failed.', input.baseAuthorized)
     }
-    const rawScope = kbSpec?.ownershipScope ?? (isOfficialSagePack ? 'sage_pack' : 'org')
+    const rawScope = isOfficialSagePack ? 'sage_pack' : (kbSpec?.ownershipScope ?? 'org')
     const normalizedScope = normalizeKnowledgeOwnershipScope(rawScope)
     if (normalizedScope === null) {
       return failItem(disposition, null, 'knowledge-ownership-scope-invalid', 'Invalid 6-layer knowledge ownershipScope.', input.baseAuthorized)
