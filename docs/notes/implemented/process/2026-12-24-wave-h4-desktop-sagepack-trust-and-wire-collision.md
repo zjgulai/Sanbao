@@ -24,7 +24,7 @@ Wave H4-Desktop 需在不放宽 XREPO-04 与 Ed25519 信任锚的前提下解决
 
 1. 生产 `.sagepack` 官方 Ed25519 公钥尚未钉扎到编译期官方环，且测试密钥必须严格隔离在测试注入边界内。
 2. Security-001 要求在导入、下载校验、水合与本地/远程挂载全链路强绑定摘要、槽位 `artifact_kind` 与 `bundle_id`/slug，禁止 signed `sagepackBundle` 与未签名 `files`/`contributes`/`manifest` 混合写入，强制官方签名 KB `ownershipScope:'sage_pack'`，并确保 `spec`/`bundle` 的 `expected*` 不能覆盖 item 锁定身份与摘要。
-3. 跨栈 Epoch 1.4 八场景需要在真实 PG16:55433 + Django + Sage-2.0 归档副本 + 桌面校验器上实测；Sage-2.0 旧 manifest 携带 `pinnedPublicKeyPem` 会触发 C3 fail-closed 阻断。
+3. 跨栈 Epoch 1.4 八场景需要在真实 PG16:55433 + Django + Sage-2.0 归档副本 + 桌面校验器上实测；初测时 Sage-2.0 旧 manifest 携带 `pinnedPublicKeyPem` 触发 C3 fail-closed 阻断（7/8）；Sage-2.0 H4.5-Cloud 修复 Epoch 1.4 `SagepackManifest` 格式并彻底剥离 `pinnedPublicKeyPem`/`publicKeyPem` 后，需复验追平至 8/8 PASS。
 
 ## Decision
 
@@ -32,7 +32,7 @@ Wave H4-Desktop 需在不放宽 XREPO-04 与 Ed25519 信任锚的前提下解决
 
 - D1：钉扎官方 kid `sage-official-ed25519-2026-12` 与 Ed25519 SPKI 公钥；生产默认环与 `getActiveSagepackKeyRing({ includeTestKey: false })` 只含官方公钥，测试密钥 `sage-trust-test-v1` 仅 `NODE_ENV=test`/`VITEST` 或显式测试注入；递归拒绝外部信任字段。
 - D2：Security-001 正式 **CLOSED（0 residual medium risks）**：三重强绑定、三层混合未签名字段 fail-closed、官方 KB `ownershipScope` 全链路强制 `sage_pack`、item 锁定值优先于 `spec`/`bundle` `expected*`，负例测试去遮蔽并补全；低风险元数据加固项不阻塞 CLOSED，legacy unsigned 路径明确 out-of-scope。
-- D3：跨栈 Epoch 1.4 已实测 **7/8 通过**（脚本退出码 1），C3 因 Sage-2.0 HEAD `3638b3c4` 旧 manifest 含 `pinnedPublicKeyPem` 被桌面端 XREPO-04 fail-closed 阻断（未挂载）；C1 路径差异与 C2 wire item 未输出可选 `automation_slot` 字段均如实记录，不放宽约束、不伪造 8/8。
+- D3：跨栈 Epoch 1.4 已实测 **8/8 PASS**（脚本退出码 0，`allPassed:true`，`cleanupPassed:true`）；Sage-2.0 `fix/stage2-audit-20261223` 归档 commit `5c0911a6d0cb74596f9c44c4111cf28c6c7a4c28` 已对齐 Epoch 1.4 `SagepackManifest` 并彻底剥离 `pinnedPublicKeyPem`/`publicKeyPem`；复验修平仅在测试夹具侧补齐 `SAGE_STORE_SAGEPACK_KID` 传递与如实回执上报，未修改 `../Sage-2.0`、未放宽 XREPO-04 或 Security-001 的任何校验；C1 路径差异与 C2 wire item 未输出可选 `automation_slot` 字段均如实记录，不改判、不伪造。
 - D4：ADR 保留稳定决策；实测读数统一记录在本 Note；派生账本由生成器维护，禁止手改。
 
 ## Alternatives considered
@@ -42,7 +42,7 @@ Wave H4-Desktop 需在不放宽 XREPO-04 与 Ed25519 信任锚的前提下解决
 ## Consequences
 
 - 官方公钥钉扎、测试密钥隔离与 Security-001 全链路强绑定/混合未签名字段收口落地，Security-001 正式 CLOSED（0 residual medium risks）。
-- 跨栈 Epoch 1.4 实测 7/8 通过；C3 因 Sage-2.0 旧格式被桌面端 XREPO-04 fail-closed 阻断，需 Sage-2.0 修复旧 manifest 并移除外部公钥字段后复验 C3；未放宽任何安全约束。
+- 跨栈 Epoch 1.4 实测 **8/8 PASS**（退出码 0），回执 `/private/tmp/sage-batch4-evidence/xstack-epoch14-wire-8of8.json` SHA-256 = `26f0976bc8e2313ff4d6c69e812938f3e35863f186767a592b21992d0679b445`；Sage-2.0 H4.5-Cloud 已修复旧 manifest 并剥离外部公钥字段，C3 真实完成 `.sagepack` 下载、`OfficialPublicKeyRing` Ed25519 验签、`importSagepack`、Security-001 三重身份绑定与负例拦截、真实落盘挂载及 `AccessReceipt` 200 回传；桌面端未放宽任何安全约束。
 - 低风险后续加固项：signed extension 的 `packageName`/`requiresHostRestart` 响应元数据可进一步钉死（不阻塞 CLOSED）；无 `sagepackBundle` 的 legacy unsigned extension 路径保留且不在 signed Security-001 范围。
 - 最终 5 道发布门禁在干净提交后由 CI/终审命令实测，结果以交付回执与原始日志为准；派生账本由 `adr-agent-records.mjs --write` 维护，不预填未实跑数字。
 
@@ -77,11 +77,14 @@ Wave H4-Desktop 需在不放宽 XREPO-04 与 Ed25519 信任锚的前提下解决
 - board #14 为未提交工作区只读预检，不是最终门禁：verify-pin 退出码 0、`44/44 files`（commit-reproducible `c2233e45` + disk hashes）；typecheck 退出码 0；整包 vitest 退出码 0、684/684 文件、6348 passed / 1 skipped；`pnpm run test:gate` 退出码 0、610 tests / 608 pass / 0 fail / 2 skipped（缺 `SAGE_TEST_SOURCE`，Sage 资产 verifier 的 `SKIP UNVERIFIABLE`）。
 - 最终 5 道发布门禁在干净提交后由 CI/终审命令实测，结果以交付回执与原始日志为准；本文不填未跑数字。
 
-### 4. 跨栈 Epoch 1.4 八场景实测（board #32）
+### 4. 跨栈 Epoch 1.4 八场景实测（Wave H4.5-Desktop 复验）
 
-- 脚本 `scripts/acceptance/epoch14-cross-stack-wire-collision.mjs`（依赖底座 `scripts/acceptance/epoch14-xstack-harness.mjs`）；真实命令 `node scripts/acceptance/epoch14-cross-stack-wire-collision.mjs` 退出码 `1`；脱敏回执 `xstack-epoch14-wire-8of8.json` summary：`passed:7, total:8, allPassed:false, perCheck:{C1:true,C2:true,C3:false,C4:true,C5:true,C6:true,C7:true,C8:true}, cleanupPassed:true`。
+- 历史基线（git 历史可查）：H4 初测时 Sage-2.0 尚在 `3638b3c4`，因旧 manifest 含 `pinnedPublicKeyPem` 被桌面端 XREPO-04 fail-closed 阻断，真实读数为 7/8（C3 阻断、未挂载）。
+- 本轮复验：脚本 `scripts/acceptance/epoch14-cross-stack-wire-collision.mjs`（依赖底座 `scripts/acceptance/epoch14-xstack-harness.mjs`）；真实命令 `node scripts/acceptance/epoch14-cross-stack-wire-collision.mjs` 退出码 `0`；脱敏回执 `/private/tmp/sage-batch4-evidence/xstack-epoch14-wire-8of8.json` 文件 SHA-256 = `26f0976bc8e2313ff4d6c69e812938f3e35863f186767a592b21992d0679b445`；summary：`passed:8, total:8, allPassed:true, perCheck:{C1:true,C2:true,C3:true,C4:true,C5:true,C6:true,C7:true,C8:true}, cleanupPassed:true`。
+- 环境与来源：Sage-2.0 `fix/stage2-audit-20261223` 归档 commit `5c0911a6d0cb74596f9c44c4111cf28c6c7a4c28`（H4.5-Cloud Epoch 1.4 `SagepackManifest` + 零 in-band 信任字段）；PG16 `postgres (PostgreSQL) 16.11 (Homebrew)` 监听 `127.0.0.1:55433`；真实 Django 端口 `62514`、本地 RS256 JWKS 端口 `62513`；Node `v22.22.0`。
+- **H4.5-Desktop 复验修平（不改 `../Sage-2.0`、不放宽 XREPO-04/Security-001）**：① `epoch14-cross-stack-wire-collision.mjs` 的 Django 启动环境补传 `SAGE_STORE_SAGEPACK_KID: resources.key.kid`，使服务端用临时 Ed25519 私钥签名时 manifest `signature.key_id` 与桌面端显式测试信任环的临时 `kid` 一致（此前 Django 回落 `SAGEPACK_OFFICIAL_KID`，导致 `importSagepack` 报 `sagepack-kid-unknown`）；② `AccessReceipt` 分项状态按真实宿主结果上报（挂载成功的 KB 项 `succeeded`、未在 artifact 演练中执行的 workflow 项 `pending`/`not-exercised-in-artifact-harness`），并在 `receiptAssertion` 断言 KB 分项状态与真实挂载结果一致，消除旧版统一上报 `failed` + `artifact-trust-field-forbidden` 的失实记录。
 - **C1（通过，含路径差异观测）**：真实路由 `/api/desktop/billing`、`/api/desktop/connectors/impact` 均 200 `state:read`，携带协议头 `0.3.0` / `1.4` / `X-Billing-Account`；任务文案路径 `/api/desktop/billing/summary`、`/api/desktop/governance/overview` 实测 401 `AUTH_REQUIRED`（非 200），记录 `spec_path_mismatch:true`。
-- **C2（通过）**：seller `POST /api/store/v1/access-plans` 201、desktop 拉取 200；6 维 StoreExecutionScope 校验通过；5 桶映射含 `自动化:['storyboard']`；`wire_payload_sha256` 重算 `b8077a390eb16ff86af4a12413d12731a8bf86b8446b3393dcad495386276092` 与 envelope/hint 全等；如实记录 Sage-2.0 wire item 未输出可选 `automation_slot` 字段（仅映射第 5 桶），未伪造成 true。
-- **C3（失败/阻断，未计通过）**：真实 Django `/artifacts/platform-general-compliance-pack` HTTP 200，但响应含 `bundle.pinnedPublicKeyPem` + `bundle.sagepackBundle.publicKeyPem` 且为旧 manifest；`parseDesktopAccessPlanArtifactResponse` 返回 `null`、`verifyDownloadedAccessPlanArtifact` 返回 `{ok:false, code:'artifact-trust-field-forbidden'}`、`importSagepack` 返回 `{ok:false, code:'sagepack-trust-field-forbidden'}`；未挂载（`mountAttempted:false`），`assertions.C3.pass:false`，`blockerCode:'artifact-trust-field-forbidden'`。独立子断言通过：Security-001 负例（slug-A 喂 slug-B → `sagepack-slug-mismatch`；错 kind → `sagepack-artifact-kind-mismatch`；远程 manifest 绑定 → `artifact-slug-mismatch`）；合法 `AccessReceipt` POST 200 且 `host_signature_verification_state:'unverified'`（plan_state failed，如实失败回执）。根因在 Sage-2.0 HEAD `3638b3c4` 旧格式；不得修改 `../Sage-2.0` 或放宽 XREPO-04，绝不可把 fail-closed 记为 8/8。
+- **C2（通过）**：seller `POST /api/store/v1/access-plans` 201（`AP-20261224-JRT8`）、desktop 拉取 200；6 维 StoreExecutionScope 校验通过；5 桶映射含 `自动化:['storyboard']`；`wire_payload_sha256` 重算 `26b700ff25320e5a651736c1e405e6b5fda5b89e063910b0ee16ffe42d8e2a7e` 与 envelope/hint/frozenPlanDigest 全等；如实记录 Sage-2.0 wire item 未输出可选 `automation_slot` 字段（仅映射第 5 桶），未伪造成 true。
+- **C3（通过，真实落盘挂载 + 回执 200）**：真实 Django `/artifacts/platform-general-compliance-pack` HTTP 200，响应零信任字段（`hasPinnedPublicKeyPem:false`、`hasPublicKeyPem:false`、`hasSagepackPublicKeyPem:false`、`containsForbiddenArtifactTrustField:false`）；`parseDesktopAccessPlanArtifactResponse` 通过；`verifyDownloadedAccessPlanArtifact` `ok:true`（`verifiedSha256:45c1e97b90938ed3931453a8d9636fcea76c59823355b2e46d5c8722a683a75f`）；`importSagepack` `ok:true`；真实落盘挂载 `mount:{attempted:true, success:true, rawState:'succeeded', physicalMounted:true, entryCount:1}`；负例全部拦截（slug-A 喂 slug-B → `sagepack-slug-mismatch`；错 kind → `sagepack-artifact-kind-mismatch`；远程 manifest 绑定 → `artifact-slug-mismatch`；同响应换 slug-B → `artifact-slug-mismatch`）；`AccessReceipt` POST 200（`receipt_id:d1eab557-2a33-4eb7-af6c-29178bdc73d3`，`plan_state/overall_state:partial_blocked`：KB 项 `succeeded`、workflow 项 `pending`，`resolvedHostSignatureVerificationState:'unverified'`，`receiptPass:true`）。
 - **C4–C8（均通过）**：C4 `voc-nps-estimation` 真实 422 `REQUIRED_DEPENDENCY_UNAVAILABLE`，`reason-copy.ts` 卖家文案命中；C5 `safety-distance-measure` 真实 409 `OFFICIAL_REVIEW_PUBLISH_REQUIRED` → `governance_gate_block`；C6 `POST /mcp/v1` `tools/list` 200，10 工具含 `sage_quote/sage_run/sage_get_run` 且无 `sage_provide_input`；C7 仅 `phone_number_verified:true` 无已验邮箱 → 403 `desktop-account-not-linked`；C8 真实 `_erase_account()` 后新 `iat` JWT → 401 `desktop-token-revoked` reason `account_deleted`，触发 `purgeSessionResidue` complete，survivor ownerKey 账本/收件文件字节哈希未变且两个 owner slot 均保留。
-- **清理确认**：`cleanupAll` `{cleaned:true, stopped:4, removedFiles:1, removedDirs:2}`；`lsof -nP -iTCP:55433 -sTCP:LISTEN` 无输出；临时 PG16、源码副本与临时 Ed25519 密钥目录均已删除，Django/JWKS 端口关闭；仅保留脱敏 JSON 回执（无明文凭据/私钥）。
+- **清理确认**：`cleanupAll` `{cleaned:true, stopped:4, removedFiles:1, removedDirs:2}`；`lsof -nP -iTCP:55433 -sTCP:LISTEN` 无输出（退出码 1）；临时 PG16、源码副本与临时 Ed25519 密钥目录均已删除，Django/JWKS 端口关闭；仅保留脱敏 JSON 回执（无明文凭据/私钥）。

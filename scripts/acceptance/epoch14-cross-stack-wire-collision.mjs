@@ -131,6 +131,7 @@ try {
     SAGE_DESKTOP_OIDC_SCOPE: XSTACK_DEFAULTS.scope,
     SAGE_DESKTOP_STORE_SCOPE: 'desktop.store',
     SAGE_STORE_SAGEPACK_PRIVATE_KEY_FILE: resources.key.privateKeyPath,
+    SAGE_STORE_SAGEPACK_KID: resources.key.kid,
     NO_PROXY: '127.0.0.1,localhost',
     no_proxy: '127.0.0.1,localhost',
   }
@@ -355,22 +356,47 @@ try {
     let receiptObserved = null
     let receiptAssertion = { attempted: false, pass: false }
     if (planCode && pulledPlan && planItems.length > 0) {
-      const receiptItems = planItems.map((item) => ({
-        slug: item.slug,
-        asset_kind: item.asset_kind,
-        required: item.required !== false,
-        state: 'failed',
-        retained_safe: false,
-        reason_code: c3Client?.realArtifactVerify?.code || 'artifact-trust-field-forbidden',
-        message: 'H4 wire host failed closed before mount; no physical mount performed.',
-      }))
+      const kbMountOk = c3Client?.mount?.attempted === true && c3Client?.mount?.success === true
+      const receiptItems = planItems.map((item) => {
+        if (item.slug === itemForArtifact?.slug) {
+          if (kbMountOk) {
+            return {
+              slug: item.slug,
+              asset_kind: item.asset_kind,
+              required: item.required !== false,
+              state: 'succeeded',
+              retained_safe: true,
+              reason_code: '',
+              message: 'Epoch 1.4 sagepack verified via OfficialPublicKeyRing, imported and physically mounted.',
+            }
+          }
+          return {
+            slug: item.slug,
+            asset_kind: item.asset_kind,
+            required: item.required !== false,
+            state: 'failed',
+            retained_safe: false,
+            reason_code: c3Client?.realSagepackImport?.code || c3Client?.realArtifactVerify?.code || 'artifact-not-mounted',
+            message: 'Epoch 1.4 artifact was not mounted by the host.',
+          }
+        }
+        return {
+          slug: item.slug,
+          asset_kind: item.asset_kind,
+          required: item.required !== false,
+          state: 'pending',
+          retained_safe: false,
+          reason_code: 'not-exercised-in-artifact-harness',
+          message: `${item.asset_kind} item is not mounted by the artifact download harness.`,
+        }
+      })
       const rawReceiptRequest = {
         idempotency_key: randomUUID(),
         host_instance_id: 'h4-wire-host',
         host_version: '0.3.0',
         plan_sha256: pulledPlan.envelope.wire_payload_sha256,
-        retain_safe_components: false,
-        retained_safe_components: false,
+        retain_safe_components: kbMountOk,
+        retained_safe_components: kbMountOk,
         reported_at: new Date().toISOString(),
         items: receiptItems,
       }
@@ -403,12 +429,15 @@ try {
         post: postResult === null ? null : compactHttpResult(postResult, { planCode: postResult.json?.plan_code ?? null, planState: postResult.json?.plan_state ?? null }),
         parsed: parsedReceipt,
       }
+      const receiptKbItem = parsedReceipt?.items?.find((it) => it.slug === itemForArtifact?.slug) ?? null
       receiptAssertion = {
         attempted: true,
         pass: validated.valid === true
           && postResult !== null && postResult.status === 200
           && parsedReceipt !== null && parsedReceipt.parsed === true
-          && parsedReceipt.receipt?.resolvedHostSignatureVerificationState === 'unverified',
+          && parsedReceipt.receipt?.resolvedHostSignatureVerificationState === 'unverified'
+          && receiptKbItem !== null
+          && receiptKbItem.state === (kbMountOk ? 'succeeded' : 'failed'),
       }
     }
     const realResp = c3Client?.response ?? null

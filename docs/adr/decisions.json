@@ -28361,10 +28361,10 @@
         },
         {
           "id": "D3",
-          "text": "跨栈 Epoch 1.4 八场景已在真实 PG16:55433 + Django + Sage-2.0 fix/stage2-audit-20261223 归档副本 + 桌面校验器上实测：脚本 epoch14-cross-stack-wire-collision.mjs 退出码 1，7/8 通过（C1/C2/C4/C5/C6/C7/C8 通过，C3 失败），清理通过；C3 因 Sage-2.0 HEAD 3638b3c4 仍返回旧 manifest 与 pinnedPublicKeyPem/publicKeyPem 被桌面端 XREPO-04 fail-closed 阻断（artifact-trust-field-forbidden/sagepack-trust-field-forbidden，未挂载）；C1 原路径实测 401 AUTH_REQUIRED（真实路由 200 state:read）记录 spec_path_mismatch:true；C2 如实记录 wire item 未输出可选 automation_slot 字段（仅第 5 桶映射自动化 storyboard）。",
+          "text": "跨栈 Epoch 1.4 八场景已在真实 PG16:55433 + Django + Sage-2.0 fix/stage2-audit-20261223 归档副本（HEAD 5c0911a6d0cb74596f9c44c4111cf28c6c7a4c28）+ 桌面校验器上实测：脚本 epoch14-cross-stack-wire-collision.mjs 退出码 0，8/8 PASS（allPassed=true，C1..C8 全通过，清理通过；回执 xstack-epoch14-wire-8of8.json SHA-256 26f0976bc8e2313ff4d6c69e812938f3e35863f186767a592b21992d0679b445）；C3 真实完成 .sagepack 下载（零 in-band 信任字段）、OfficialPublicKeyRing Ed25519 验签、importSagepack、Security-001 三重身份绑定与负例拦截、真实落盘挂载（physicalMounted:true, entryCount:1）及 AccessReceipt 200 回传；C1 原路径实测 401 AUTH_REQUIRED（真实路由 200 state:read）记录 spec_path_mismatch:true；C2 如实记录 wire item 未输出可选 automation_slot 字段（仅第 5 桶映射自动化 storyboard）。",
           "constraints": [
-            "不得把 C3 fail-closed 计为通过或宣称 8/8；当前真实结果为 7/8、allPassed=false",
-            "不得修改 ../Sage-2.0 或放宽 XREPO-04；C3 须由 Sage-2.0 对齐新 manifest 并移除外部信任字段后复验",
+            "跨栈实测读数与回执 SHA-256 以过程 Note Verification 为唯一权威来源，不得填报未实跑数字",
+            "不得放宽 XREPO-04 或 Security-001；C3 须由真实下载、Ed25519 验签、真实落盘挂载、Security-001 负例拦截与 AccessReceipt 200 共同证明，不得用 mock 或安全降级替代",
             "C1 原任务路径与实际客户端路由分开记录，不得将实际路由 200 冒称原路径 200；C2 不得伪造 automation_slot 字段存在"
           ]
         },
