@@ -54,7 +54,15 @@ function buildPullWire(input: {
   readonly automationSlugs?: readonly string[]
   readonly operatingScope?: Readonly<Record<string, unknown>>
 }) {
-  const scopeObj = input.operatingScope ?? { market: 'US', platform: 'amazon', read_only_guard: true }
+  const scopeObj = input.operatingScope ?? {
+    schema_version: '1.0',
+    brand: ['acme'],
+    market: ['US'],
+    channel: ['shopify'],
+    product: ['sku-core-001'],
+    period: { mode: 'unbounded' },
+    campaign: '*',
+  }
   const payload = {
     schema_version: ACCESS_PLAN_SCHEMA_VERSION,
     plan_id: PLAN_ID,
@@ -127,7 +135,7 @@ function makeItem(
     asset_kind: assetKind,
     pinned_version: '1.2.0',
     capability_standard_version: '1.0.0',
-    engine_interface_version: '1.0.0',
+    engine_interface_version: 'mcp-v1',
     dependency_tier: 'all',
     required: true,
     permission_tier: 'read_only',
@@ -560,7 +568,7 @@ describe('Wave H2 SANBAO-10 / RT-025 / XREPO-05/13 + SANBAO-41: ownership receip
       // Connector layer must never be written when the connector URL is missing.
       expect(layerIds(paths, 'connectors')).not.toContain('no-url-connector')
 
-      // Ghost operating_scope.account_label must not leak into generated workflow instructions.
+      // Ghost operating_scope.account_label is rejected at the wire boundary and never reaches mounters/instructions.
       const ghostPlanCode = 'AP-20261224-H2G3'
       const ghostWire = buildPullWire({
         planCode: ghostPlanCode,
@@ -568,23 +576,21 @@ describe('Wave H2 SANBAO-10 / RT-025 / XREPO-05/13 + SANBAO-41: ownership receip
         operatingScope: { account_label: '幽灵账户标签不该出现', market: 'US' },
       })
       const ghostDigest = computeFrozenPlanDigest(ghostWire.envelope.payload)!
-      const ghostPulled = parsePulledPlan(ghostWire)
-      const ghostOutcome = await coordinator.confirmAndMount({
-        planCode: ghostPlanCode,
-        expectedFrozenPlanDigest: ghostDigest,
-        pulledPlan: ghostPulled,
-        retainSafeComponents: true,
-      })
-      expect(ghostOutcome.ok).toBe(true)
-      if (!ghostOutcome.ok) return
-      expect(ghostOutcome.summary.overallState).toBe('succeeded')
+      expect(ghostDigest).not.toBeNull()
+      const ghostParsed = verifyAndParsePulledAccessPlan(
+        {
+          ...ghostWire,
+          envelope: { ...ghostWire.envelope, payload_sha256: ghostDigest },
+          verification_hint: { ...ghostWire.verification_hint, expected_payload_sha256: ghostDigest },
+        },
+        { requestedPlanCode: ghostPlanCode, expectedAccountId: ACCOUNT_ID, nowMs: NOW_MS },
+      )
+      expect(ghostParsed).toEqual({ state: 'refused', code: 'cloud-response-invalid' })
       const ghostPlaybook = playbookStore.list()
       expect(ghostPlaybook.state).toBe('read')
       if (ghostPlaybook.state === 'read') {
-        const wf = ghostPlaybook.playbooks.find((p) => p.accessPlanSource?.slug === 'ghost-wf')
-        expect(wf).toBeDefined()
-        expect(wf!.steps[0]?.instruction).toContain(ghostPlanCode)
-        expect(wf!.steps[0]?.instruction).not.toContain('幽灵账户标签不该出现')
+        expect(ghostPlaybook.playbooks.some((p) => p.accessPlanSource?.slug === 'ghost-wf')).toBe(false)
+        expect(JSON.stringify(ghostPlaybook.playbooks)).not.toContain('幽灵账户标签不该出现')
       }
     }),
   )

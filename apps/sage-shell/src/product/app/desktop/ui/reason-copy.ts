@@ -94,7 +94,7 @@ const REASON_FAMILIES: readonly { readonly match: RegExp, readonly cause: string
   { match: /access-plan-partial-blocked/u, cause: '关联的 Store 接入计划尚未全部通过 7 维门禁，当前运行已安全锁定' },
   { match: /store-origin-untrusted/u, cause: 'Store 服务地址未通过安全源校验，已阻断连接' },
   { match: /ACCOUNT_REQUIRED|ACCOUNT_UNAVAILABLE|ACCOUNT_CHANGED/u, cause: '计费账户状态已变化；请刷新后重新选择账户' },
-  { match: /REVIEW_REQUIRED/u, cause: '对外文案还没通过复核，暂不能复制或导出' },
+  { match: /\bREVIEW_REQUIRED\b/u, cause: '对外文案还没通过复核，暂不能复制或导出' },
   { match: /RUN_NOT_FOUND|QUOTE_NOT_FOUND|NOT_FOUND/u, cause: '找不到对应的运行或报价；可能已过期' },
   { match: /SAMPLE_INSUFFICIENT/u, cause: '这次样本不足，未计费；可以放宽到近 90 天重试' },
   { match: /knowledge-strict-range-unsupported/u, cause: '该连接器尚未提供严格范围能力；请先在知识中心设置范围，或取消选择' },
@@ -112,7 +112,7 @@ const REASON_FAMILIES: readonly { readonly match: RegExp, readonly cause: string
 
 /** Exact seller-facing copy for the 27 authoritative AccessPlan/Receipt refusal codes.
  *  Kept ahead of the broad regex families so specific codes never fall into a generic bucket. */
-const ACCESS_PLAN_REFUSAL_COPY: Readonly<Record<string, string>> = {
+export const ACCESS_PLAN_REFUSAL_COPY: Readonly<Record<string, string>> = {
   ACCESS_PLAN_EXPIRED_OR_SUPERSEDED: '该接入计划已过期或已被新版本替代，请在 Store 重新生成引用码',
   ACCESS_PLAN_NOT_FOUND: '找不到对应的 Store 接入计划，请核对引用码是否正确',
   ACCOUNT_CONTEXT_REQUIRED: '这次请求没有带上计费账户信息；请先选择计费账户后再试',
@@ -142,8 +142,33 @@ const ACCESS_PLAN_REFUSAL_COPY: Readonly<Record<string, string>> = {
   'desktop-token-scope-denied': '当前账号没有 Store 权限，请使用已授权账号或联系管理员',
 } as const
 
+/** Exact seller-facing copy for the 4 authoritative calculator outcome codes
+ *  (`sage-error-codes-v1` Epoch 1.4 `calculator_outcome_codes`). `OK` is a successful result. */
+export const CALCULATOR_OUTCOME_COPY: Readonly<Record<string, string>> = Object.freeze({
+  OK: '核算已完成，结果可用于经营判断',
+  NEED_INPUT: '核算信息还不完整，请补齐缺少的输入后再计算',
+  MOQ_NOT_MET: '采购数量还没有达到最小起订量，暂时无法生成确定报价',
+  COMPLIANCE_RULE_BREACHED: '尺寸或标签规则超过了合规上限，请调整后重新核算',
+})
+
+/** Exact seller-facing copy for governance gate refusal codes (`governance_gate_block`). */
+export const GOVERNANCE_GATE_COPY: Readonly<Record<string, string>> = Object.freeze({
+  OFFICIAL_REVIEW_PUBLISH_REQUIRED: '官方评审尚未完成，暂不可发布；请等待官方评审通过后再使用',
+})
+
+/** Contract classification for `OFFICIAL_REVIEW_PUBLISH_REQUIRED`
+ *  (`sage-error-codes-v1` Epoch 1.4: HTTP 409 / governance_gate / governance_gate_block). */
+export const OFFICIAL_REVIEW_PUBLISH_GATE = Object.freeze({
+  code: 'OFFICIAL_REVIEW_PUBLISH_REQUIRED',
+  http: 409,
+  codeClass: 'governance_gate',
+  semanticClass: 'governance_gate_block',
+} as const)
+
 export function describeReasonFamily(code: string): string {
   if (Object.hasOwn(ACCESS_PLAN_REFUSAL_COPY, code)) return ACCESS_PLAN_REFUSAL_COPY[code]!
+  if (Object.hasOwn(CALCULATOR_OUTCOME_COPY, code)) return CALCULATOR_OUTCOME_COPY[code]!
+  if (Object.hasOwn(GOVERNANCE_GATE_COPY, code)) return GOVERNANCE_GATE_COPY[code]!
   return REASON_FAMILIES.find((family) => family.match.test(code))?.cause ?? '这次操作没成功，请重试'
 }
 

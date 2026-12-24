@@ -11,7 +11,7 @@ usage() {
 usage: bash packaging-sage/release-update-feed.sh --app <staging/Sage.app> --url <https://.../Sage-<version>-mac.zip> <--plan|--execute> [--notes "..."] [--replace]
 
 --plan records the intended notarized app zip + Squirrel.Mac update feed generation steps without modifying release outputs.
---execute verifies the stapled app notarization receipt, archives packaging-sage/release/Sage-<version>-mac.zip via ditto, and atomically writes packaging-sage/release/latest-mac.json via scripts/write-update-manifest.mjs.
+--execute verifies the stapled app notarization receipt and paired release DMG, archives packaging-sage/release/Sage-<version>-mac.zip via ditto, and atomically writes packaging-sage/release/latest-mac.json via scripts/write-update-manifest.mjs.
 EOF
 }
 
@@ -76,16 +76,21 @@ assert_descendant_path "$app" "$STAGING_ROOT"
 VERSION="$(config_value version)"
 DISTRIBUTION="$(config_value distribution)"
 NOTARIZED="$(config_value signing.notarized)"
+DMG_FILE="$(config_value dmg.fileName)"
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-.][A-Za-z0-9.]+)?$ ]] || die "invalid version in product.json: $VERSION"
+[[ "$DMG_FILE" == "$(basename "$DMG_FILE")" && "$DMG_FILE" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*\.dmg$ ]] \
+  || die 'configured DMG filename must be a safe .dmg basename'
 
 zip_name="Sage-${VERSION}-mac.zip"
 zip_out="$RELEASE_ROOT/$zip_name"
 feed_out="$RELEASE_ROOT/latest-mac.json"
+dmg_in="$RELEASE_ROOT/$DMG_FILE"
 plan_out="$app.update-feed-plan.txt"
 notarization_receipt="$app.notarization-receipt.json"
 
 assert_descendant_path "$zip_out" "$RELEASE_ROOT"
 assert_descendant_path "$feed_out" "$RELEASE_ROOT"
+assert_descendant_path "$dmg_in" "$RELEASE_ROOT"
 assert_descendant_path "$plan_out" "$STAGING_ROOT"
 assert_descendant_path "$notarization_receipt" "$STAGING_ROOT"
 [[ ! -L "$plan_out" ]] || die "plan output must not be a symlink: $plan_out"
@@ -114,6 +119,9 @@ fi
   || die 'release-update-feed --execute requires product.json distribution=release and signing.notarized=true (ADR-0539)'
 [[ -f "$notarization_receipt" && ! -L "$notarization_receipt" ]] \
   || die 'Sage.app.notarization-receipt.json is required; notarize Sage.app first'
+[[ -f "$dmg_in" && ! -L "$dmg_in" ]] \
+  || die "paired release DMG is required; run dmg.sh first: $dmg_in"
+[[ -s "$dmg_in" ]] || die "paired release DMG is empty: $dmg_in"
 
 if [[ -e "$zip_out" || -L "$zip_out" || -e "$feed_out" || -L "$feed_out" ]]; then
   [[ "$replace" -eq 1 ]] || die 'release zip or latest-mac.json already exists; pass --replace to overwrite'
@@ -148,6 +156,7 @@ chmod 0644 "$staged_zip"
 node "$PACKAGING_SAGE_ROOT/scripts/write-update-manifest.mjs" \
   --version "$VERSION" \
   --zip "$staged_zip" \
+  --dmg "$dmg_in" \
   --url "$release_url" \
   --receipt "$notarization_receipt" \
   --out "$staged_feed" \

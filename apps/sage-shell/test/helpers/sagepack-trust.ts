@@ -1,6 +1,6 @@
 import { createHash, createPrivateKey, createPublicKey } from 'node:crypto'
 
-import type { SagepackTrustKey } from '../../src/main/knowledge/sagepack-trust-ring.js'
+import type { OfficialKeyRingEntry } from '../../src/main/knowledge/sagepack-trust-ring.js'
 
 const ED25519_PKCS8_PREFIX = Buffer.from('302e020100300506032b657004220420', 'hex')
 
@@ -8,7 +8,7 @@ export interface TestSagepackKey {
   readonly kid: string
   readonly privateKeyPem: string
   readonly publicKeyPem: string
-  readonly trustKey: SagepackTrustKey
+  readonly trustKey: OfficialKeyRingEntry
 }
 
 function buildTestSagepackKey(seed: Buffer, kid: string): TestSagepackKey {
@@ -24,10 +24,11 @@ function buildTestSagepackKey(seed: Buffer, kid: string): TestSagepackKey {
     privateKeyPem,
     publicKeyPem,
     trustKey: {
-      kid,
-      algorithm: 'ed25519',
-      publicKeyPem,
-      keyOrigin: 'test',
+      key_id: kid,
+      signature_alg: 'ed25519',
+      public_key_pem: publicKeyPem,
+      status: 'active',
+      introduced_epoch: '1.4',
     },
   }
 }

@@ -69,7 +69,15 @@ function buildUpstreamPlanPullWire(options: {
   readonly automationSlugs?: readonly string[]
 }) {
   const planCode = options.planCode ?? PLAN_CODE
-  const scopeObj = { market: 'US', platform: 'amazon', read_only_guard: true }
+  const scopeObj = {
+    schema_version: '1.0',
+    brand: ['acme'],
+    market: ['US'],
+    channel: ['shopify'],
+    product: ['sku-core-001'],
+    period: { mode: 'unbounded' },
+    campaign: '*',
+  }
   const payload = {
     schema_version: ACCESS_PLAN_SCHEMA_VERSION,
     plan_id: PLAN_ID,
@@ -127,7 +135,7 @@ function makePlanItem(
     asset_kind: assetKind,
     pinned_version: '1.2.0',
     capability_standard_version: '1.0.0',
-    engine_interface_version: '1.0.0',
+    engine_interface_version: 'mcp-v1',
     dependency_tier: 'all',
     required: true,
     permission_tier: 'read_only',

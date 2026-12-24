@@ -1,6 +1,8 @@
 /**
  * AP-T01 (ADR-0687 D1/D3): Store V2 `AccessPlan` wire verifier, zero-secret canonical-JSON
  * `frozenPlanDigest` integrity/TOCTOU guard, and closed `AccessReceipt` wire codec.
+ * Pure StoreExecutionScope / digest / receipt validation helpers live in
+ * `desktop-store-access-plan-validation.ts` and are re-exported here for API compatibility.
  *
  * Security invariants:
  * - ZERO client-hardcoded symmetric HMAC secrets.
@@ -11,124 +13,67 @@
  * - TOCTOU tamper check (`verifyFrozenPlanSnapshot`): any `planCode` or `frozenPlanDigest`
  *   mismatch immediately blocks and returns `PLAN_SNAPSHOT_MISMATCH`.
  */
-import { timingSafeEqual } from 'node:crypto'
-
-import { canonicalJson } from '../../base/canonical-json.js'
 import { isRecord } from '../../base/record.js'
 import {
   ACCESS_PLAN_CODE_RE,
   ACCESS_PLAN_ENVELOPE_FORMAT,
-  ACCESS_PLAN_SCHEMA_VERSION,
-  ACCESS_PLAN_SEAT_ID_RE,
   ACCESS_PLAN_SIGNATURE_ALG,
   EXPLICIT_GAP_ENGINE_INTERFACE_RE,
   type AccessPlanArtifactDeliveryWire,
-  type AccessPlanArtifactSignatureAlg,
-  type AccessPlanAssetKind,
-  type AccessPlanDeliveryMode,
   type AccessPlanItemWire,
-  type AccessPlanKind,
-  type AccessPlanPayloadWire,
-  type AccessPlanSanbaoBucketLabel,
-  type AccessPlanSanbaoResourceMappingWire,
-  type AccessPlanWireState,
-  type AccessReceiptItemReportWire,
-  type AccessReceiptItemState,
-  type AccessReceiptOverallState,
-  type AccessReceiptReportRequestWire,
-  type AccessReceiptSerializedWire,
   type DesktopStoreAccessPlanArtifactResponse,
   type DesktopStoreAccessPlanPullResponse,
-  type DesktopStoreAccessReceiptReportResponse,
 } from '../../domain/access-plan-contracts.js'
-import { sha256Hex } from '../../profile/digest.js'
 import { validateMarketHttpsUrl } from '../market/safe-fetch.js'
 import type { TokenVault } from '../authority/token-vault.js'
+import {
+  ALLOWED_ENVELOPE_KEYS,
+  ALLOWED_ENVELOPE_REQUIRED,
+  ALLOWED_PLAN_ROOT_KEYS,
+  ALLOWED_PLAN_ROOT_REQUIRED,
+  ALLOWED_VERIFICATION_HINT_KEYS,
+  ALLOWED_VERIFICATION_HINT_REQUIRED,
+  HEX_64_RE,
+  PLAN_STATES,
+  RECEIPT_OVERALL_STATES,
+  UUID_RE,
+  boundedText,
+  computeCanonicalTreeSha256,
+  computeFrozenPlanDigest,
+  computeWirePayloadSha256,
+  constantTimeHex64Equal,
+  decodeBase64Sha256,
+  hasAllowedKeys,
+  hasRequiredKeys,
+  oneOf,
+  parseArtifactDelivery,
+  parseDesktopAccessReceiptReportResponse,
+  parsePlanPayload,
+  resolveHostSignatureVerificationState,
+  validateAccessReceiptReportRequest,
+  validateStoreExecutionScope,
+  verifyFrozenPlanSnapshot,
+  type AccessReceiptValidationContext,
+  type StoreExecutionScopePeriod,
+  type StoreExecutionScopeWire,
+} from './desktop-store-access-plan-validation.js'
 
-const HEX_64_RE = /^[0-9a-f]{64}$/u
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu
+export {
+  computeFrozenPlanDigest,
+  computeWirePayloadSha256,
+  parseDesktopAccessReceiptReportResponse,
+  resolveHostSignatureVerificationState,
+  validateAccessReceiptReportRequest,
+  validateStoreExecutionScope,
+  verifyFrozenPlanSnapshot,
+}
+export type {
+  AccessReceiptValidationContext,
+  StoreExecutionScopePeriod,
+  StoreExecutionScopeWire,
+}
+
 const RESOURCE_INDICATOR_HOST_RE = /^api\.[^.]+\.sagegogo\.com$/iu
-const SLUG_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/u
-
-const PLAN_KINDS: readonly AccessPlanKind[] = ['initial', 'upgrade', 'scope_change']
-const PLAN_STATES: readonly AccessPlanWireState[] = [
-  'issued',
-  'claimed_pending',
-  'succeeded',
-  'partial_blocked',
-  'failed',
-  'superseded',
-  'expired',
-]
-const RECEIPT_ITEM_STATES: readonly AccessReceiptItemState[] = ['succeeded', 'failed', 'pending', 'unknown']
-const RECEIPT_OVERALL_STATES: readonly AccessReceiptOverallState[] = [
-  'succeeded',
-  'partial_blocked',
-  'failed',
-  'pending',
-  'unknown',
-]
-const ASSET_KINDS: readonly AccessPlanAssetKind[] = [
-  'workflow',
-  'workbench',
-  'knowledge_base',
-  'extension_package',
-  'tool_service',
-  'skill',
-]
-const ITEM_BUCKETS: readonly AccessPlanSanbaoBucketLabel[] = ['工作流', '专家', '知识中心', '扩展', '自动化']
-const DELIVERY_MODES: readonly AccessPlanDeliveryMode[] = [
-  'remote_managed_run',
-  'claim_check_workbench',
-  'atomic_skill_bundle',
-  'signed_sagepack_archive',
-  'host_extension_bundle',
-  'connector_descriptor',
-]
-const ARTIFACT_SIGNATURE_ALGS: readonly AccessPlanArtifactSignatureAlg[] = [
-  'ed25519',
-  'hmac-sha256',
-  'none_remote_ref',
-]
-const SAFE_MOUNT_SUBPATH_RE = /^(?!\/)(?!.*\.\.)[A-Za-z0-9._/-]{1,160}$/u
-const ALLOWED_PLAN_ITEM_KEYS = new Set([
-  'slug',
-  'asset_kind',
-  'pinned_version',
-  'capability_standard_version',
-  'engine_interface_version',
-  'dependency_tier',
-  'required',
-  'permission_tier',
-  'sanbao_bucket',
-  'required_connectors',
-  'seat_id',
-  'artifact_delivery',
-])
-const ALLOWED_ARTIFACT_DELIVERY_KEYS = new Set([
-  'delivery_mode',
-  'artifact_sha256',
-  'signature_alg',
-  'target_mount_subpath',
-  'requires_host_restart',
-])
-const ALLOWED_RECEIPT_REQUEST_KEYS = new Set([
-  'idempotency_key',
-  'host_instance_id',
-  'host_version',
-  'plan_sha256',
-  'retain_safe_components',
-  'retained_safe_components',
-  'reported_at',
-  'host_signature',
-  'items',
-])
-
-const oneOf = <T extends string>(value: unknown, allowed: readonly T[]): value is T =>
-  typeof value === 'string' && (allowed as readonly string[]).includes(value)
-
-const boundedText = (value: unknown, maxLen = 512): value is string =>
-  typeof value === 'string' && value.trim() !== '' && value.length <= maxLen
 
 export function assertControlledStoreOrigin(
   baseUrl: string,
@@ -206,204 +151,6 @@ export function createSafeStorageBearerTokenReader(input: {
   }
 }
 
-function isPlainJsonTree(value: unknown, depth = 0): boolean {
-  if (depth > 24) return false
-  if (value === null || typeof value === 'boolean' || typeof value === 'string') return true
-  if (typeof value === 'number') return Number.isFinite(value)
-  if (Array.isArray(value)) return value.every((item) => isPlainJsonTree(item, depth + 1))
-  if (typeof value !== 'object') return false
-  const proto = Object.getPrototypeOf(value)
-  if (proto !== Object.prototype && proto !== null) return false
-  if (Object.prototype.hasOwnProperty.call(value, '__proto__')) return false
-  return Object.values(value as Record<string, unknown>).every((item) => isPlainJsonTree(item, depth + 1))
-}
-
-/**
- * Computes deterministic SHA-256 `frozenPlanDigest` over canonical JSON UTF-8 bytes of `envelope.payload`
- * (byte-identical to `Sage-2.0` `json.dumps(payload, sort_keys=True, separators=(',', ':'), ensure_ascii=False)`).
- */
-export function computeFrozenPlanDigest(envelopePayload: unknown): string | null {
-  if (!isRecord(envelopePayload) || !isPlainJsonTree(envelopePayload)) return null
-  try {
-    const canonical = canonicalJson(envelopePayload)
-    return sha256Hex(Buffer.from(canonical, 'utf8'))
-  } catch {
-    return null
-  }
-}
-
-function constantTimeHex64Equal(left: string, right: string): boolean {
-  if (!HEX_64_RE.test(left) || !HEX_64_RE.test(right)) return false
-  return timingSafeEqual(Buffer.from(left, 'hex'), Buffer.from(right, 'hex'))
-}
-
-/**
- * TOCTOU pre-confirmation snapshot check: blocks immediately with `PLAN_SNAPSHOT_MISMATCH`
- * if `planCode` or `frozenPlanDigest` drifted between preview and user confirmation.
- */
-export function verifyFrozenPlanSnapshot(input: {
-  readonly expectedPlanCode: string
-  readonly expectedFrozenPlanDigest: string
-  readonly actualPlanCode: string
-  readonly actualFrozenPlanDigest: string
-}): { readonly ok: true } | { readonly ok: false; readonly code: 'PLAN_SNAPSHOT_MISMATCH' } {
-  if (
-    !ACCESS_PLAN_CODE_RE.test(input.expectedPlanCode)
-    || input.expectedPlanCode !== input.actualPlanCode
-    || !constantTimeHex64Equal(input.expectedFrozenPlanDigest, input.actualFrozenPlanDigest)
-  ) {
-    return { ok: false, code: 'PLAN_SNAPSHOT_MISMATCH' }
-  }
-  return { ok: true }
-}
-
-function parseStringList(value: unknown, maxItems = 64): readonly string[] | null {
-  if (!Array.isArray(value) || value.length > maxItems) return null
-  const out: string[] = []
-  for (const item of value) {
-    if (typeof item !== 'string' || item.trim() === '' || item.length > 128) return null
-    out.push(item)
-  }
-  return out
-}
-
-function parseSanbaoMapping(value: unknown): AccessPlanSanbaoResourceMappingWire | null {
-  if (!isRecord(value)) return null
-  const workflows = parseStringList(value['工作流'] ?? [])
-  const experts = parseStringList(value['专家'] ?? [])
-  const knowledge = parseStringList(value['知识中心'] ?? [])
-  const extensions = parseStringList(value['扩展'] ?? [])
-  const automations = parseStringList(value['自动化'] ?? [])
-  if (
-    workflows === null
-    || experts === null
-    || knowledge === null
-    || extensions === null
-    || automations === null
-  ) {
-    return null
-  }
-  return {
-    工作流: workflows,
-    专家: experts,
-    知识中心: knowledge,
-    扩展: extensions,
-    自动化: automations,
-  }
-}
-
-function parseArtifactDelivery(value: unknown): AccessPlanArtifactDeliveryWire | null {
-  if (!isRecord(value)) return null
-  if (!Object.keys(value).every((key) => ALLOWED_ARTIFACT_DELIVERY_KEYS.has(key))) return null
-  if (!oneOf(value.delivery_mode, DELIVERY_MODES)) return null
-  if (!oneOf(value.signature_alg, ARTIFACT_SIGNATURE_ALGS)) return null
-  if (
-    value.artifact_sha256 !== undefined
-    && (typeof value.artifact_sha256 !== 'string' || !HEX_64_RE.test(value.artifact_sha256))
-  ) {
-    return null
-  }
-  if (
-    value.target_mount_subpath !== undefined
-    && (typeof value.target_mount_subpath !== 'string' || !SAFE_MOUNT_SUBPATH_RE.test(value.target_mount_subpath))
-  ) {
-    return null
-  }
-  if (value.requires_host_restart !== undefined && typeof value.requires_host_restart !== 'boolean') {
-    return null
-  }
-  return {
-    delivery_mode: value.delivery_mode,
-    signature_alg: value.signature_alg,
-    ...(value.artifact_sha256 === undefined ? {} : { artifact_sha256: value.artifact_sha256 }),
-    ...(value.target_mount_subpath === undefined ? {} : { target_mount_subpath: value.target_mount_subpath }),
-    ...(value.requires_host_restart === undefined ? {} : { requires_host_restart: value.requires_host_restart }),
-  }
-}
-
-function parsePlanItem(value: unknown): AccessPlanItemWire | null {
-  if (!isRecord(value)) return null
-  if (!Object.keys(value).every((key) => ALLOWED_PLAN_ITEM_KEYS.has(key))) return null
-  if (!boundedText(value.slug, 128) || !SLUG_RE.test(value.slug)) return null
-  if (!oneOf(value.asset_kind, ASSET_KINDS)) return null
-  if (!boundedText(value.pinned_version, 64)) return null
-  if (!boundedText(value.capability_standard_version, 64)) return null
-  if (!boundedText(value.engine_interface_version, 64) || EXPLICIT_GAP_ENGINE_INTERFACE_RE.test(value.engine_interface_version)) {
-    return null
-  }
-  const dependencyTier = value.dependency_tier === 'optional' ? 'optional' : value.dependency_tier === 'all' ? 'all' : null
-  if (dependencyTier === null) return null
-  if (typeof value.required !== 'boolean') return null
-  if (value.permission_tier !== 'read_only') return null
-  if (!oneOf(value.sanbao_bucket, ITEM_BUCKETS)) return null
-  const requiredConnectors = parseStringList(value.required_connectors ?? [], 32)
-  if (requiredConnectors === null) return null
-  if (value.seat_id !== undefined && (typeof value.seat_id !== 'string' || !ACCESS_PLAN_SEAT_ID_RE.test(value.seat_id))) {
-    return null
-  }
-  let artifactDelivery: AccessPlanArtifactDeliveryWire | undefined
-  if (value.artifact_delivery !== undefined) {
-    const parsedDelivery = parseArtifactDelivery(value.artifact_delivery)
-    if (parsedDelivery === null) return null
-    artifactDelivery = parsedDelivery
-  }
-  return {
-    slug: value.slug,
-    asset_kind: value.asset_kind,
-    pinned_version: value.pinned_version,
-    capability_standard_version: value.capability_standard_version,
-    engine_interface_version: value.engine_interface_version,
-    dependency_tier: dependencyTier,
-    required: value.required,
-    permission_tier: 'read_only',
-    sanbao_bucket: value.sanbao_bucket,
-    required_connectors: requiredConnectors,
-    ...(value.seat_id === undefined ? {} : { seat_id: value.seat_id }),
-    ...(artifactDelivery === undefined ? {} : { artifact_delivery: artifactDelivery }),
-  }
-}
-
-function parsePlanPayload(raw: unknown): AccessPlanPayloadWire | null {
-  if (!isRecord(raw)) return null
-  if (raw.schema_version !== ACCESS_PLAN_SCHEMA_VERSION) return null
-  if (!boundedText(raw.plan_id, 64) || !UUID_RE.test(raw.plan_id)) return null
-  if (!boundedText(raw.plan_code, 32) || !ACCESS_PLAN_CODE_RE.test(raw.plan_code)) return null
-  if (!oneOf(raw.plan_kind, PLAN_KINDS)) return null
-  if (!boundedText(raw.account_id, 64) || !UUID_RE.test(raw.account_id)) return null
-  if (!boundedText(raw.created_by_user_id, 128)) return null
-  if (!boundedText(raw.issued_at, 64) || Number.isNaN(Date.parse(raw.issued_at))) return null
-  if (!boundedText(raw.expires_at, 64) || Number.isNaN(Date.parse(raw.expires_at))) return null
-  if (raw.max_permission_tier !== 'read_only') return null
-  if (!isRecord(raw.operating_scope)) return null
-  if (typeof raw.operating_scope_sha256 !== 'string' || !HEX_64_RE.test(raw.operating_scope_sha256)) return null
-  const mapping = parseSanbaoMapping(raw.sanbao_resource_mapping)
-  if (mapping === null) return null
-  if (!Array.isArray(raw.items) || raw.items.length === 0 || raw.items.length > 64) return null
-  const items: AccessPlanItemWire[] = []
-  const seenSlugs = new Set<string>()
-  for (const rawItem of raw.items) {
-    const parsedItem = parsePlanItem(rawItem)
-    if (parsedItem === null || seenSlugs.has(parsedItem.slug)) return null
-    seenSlugs.add(parsedItem.slug)
-    items.push(parsedItem)
-  }
-  return {
-    schema_version: ACCESS_PLAN_SCHEMA_VERSION,
-    plan_id: raw.plan_id,
-    plan_code: raw.plan_code,
-    plan_kind: raw.plan_kind,
-    account_id: raw.account_id,
-    created_by_user_id: raw.created_by_user_id,
-    issued_at: raw.issued_at,
-    expires_at: raw.expires_at,
-    max_permission_tier: 'read_only',
-    operating_scope: raw.operating_scope,
-    operating_scope_sha256: raw.operating_scope_sha256,
-    sanbao_resource_mapping: mapping,
-    items,
-  }
-}
-
 export function verifyAndParsePulledAccessPlan(
   body: unknown,
   context: {
@@ -415,6 +162,9 @@ export function verifyAndParsePulledAccessPlan(
   | { readonly state: 'read'; readonly data: DesktopStoreAccessPlanPullResponse }
   | { readonly state: 'refused'; readonly code: string } {
   if (!isRecord(body)) return { state: 'refused', code: 'cloud-response-invalid' }
+  if (!hasAllowedKeys(body, ALLOWED_PLAN_ROOT_KEYS) || !hasRequiredKeys(body, ALLOWED_PLAN_ROOT_REQUIRED)) {
+    return { state: 'refused', code: 'cloud-response-invalid' }
+  }
   if (!boundedText(body.plan_id, 64) || !UUID_RE.test(body.plan_id)) {
     return { state: 'refused', code: 'cloud-response-invalid' }
   }
@@ -433,6 +183,14 @@ export function verifyAndParsePulledAccessPlan(
   const envelope = body.envelope
   const hint = body.verification_hint
   if (
+    !hasAllowedKeys(envelope, ALLOWED_ENVELOPE_KEYS)
+    || !hasRequiredKeys(envelope, ALLOWED_ENVELOPE_REQUIRED)
+    || !hasAllowedKeys(hint, ALLOWED_VERIFICATION_HINT_KEYS)
+    || !hasRequiredKeys(hint, ALLOWED_VERIFICATION_HINT_REQUIRED)
+  ) {
+    return { state: 'refused', code: 'cloud-response-invalid' }
+  }
+  if (
     envelope.format !== ACCESS_PLAN_ENVELOPE_FORMAT
     || envelope.signature_alg !== ACCESS_PLAN_SIGNATURE_ALG
     || !boundedText(envelope.signing_key_id, 64)
@@ -444,19 +202,42 @@ export function verifyAndParsePulledAccessPlan(
     return { state: 'refused', code: 'cloud-response-invalid' }
   }
   if (
-    typeof hint.expected_account_id !== 'string'
+    !boundedText(hint.expected_account_id, 64)
+    || !UUID_RE.test(hint.expected_account_id)
     || typeof hint.expected_payload_sha256 !== 'string'
     || !HEX_64_RE.test(hint.expected_payload_sha256)
     || hint.max_permission_tier !== 'read_only'
   ) {
     return { state: 'refused', code: 'cloud-response-invalid' }
   }
+  let wirePayloadSha256: string | undefined
+  if (envelope.wire_payload_sha256 !== undefined) {
+    if (typeof envelope.wire_payload_sha256 !== 'string' || !HEX_64_RE.test(envelope.wire_payload_sha256)) {
+      return { state: 'refused', code: 'cloud-response-invalid' }
+    }
+    wirePayloadSha256 = envelope.wire_payload_sha256
+  }
+  let expectedWirePayloadSha256: string | undefined
+  if (hint.expected_wire_payload_sha256 !== undefined) {
+    if (
+      typeof hint.expected_wire_payload_sha256 !== 'string'
+      || !HEX_64_RE.test(hint.expected_wire_payload_sha256)
+    ) {
+      return { state: 'refused', code: 'cloud-response-invalid' }
+    }
+    expectedWirePayloadSha256 = hint.expected_wire_payload_sha256
+  }
 
-  const frozenPlanDigest = computeFrozenPlanDigest(envelope.payload)
+  const frozenPlanDigest = computeWirePayloadSha256(envelope.payload)
   if (
     frozenPlanDigest === null
     || !constantTimeHex64Equal(frozenPlanDigest, envelope.payload_sha256)
     || !constantTimeHex64Equal(frozenPlanDigest, hint.expected_payload_sha256)
+    || (wirePayloadSha256 !== undefined && !constantTimeHex64Equal(frozenPlanDigest, wirePayloadSha256))
+    || (
+      expectedWirePayloadSha256 !== undefined
+      && !constantTimeHex64Equal(frozenPlanDigest, expectedWirePayloadSha256)
+    )
   ) {
     return { state: 'refused', code: 'PLAN_SNAPSHOT_MISMATCH' }
   }
@@ -507,132 +288,78 @@ export function verifyAndParsePulledAccessPlan(
         signing_key_id: envelope.signing_key_id,
         signature_alg: ACCESS_PLAN_SIGNATURE_ALG,
         signature: envelope.signature,
+        ...(wirePayloadSha256 === undefined ? {} : { wire_payload_sha256: wirePayloadSha256 }),
       },
       verification_hint: {
         expected_account_id: hint.expected_account_id,
         expected_payload_sha256: hint.expected_payload_sha256,
         max_permission_tier: 'read_only',
+        ...(expectedWirePayloadSha256 === undefined
+          ? {}
+          : { expected_wire_payload_sha256: expectedWirePayloadSha256 }),
       },
       frozenPlanDigest,
     },
   }
 }
 
-export function validateAccessReceiptReportRequest(
-  request: AccessReceiptReportRequestWire,
-): AccessReceiptReportRequestWire | null {
-  if (!isRecord(request)) return null
-  if (!Object.keys(request).every((key) => ALLOWED_RECEIPT_REQUEST_KEYS.has(key))) return null
-  if (!boundedText(request.idempotency_key, 128)) return null
-  if (!boundedText(request.host_instance_id, 120)) return null
-  if (!boundedText(request.host_version, 32)) return null
-  if (typeof request.plan_sha256 !== 'string' || !HEX_64_RE.test(request.plan_sha256)) return null
-  if (typeof request.retain_safe_components !== 'boolean') return null
-  if (typeof request.retained_safe_components !== 'boolean') return null
-  if (!boundedText(request.reported_at, 64) || Number.isNaN(Date.parse(request.reported_at))) return null
-  if (
-    request.host_signature !== undefined
-    && (typeof request.host_signature !== 'string' || request.host_signature.length > 256)
-  ) {
-    return null
+export const ACCESS_PLAN_ARTIFACT_TRUST_FIELDS = [
+  'pinnedPublicKeyPem',
+  'publicKeyPem',
+  'trustSelfSigned',
+] as const
+export type AccessPlanArtifactTrustField = (typeof ACCESS_PLAN_ARTIFACT_TRUST_FIELDS)[number]
+export const ACCESS_PLAN_ARTIFACT_TRUST_FIELD_FORBIDDEN = 'artifact-trust-field-forbidden' as const
+export const ACCESS_PLAN_ARTIFACT_SAGEPACK_BUNDLE_REQUIRED = 'artifact-sagepack-bundle-required' as const
+
+const ACCESS_PLAN_ARTIFACT_TRUST_FIELD_SET: ReadonlySet<string> = new Set(ACCESS_PLAN_ARTIFACT_TRUST_FIELDS)
+
+/**
+ * XREPO-04: Trust-root fields are forbidden at every nesting level of downloaded artifact
+ * responses and bundles, even when an inner `sagepackBundle` looks valid. Fails closed.
+ */
+export function containsForbiddenArtifactTrustField(value: unknown): boolean {
+  const stack: Array<{ readonly value: unknown; readonly depth: number }> = [{ value, depth: 0 }]
+  const seen = new Set<object>()
+  while (stack.length > 0) {
+    const current = stack.pop()!
+    if (current.depth > 64) return true
+    if (typeof current.value !== 'object' || current.value === null) continue
+    if (seen.has(current.value)) continue
+    seen.add(current.value)
+    if (Array.isArray(current.value)) {
+      for (const item of current.value) {
+        stack.push({ value: item, depth: current.depth + 1 })
+      }
+      continue
+    }
+    for (const [key, child] of Object.entries(current.value as Record<string, unknown>)) {
+      if (ACCESS_PLAN_ARTIFACT_TRUST_FIELD_SET.has(key)) return true
+      if (typeof child === 'object' && child !== null) {
+        stack.push({ value: child, depth: current.depth + 1 })
+      }
+    }
   }
-  if (!Array.isArray(request.items) || request.items.length === 0 || request.items.length > 64) return null
-  const seen = new Set<string>()
-  const items: AccessReceiptItemReportWire[] = []
-  for (const item of request.items) {
-    if (!isRecord(item)) return null
-    if (!boundedText(item.slug, 128) || !SLUG_RE.test(item.slug) || seen.has(item.slug)) return null
-    if (!boundedText(item.asset_kind, 64)) return null
-    if (typeof item.required !== 'boolean') return null
-    if (!oneOf(item.state, RECEIPT_ITEM_STATES)) return null
-    if (typeof item.retained_safe !== 'boolean') return null
-    if (typeof item.reason_code !== 'string' || item.reason_code.length > 80) return null
-    if (typeof item.message !== 'string' || item.message.length > 300) return null
-    seen.add(item.slug)
-    items.push({
-      slug: item.slug,
-      asset_kind: item.asset_kind,
-      required: item.required,
-      state: item.state,
-      retained_safe: item.retained_safe,
-      reason_code: item.reason_code,
-      message: item.message,
-    })
-  }
-  return {
-    idempotency_key: request.idempotency_key,
-    host_instance_id: request.host_instance_id,
-    host_version: request.host_version,
-    plan_sha256: request.plan_sha256,
-    retain_safe_components: request.retain_safe_components,
-    retained_safe_components: request.retained_safe_components,
-    reported_at: request.reported_at,
-    ...(request.host_signature === undefined ? {} : { host_signature: request.host_signature }),
-    items,
-  }
+  return false
 }
 
-function parseSerializedReceipt(value: unknown): AccessReceiptSerializedWire | null {
-  if (!isRecord(value)) return null
-  if (!boundedText(value.receipt_id, 64)) return null
-  if (!oneOf(value.overall_state, RECEIPT_OVERALL_STATES)) return null
-  if (typeof value.retained_safe_components !== 'boolean') return null
-  if (!boundedText(value.host_instance_id, 120) || !boundedText(value.host_version, 32)) return null
-  if (typeof value.plan_sha256 !== 'string' || !HEX_64_RE.test(value.plan_sha256)) return null
-  if (!boundedText(value.reported_at, 64) || !boundedText(value.created_at, 64)) return null
-  if (!Array.isArray(value.items)) return null
-  const items: AccessReceiptItemReportWire[] = []
-  for (const rawItem of value.items) {
-    if (!isRecord(rawItem)) return null
-    if (!boundedText(rawItem.slug, 128) || !boundedText(rawItem.asset_kind, 64)) return null
-    if (typeof rawItem.required !== 'boolean' || !oneOf(rawItem.state, RECEIPT_ITEM_STATES)) return null
-    if (typeof rawItem.retained_safe !== 'boolean') return null
-    if (typeof rawItem.reason_code !== 'string' || typeof rawItem.message !== 'string') return null
-    items.push({
-      slug: rawItem.slug,
-      asset_kind: rawItem.asset_kind,
-      required: rawItem.required,
-      state: rawItem.state,
-      retained_safe: rawItem.retained_safe,
-      reason_code: rawItem.reason_code,
-      message: rawItem.message,
-    })
-  }
-  return {
-    receipt_id: value.receipt_id,
-    overall_state: value.overall_state,
-    retained_safe_components: value.retained_safe_components,
-    host_instance_id: value.host_instance_id,
-    host_version: value.host_version,
-    plan_sha256: value.plan_sha256,
-    items,
-    reported_at: value.reported_at,
-    created_at: value.created_at,
-  }
+function hasPresentSagepackBundle(value: unknown): boolean {
+  return value !== undefined && value !== null
 }
 
-export function parseDesktopAccessReceiptReportResponse(
-  body: unknown,
-): DesktopStoreAccessReceiptReportResponse | null {
-  if (!isRecord(body)) return null
-  if (typeof body.plan_code !== 'string' || !ACCESS_PLAN_CODE_RE.test(body.plan_code)) return null
-  if (!oneOf(body.plan_state, PLAN_STATES)) return null
-  if (typeof body.idempotent_replay !== 'boolean') return null
-  const receipt = parseSerializedReceipt(body.receipt)
-  if (receipt === null) return null
-  return {
-    plan_code: body.plan_code,
-    plan_state: body.plan_state,
-    receipt,
-    idempotent_replay: body.idempotent_replay,
-  }
+function requiresSignedSagepackArchive(
+  item: AccessPlanItemWire,
+  responseDelivery: AccessPlanArtifactDeliveryWire | null,
+): boolean {
+  return item.artifact_delivery?.delivery_mode === 'signed_sagepack_archive'
+    || responseDelivery?.delivery_mode === 'signed_sagepack_archive'
 }
 
 export function parseDesktopAccessPlanArtifactResponse(
   body: unknown,
   expectedPlanCode: string,
 ): DesktopStoreAccessPlanArtifactResponse | null {
-  if (!isRecord(body)) return null
+  if (!isRecord(body) || containsForbiddenArtifactTrustField(body)) return null
   if (typeof body.plan_code !== 'string' || body.plan_code !== expectedPlanCode || !ACCESS_PLAN_CODE_RE.test(body.plan_code)) {
     return null
   }
@@ -644,26 +371,6 @@ export function parseDesktopAccessPlanArtifactResponse(
     plan_code: body.plan_code,
     artifact_delivery: isRecord(body.artifact_delivery) ? body.artifact_delivery : null,
     bundle: body.bundle,
-  }
-}
-
-function computeCanonicalTreeSha256(value: unknown): string | null {
-  if (value === undefined || !isPlainJsonTree(value)) return null
-  try {
-    return sha256Hex(Buffer.from(canonicalJson(value), 'utf8'))
-  } catch {
-    return null
-  }
-}
-
-function decodeBase64Sha256(rawBase64: unknown): string | null {
-  if (typeof rawBase64 !== 'string' || rawBase64.trim() === '') return null
-  const trimmed = rawBase64.trim()
-  if (!/^[A-Za-z0-9+/]*={0,2}$/u.test(trimmed) || trimmed.length % 4 !== 0) return null
-  try {
-    return sha256Hex(Buffer.from(trimmed, 'base64'))
-  } catch {
-    return null
   }
 }
 
@@ -695,6 +402,13 @@ export function verifyDownloadedAccessPlanArtifact(input: {
   readonly item: AccessPlanItemWire
   readonly pulled: DesktopStoreAccessPlanArtifactResponse
 }): AccessPlanArtifactVerifyOutcome {
+  if (containsForbiddenArtifactTrustField(input.pulled)) {
+    return {
+      ok: false,
+      code: ACCESS_PLAN_ARTIFACT_TRUST_FIELD_FORBIDDEN,
+      message: 'Downloaded artifact response contained a forbidden in-band trust field (pinnedPublicKeyPem/publicKeyPem/trustSelfSigned).',
+    }
+  }
   if (input.pulled.plan_code !== input.expectedPlanCode) {
     return {
       ok: false,
@@ -734,6 +448,16 @@ export function verifyDownloadedAccessPlanArtifact(input: {
         code: 'artifact-delivery-invalid',
         message: 'Downloaded artifact_delivery descriptor failed schema check.',
       }
+    }
+  }
+  if (
+    requiresSignedSagepackArchive(input.item, responseDelivery)
+    && !hasPresentSagepackBundle(bundle.sagepackBundle)
+  ) {
+    return {
+      ok: false,
+      code: ACCESS_PLAN_ARTIFACT_SAGEPACK_BUNDLE_REQUIRED,
+      message: 'Signed knowledge archive delivery requires bundle.sagepackBundle; unsigned entries fallback is forbidden.',
     }
   }
 

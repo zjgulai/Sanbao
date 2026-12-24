@@ -57,6 +57,7 @@ import {
   type AccessPlanReceiptQueueEntry,
 } from './access-plan-receipt-queue.js'
 import {
+  ACCESS_PLAN_ARTIFACT_SAGEPACK_BUNDLE_REQUIRED,
   verifyDownloadedAccessPlanArtifact,
   verifyFrozenPlanSnapshot,
 } from './desktop-store-access-plan.js'
@@ -286,6 +287,14 @@ function parseExtensionContributes(raw: unknown): AccessPlanExtensionContributed
   }
 }
 
+function isSignedSagepackArchiveItem(item: AccessPlanItemWire): boolean {
+  return item.asset_kind === 'knowledge_base' && item.artifact_delivery?.delivery_mode === 'signed_sagepack_archive'
+}
+
+function hasPresentSagepackBundle(value: unknown): boolean {
+  return value !== undefined && value !== null
+}
+
 function hasLocalSupplementalBundle(
   item: AccessPlanItemWire,
   specs: AccessPlanComponentSupplementalSpecs | undefined,
@@ -296,6 +305,7 @@ function hasLocalSupplementalBundle(
   }
   if (item.asset_kind === 'knowledge_base') {
     const kb = specs.knowledgeBases?.[item.slug]
+    if (isSignedSagepackArchiveItem(item)) return hasPresentSagepackBundle(kb?.sagepackBundle)
     return kb?.sagepackBundle !== undefined || (kb?.entries?.length ?? 0) > 0
   }
   if (item.asset_kind === 'extension_package') {
@@ -331,6 +341,22 @@ export async function hydrateVerifiedArtifactsForConfirm(input: {
   const workflows: Record<string, AccessPlanWorkflowBundleInput> = { ...(baseSpecs?.workflows ?? {}) }
   const experts: Record<string, AccessPlanExpertBundleInput> = { ...(baseSpecs?.experts ?? {}) }
   const artifactFailures: Record<string, AccessPlanArtifactFailureRecord> = { ...(baseSpecs?.artifactFailures ?? {}) }
+
+  // XREPO-04: signed_sagepack_archive items must never pass unsigned supplemental entries.
+  for (const item of pulled.envelope.payload.items) {
+    if (!isSignedSagepackArchiveItem(item)) continue
+    const kb = knowledgeBases[item.slug]
+    if (kb === undefined) continue
+    if (!hasPresentSagepackBundle(kb.sagepackBundle)) {
+      delete knowledgeBases[item.slug]
+      continue
+    }
+    if (kb.entries !== undefined) {
+      const signedOnly = { ...kb }
+      delete (signedOnly as { entries?: unknown }).entries
+      knowledgeBases[item.slug] = signedOnly
+    }
+  }
 
   for (const item of pulled.envelope.payload.items) {
     const existing = inspectExistingAccessPlanComponent(mounterContext, item, baseSpecs)
@@ -412,31 +438,53 @@ export async function hydrateVerifiedArtifactsForConfirm(input: {
         files: parsedFiles,
       }
     } else if (item.asset_kind === 'knowledge_base') {
-      if (bundle.sagepackBundle === undefined && !Array.isArray(bundle.entries)) {
-        artifactFailures[item.slug] = {
-          code: 'knowledge-bundle-payload-invalid',
-          message: 'Downloaded knowledge bundle lacked signed sagepackBundle.',
-        }
-        continue
-      }
-      const parsedEntries = Array.isArray(bundle.entries)
-        ? bundle.entries.flatMap((e) => (
-            isRecord(e) && typeof e.title === 'string' && typeof e.content === 'string' && e.content.trim() !== ''
-              ? [{
-                  title: e.title,
-                  content: e.content,
-                  ...(typeof e.sourceRef === 'string' ? { sourceRef: e.sourceRef } : {}),
-                }]
-              : []
-          ))
-        : undefined
-      knowledgeBases[item.slug] = {
+      const signedArchive = isSignedSagepackArchiveItem(item)
+        || verified.delivery?.delivery_mode === 'signed_sagepack_archive'
+      const hasSagepackBundle = hasPresentSagepackBundle(bundle.sagepackBundle)
+      const baseKnowledge = {
         name: typeof bundle.name === 'string' && bundle.name.trim() !== '' ? bundle.name.trim() : item.slug,
         ownershipScope: (typeof bundle.ownershipScope === 'string'
           ? bundle.ownershipScope
           : 'sage_pack') as AccessPlanOwnershipScopeInput,
-        ...(bundle.sagepackBundle === undefined ? {} : { sagepackBundle: bundle.sagepackBundle }),
-        ...(parsedEntries === undefined ? {} : { entries: parsedEntries }),
+      }
+      if (signedArchive) {
+        if (!hasSagepackBundle) {
+          artifactFailures[item.slug] = {
+            code: ACCESS_PLAN_ARTIFACT_SAGEPACK_BUNDLE_REQUIRED,
+            message: 'Signed knowledge archive requires bundle.sagepackBundle; unsigned entries fallback is forbidden.',
+          }
+          delete knowledgeBases[item.slug]
+          continue
+        }
+        // Signed archive: keep only the signed bundle for verified.files mounting; never pass unsigned entries.
+        knowledgeBases[item.slug] = {
+          ...baseKnowledge,
+          sagepackBundle: bundle.sagepackBundle,
+        }
+      } else {
+        if (!hasSagepackBundle && !Array.isArray(bundle.entries)) {
+          artifactFailures[item.slug] = {
+            code: 'knowledge-bundle-payload-invalid',
+            message: 'Downloaded knowledge bundle lacked signed sagepackBundle.',
+          }
+          continue
+        }
+        const parsedEntries = Array.isArray(bundle.entries)
+          ? bundle.entries.flatMap((e) => (
+              isRecord(e) && typeof e.title === 'string' && typeof e.content === 'string' && e.content.trim() !== ''
+                ? [{
+                    title: e.title,
+                    content: e.content,
+                    ...(typeof e.sourceRef === 'string' ? { sourceRef: e.sourceRef } : {}),
+                  }]
+                : []
+            ))
+          : undefined
+        knowledgeBases[item.slug] = {
+          ...baseKnowledge,
+          ...(hasSagepackBundle ? { sagepackBundle: bundle.sagepackBundle } : {}),
+          ...(parsedEntries === undefined ? {} : { entries: parsedEntries }),
+        }
       }
     } else if (item.asset_kind === 'extension_package') {
       const parsedFiles = Array.isArray(bundle.files)

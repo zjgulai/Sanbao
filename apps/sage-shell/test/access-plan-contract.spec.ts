@@ -129,12 +129,22 @@ function rehashPayloadIfPresent(record: Record<string, unknown>): Record<string,
   if (typeof envelope !== 'object' || envelope === null || !('payload' in envelope)) return copy
   const digest = computeFrozenPlanDigest((envelope as Record<string, unknown>).payload)
   if (digest === null) return copy
-  ;(envelope as Record<string, unknown>).payload_sha256 = digest
+  const env = envelope as Record<string, unknown>
+  env.payload_sha256 = digest
+  if (typeof env.wire_payload_sha256 === 'string' && /^[0-9a-f]{64}$/u.test(env.wire_payload_sha256)) {
+    env.wire_payload_sha256 = digest
+  }
   const hint = copy.verification_hint
-  if (typeof hint === 'object' && hint !== null && 'expected_payload_sha256' in hint) {
-    const rawExpected = (hint as Record<string, unknown>).expected_payload_sha256
-    if (typeof rawExpected === 'string' && /^[0-9a-f]{64}$/u.test(rawExpected)) {
-      ;(hint as Record<string, unknown>).expected_payload_sha256 = digest
+  if (typeof hint === 'object' && hint !== null) {
+    const h = hint as Record<string, unknown>
+    if (typeof h.expected_payload_sha256 === 'string' && /^[0-9a-f]{64}$/u.test(h.expected_payload_sha256)) {
+      h.expected_payload_sha256 = digest
+    }
+    if (
+      typeof h.expected_wire_payload_sha256 === 'string'
+      && /^[0-9a-f]{64}$/u.test(h.expected_wire_payload_sha256)
+    ) {
+      h.expected_wire_payload_sha256 = digest
     }
   }
   return copy
@@ -152,8 +162,8 @@ describe.skipIf(!available)('access-plan / access-receipt v1 shared fixtures (Sa
   it('pins the same contract versions as the shared contracts', () => {
     expect(planFixtures.contract).toBe('sage-access-plan-v1')
     expect(receiptFixtures.contract).toBe('sage-access-receipt-v1')
-    expect(planFixtures.contract_version).toBe('1.0')
-    expect(receiptFixtures.contract_version).toBe('1.0')
+    expect(planFixtures.contract_version).toBe('1.4')
+    expect(receiptFixtures.contract_version).toBe('1.4')
     expect(planSchema.contract_version).toBe(planFixtures.contract_version)
     expect(receiptSchema.contract_version).toBe(receiptFixtures.contract_version)
   })

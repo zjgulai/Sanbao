@@ -90,34 +90,43 @@ export const SANBAO_UI_JARGON_TERMS = Object.freeze([
 /** 卖家可见禁用词全集。命中即判红。 */
 export const FORBIDDEN_TERMS = Object.freeze([...A3_CORE_TERMS, ...SANBAO_UI_JARGON_TERMS])
 
-/** D04-05 卖家脱敏契约全量 24 条正则规则（对齐 sage-d04-05-seller-sanitization-v1.json）。 */
+/** D04-05 卖家脱敏契约全量 24 条正则规则（对齐 sage-d04-05-seller-sanitization-v1.json Epoch 1.4：
+ *  #1..#23 `hard_block`，`#24` `ui_warning`）。 */
 export const D04_05_FORBIDDEN_RULES = Object.freeze([
-  { id: 'RULE-STORE-ROUTE-CODE', pattern: /\bST-0[1-6]\b/u },
-  { id: 'RULE-DOMAIN-CODE', pattern: /\bD(?:0[1-9]|10)(?:-\d{2})?\b/u },
-  { id: 'RULE-SCENARIO-CODE', pattern: /\bSCN-[A-Z0-9-]+\b/u },
-  { id: 'RULE-BVS-CODE', pattern: /\bBVS-\d{2}\b/u },
-  { id: 'RULE-CVS-CODE', pattern: /\bCVS-\d{2}\b/u },
-  { id: 'RULE-KNOWLEDGE-TIER', pattern: /\bK[0-8](?:[–-]K[0-8])?\b/u },
-  { id: 'RULE-WORK-PACKAGE', pattern: /\bWP-[A-Z0-9-]+\b/u },
-  { id: 'RULE-OPERATING-SCOPE-IDENT', pattern: /\bOperatingScope\b/u },
-  { id: 'RULE-SPECIALIST-SEAT-ID', pattern: /\b(?:AGT-\d+|specialist-seat-\d+)\b/u },
-  { id: 'RULE-MANAGEMENT-SEAT-ID', pattern: /\bMGT-\d+\b/u },
-  { id: 'RULE-DUTY-SLOT-ID', pattern: /\b(?:DUTY-|SKILL-AGT-\d+-)[A-Z0-9-]*\b/u },
-  { id: 'RULE-PLATFORM-PKG-ID', pattern: /\bP-\d+\b/u },
-  { id: 'RULE-UNIFIED-DECISION-ID', pattern: /\bUD-\d+\b/u },
-  { id: 'RULE-ARCHITECTURE-GAP-ID', pattern: /\bGAP-\d+\b/u },
-  { id: 'RULE-LEGACY-AGENT-BRAND', pattern: /\b(?:SV-Agent|AD\s+Agent|AD-Growth)\b/u },
-  { id: 'RULE-INTERNAL-SOURCE-REPO', pattern: /\b(?:paper_to_skills|paper2skills)\b/iu },
-  { id: 'RULE-CLEANROOM-RED-SOURCE', pattern: /(?:\bBOS\b|\bSRC-015\b|众智之门)/u },
-  { id: 'RULE-REAL-ASIN-LITERAL', pattern: /\bB0[A-Z0-9]{8}\b/u },
-  // 新增的 6 条规则（v1.2）
-  { id: 'RULE-OFFICIAL-REVIEW-ID', pattern: /\bORV-\d{8}-[A-Z0-9-]+\b/u },
-  { id: 'RULE-INTERNAL-FLOW-ID', pattern: /\bFLOW-[A-Z0-9-]+\b/u },
-  { id: 'RULE-MGT-SKILL-SLOT-ID', pattern: /\bSKILL-MGT-\d+-[A-Z0-9-]+\b/u },
-  { id: 'RULE-SOURCE-CATALOG-ID', pattern: /\bSRC-\d{3,4}\b/u },
-  { id: 'RULE-INTERNAL-COST-MICROS', pattern: /\bcost_micros\b/u },
-  { id: 'RULE-INTERNAL-PROTOCOL-JARGON', pattern: /\b(?:MCP|JSON-RPC|Cordis)\b/u },
+  { id: 'RULE-STORE-ROUTE-CODE', severity: 'hard_block', pattern: /\bST-0[1-6]\b/u },
+  { id: 'RULE-DOMAIN-CODE', severity: 'hard_block', pattern: /\bD(?:0[1-9]|10)(?:-\d{2})?\b/u },
+  { id: 'RULE-SCENARIO-CODE', severity: 'hard_block', pattern: /\bSCN-[A-Z0-9-]+\b/u },
+  { id: 'RULE-BVS-CODE', severity: 'hard_block', pattern: /\bBVS-\d{2}\b/u },
+  { id: 'RULE-CVS-CODE', severity: 'hard_block', pattern: /\bCVS-\d{2}\b/u },
+  { id: 'RULE-KNOWLEDGE-TIER', severity: 'hard_block', pattern: /\bK[0-8](?:[–-]K[0-8])?\b/u },
+  { id: 'RULE-WORK-PACKAGE', severity: 'hard_block', pattern: /\bWP-[A-Z0-9-]+\b/u },
+  { id: 'RULE-OPERATING-SCOPE-IDENT', severity: 'hard_block', pattern: /\bOperatingScope\b/u },
+  { id: 'RULE-SPECIALIST-SEAT-ID', severity: 'hard_block', pattern: /\b(?:AGT-\d+|specialist-seat-\d+)\b/u },
+  { id: 'RULE-MANAGEMENT-SEAT-ID', severity: 'hard_block', pattern: /\bMGT-\d+\b/u },
+  { id: 'RULE-DUTY-SLOT-ID', severity: 'hard_block', pattern: /\b(?:DUTY-|SKILL-AGT-\d+-)[A-Z0-9-]*\b/u },
+  { id: 'RULE-PLATFORM-PKG-ID', severity: 'hard_block', pattern: /\bP-\d+\b/u },
+  { id: 'RULE-UNIFIED-DECISION-ID', severity: 'hard_block', pattern: /\bUD-\d+\b/u },
+  { id: 'RULE-ARCHITECTURE-GAP-ID', severity: 'hard_block', pattern: /\bGAP-\d+\b/u },
+  { id: 'RULE-LEGACY-AGENT-BRAND', severity: 'hard_block', pattern: /\b(?:SV-Agent|AD\s+Agent|AD-Growth)\b/u },
+  { id: 'RULE-INTERNAL-SOURCE-REPO', severity: 'hard_block', pattern: /\b(?:paper_to_skills|paper2skills)\b/iu },
+  { id: 'RULE-CLEANROOM-RED-SOURCE', severity: 'hard_block', pattern: /(?:\bBOS\b|\bSRC-015\b|众智之门)/u },
+  { id: 'RULE-REAL-ASIN-LITERAL', severity: 'hard_block', pattern: /\bB0[A-Z0-9]{8}\b/u },
+  // 新增的 6 条规则（v1.2；Epoch 1.4 中 #24 为 ui_warning）
+  { id: 'RULE-OFFICIAL-REVIEW-ID', severity: 'hard_block', pattern: /\bORV-\d{8}-[A-Z0-9-]+\b/u },
+  { id: 'RULE-INTERNAL-FLOW-ID', severity: 'hard_block', pattern: /\bFLOW-[A-Z0-9-]+\b/u },
+  { id: 'RULE-MGT-SKILL-SLOT-ID', severity: 'hard_block', pattern: /\bSKILL-MGT-\d+-[A-Z0-9-]+\b/u },
+  { id: 'RULE-SOURCE-CATALOG-ID', severity: 'hard_block', pattern: /\bSRC-\d{3,4}\b/u },
+  { id: 'RULE-INTERNAL-COST-MICROS', severity: 'hard_block', pattern: /\bcost_micros\b/u },
+  { id: 'RULE-INTERNAL-PROTOCOL-JARGON', severity: 'ui_warning', pattern: /\b(?:MCP|JSON-RPC|Cordis)\b/u },
 ])
+
+/** D04-05 规则 severity 统计（Epoch 1.4：23 hard_block + 1 ui_warning）。 */
+export const D04_05_RULE_SEVERITY_COUNTS = Object.freeze(
+  D04_05_FORBIDDEN_RULES.reduce(
+    (counts, rule) => ({ ...counts, [rule.severity]: counts[rule.severity] + 1 }),
+    { hard_block: 0, ui_warning: 0 },
+  ),
+)
 
 /** 文案字典：整份字面量都是卖家可见文案。 */
 export const TERMINOLOGY_DICTIONARIES = Object.freeze([
@@ -221,12 +230,12 @@ export function containsTerm(text, term) {
   return text.includes(term)
 }
 
-/** 匹配文本命中的所有 D04-05 脱敏规则。 */
+/** 匹配文本命中的所有 D04-05 脱敏规则（附带 Epoch 1.4 severity）。 */
 export function matchD0405Rules(text) {
   const hits = []
   for (const rule of D04_05_FORBIDDEN_RULES) {
     const matched = rule.pattern.exec(text)
-    if (matched !== null) hits.push({ id: rule.id, matched: matched[0] })
+    if (matched !== null) hits.push({ id: rule.id, severity: rule.severity, matched: matched[0] })
   }
   return hits
 }
@@ -483,10 +492,12 @@ export function checkUiTerminology({ files, assets = [], assetIssues = [] }) {
     return {
       passed: false,
       violations: [`${DESKTOP_ROOT} 下读不到任何卖家可见源文件——空射程不得判绿`],
+      warnings: [],
       note: 'scanned 0 files',
     }
   }
   const violations = []
+  const warnings = []
   let scannedFragments = 0
   let dictionaryCount = 0
   for (const issue of assetIssues) {
@@ -508,10 +519,10 @@ export function checkUiTerminology({ files, assets = [], assetIssues = [] }) {
         )
       }
       for (const hit of matchD0405Rules(fragment.text)) {
-        violations.push(
-          `卖家可见文案命中 D04-05 脱敏规则 [${hit.id}]「${hit.matched}」：${file.path}:${String(fragment.line)}（${fragment.kind}）→ ${fragment.text.slice(0, 70)}`
-          + '——技术标识只许进 data-reason 属性或默认折叠诊断区',
-        )
+        const message = `卖家可见文案命中 D04-05 脱敏规则 [${hit.id}]（${hit.severity}）「${hit.matched}」：${file.path}:${String(fragment.line)}（${fragment.kind}）→ ${fragment.text.slice(0, 70)}`
+          + '——技术标识只许进 data-reason 属性或默认折叠诊断区'
+        violations.push(message)
+        if (hit.severity === 'ui_warning') warnings.push(message)
       }
     }
   }
@@ -524,18 +535,21 @@ export function checkUiTerminology({ files, assets = [], assetIssues = [] }) {
       )
     }
     for (const hit of matchD0405Rules(asset.text)) {
-      violations.push(
-        `卖家可见资产文案命中 D04-05 脱敏规则 [${hit.id}]「${hit.matched}」：${asset.path}#${asset.field} → ${asset.text.slice(0, 70)}`
-        + '——技术标识只许进 data-reason 属性或默认折叠诊断区',
-      )
+      const message = `卖家可见资产文案命中 D04-05 脱敏规则 [${hit.id}]（${hit.severity}）「${hit.matched}」：${asset.path}#${asset.field} → ${asset.text.slice(0, 70)}`
+        + '——技术标识只许进 data-reason 属性或默认折叠诊断区'
+      violations.push(message)
+      if (hit.severity === 'ui_warning') warnings.push(message)
     }
   }
   return {
     passed: violations.length === 0,
     violations,
+    warnings,
     note: `扫描 ${String(files.length)} 个源文件（含 ${String(dictionaryCount)} 份文案字典与 commerce 文案源）、${String(scannedFragments)} 段卖家可见文案，`
       + `${String(assets.length)} 个资产可见字段；`
-      + `${String(FORBIDDEN_TERMS.length)} 个禁用词 + ${String(D04_05_FORBIDDEN_RULES.length)} 条 D04-05 脱敏规则；`
+      + `${String(FORBIDDEN_TERMS.length)} 个禁用词 + ${String(D04_05_FORBIDDEN_RULES.length)} 条 D04-05 脱敏规则`
+      + `（${String(D04_05_RULE_SEVERITY_COUNTS.hard_block)} hard_block + ${String(D04_05_RULE_SEVERITY_COUNTS.ui_warning)} ui_warning）；`
+      + `UI 提示 ${String(warnings.length)} 条；`
       + '白名单：data-reason 属性、[data-tech-detail="true"]、.sage-tech-detail-flat、代码标识符、IPC 通道名、路径、测试文件、commerce 纯结构 ID 值、资产技术字段（ID / skillId / installSpec / 状态枚举）',
   }
 }

@@ -51,6 +51,18 @@ describe('Wave H2 AccessPlan/Receipt refusal copy (SANBAO-41)', () => {
     expect(describeReasonFamily('PROVISIONING_RATE_LIMITED')).toContain('限流')
   })
 
+  it('maps OFFICIAL_REVIEW_PUBLISH_REQUIRED and the 4 calculator outcome codes distinctly from generic families', () => {
+    const official = describeReasonFamily('OFFICIAL_REVIEW_PUBLISH_REQUIRED')
+    expect(official).toContain('官方评审')
+    expect(official).not.toBe('这次操作没成功，请重试')
+    expect(official).not.toBe(describeReasonFamily('REVIEW_REQUIRED'))
+    for (const code of ['OK', 'NEED_INPUT', 'MOQ_NOT_MET', 'COMPLIANCE_RULE_BREACHED']) {
+      const copy = describeReasonFamily(code)
+      expect(copy, code).not.toBe('这次操作没成功，请重试')
+      expect(copy, code).not.toContain(code)
+    }
+  })
+
   it('rewrites remaining engineering jargon in shared reason copy to seller-facing Chinese (gate-ui-terminology)', () => {
     const scheduleUnsupported = describeReasonFamily('launch-agent-schedule-unsupported')
     const scheduleSyncFailed = describeReasonFamily('launch-agent-sync-failed')

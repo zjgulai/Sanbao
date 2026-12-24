@@ -97,7 +97,7 @@ export function parseStoreAccessPlanDeepLink(rawUrl: unknown): StoreDeepLinkPars
   }
 
   const code = parsed.searchParams.get('code') ?? ''
-  if (!ACCESS_PLAN_CODE_RE.test(code)) {
+  if (!ACCESS_PLAN_CODE_RE.test(code) || rawQuery !== `code=${code}`) {
     return rejectDeepLink('invalid-plan-code')
   }
 

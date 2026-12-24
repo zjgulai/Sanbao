@@ -28273,6 +28273,64 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0710",
+      "title": "ADR-0710 · Wave H3-Desktop：升级 contracts-pin 至 Contract Epoch 1.4（44/44）并焊入 8 份跨界契约与 D-88.4 状态折叠",
+      "status": "accepted（2026-12-24）",
+      "date": "2026-12-24",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "将 contracts-pin.json 升级至 Contract Epoch 1.4（44/44 契约），锁定 soul_commit c2233e45eb30f9ef6b41bb80fa38682ffac521c7 与 soul_pin_sha256 ea160fd2f01018bff0dd93427e8aecd073d62dc0d8270598b2524e65d5ed9f4c；desktop-protocol.ts 的 X-Sage-Contract-Epoch 升为 1.4；contracts-pin-integrity.spec.ts 落实 XREPO-01 零静默跳过：仅当 SAGE_ALLOW_MISSING_SOUL_CONTRACTS=1 && !CI && SAGE_REQUIRE_CONTRACTS!==1 时允许缺失 Soul 契约跳过，其余一律 fail-fast。",
+          "constraints": [
+            "contracts-pin.json 锁定 44/44 契约且逐行含 file/kind/contract_version/sha256 四项字段",
+            "X-Sage-Contract-Epoch 与 CURRENT_SAGE_CONTRACT_EPOCH 必须为 1.4",
+            "CI 或 SAGE_REQUIRE_CONTRACTS=1 下禁止静默跳过缺失 Soul 契约"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "焊入 StoreExecutionScope 强校验与 canonical wire_payload_sha256 重算（XREPO-08 / XREPO-16 / D-88.1）：校验六维执行范围（brand×market×channel×product×period×campaign，大写 ISO-3166-1 alpha-2、UK→GB、EU/GLOBAL 写入展开、<=732 天公历区间、拒绝未知字段与幽灵字段 account_label），wire_payload_sha256 必须 canonical 重算比对而非仅正则检查；升级 access-plan/access-receipt 1.4 fixtures，覆盖 automation_slot 第 5 桶、5 态 overallState 与 host_key_id/host_signature。",
+          "constraints": [
+            "wire_payload_sha256 必须 canonical 重算比对，禁止仅做正则格式检查",
+            "StoreExecutionScope 禁止未知字段、account_label 与裸 UK/EU/GLOBAL 市场代码",
+            "access-plan/access-receipt fixtures 覆盖 automation_slot 第 5 桶、5 态 overallState、host_key_id/host_signature"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "焊入 sage-error-codes-v1.json 与 sage-d04-05-seller-sanitization-v1.json：错误码 131 项、27/27 AP/AR 卖家文案覆盖、4 项 calculator_outcome_codes（OK/NEED_INPUT/MOQ_NOT_MET/COMPLIANCE_RULE_BREACHED）、OFFICIAL_REVIEW_PUBLISH_REQUIRED 映射 409 / governance_gate_block（XREPO-12/13、SOUL-17/19/22/30）；脱敏规则 24 条，规则 #1..#23 为 hard_block、#24 为 ui_warning，24/24 blocked_samples 拦截且 15/15 clean_samples 零误报。",
+          "constraints": [
+            "OFFICIAL_REVIEW_PUBLISH_REQUIRED 必须为 HTTP 409 且 semantic_class 为 governance_gate_block",
+            "24 条脱敏规则 severity 必须保持 23 条 hard_block（#1..#23）+ 1 条 ui_warning（#24）",
+            "24/24 blocked_samples 全部拦截、15/15 clean_samples 零误报"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "焊入四份跨界 schema 与 D-88.4 / RT-029 状态折叠：sage-desktop-update-feed-v1.schema.json（XREPO-07，write-update-manifest.mjs 输出 dmg_url/dmg_sha256/dmg_size_mb）；sage-artifact-bundle-v1.schema.json（XREPO-04，sagepack-trust-ring.ts + sagepack-bundle.ts 校验签名包/kid、禁止自签与响应体 pinnedPublicKeyPem）；sage-mcp-tools-v1.json（XREPO-17，headless-workflow-executor.ts 严格限定 stub!==true 工具子集且永不调用 sage_provide_input）；sage-deeplink-uri-v1.schema.json（XREPO-11，store-deeplink-intake.ts 接受/拒绝矩阵仅允许 sage://store/access-plan?code=<plan_code>）；`canonical_matter_lifecycle_states` 前 9 态（排除 legacy_delivery_completed）本体仅折叠覆盖 4 个基础 BusinessMatterStage（created/evidence/running/artifact-receipt），联合 case_exception_state（waiting→clarification、rework_required→failed-retry、frozen 保持基础态并 blocked）满射全部 6 态；历史 legacy_delivery_completed 仅只读投影（artifact-receipt/legacy-delivery-accepted）且主入口拒绝新写入；STG-01..08 确定性满射折叠到 DomainTicketState 4 态（pending/confirmed/running/ended）。",
+          "constraints": [
+            "update feed 必须输出并校验 dmg_url/dmg_sha256/dmg_size_mb",
+            "严禁接受响应体或包内 pinnedPublicKeyPem 作为信任根，禁止自签退化",
+            "headless-workflow-executor 仅可运行 stub!==true 工具且永不调用 sage_provide_input",
+            "deeplink 仅接受 sage://store/access-plan?code=<plan_code>，拒绝 sage://workflows/* 与未知路由且解析失败无副作用",
+            "canonical 9 态本体仅覆盖 4 个基础 BusinessMatterStage，联合 case_exception_state 才满射全部 6 态；不得将 outcome_reviewed_missed/closed_with_obligations/fully_settled 误折叠为 failed-retry",
+            "历史 legacy_delivery_completed 仅允许固定只读投影（artifact-receipt/legacy-delivery-accepted），主 9 态入口必须 fail-closed 拒绝",
+            "STG-01..08 到 DomainTicketState 4 态（pending/confirmed/running/ended）的折叠必须确定且满射"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "登记 ADR-0710 与过程 Note（docs/notes/implemented/process/2026-12-24-wave-h3-epoch14-contracts-desktop-binding.md），更新 docs/adr/README.md 索引，并运行 node scripts/gates/adr-agent-records.mjs --write 生成 docs/adr/decisions.json（禁止手改）；红线守恒：冻结文件零字节改动、路由 106/106 零新增、四临界文件上限（index.ts<=1460、observed-pages.tsx<=420、client-readout-parsers.ts<=620、extensions-page.tsx<=400）与 desktop-bundle.js<=3,360,000 B 保持，不得虚构未实跑测试数字。",
+          "constraints": [
+            "decisions.json 只能由 adr-agent-records.mjs --write 生成，禁止手改",
+            "冻结文件 packaging-sage/product.json、assets/sage/manifest.json、docs/specs/2026-11-26-billing-accounts-*.json、apps/sage-shell/DESIGN.md 零字节改动",
+            "路由分母 106/106 零新增，四临界文件行数与 desktop-bundle.js<=3,360,000 B 不越界",
+            "ADR-0710 与过程 Note 必备四段并相互回引，不得虚构未实跑测试数字"
+          ]
+        }
+      ]
     }
   ]
 }

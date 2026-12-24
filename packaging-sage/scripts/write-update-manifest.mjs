@@ -2,15 +2,15 @@
  * BC-20: Generate Squirrel.Mac static JSON update feed manifest for notarized release builds.
  * Never consumes unnotarized / internal artifacts (ADR-0539) or non-HTTPS URLs.
  *
- * SANBAO-19 / XREPO-07: also records the sibling notarized DMG (`dmg_url`, `dmg_sha256`,
- * `dmg_size_mb`) when `--dmg` is passed or `Sage-<version>-arm64.dmg` sits beside the zip, while
+ * SANBAO-19 / XREPO-07: requires the paired notarized DMG (`dmg_url`, `dmg_sha256`,
+ * `dmg_size_mb`) from `--dmg` or a sibling `Sage-<version>-arm64.dmg` beside the zip, while
  * keeping the legacy zip fields (`url`, `sha256`) intact for Squirrel.Mac compatibility.
  */
 import { existsSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { sha256File } from './lib.mjs'
+import { assertRegularFile, sha256File } from './lib.mjs'
 
 function validateHttpsUrl(rawUrl, label) {
   let parsed
@@ -25,14 +25,20 @@ function validateHttpsUrl(rawUrl, label) {
   return parsed
 }
 
-function resolveDmgPath(input, version, zipPath) {
+function resolveDmgPath(input, version, zipPath, rawDmgUrl) {
   const explicit = typeof input?.dmgPath === 'string' ? input.dmgPath.trim() : ''
   if (explicit !== '') {
-    if (!existsSync(explicit)) throw new Error(`write-update-manifest: dmgPath not found: ${explicit}`)
-    return explicit
+    return assertRegularFile(explicit, 'write-update-manifest: dmgPath')
   }
   const sibling = join(dirname(zipPath), `Sage-${version}-arm64.dmg`)
-  return existsSync(sibling) ? sibling : null
+  if (existsSync(sibling)) {
+    return assertRegularFile(sibling, 'write-update-manifest: sibling DMG')
+  }
+  if (rawDmgUrl !== '') {
+    validateHttpsUrl(rawDmgUrl, 'dmgUrl')
+    throw new Error('write-update-manifest: dmgUrl requires --dmg or a sibling Sage-<version>-arm64.dmg')
+  }
+  throw new Error(`write-update-manifest: DMG is required (pass --dmg or place Sage-${version}-arm64.dmg beside the zip)`)
 }
 
 export function buildUpdateManifest(input) {
@@ -53,24 +59,17 @@ export function buildUpdateManifest(input) {
   const releaseName = `Sage ${version}`
   const releaseNotes = typeof input?.notes === 'string' ? input.notes : ''
 
-  const dmgPath = resolveDmgPath(input, version, zipPath)
   const rawDmgUrl = typeof input?.dmgUrl === 'string' ? input.dmgUrl.trim() : ''
-  let dmgFields = {}
-  if (dmgPath !== null) {
-    const dmgUrl = rawDmgUrl !== ''
-      ? validateHttpsUrl(rawDmgUrl, 'dmgUrl').toString()
-      : new URL(basename(dmgPath), parsed).toString()
-    const dmgSha256 = sha256File(dmgPath)
-    const dmgSizeMb = Number((statSync(dmgPath).size / (1024 * 1024)).toFixed(2))
-    dmgFields = {
-      dmg_url: dmgUrl,
-      dmg_sha256: dmgSha256,
-      dmg_size_mb: dmgSizeMb,
-    }
-  } else if (rawDmgUrl !== '') {
-    validateHttpsUrl(rawDmgUrl, 'dmgUrl')
-    throw new Error('write-update-manifest: dmgUrl requires --dmg or a sibling Sage-<version>-arm64.dmg')
+  const dmgPath = resolveDmgPath(input, version, zipPath, rawDmgUrl)
+  const dmgSizeBytes = statSync(dmgPath).size
+  if (dmgSizeBytes <= 0) {
+    throw new Error(`write-update-manifest: DMG is empty: ${dmgPath}`)
   }
+  const dmgUrl = rawDmgUrl !== ''
+    ? validateHttpsUrl(rawDmgUrl, 'dmgUrl').toString()
+    : new URL(basename(dmgPath), parsed).toString()
+  const dmgSha256 = sha256File(dmgPath)
+  const dmgSizeMb = dmgSizeBytes / (1024 * 1024)
 
   return {
     currentRelease: version,
@@ -93,7 +92,9 @@ export function buildUpdateManifest(input) {
     notes: releaseNotes,
     pub_date: pubDate,
     sha256,
-    ...dmgFields,
+    dmg_url: dmgUrl,
+    dmg_sha256: dmgSha256,
+    dmg_size_mb: dmgSizeMb,
   }
 }
 
@@ -135,6 +136,5 @@ if (isEntrypoint) {
   const tmpPath = `${outPath}.${process.pid}.tmp`
   writeFileSync(tmpPath, `${JSON.stringify(manifest, null, 2)}\n`, { mode: 0o644 })
   renameSync(tmpPath, outPath)
-  const dmgSummary = manifest.dmg_sha256 === undefined ? '' : `, dmg_sha256=${manifest.dmg_sha256}`
-  process.stdout.write(`write-update-manifest: wrote ${outPath} (version=${manifest.version}, sha256=${manifest.sha256}${dmgSummary})\n`)
+  process.stdout.write(`write-update-manifest: wrote ${outPath} (version=${manifest.version}, sha256=${manifest.sha256}, dmg_sha256=${manifest.dmg_sha256})\n`)
 }

@@ -98,11 +98,13 @@ function buildSignedEnvelopeResponse(input: {
   readonly automations?: readonly string[]
 }) {
   const operatingScope = {
-    account_label: 'Sage 合成基准旗舰账户',
-    benchmark_ref: 'https://www.amazon.com/dp/SYN0000101',
-    reserved_credits: 80,
-    daily_run_quota: 12,
-    allowed_domains: ['www.amazon.com'],
+    schema_version: '1.0',
+    brand: ['acme'],
+    market: ['US'],
+    channel: ['shopify'],
+    product: ['sku-core-001'],
+    period: { mode: 'unbounded' },
+    campaign: '*',
   }
   const payload = {
     schema_version: ACCESS_PLAN_SCHEMA_VERSION,

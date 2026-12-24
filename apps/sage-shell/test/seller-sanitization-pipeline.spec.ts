@@ -4,7 +4,9 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
 import {
+  D04_05_HARD_BLOCK_RULES,
   D04_05_SELLER_SANITIZATION_RULES,
+  D04_05_UI_WARNING_RULES,
   assertSellerPayloadClean,
   sanitizeSellerPayload,
   sanitizeSellerText,
@@ -23,7 +25,7 @@ if (requireContracts && !available) {
 
 type ContractRule = {
   readonly rule_id: string
-  readonly severity?: 'hard_block' | 'ui_warning'
+  readonly severity: 'hard_block' | 'ui_warning'
   readonly pattern: string
   readonly flags: string
 }
@@ -90,14 +92,44 @@ describe('W1-07: Desktop Runtime D04-05 Seller Sanitization Pipeline (24 rules)'
     expect(scanSellerText(cleaned.sanitizedText).allMatches).toEqual([])
   })
 
-  describe.skipIf(!available)('1:1 conformance against Soul sage-d04-05-seller-sanitization-v1.json (Epoch v1.2)', () => {
+  it('splits 24 rules into 23 hard_block + 1 ui_warning (#24) and keeps ui_warning non-blocking', () => {
+    expect(D04_05_SELLER_SANITIZATION_RULES).toHaveLength(24)
+    expect(D04_05_HARD_BLOCK_RULES).toHaveLength(23)
+    expect(D04_05_UI_WARNING_RULES).toHaveLength(1)
+    expect(D04_05_UI_WARNING_RULES[0]?.ruleId).toBe('RULE-INTERNAL-PROTOCOL-JARGON')
+    expect(D04_05_UI_WARNING_RULES[0]?.severity).toBe('ui_warning')
+
+    const warningText = '请检查 Cordis 与 MCP 的 JSON-RPC 通道'
+    const scan = scanSellerText(warningText)
+    expect(scan.ok).toBe(true)
+    expect(scan.hardBlocks).toEqual([])
+    expect(scan.uiWarnings.length).toBeGreaterThan(0)
+    expect(scan.uiWarnings.every((hit) => hit.ruleId === 'RULE-INTERNAL-PROTOCOL-JARGON' && hit.severity === 'ui_warning')).toBe(true)
+    expect(sanitizeSellerText(warningText).sanitizedText).toBe(warningText)
+    expect(sanitizeSellerText(warningText).redactedCount).toBe(0)
+    const strictUi = sanitizeSellerText(warningText, { redactUiWarnings: true })
+    expect(strictUi.redactedCount).toBe(scan.uiWarnings.length)
+    expect(scanSellerText(strictUi.sanitizedText).allMatches).toEqual([])
+
+    const hardText = '请前往 ST-03 我的能力页查看状态'
+    const hardScan = scanSellerText(hardText)
+    expect(hardScan.ok).toBe(false)
+    expect(hardScan.hardBlocks.some((hit) => hit.ruleId === 'RULE-STORE-ROUTE-CODE' && hit.severity === 'hard_block')).toBe(true)
+  })
+
+  describe.skipIf(!available)('1:1 conformance against Soul sage-d04-05-seller-sanitization-v1.json (Epoch v1.4)', () => {
     const ruleset = JSON.parse(readFileSync(RULESET_PATH, 'utf8')) as ContractRuleset
 
     it('matches all 24 Soul rule_ids, patterns, flags, and severities verbatim', () => {
       expect(ruleset.contract).toBe('sage-d04-05-seller-sanitization-v1')
-      expect(ruleset.contract_version).toBe('1.2')
+      expect(ruleset.contract_version).toBe('1.4')
       expect(ruleset.rules).toHaveLength(24)
       expect(D04_05_SELLER_SANITIZATION_RULES).toHaveLength(24)
+      expect(ruleset.rules.filter((rule) => rule.severity === 'hard_block')).toHaveLength(23)
+      expect(ruleset.rules.filter((rule) => rule.severity === 'ui_warning')).toHaveLength(1)
+      expect(ruleset.rules.slice(0, 23).every((rule) => rule.severity === 'hard_block')).toBe(true)
+      expect(ruleset.rules[23]?.rule_id).toBe('RULE-INTERNAL-PROTOCOL-JARGON')
+      expect(ruleset.rules[23]?.severity).toBe('ui_warning')
 
       const runtimeTuples = D04_05_SELLER_SANITIZATION_RULES.map((r) => [
         r.ruleId,
@@ -107,18 +139,29 @@ describe('W1-07: Desktop Runtime D04-05 Seller Sanitization Pipeline (24 rules)'
       ])
       const contractTuples = ruleset.rules.map((r) => [
         r.rule_id,
-        r.severity ?? 'hard_block',
+        r.severity,
         r.pattern,
         r.flags,
       ])
       expect(runtimeTuples).toEqual(contractTuples)
     })
 
-    it('passes all clean samples and catches + redacts all 24 blocked samples', () => {
+    it('passes all 15 clean samples with zero false positives and catches + redacts all 24 blocked samples with severity routing', () => {
+      expect(ruleset.clean_samples).toHaveLength(15)
+      expect(ruleset.blocked_samples).toHaveLength(24)
+
       for (const sample of ruleset.clean_samples) {
         const res = scanSellerText(sample.sample_text)
         expect(res.ok, sample.id).toBe(true)
+        expect(res.hardBlocks, sample.id).toEqual([])
+        expect(res.uiWarnings, sample.id).toEqual([])
         expect(res.allMatches, sample.id).toEqual([])
+        const sanitized = sanitizeSellerText(sample.sample_text)
+        expect(sanitized.sanitizedText, sample.id).toBe(sample.sample_text)
+        expect(sanitized.redactedCount, sample.id).toBe(0)
+        const strictSanitized = sanitizeSellerText(sample.sample_text, { redactUiWarnings: true })
+        expect(strictSanitized.sanitizedText, sample.id).toBe(sample.sample_text)
+        expect(strictSanitized.redactedCount, sample.id).toBe(0)
       }
 
       const covered = new Set<string>()
@@ -126,10 +169,21 @@ describe('W1-07: Desktop Runtime D04-05 Seller Sanitization Pipeline (24 rules)'
         const text = sample.sample_text ?? (sample.sample_segments ?? []).join('')
         const scan = scanSellerText(text)
         const matchedIds = scan.allMatches.map((m) => m.ruleId)
+        let expectsHardBlock = false
         for (const expectedId of sample.expected_rule_ids) {
           expect(matchedIds, `${sample.id}:${expectedId}`).toContain(expectedId)
           covered.add(expectedId)
+          const rule = ruleset.rules.find((item) => item.rule_id === expectedId)
+          expect(rule, `${sample.id}:${expectedId}`).toBeDefined()
+          if (rule?.severity === 'hard_block') {
+            expectsHardBlock = true
+            expect(scan.hardBlocks.some((hit) => hit.ruleId === expectedId), `${sample.id}:${expectedId} hard_block`).toBe(true)
+          } else {
+            expect(scan.uiWarnings.some((hit) => hit.ruleId === expectedId), `${sample.id}:${expectedId} ui_warning`).toBe(true)
+            expect(scan.hardBlocks.some((hit) => hit.ruleId === expectedId), `${sample.id}:${expectedId} must not hard-block`).toBe(false)
+          }
         }
+        expect(scan.ok, `${sample.id} hard-block verdict`).toBe(!expectsHardBlock)
         const cleaned = sanitizeSellerText(text, { redactUiWarnings: true })
         expect(cleaned.redactedCount, sample.id).toBeGreaterThan(0)
         expect(scanSellerText(cleaned.sanitizedText).allMatches, `${sample.id} residual leak`).toEqual([])

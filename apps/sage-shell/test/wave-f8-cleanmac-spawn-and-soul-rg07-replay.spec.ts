@@ -102,15 +102,15 @@ function cloudDeps(fetchImpl: CloudCommerceClientDeps['fetchImpl']): CloudCommer
 }
 
 describe('Wave S2-Desktop protocol negotiation, revocation, voc_dataset & matter binding', () => {
-  it('resolves desktop version from the single >= 0.2.11 source and Epoch 1.3', () => {
+  it('resolves desktop version from the single >= 0.2.11 source and Epoch 1.4', () => {
     expect(PRODUCT_VERSION).toMatch(/^\d+\.\d+\.\d+$/u)
     expect(resolveSageDesktopVersion()).toBe(PRODUCT_VERSION)
     expect(resolveSageDesktopVersion('0.2.10')).toBe(PRODUCT_VERSION)
     expect(resolveSageDesktopVersion('0.2.12')).toBe('0.2.12')
-    expect(CURRENT_SAGE_CONTRACT_EPOCH).toBe('1.3')
+    expect(CURRENT_SAGE_CONTRACT_EPOCH).toBe('1.4')
     expect(protocolNegotiationHeaders()).toEqual({
       'X-Sage-Desktop-Version': PRODUCT_VERSION,
-      'X-Sage-Contract-Epoch': '1.3',
+      'X-Sage-Contract-Epoch': '1.4',
     })
   })
 
@@ -119,7 +119,7 @@ describe('Wave S2-Desktop protocol negotiation, revocation, voc_dataset & matter
     const assertNegotiation = (headers: Record<string, string>, label: string): void => {
       expect(Number(headers['X-Sage-Desktop-Version']?.split('.')[0] ?? 0), label).toBeGreaterThanOrEqual(0)
       expect(headers['X-Sage-Desktop-Version'], label).toBe(PRODUCT_VERSION)
-      expect(headers['X-Sage-Contract-Epoch'], label).toBe('1.3')
+      expect(headers['X-Sage-Contract-Epoch'], label).toBe('1.4')
     }
 
     // 1) cloud commerce client
@@ -205,7 +205,7 @@ describe('Wave S2-Desktop protocol negotiation, revocation, voc_dataset & matter
     expect(calls[0]!.init.method).toBe('POST')
     expect(String(calls[0]!.init.body)).toBe(JSON.stringify({ reason: 'desktop_self_logout' }))
     expect(headerValue(calls[0]!.init.headers, 'x-sage-desktop-version')).toBe(PRODUCT_VERSION)
-    expect(headerValue(calls[0]!.init.headers, 'x-sage-contract-epoch')).toBe('1.3')
+    expect(headerValue(calls[0]!.init.headers, 'x-sage-contract-epoch')).toBe('1.4')
 
     // Offline session-service revocation resolves without blocking local sign-out.
     const vault = createTokenVault({ mintSessionRef: () => 'session-revoke-offline' })
@@ -364,7 +364,7 @@ describe('Wave S2-Desktop protocol negotiation, revocation, voc_dataset & matter
     expect(uploaded).toMatchObject({ state: 'read', data: { id: FIXTURE_FILE_ID, content_type: 'text/csv' } })
     expect(capturedUrl).toBe('https://commerce.example.test/api/desktop/store/files')
     expect(headerValue(capturedInit?.headers, 'x-sage-desktop-version')).toBe(PRODUCT_VERSION)
-    expect(headerValue(capturedInit?.headers, 'x-sage-contract-epoch')).toBe('1.3')
+    expect(headerValue(capturedInit?.headers, 'x-sage-contract-epoch')).toBe('1.4')
     const multipartBody = Buffer.from(capturedInit?.body as Uint8Array).toString('utf8')
     expect(multipartBody).toContain('name="purpose"\r\n\r\nvoc_dataset\r\n')
     expect(multipartBody.match(/name="file"/gu)).toHaveLength(1)
@@ -471,7 +471,7 @@ describe('Wave S2-Desktop protocol negotiation, revocation, voc_dataset & matter
     })
   })
 
-  it('aligns all 24 D04-05 v1.2 sanitization rules between runtime pipeline and terminology gate', async () => {
+  it('aligns all 24 D04-05 v1.4 sanitization rules between runtime pipeline and terminology gate', async () => {
     const gateModule = await import(pathToFileURL(join(root, 'scripts/gates/gate-ui-terminology.mjs')).href) as {
       readonly D04_05_FORBIDDEN_RULES: readonly { readonly id: string; readonly pattern: RegExp }[]
       readonly matchD0405Rules: (text: string) => readonly { readonly id: string; readonly matched: string }[]
@@ -486,7 +486,7 @@ describe('Wave S2-Desktop protocol negotiation, revocation, voc_dataset & matter
         readonly contract_version: string
         readonly rules: readonly { readonly rule_id: string; readonly severity?: string }[]
       }
-      expect(contract.contract_version).toBe('1.2')
+      expect(contract.contract_version).toBe('1.4')
       expect(contract.rules).toHaveLength(24)
       expect(contract.rules.map((rule) => rule.rule_id)).toEqual(D04_05_SELLER_SANITIZATION_RULES.map((rule) => rule.ruleId))
     }

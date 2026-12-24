@@ -376,10 +376,13 @@ describe('BC-20: macOS notarized auto-updater coordinator & manifest CLI', () =>
 
     const dir = makeTempDir('sage-manifest-')
     const zipPath = join(dir, 'Sage-0.2.2-arm64-mac.zip')
+    const dmgPath = join(dir, 'Sage-0.2.2-arm64.dmg')
     const receiptPath = join(dir, 'receipt.json')
     const badReceiptPath = join(dir, 'bad-receipt.json')
     const outPath = join(dir, 'feed.json')
+    const dmgPayload = Buffer.from([0x01])
     writeFileSync(zipPath, 'fake-notarized-zip-payload')
+    writeFileSync(dmgPath, dmgPayload)
     writeFileSync(receiptPath, JSON.stringify({ schemaVersion: 'sage.notarization-receipt.v1', status: 'Accepted', distribution: 'release' }))
     writeFileSync(badReceiptPath, JSON.stringify({ schemaVersion: 'sage.notarization-receipt.v1', status: 'Invalid', distribution: 'release' }))
 
@@ -391,6 +394,7 @@ describe('BC-20: macOS notarized auto-updater coordinator & manifest CLI', () =>
       scriptPath,
       '--version', '0.2.2',
       '--zip', zipPath,
+      '--dmg', dmgPath,
       '--url', 'https://updates.sage.example/Sage-0.2.2-arm64-mac.zip',
       '--receipt', receiptPath,
       '--out', outPath,
@@ -417,11 +421,15 @@ describe('BC-20: macOS notarized auto-updater coordinator & manifest CLI', () =>
       notes: 'Signed release 0.2.2',
     })
     expect(written.sha256).toMatch(/^[a-f0-9]{64}$/u)
+    expect(written.dmg_sha256).toMatch(/^[a-f0-9]{64}$/u)
+    expect(written.dmg_url).toBe('https://updates.sage.example/Sage-0.2.2-arm64.dmg')
+    expect(Number(written.dmg_size_mb)).toBeGreaterThan(0)
 
     expect(() => execFileSync('node', [
       scriptPath,
       '--version', '0.2.2',
       '--zip', zipPath,
+      '--dmg', dmgPath,
       '--url', 'https://updates.sage.example/Sage-0.2.2-arm64-mac.zip',
       '--receipt', badReceiptPath,
       '--out', outPath,

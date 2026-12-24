@@ -293,6 +293,14 @@ export async function mountSingleAccessPlanItem(
   if (item.asset_kind === 'knowledge_base') {
     const kbSpec = specs?.knowledgeBases?.[item.slug]
     const isOfficialSagePack = item.artifact_delivery?.delivery_mode === 'signed_sagepack_archive' || kbSpec?.sagepackBundle !== undefined
+    if (isOfficialSagePack && kbSpec?.sagepackBundle === undefined) {
+      return failItem(disposition, null, 'sagepack-bundle-required', 'Signed knowledge pack is missing; refusing unverified content.', input.baseAuthorized)
+    }
+    // Verify even on the reuse path. A matching local slug is not signature evidence.
+    const verifiedSagepack = kbSpec?.sagepackBundle === undefined ? null : importSagepack(kbSpec.sagepackBundle)
+    if (verifiedSagepack !== null && !verifiedSagepack.ok) {
+      return failItem(disposition, null, verifiedSagepack.code, 'Signed .sagepack bundle verification failed.', input.baseAuthorized)
+    }
     const rawScope = kbSpec?.ownershipScope ?? (isOfficialSagePack ? 'sage_pack' : 'org')
     const normalizedScope = normalizeKnowledgeOwnershipScope(rawScope)
     if (normalizedScope === null) {
@@ -301,12 +309,11 @@ export async function mountSingleAccessPlanItem(
     if (preExisting.reused && preExisting.existingRef !== null) {
       return okItem('reused', preExisting.existingRef, `Reused ${normalizedScope} knowledge base.`, input.baseAuthorized, { mountedKnowledgeBaseId: preExisting.existingRef })
     }
-    const bundleEntries: { readonly title: string; readonly content: string; readonly sourceRef?: string }[] = [...(kbSpec?.entries ?? [])]
+    const bundleEntries: { readonly title: string; readonly content: string; readonly sourceRef?: string }[] = isOfficialSagePack ? [] : [...(kbSpec?.entries ?? [])]
     let resolvedName = kbSpec?.name
     let sagepackReceipt: AccessPlanSagepackOwnershipReceipt | null = null
-    if (kbSpec?.sagepackBundle !== undefined) {
-      const verified = importSagepack(kbSpec.sagepackBundle)
-      if (!verified.ok) return failItem(disposition, null, verified.code, 'Signed .sagepack bundle verification failed.', input.baseAuthorized)
+    if (verifiedSagepack?.ok && kbSpec?.sagepackBundle !== undefined) {
+      const verified = verifiedSagepack
       const sagepackPrior = inspectSagepackOwnership(
         ctx.paths.root,
         item.slug,
@@ -323,7 +330,7 @@ export async function mountSingleAccessPlanItem(
         || sagepackPrior.overwrittenFiles.length > 0
       if (sagepackChanged) sagepackReceipt = sagepackPrior
       if (resolvedName === undefined || resolvedName.trim() === '') {
-        resolvedName = verified.manifest.expert.role || verified.manifest.expert.name || item.slug
+        resolvedName = verified.metadata.expert.role || verified.metadata.expert.name || item.slug
       }
       const contentFiles = verified.files.filter((f) => f.path !== 'metadata/pack-governance.json')
       for (const file of contentFiles.length > 0 ? contentFiles : verified.files) {

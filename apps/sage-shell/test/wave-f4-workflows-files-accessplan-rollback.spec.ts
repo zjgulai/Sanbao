@@ -717,7 +717,7 @@ describe('Wave F4 Real-File + node:http Sage-2.0 End-to-End Verification (ADR-07
       }),
     ]
 
-    const operatingScope = { account_label: '合成基准验证账户', benchmark_ref: SYNTHETIC_BENCHMARK_URL, reserved_credits: 80, daily_run_quota: 10, allowed_domains: ['www.amazon.com'] }
+    const operatingScope = { schema_version: '1.0', brand: ['acme'], market: ['US'], channel: ['shopify'], product: ['sku-core-001'], period: { mode: 'unbounded' }, campaign: '*' }
     const planPayload = {
       schema_version: ACCESS_PLAN_SCHEMA_VERSION, plan_id: PLAN_ID, plan_code: PLAN_CODE, plan_kind: 'initial' as const,
       account_id: ACCOUNT_ID, created_by_user_id: 'usr_wave_f4_e2e', issued_at: '2026-12-21T01:00:00Z', expires_at: '2026-12-28T01:00:00Z',

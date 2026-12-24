@@ -121,6 +121,12 @@ export interface AccessPlanArtifactDeliveryWire {
   readonly requires_host_restart?: boolean
 }
 
+export interface AccessPlanLogicalPlanBridgeWire {
+  readonly authority_ref: string
+  readonly plan_object_id: string
+  readonly release_object_id?: string
+}
+
 export interface AccessPlanItemWire {
   readonly slug: string
   readonly asset_kind: AccessPlanAssetKind
@@ -136,6 +142,7 @@ export interface AccessPlanItemWire {
   readonly seatId?: string
   readonly _internal_seat_id?: string
   readonly artifact_delivery?: AccessPlanArtifactDeliveryWire
+  readonly automation_slot?: boolean
 }
 
 export function resolveAccessPlanItemSeatId(
@@ -177,6 +184,7 @@ export interface AccessPlanPayloadWire {
   readonly operating_scope_sha256: string
   readonly sanbao_resource_mapping: AccessPlanSanbaoResourceMappingWire
   readonly items: readonly AccessPlanItemWire[]
+  readonly logical_plan_bridge?: AccessPlanLogicalPlanBridgeWire
 }
 
 export interface AccessPlanEnvelopeWire {
@@ -188,12 +196,14 @@ export interface AccessPlanEnvelopeWire {
   readonly signing_key_id: string
   readonly signature_alg: typeof ACCESS_PLAN_SIGNATURE_ALG
   readonly signature: string
+  readonly wire_payload_sha256?: string
 }
 
 export interface AccessPlanVerificationHintWire {
   readonly expected_account_id: string
   readonly expected_payload_sha256: string
   readonly max_permission_tier: 'read_only'
+  readonly expected_wire_payload_sha256?: string
 }
 
 export interface DesktopStoreAccessPlanPullResponse {
@@ -218,6 +228,8 @@ export interface AccessReceiptItemReportWire {
   readonly message: string
 }
 
+export type HostSignatureVerificationState = 'verified' | 'unverified' | 'invalid' | 'missing'
+
 /**
  * Exact closed request body accepted by `Sage-2.0` `POST /api/desktop/store/access-plans/<plan_code>/receipt`
  * (`parse_json_object` rejects any unknown key with HTTP 422).
@@ -231,6 +243,7 @@ export interface AccessReceiptReportRequestWire {
   readonly retained_safe_components: boolean
   readonly reported_at: string
   readonly host_signature?: string
+  readonly host_key_id?: string
   readonly items: readonly AccessReceiptItemReportWire[]
 }
 
@@ -244,6 +257,8 @@ export interface AccessReceiptSerializedWire {
   readonly items: readonly AccessReceiptItemReportWire[]
   readonly reported_at: string
   readonly created_at: string
+  readonly host_key_id?: string
+  readonly host_signature_verification_state?: HostSignatureVerificationState
 }
 
 export interface DesktopStoreAccessReceiptReportResponse {

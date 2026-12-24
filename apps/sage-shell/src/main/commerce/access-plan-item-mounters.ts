@@ -395,10 +395,10 @@ export function unpackAndMountHostExtensionPackage(
     if (!verified.ok) return { state: 'failed', code: verified.code }
     for (const file of verified.files) filesToWrite.push({ path: file.path, bytes: file.bytes })
     sagepackMeta = {
-      schema: verified.manifest.schema,
-      exportedAt: verified.manifest.exportedAt,
-      expert: verified.manifest.expert,
-      toolsets: verified.manifest.toolsets,
+      schema: verified.metadata.schema,
+      exportedAt: verified.metadata.exportedAt,
+      expert: verified.metadata.expert,
+      toolsets: verified.metadata.toolsets,
     }
   }
   if (bundle?.files !== undefined) {

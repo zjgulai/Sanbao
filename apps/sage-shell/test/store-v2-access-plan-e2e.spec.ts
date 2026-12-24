@@ -85,7 +85,7 @@ function buildSignedStoreAccessPlanResponse(planCode: string) {
       asset_kind: 'workbench',
       pinned_version: '1.0.0',
       capability_standard_version: '1.0.0',
-      engine_interface_version: '1.0.0',
+      engine_interface_version: 'mcp-v1',
       dependency_tier: 'all',
       required: true,
       permission_tier: 'read_only',
@@ -97,7 +97,7 @@ function buildSignedStoreAccessPlanResponse(planCode: string) {
       asset_kind: 'skill',
       pinned_version: '1.1.0',
       capability_standard_version: '1.0.0',
-      engine_interface_version: '1.0.0',
+      engine_interface_version: 'mcp-v1',
       dependency_tier: 'all',
       required: true,
       permission_tier: 'read_only',
@@ -109,7 +109,7 @@ function buildSignedStoreAccessPlanResponse(planCode: string) {
       asset_kind: 'knowledge_base',
       pinned_version: '1.0.0',
       capability_standard_version: '1.0.0',
-      engine_interface_version: '1.0.0',
+      engine_interface_version: 'mcp-v1',
       dependency_tier: 'all',
       required: true,
       permission_tier: 'read_only',
@@ -121,7 +121,7 @@ function buildSignedStoreAccessPlanResponse(planCode: string) {
       asset_kind: 'extension_package',
       pinned_version: '2.4.0',
       capability_standard_version: '1.0.0',
-      engine_interface_version: '1.0.0',
+      engine_interface_version: 'mcp-v1',
       dependency_tier: 'all',
       required: true,
       permission_tier: 'read_only',
@@ -133,7 +133,7 @@ function buildSignedStoreAccessPlanResponse(planCode: string) {
       asset_kind: 'workflow',
       pinned_version: '1.3.0',
       capability_standard_version: '1.0.0',
-      engine_interface_version: '1.0.0',
+      engine_interface_version: 'mcp-v1',
       dependency_tier: 'all',
       required: true,
       permission_tier: 'read_only',
@@ -143,10 +143,13 @@ function buildSignedStoreAccessPlanResponse(planCode: string) {
   ]
 
   const operatingScope = {
-    account_label: 'Sage 跨境旗舰计费账户',
-    reserved_credits: 120,
-    daily_run_quota: 24,
-    allowed_domains: ['sellingpartnerapi-na.amazon.com'],
+    schema_version: '1.0',
+    brand: ['acme'],
+    market: ['US'],
+    channel: ['shopify'],
+    product: ['sku-core-001'],
+    period: { mode: 'unbounded' },
+    campaign: '*',
   }
   const payload = {
     schema_version: ACCESS_PLAN_SCHEMA_VERSION,
@@ -486,9 +489,9 @@ describe('AP-T03 + AP-T04: Store V2 AccessPlan full closed-loop over Mock Store 
       const previewBody = (await previewRes.json()) as StoreAccessPlanPreviewRead
       expect(previewBody.state).toBe('read')
       expect(previewBody.planCode).toBe(PLAN_CODE)
-      // Ghost operating_scope.account_label is ignored; only the verified payload.account_id is used.
+      // accountLabel derives only from the verified payload.account_id; non-schema scope fields are rejected at pull.
       expect(previewBody.accountLabel).toBe(ACCOUNT_ID)
-      expect(previewBody.quotaSummary.reservedCredits).toBe(120)
+      expect(previewBody.quotaSummary.reservedCredits).toBeNull()
       expect(previewBody.reusedComponents.map((c) => c.slug)).toEqual(['AGT-001'])
       expect(previewBody.addedComponents.map((c) => c.slug)).toEqual(
         expect.arrayContaining([

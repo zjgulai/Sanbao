@@ -25,6 +25,7 @@ import { inspectArtifactPreflight, type ArtifactPreflightSummary } from '../matt
 import { kindOf } from '../matter/artifacts.js'
 import { foldLinks, type MatterLinkRecord } from '../matter/matter-workspace-links.js'
 import { readBoundedCloudBody } from './cloud-commerce-client.js'
+import { containsForbiddenArtifactTrustField } from './desktop-store-access-plan.js'
 import type { DesktopStoreClient, DesktopStoreDeliverable, DesktopStoreDraftExport, DesktopStoreResult, DesktopStoreRunSummary } from './desktop-store-client.js'
 
 export const STORE_UPLOAD_MIN_FILES = 1
@@ -369,7 +370,8 @@ export function parseUploadedStoreFile(body: unknown): DesktopStoreUploadedFile 
 export function parseAccessPlanArtifactResponse(expectedPlanCode: string, body: unknown): {
   readonly plan_code: string; readonly artifact_delivery: Readonly<Record<string, unknown>> | null; readonly bundle: Readonly<Record<string, unknown>>
 } | null {
-  if (!isRecord(body) || body.plan_code !== expectedPlanCode || !isRecord(body.bundle)) return null
+  if (!isRecord(body) || containsForbiddenArtifactTrustField(body)) return null
+  if (body.plan_code !== expectedPlanCode || !isRecord(body.bundle)) return null
   let artifactDelivery: Readonly<Record<string, unknown>> | null = null
   if (body.artifact_delivery !== null && body.artifact_delivery !== undefined) {
     if (!isRecord(body.artifact_delivery)) return null

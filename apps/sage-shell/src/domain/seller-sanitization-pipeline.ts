@@ -2,9 +2,10 @@
  * W1-07 / D04-05: Desktop Runtime Seller-Surface Sanitization Pipeline (`sage-d04-05-seller-sanitization-v1`).
  *
  * Pure `domain/` module (`LAYER_RULES`: zero `node:*`, zero electron/main/renderer imports).
- * Aligns 1:1 with the 24 machine rules locked in `Sage-Native-soul/docs/contracts/sage-d04-05-seller-sanitization-v1.json`:
- *   - 23 `hard_block` rules: physically redacted or blocked before reaching seller-facing UI/exports
- *   - 1 `ui_warning` rule (`RULE-INTERNAL-PROTOCOL-JARGON`): flagged for copy polish without breaking
+ * Aligned 1:1 with the 24 machine rules locked in `Sage-Native-soul/docs/contracts/sage-d04-05-seller-sanitization-v1.json`
+ * (Epoch 1.4):
+ *   - 23 `hard_block` rules (#1..#23): physically redacted or blocked before reaching seller-facing UI/exports
+ *   - 1 `ui_warning` rule (#24 `RULE-INTERNAL-PROTOCOL-JARGON`): flagged for copy polish without breaking
  *     controlled technical diagnostics or remote tool integration notices.
  */
 
@@ -68,7 +69,8 @@ function makeRule(
   })
 }
 
-/** Exact 24-rule canonical table aligned 1:1 with `sage-d04-05-seller-sanitization-v1.json` (Epoch v1.2). */
+/** Exact 24-rule canonical table aligned 1:1 with `sage-d04-05-seller-sanitization-v1.json`
+ *  (Epoch 1.4: #1..#23 `hard_block`, #24 `ui_warning`). */
 export const D04_05_SELLER_SANITIZATION_RULES: readonly SellerSanitizationRule[] = Object.freeze([
   makeRule('RULE-STORE-ROUTE-CODE', 'hard_block', '\\bST-0[1-6]\\b'),
   makeRule('RULE-DOMAIN-CODE', 'hard_block', '\\bD(?:0[1-9]|10)(?:-\\d{2})?\\b'),
@@ -95,6 +97,14 @@ export const D04_05_SELLER_SANITIZATION_RULES: readonly SellerSanitizationRule[]
   makeRule('RULE-INTERNAL-COST-MICROS', 'hard_block', '\\bcost_micros\\b'),
   makeRule('RULE-INTERNAL-PROTOCOL-JARGON', 'ui_warning', '\\b(?:MCP|JSON-RPC|Cordis)\\b'),
 ])
+
+/** Severity partitions of the canonical 24-rule D04-05 contract (Epoch 1.4: 23 hard_block, 1 ui_warning). */
+export const D04_05_HARD_BLOCK_RULES: readonly SellerSanitizationRule[] = Object.freeze(
+  D04_05_SELLER_SANITIZATION_RULES.filter((rule) => rule.severity === 'hard_block'),
+)
+export const D04_05_UI_WARNING_RULES: readonly SellerSanitizationRule[] = Object.freeze(
+  D04_05_SELLER_SANITIZATION_RULES.filter((rule) => rule.severity === 'ui_warning'),
+)
 
 /**
  * Runtime-only extension rules (never part of the canonical 24-rule contract table):

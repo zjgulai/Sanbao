@@ -10,7 +10,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-export const CURRENT_SAGE_CONTRACT_EPOCH = '1.3' as const
+export const CURRENT_SAGE_CONTRACT_EPOCH = '1.4' as const
 const MINIMUM_DESKTOP_VERSION: readonly [number, number, number] = [0, 2, 11]
 const FALLBACK_DESKTOP_VERSION = MINIMUM_DESKTOP_VERSION.join('.')
 
