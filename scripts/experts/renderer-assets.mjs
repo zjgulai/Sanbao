@@ -183,7 +183,12 @@ export function loadExpertRendererAssets(assetsRoot = defaultAssetsRoot) {
       group: expert.group === null ? null : requireText(expert.group, `${id} group`),
       alias: requireText(expert.alias, `${id} alias`),
       title: requireText(expert.title, `${id} title`),
-      mission: requireText(expert.mission, `${id} mission`),
+      mission: requireText(
+        typeof expert.display_mission === 'string' && expert.display_mission.trim() !== ''
+          ? expert.display_mission
+          : expert.mission,
+        `${id} mission`,
+      ),
       personality: requireText(expert.personality, `${id} personality`),
       avatar: avatarUrl,
       designStatus: 'design_only',

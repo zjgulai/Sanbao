@@ -210,7 +210,8 @@ describe('desktop settings appearance view', () => {
       .toEqual({ language: 'zh', fontStyle: 'serif', contentWidth: 'wide', terminalTheme: 'manual', fileIcons: 'material', iconAppearance: 'light' })
     for (const select of selects) {
       expect(container.querySelector(`label[for="${select.id}"]`)).not.toBeNull()
-      expect(select.disabled).toBe(false)
+      // Language stays honestly disabled while `i18n.english-pack` is not wired (Wave U1).
+      expect(select.disabled).toBe(select.name === 'language')
     }
     expect(radio(container, '主题风格', '标准 · 稳重Sage 蓝 + 冷静灰 · Manrope · 写实头像 · 圆角 14px').getAttribute('aria-checked')).toBe('true')
     expect(radio(container, '外观模式', '深色').getAttribute('aria-checked')).toBe('true')

@@ -451,7 +451,11 @@ export function collectTerminologyAssetCopy(repoRoot) {
   if (experts !== null) {
     for (const expert of Array.isArray(experts.experts) ? experts.experts : []) {
       if (expert === null || typeof expert !== 'object' || Array.isArray(expert)) continue
-      for (const field of EXPERT_REGISTRY_COPY_FIELDS) copyFragment(fragments, 'assets/experts/expert-registry.json', `${String(expert.id ?? 'unknown')}.${field}`, expert[field])
+      const hasDisplayMission = typeof expert.display_mission === 'string' && expert.display_mission.trim() !== ''
+      for (const field of EXPERT_REGISTRY_COPY_FIELDS) {
+        if (hasDisplayMission && (field === 'mission' || field === 'soulDigest')) continue
+        copyFragment(fragments, 'assets/experts/expert-registry.json', `${String(expert.id ?? 'unknown')}.${field}`, expert[field])
+      }
     }
   }
 

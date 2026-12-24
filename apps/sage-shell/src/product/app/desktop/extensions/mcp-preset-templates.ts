@@ -86,7 +86,7 @@ export const MCP_PRESET_TEMPLATES: readonly McpPresetTemplate[] = [
       env: [],
       envMode: 'preserve',
       additionalWritableRoots: [],
-      url: 'https://agent.sagegogo.com/kb/connect/',
+      url: 'https://agent.sagegogo.com/kb/mcp/',
       headers: [
         {
           id: 1,
@@ -114,7 +114,7 @@ export const MCP_PRESET_TEMPLATES: readonly McpPresetTemplate[] = [
       env: [],
       envMode: 'preserve',
       additionalWritableRoots: [],
-      url: 'https://ad.sagegogo.com/connect/',
+      url: 'https://ad.sagegogo.com/mcp/',
       headers: [
         {
           id: 1,
@@ -142,7 +142,7 @@ export const MCP_PRESET_TEMPLATES: readonly McpPresetTemplate[] = [
       env: [],
       envMode: 'preserve',
       additionalWritableRoots: [],
-      url: 'https://ca.luteos.com/connect',
+      url: 'https://ca.luteos.com/mcp',
       headers: [
         {
           id: 1,
@@ -170,7 +170,7 @@ export const MCP_PRESET_TEMPLATES: readonly McpPresetTemplate[] = [
       env: [],
       envMode: 'preserve',
       additionalWritableRoots: [],
-      url: 'https://aigc.sagegogo.com/connect',
+      url: 'https://aigc.sagegogo.com/mcp',
       headers: [
         {
           id: 1,

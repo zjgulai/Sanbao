@@ -170,7 +170,7 @@ describe('Wave C2 UI closure (BC-11, BC-13, BC-14, BC-15)', () => {
     }))
 
     await act(async () => {
-      setValue(root.querySelector<HTMLInputElement>('input[placeholder="例如：kb-agent-qa"]')!, 'github')
+      setValue(root.querySelector<HTMLInputElement>('input[placeholder="例如：cross-border-sop-kb"]')!, 'github')
       setValue(root.querySelector<HTMLSelectElement>('select.sg-select')!, 'streamable-http')
     })
     await act(async () => {

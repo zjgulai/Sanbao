@@ -28432,6 +28432,55 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0713",
+      "title": "ADR-0713 · Wave U1 P0 真实性修复、死按钮清零、Esc 关层与 Electron 实机/视觉口径对齐",
+      "status": "accepted（2026-12-25）",
+      "date": "2026-12-25",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "剥离会话气泡/记忆候选/日志中的 <sage_output_guideline> 与 <sage_context_bar> 标签并清空旧草稿提示；修复斜杠菜单坍缩（flex-shrink:0, min-height:36px）与 A17 按钮换行；清理内部代号、工程黑话与全部 12 处大写 Credits；gate-ui-terminology.mjs 新增 8 条 WAVE_U1_FORBIDDEN_RULES；保留 mcp-preset-templates.ts 真实 /mcp 生产端点 URL，侧聊 requestId 移至 data-reason；还原 assets/experts/*.json 上游快照并在 renderer-assets.mjs 投影 display_mission。",
+          "constraints": [
+            "保留 ecHash/ecSources 与历史 magpie://import 解析兼容",
+            "gate-ui-terminology.mjs 保持既有 34 禁用词与 24 条 D04-05 规则计数不变",
+            "expert-registry-bundles.mjs 与 build-expert-registry.mjs --check 必须退出码 0 且无 display_* 键名泄漏"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "闭合 A08e（三档结算、三件交付、5 位专家接力、律衡复核前实色禁用复制/导出且 0 查看执行台账）与 A08f（4/4 确定性核算器、缺参弃权行严格显 '-'、底部对称 border-t 动作条、去除 演示剧本 · 前缀）；将 domain/evo-contracts.ts 38/38 导出全部接入桌面与生产消费。",
+          "constraints": [
+            "zeroDesktopConsumers === 0 且 zeroProductionConsumers === 0",
+            "缺参弃权数值严禁填充 0 或伪造估算值"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "清零死按钮与误路由（SessionQuoteCard 提醒管理员加购内置剪贴板回退与状态反馈、CSV 复制成功/失败反馈、!deepseekWired 与未启用 language 诚实禁用、enterprise-members 改 /pages/profile.html#organization、onApplyBeta 改 https://sagegogo.com/store/#apply）；为 Modal、SessionAppealModal、MemoryPane alertdialog、ModelRouteRow 菜单、ToplineUpdaterPill、SwitchAccountConfirmModal、McpFormV2 接入支持 IME 与焦点恢复的 document Escape 关闭。",
+          "constraints": [
+            "安全锁 WorkspaceLockModal 维持不可通过 Escape 关闭",
+            "全部 7 类指定浮层实测 escCloses === true"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "cloud-commerce-session-service.ts 在 urn:sage:local-byok 且 !config.ok 时返回 cloud-signed-out；AccountEntry 在收到 cloud-signed-out 后显示 本机密钥直连；usage-billing-page.tsx 收紧内边距保证底部 生成估算 完整可见；stitch-suites.mjs 将 settings-billing 指向 node_13479630322728804461 并保持 appPage=账号与设置，stitch-pilot-probe.mjs 点击 用量与账单；以规范基准 PNG 真实重跑 compare.mjs 刷新试点与十三页摘要。",
+          "constraints": [
+            "stitch-visual-parity.test.mjs 26/26 通过",
+            "不得修改 baseline-render-summary.json 与任何冻结文件"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "所有提交落于 fix/ui-u1-p0-truth-and-live-fixes 分支（不触碰 main、严禁 --force），保证 20 个冻结文件相对 5b0dd8b076a2eeec73a0ed3aedac631ce57e1674 零字节改动、106/106 路由守恒、临界行数与 desktop-bundle.js <= 3,360,000 B（实测 3,328,137 B）零越界，并在提交后串行实跑全部五道门禁。",
+          "constraints": [
+            "verify-pin、typecheck、apps/sage-shell test、test:gate、CI=1 gate:strict 均须以真实退出码 0 收口",
+            "不删除或改写 /private/tmp/sage-appui-u0/ 基线审计产物与 /private/tmp/sage-batch4-evidence/"
+          ]
+        }
+      ]
     }
   ]
 }

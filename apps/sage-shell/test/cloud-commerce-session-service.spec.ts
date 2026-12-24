@@ -140,7 +140,7 @@ describe('personal commerce session service', () => {
     ]> = [
       ['billing-credits', 'https://web.example.test/pages/billing.html#credits'],
       ['enterprise-console', 'https://web.example.test/pages/enterprise.html'],
-      ['enterprise-members', 'https://web.example.test/pages/team.html#members'],
+      ['enterprise-members', 'https://web.example.test/pages/profile.html#organization'],
       ['enterprise-quota', 'https://web.example.test/pages/billing.html#quota'],
       ['enterprise-offboarding', 'https://web.example.test/pages/profile.html#organization'],
       ['store-apply', 'https://web.example.test/pages/store.html#apply'],

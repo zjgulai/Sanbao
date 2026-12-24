@@ -151,7 +151,7 @@ describe('Wave M3 UI (PM07–PM09, ADR-0533): 4-view unified market (Plugins + S
     await act(async () => { await new Promise((r) => setTimeout(r, 40)) })
     await act(async () => { container.querySelector<HTMLButtonElement>('[role="tab"][aria-label="扩展包"]')!.click() })
     expect(container.querySelector('[role="tab"][aria-label="扩展包"]')?.textContent).toContain('5')
-    expect(container.textContent).toContain('社区已安装插件 · 1 项')
+    expect(container.textContent).toContain('已安装扩展包 · 1 项')
     expect(container.textContent).toContain('BrowserSkill')
     expect(container.textContent).toContain('已安装 · 重启后生效')
   })

@@ -50,7 +50,7 @@ describe('MKB-03 MCP templates, CSS scale, and McpFormV2', () => {
     expect(ad?.draft.cwd).toContain('<AD_PROJECT_ROOT>')
     expect(adProd?.displayName).toBe('广告投放知识库（云端）')
     expect(adProd?.draft.url).toBe('https://ad.sagegogo.com/mcp/')
-    expect(nativo?.displayName).toBe('NativeAgent知识库')
+    expect(nativo?.displayName).toBe('跨境团队协同知识库')
     expect(nativo?.draft.url).toBe('https://agent.sagegogo.com/kb/mcp/')
     expect(audit?.displayName).toBe('守衡 · 内容审核')
     expect(audit?.draft.url).toBe('https://ca.luteos.com/mcp')
@@ -145,7 +145,7 @@ describe('MKB-03 MCP templates, CSS scale, and McpFormV2', () => {
     expect(notice.getAttribute('role')).toBe('alert')
     expect(notice.getAttribute('data-reason')).toBe('mcp-name-invalid')
     expect(notice.textContent).toContain('连接器标识')
-    expect(root.querySelector('input[placeholder="例如：kb-agent-qa"]')?.getAttribute('aria-describedby')).toBe('mcp-form-v2-notice')
+    expect(root.querySelector('input[placeholder="例如：cross-border-sop-kb"]')?.getAttribute('aria-describedby')).toBe('mcp-form-v2-notice')
 
     await act(async () => { (root.querySelector('.sg-mcp-preset-card') as HTMLElement).click() })
     notice = root.querySelector('#mcp-form-v2-notice')!

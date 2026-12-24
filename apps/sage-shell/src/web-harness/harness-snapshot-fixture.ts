@@ -52,7 +52,7 @@ export function buildDesktopStateEnvelope(options: {
       projectionSource: 'live',
       matter: {
         matterId,
-        goal: `演示剧本 · ${urlState.scenario}`,
+        goal: urlState.scenario,
         responsiblePartyRoleRef: 'role:owner',
         stage: 'running',
         outcome: 'none',

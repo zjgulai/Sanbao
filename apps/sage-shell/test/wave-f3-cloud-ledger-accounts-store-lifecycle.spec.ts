@@ -849,7 +849,7 @@ describe('Wave F3 Real node:http Sage-2.0 Protocol-Stack E2E (B-01 / B-06 / B-07
       stack.signInCloud()
       const expectedSectionUrls: ReadonlyArray<readonly [DesktopCloudWebsiteSection, string]> = [
         ['enterprise-console', `${rig.baseUrl}/pages/enterprise.html`],
-        ['enterprise-members', `${rig.baseUrl}/pages/team.html#members`],
+        ['enterprise-members', `${rig.baseUrl}/pages/profile.html#organization`],
         ['enterprise-quota', `${rig.baseUrl}/pages/billing.html#quota`],
         ['enterprise-offboarding', `${rig.baseUrl}/pages/profile.html#organization`],
         ['billing-credits', `${rig.baseUrl}/pages/billing.html#credits`],

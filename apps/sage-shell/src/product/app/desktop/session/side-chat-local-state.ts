@@ -3,6 +3,7 @@ import type { DesktopSideChatMessage } from './side-chats.js'
 
 interface SideChatLocalState {
   readonly note: string
+  readonly noteReason?: string | null
   readonly busyKey: string | null
   readonly drafts: Readonly<Record<string, string>>
   readonly edits: Readonly<Record<string, number>>
@@ -20,7 +21,7 @@ export interface SideChatLocalController {
   readonly isCurrent: () => boolean
 }
 
-const emptyState = (): SideChatLocalState => ({ note: '', busyKey: null, drafts: {}, edits: {}, readSeq: 0, viewed: null })
+const emptyState = (): SideChatLocalState => ({ note: '', noteReason: null, busyKey: null, drafts: {}, edits: {}, readSeq: 0, viewed: null })
 
 export function useSideChatLocalState(matterRef: string | undefined): SideChatLocalController {
   // shortcut: drafts live only for this view lifetime; persistent drafts require a separate data contract.

@@ -273,7 +273,7 @@ describe('Wave S5B Pillar 1: Extensions parity & C9 jargon removal', () => {
     const categoryGroup = container.querySelector('[aria-label="连接器系统类型筛选"]')!
     expect(categoryGroup.querySelectorAll('button')).toHaveLength(7)
 
-    const imChip = [...categoryGroup.querySelectorAll('button')].find((b) => b.textContent === '社媒与消息')!
+    const imChip = [...categoryGroup.querySelectorAll('button')].find((b) => b.textContent?.startsWith('社媒与消息'))!
     await click(imChip)
     expect(container.querySelector('section[aria-label="已保存的连接"]')?.textContent).toContain('飞书告警群')
     expect(container.querySelector('section[aria-label="已保存的连接"]')?.textContent).not.toContain('Amazon 美区店铺')

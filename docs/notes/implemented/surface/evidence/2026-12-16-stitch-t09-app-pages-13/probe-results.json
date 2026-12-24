@@ -4,7 +4,7 @@
     "screenId": "node_7122358522196340610",
     "appPage": "新任务",
     "file": "candidate-app13-new-task-1440x900.png",
-    "pngBytes": 140040,
+    "pngBytes": 140692,
     "innerWidth": 1440,
     "innerHeight": 900,
     "dpr": 1
@@ -14,7 +14,7 @@
     "screenId": null,
     "appPage": "新任务",
     "file": "candidate-control-app-newtask-1440x900.png",
-    "pngBytes": 140135,
+    "pngBytes": 140692,
     "innerWidth": 1440,
     "innerHeight": 900,
     "dpr": 1
@@ -24,7 +24,7 @@
     "screenId": "node_14737326481006823184",
     "appPage": "搜索",
     "file": "candidate-app13-search-1440x900.png",
-    "pngBytes": 114474,
+    "pngBytes": 125925,
     "innerWidth": 1440,
     "innerHeight": 900,
     "dpr": 1
@@ -34,7 +34,7 @@
     "screenId": "node_8551278938256812716",
     "appPage": "工作流",
     "file": "candidate-app13-workflow-1440x900.png",
-    "pngBytes": 200873,
+    "pngBytes": 136453,
     "innerWidth": 1440,
     "innerHeight": 900,
     "dpr": 1
@@ -44,7 +44,7 @@
     "screenId": "node_16841272954448933559",
     "appPage": "专家",
     "file": "candidate-app13-experts-1440x900.png",
-    "pngBytes": 220231,
+    "pngBytes": 244533,
     "innerWidth": 1440,
     "innerHeight": 900,
     "dpr": 1
@@ -54,7 +54,7 @@
     "screenId": "node_11378458243446537301",
     "appPage": "知识中心",
     "file": "candidate-app13-knowledge-1440x900.png",
-    "pngBytes": 86934,
+    "pngBytes": 116608,
     "innerWidth": 1440,
     "innerHeight": 900,
     "dpr": 1
@@ -64,7 +64,7 @@
     "screenId": "node_10803004661731719531",
     "appPage": "扩展",
     "file": "candidate-app13-extensions-1440x900.png",
-    "pngBytes": 153360,
+    "pngBytes": 141707,
     "innerWidth": 1440,
     "innerHeight": 900,
     "dpr": 1
@@ -74,7 +74,7 @@
     "screenId": "node_10240129445266952018",
     "appPage": "收件",
     "file": "candidate-app13-inbox-1440x900.png",
-    "pngBytes": 70820,
+    "pngBytes": 70736,
     "innerWidth": 1440,
     "innerHeight": 900,
     "dpr": 1
@@ -84,7 +84,7 @@
     "screenId": "node_9455389801435077729",
     "appPage": "成果",
     "file": "candidate-app13-artifacts-1440x900.png",
-    "pngBytes": 60982,
+    "pngBytes": 60788,
     "innerWidth": 1440,
     "innerHeight": 900,
     "dpr": 1
@@ -94,7 +94,7 @@
     "screenId": "node_15732003075981349621",
     "appPage": "自动化",
     "file": "candidate-app13-automations-1440x900.png",
-    "pngBytes": 118801,
+    "pngBytes": 118979,
     "innerWidth": 1440,
     "innerHeight": 900,
     "dpr": 1
@@ -104,7 +104,7 @@
     "screenId": "node_8555411049583612665",
     "appPage": "进行中",
     "file": "candidate-app13-in-progress-1440x900.png",
-    "pngBytes": 62080,
+    "pngBytes": 61784,
     "innerWidth": 1440,
     "innerHeight": 900,
     "dpr": 1
@@ -114,7 +114,7 @@
     "screenId": "node_18230488464774649683",
     "appPage": "工作区",
     "file": "candidate-app13-workspace-1440x900.png",
-    "pngBytes": 59660,
+    "pngBytes": 56091,
     "innerWidth": 1440,
     "innerHeight": 900,
     "dpr": 1
@@ -124,17 +124,17 @@
     "screenId": "node_7307877746428915611",
     "appPage": "全部任务",
     "file": "candidate-app13-all-tasks-1440x900.png",
-    "pngBytes": 73403,
+    "pngBytes": 73458,
     "innerWidth": 1440,
     "innerHeight": 900,
     "dpr": 1
   },
   {
     "id": "app13-settings-billing-1440x900",
-    "screenId": "node_5121386754694372002",
+    "screenId": "node_13479630322728804461",
     "appPage": "账号与设置",
     "file": "candidate-app13-settings-billing-1440x900.png",
-    "pngBytes": 176882,
+    "pngBytes": 159497,
     "innerWidth": 1440,
     "innerHeight": 900,
     "dpr": 1

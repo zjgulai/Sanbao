@@ -198,8 +198,7 @@ describe('Wave U1 Slice A — Chat context stripping, slash menu, terminology & 
 
     const agt002 = EXPERT_REGISTRY.experts.find((entry) => entry.id === 'AGT-002')
     expect(agt002).toBeDefined()
-    expect(agt002!.mission).toContain('技能组合装配')
-    expect(agt002!.mission).toContain('事项流程管控')
+    expect(agt002!.mission).toContain('根据经营场景选择岗位与技能')
     expect(agt002!.mission).not.toContain('Skills装配')
     expect(agt002!.mission).not.toContain('Case Control')
 

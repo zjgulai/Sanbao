@@ -421,7 +421,7 @@ describe('Wave F3 Cloud Commerce & Store Transport E2E (real node:http loopback)
 
       const websiteOpened = await dispatchRoute('', 'POST', { action: 'open-website', section: 'enterprise-members' })
       expect(websiteOpened.json).toEqual({ state: 'opened' })
-      expect(openExternal).toHaveBeenCalledWith('https://sagegogo.com/pages/team.html#members')
+      expect(openExternal).toHaveBeenCalledWith('https://sagegogo.com/pages/profile.html#organization')
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()))
     }

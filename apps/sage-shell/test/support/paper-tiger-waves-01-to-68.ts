@@ -309,7 +309,7 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
     expect(blockWithFiles).toContain('Use ASD-STE100 style.')
 
     const fallbackBlock = buildWorkspaceRulesGuardrailBlock()
-    expect(fallbackBlock).toContain('cross-border-guardrails.md')
+    expect(fallbackBlock).toContain('跨境电商四层红线规则')
 
     const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-materials-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-inputs-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-expert-picker.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-bindings-row.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-context-ring.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/desktop-composer.tsx'), 'utf8'))
     expect(pageSrc).toContain("trimmed.startsWith('/rules')")
@@ -345,7 +345,7 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
     expect(evalHarness.declarations.some((d) => d.tool === 'sage.commerce.better_harness')).toBe(true)
 
     const spec = buildCrossBorderSpecContract('美区婴儿睡袋 Q4 备货与合规埋词', '北辰 · Amazon业务经营')
-    expect(spec.specMarkdown).toContain('【Spec-Driven 跨境规格驱动契约】')
+    expect(spec.specMarkdown).toContain('【四段式业务规格契约】')
     expect(spec.specMarkdown).toContain('Non-Goals')
     expect(spec.planSteps.length).toBe(3)
 
@@ -606,7 +606,7 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
     const svSrc = (readFileSync(join(desktopDir, 'session/session-view.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session/session-message-items.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session/session-control-sections.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session/session-artifact-rail.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session/session-main-column.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session/session-reply-actions.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session/session-failure-card.tsx'), 'utf8'))
     expect(svSrc).toContain('aria-label="恢复失败回合指令至输入框"')
     const smpSrc = readFileSync(join(desktopDir, 'settings/settings-models-pane.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'settings/settings-models-controls.tsx'), 'utf8')
-    expect(smpSrc).toContain('复制 Magpie 导入链接')
+    expect(smpSrc).toContain('复制脱敏导入链接')
     expect(smpSrc).toContain('设首模型为默认')
   })
 

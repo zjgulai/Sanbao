@@ -149,7 +149,10 @@ describe('Wave D UI: SettingsUpdaterSection, AccountEntry updater, and DesktopLo
 
     await act(async () => { root.querySelector<HTMLButtonElement>('button[aria-label="账号与设置"]')?.click() })
     await act(async () => { root.querySelector<HTMLButtonElement>('button[aria-label="检查更新"]')?.click() })
-    expect(fetchMock).toHaveBeenCalledTimes(1)
+    const updaterCalls = (fetchMock.mock.calls as unknown as ReadonlyArray<readonly [unknown]>).filter(
+      ([input]) => !String(input).includes('cloud-commerce'),
+    )
+    expect(updaterCalls).toHaveLength(1)
     await vi.waitFor(() => {
       expect(root.querySelector('.account-menu-status[role="status"]')?.textContent).toContain('0.2.1')
     })

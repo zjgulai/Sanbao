@@ -178,7 +178,7 @@ describe('Wave M1 (PM01–PM03, ADR-0531): patch namespace isolation + three-lay
     expect(container.textContent).toContain('Seller Protocol')
     expect(container.textContent).toContain('Office 套件')
     expect(container.textContent).toContain('跨境确定性核算算子')
-    expect(container.textContent).toContain('社区已安装插件 · 1 项')
+    expect(container.textContent).toContain('已安装扩展包 · 1 项')
     expect(container.textContent).toContain('BrowserSkill')
     expect(container.textContent).toContain('已安装 · 重启后生效')
     expect(container.textContent).not.toContain('插件安装链（落盘、校验、装载）尚未建立')

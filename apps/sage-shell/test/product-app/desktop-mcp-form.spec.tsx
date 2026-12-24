@@ -53,7 +53,7 @@ describe('the add-custom-MCP form V2 wrapper (MKB-09 / ADR-0588)', () => {
     const select = container.querySelector<HTMLSelectElement>('select.sg-select')!
     expect([...select.options].map((option) => option.value)).toEqual(['stdio', 'streamable-http'])
     expect(container.textContent).toContain('广告投放知识库')
-    expect(container.textContent).toContain('NativeAgent知识库')
+    expect(container.textContent).toContain('跨境团队协同知识库')
     expect(control(container, '取消')).not.toBeNull()
   })
 
@@ -96,7 +96,7 @@ describe('the add-custom-MCP form V2 wrapper (MKB-09 / ADR-0588)', () => {
     vi.stubGlobal('fetch', fetchMock)
 
     const container = await mount(createElement(McpForm, { onClose: vi.fn() }))
-    const idInput = container.querySelector<HTMLInputElement>('input[placeholder="例如：kb-agent-qa"]')!
+    const idInput = container.querySelector<HTMLInputElement>('input[placeholder="例如：cross-border-sop-kb"]')!
     const cmdInput = container.querySelector<HTMLInputElement>('input[placeholder="/path/to/venv/bin/python"]')!
     await setInputValue(idInput, 'probe')
     await setInputValue(cmdInput, 'python3')
@@ -141,7 +141,7 @@ describe('the add-custom-MCP form V2 wrapper (MKB-09 / ADR-0588)', () => {
         },
       },
     }))
-    expect(container.querySelector<HTMLInputElement>('input[placeholder="例如：kb-agent-qa"]')?.disabled).toBe(true)
+    expect(container.querySelector<HTMLInputElement>('input[placeholder="例如：cross-border-sop-kb"]')?.disabled).toBe(true)
     expect(container.textContent).toContain('已安全保存到本机')
     expect(container.querySelector('button')?.parentElement).not.toBeNull()
   })

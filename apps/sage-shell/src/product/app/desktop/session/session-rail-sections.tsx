@@ -186,8 +186,8 @@ export function SideChatsSection({
 }): ReactNode {
   const fallback = useSideChatLocalState(matterRef)
   const local = localState ?? fallback
-  const { note, busyKey, drafts, viewed } = local.read()
-  const setNote = (value: string) => local.update(state => ({ ...state, note: value }))
+  const { note, noteReason = null, busyKey, drafts, viewed } = local.read()
+  const setNote = (value: string, reason: string | null = null) => local.update(state => ({ ...state, note: value, noteReason: reason }))
   const setBusyKey = (value: string | null) => local.update(state => ({ ...state, busyKey: value }))
   const clearSubmittedDraft = (sideChatId: string, edit: number) => local.update(state =>
     (state.edits[sideChatId] ?? 0) === edit ? { ...state, drafts: { ...state.drafts, [sideChatId]: '' } } : state)
@@ -242,7 +242,7 @@ export function SideChatsSection({
       const outcome = await sendDesktopSideChat(sideChatId, text)
       if (outcome.kind === 'accepted') {
         clearSubmittedDraft(sideChatId, edit)
-        setNote(`已发到侧聊 ${sideChatId}。`)
+        setNote(`已发到侧聊 ${sideChatId}。`, outcome.requestId)
         if (local.isCurrent() && local.read().viewed?.sideChatId === sideChatId) void refreshViewed(sideChatId)
         if (local.isCurrent()) onChanged?.()
       } else if (outcome.kind === 'unknown') {
@@ -385,7 +385,7 @@ export function SideChatsSection({
         </div>
         : null}
       <button type="button" className="text-button" aria-label="新建侧聊" disabled={busyKey !== null} onClick={() => { void runCreate() }}>新建侧聊（派生主对话）</button>
-      {note !== '' ? <p className="control-note" role="status">{note}</p> : null}
+      {note !== '' ? <p className="control-note" role="status" data-reason={noteReason ?? undefined}>{note}</p> : null}
     </div>
   </section>
 }

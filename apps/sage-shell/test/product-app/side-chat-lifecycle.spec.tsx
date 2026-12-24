@@ -61,8 +61,8 @@ describe('GUI-06-A side-chat owner lifecycle', () => {
     const { container, render } = mount(); render({ onSideChatChanged: changed }); await open(container); await input(container, 'A原文')
     await click(container, '发送到侧聊 side:1'); render({ matterRef: 'matter:b', onSideChatChanged: changed }); await open(container); await input(container, 'B草稿')
     await act(async () => { reply.resolve(Response.json({ state: 'accepted', requestId: 'r:a' })); await reply.promise })
-    expect(draft(container)).toBe('B草稿'); expect(container.textContent).not.toContain('r:a'); expect(changed).not.toHaveBeenCalled()
-    render({ onSideChatChanged: changed }); await open(container); expect(draft(container)).toBe(''); expect(container.textContent).toContain('r:a')
+    expect(draft(container)).toBe('B草稿'); expect(container.textContent).not.toContain('r:a'); expect(container.querySelector('[data-reason="r:a"]')).toBeNull(); expect(changed).not.toHaveBeenCalled()
+    render({ onSideChatChanged: changed }); await open(container); expect(draft(container)).toBe(''); expect(container.textContent).not.toContain('r:a'); expect(container.querySelector('[data-reason="r:a"]')?.textContent).toContain('已发到侧聊 side:1。')
   })
 
   it.each(['refused', 'unknown'] as const)('retains drafts on %s and keeps viewed results through hiding', async outcome => {

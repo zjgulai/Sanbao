@@ -120,7 +120,7 @@ describe('the session side-chat roster and actions (ADR-0316 / ADR-0428)', () =>
       input!.dispatchEvent(new Event('input', { bubbles: true }))
     })
     await click(control(container, '发送到侧聊 side:1'))
-    expect(container.textContent).toContain('已发到侧聊 side:1（回执 req:side-send-1）。')
+    expect(container.textContent).toContain('已发到侧聊 side:1。')
 
     await click(control(container, '单独回看 side:1'))
     expect(container.textContent).toContain('已打开侧聊 side:1（共 2 条消息）。')
