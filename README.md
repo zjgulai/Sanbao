@@ -7,7 +7,7 @@
 | 项目 | 当前事实 |
 | --- | --- |
 | 产品形态 | Electron 桌面应用 + 内嵌 Host 子进程 |
-| 当前版本 | `0.3.0` / build `1` |
+| 产品配置版本 | `0.3.1` / build `1`（待发布） |
 | 运行平台 | macOS `arm64` |
 | 数据根 | `$SAGE_ROOT`，默认 `~/Library/Application Support/Sage` |
 | 源码许可 | [MIT](LICENSE) |
@@ -130,7 +130,7 @@ pnpm dev
 
 ### 使用打包版
 
-正式版 `0.3.0` 面向 macOS Apple Silicon（`arm64`），采用 Developer ID 签名与 Apple 公证。安装包为 `Sage-0.3.0-arm64.dmg`，自动更新包为 `Sage-0.3.0-mac.zip` 与 `latest-mac.json`。
+候选版本 `0.3.1` 面向 macOS Apple Silicon（`arm64`）。计划使用 Developer ID 签名与 Apple 公证。安装包及更新包尚待构建和验收。
 
 - [官方下载页](https://sagegogo.com/pages/download.html)
 - [自动更新源](https://sagegogo.com/releases/latest-mac.json)
@@ -171,17 +171,17 @@ pnpm dev
 
 | 层面 | 当前事实 |
 | --- | --- |
-| 产品版本 | `0.3.0` / build `1` |
+| 产品配置版本 | `0.3.1` / build `1`（待发布） |
 | 唯一版本源 | [`packaging-sage/product.json`](packaging-sage/product.json) |
-| 签名 | Developer ID + hardened runtime |
-| 公证 | `signing.notarized: true` |
-| 安装包 | `Sage-0.3.0-arm64.dmg` |
-| 更新包 | `Sage-0.3.0-mac.zip` + `latest-mac.json` |
-| 公开发布 | [官方下载页](https://sagegogo.com/pages/download.html)；[自动更新源](https://sagegogo.com/releases/latest-mac.json) |
+| 签名配置 | Developer ID + hardened runtime；待签名 |
+| 公证配置 | `signing.notarized: true`；待公证 |
+| 计划安装包 | `Sage-0.3.1-arm64.dmg` |
+| 计划更新包 | `Sage-0.3.1-mac.zip` + `latest-mac.json` |
+| 分发入口 | [官方下载页](https://sagegogo.com/pages/download.html)；[自动更新源](https://sagegogo.com/releases/latest-mac.json) |
 
-根包的 `2.0.0` 是仓库工程版本。`apps/sage-shell/package.json` 的 `0.1.11` 是壳包版本。二者都不是 Sage 出货版本。
+根包的 `2.0.0` 是仓库工程版本。`apps/sage-shell/package.json` 的壳包版本与出货版本同步。出货版本以 `packaging-sage/product.json` 为准。
 
-当前与历史公证发布证据见 [0.3.0 公证发布记录](docs/notes/implemented/packaging/2026-12-23-sage-0-3-0-notarized-ga-release.md)、[0.2.11 公证发布记录](docs/notes/implemented/packaging/2026-12-19-sage-0-2-11-notarized-release-and-dmg06-evidence.md) 与 [0.2.10 发布记录](docs/notes/implemented/packaging/2026-12-15-sage-0-2-10-root-gate-o-criteria-packaging.md)。
+历史公证发布证据见 [0.3.0 公证发布记录](docs/notes/implemented/packaging/2026-12-23-sage-0-3-0-notarized-ga-release.md)、[0.2.11 公证发布记录](docs/notes/implemented/packaging/2026-12-19-sage-0-2-11-notarized-release-and-dmg06-evidence.md) 与 [0.2.10 发布记录](docs/notes/implemented/packaging/2026-12-15-sage-0-2-10-root-gate-o-criteria-packaging.md)。
 
 ## 路线图、贡献方式与 License
 

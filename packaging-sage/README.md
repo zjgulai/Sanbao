@@ -7,7 +7,7 @@ copy, or reinterpret the legacy `packaging/` chain.
 
 - product: `Sage`
 - bundle identifier: `com.lute.sage`
-- product version / build: read from `product.json` (currently `0.3.0` / `1`)
+- product version / build: read from `product.json` (currently `0.3.1` / `1`)
 - architecture: `arm64`
 - distribution: `release` for the notarized batch; `internal` remains valid for self-signed batches
 - signing: `developer-id` mode with secure timestamp and hardened runtime (ADR-0538)
