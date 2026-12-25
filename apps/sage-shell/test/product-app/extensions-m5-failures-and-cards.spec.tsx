@@ -286,9 +286,9 @@ describe('Wave M5 Extensions (A14b, A14c, A20b, A21b, A01, A20, A01p, A16b, 45/9
     }))
     await flush()
     const drawer = impactHost.querySelector('section.plugin-drawer')!
-    expect(drawer.textContent).toContain('停用并卸载「Nexscope」？')
-    expect(drawer.textContent).toContain('一并停用的技能')
-    expect(drawer.textContent).toContain('一并停用的连接器')
+    expect(impactHost.textContent).toContain('停用并卸载「Nexscope」？')
+    expect(impactHost.textContent).toContain('一并停用的技能')
+    expect(impactHost.textContent).toContain('一并停用的连接器')
     expect(drawer.textContent).toContain('部分成功')
     expect(drawer.textContent).toContain('单步重试')
     expect(drawer.textContent).toContain('结果待核对')

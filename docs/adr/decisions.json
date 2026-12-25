@@ -28587,7 +28587,7 @@
       "decisions": [
         {
           "id": "D1",
-          "text": "通过 Chrome 136 原生 CSS 嵌套与去重将 desktop-bundle.js 由 3,387,073 B 压缩至 3,355,250 B（wave-m1 上限收紧至 3,365,000 B）；将 .sg-brand-row 内联入 42px .sidebar-top（x=80px 避让红绿灯）消除 76px 侧栏位移；修复 A16b/A02b/55b/32/32b Top-5 差异屏使全站最大 pixelmatch 由 43.017% 降至 10.866%。",
+          "text": "通过 Chrome 136 原生 CSS 嵌套与去重将 desktop-bundle.js 由 3,387,073 B 压缩至 3,355,237 B（wave-m1 上限收紧至 3,365,000 B）；将 .sg-brand-row 内联入 42px .sidebar-top（x=80px 避让红绿灯）消除 76px 侧栏位移；修复 A16b/A02b/55b/32/32b Top-5 差异屏使全站最大 pixelmatch 由 43.017% 降至 10.866%。",
           "constraints": [
             "desktop-bundle.js <= 3,365,000 B 且零 web-harness 字符串",
             "1440/1024/800 真机 macOS 红绿灯 (0..76 x 0..38) 零重叠"
