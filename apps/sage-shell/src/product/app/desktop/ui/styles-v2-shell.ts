@@ -48,7 +48,7 @@ export const SAGE_V2_SHELL_CSS: string = `
 .sage-desktop .settings-shell > .settings-pane { flex: 1 1 auto; min-width: 0; max-width: none; height: 100%; min-height: 0; overflow-y: auto; padding: 24px 24px 48px; }
 .sage-desktop .settings-pane > * { width: 100%; max-width: 840px; margin-inline: 0; }
 .sage-desktop .settings-shell > .settings-pane > .settings-pane { width: 100%; max-width: 840px; margin-inline: 0; padding: 0; height: auto; overflow: visible; }
-.sage-desktop .settings-shell > .settings-pane .welcome-content.partition-page.usage-page, .sage-desktop[data-content-width] .settings-pane .welcome-content.partition-page.usage-page { width: 100%; max-width: 840px; margin: 0; padding: 0; }
+.sage-desktop .settings-shell > .settings-pane .welcome-content.partition-page.usage-page, .sage-desktop[data-content-width] .settings-pane .welcome-content.partition-page.usage-page { width: 100%; max-width: 840px; margin: 0; padding: 0; padding-bottom: 0 !important; }
 .sage-desktop .settings-switch-toast { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 14px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-success-soft); color: var(--sage-success); font-size: var(--sage-fs-body-sm); }
 .sage-desktop .settings-appearance .style-card-grid { display: flex; flex-direction: column; gap: 8px; width: 100%; }
 .sage-desktop .settings-appearance .style-card { display: flex; flex-direction: row; align-items: center; gap: 14px; width: 100%; min-height: 68px; max-height: 76px; padding: 10px 16px; border: 1px solid var(--sage-border); border-radius: var(--sage-radius); background: var(--sage-surface); text-align: left; }
@@ -85,7 +85,7 @@ export const SAGE_V2_SHELL_CSS: string = `
 .sage-desktop .inbox-split-layout .sg-task-row-badges { width: 100%; justify-content: flex-start; gap: 6px; flex-wrap: wrap; }
 .sage-desktop .inbox-split-layout .sg-task-row-badges .control-item-badge { white-space: nowrap; }
 .sage-desktop .inbox-split-layout .sg-task-row-title { width: 100%; min-width: 0; line-height: 1.4; word-break: keep-all; overflow-wrap: break-word; }
-.sage-desktop .inbox-split-layout .sg-task-row-trailing { width: 100%; justify-content: space-between; flex-wrap: wrap; padding-top: 6px; border-top: 1px solid var(--sage-divider-hairline); }
+.sage-desktop .inbox-split-layout .sg-task-row-trailing { width: 100%; justify-content: space-between; flex-wrap: wrap; padding-top: 12px; border-top: 1px solid var(--sage-divider-hairline); }
 .sage-desktop .inbox-return-form { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .sage-desktop .inbox-return-form input { flex: 1 1 180px; min-height: 32px; padding: 0 10px; border: 1px solid var(--sage-border); border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); }
 .sage-desktop .rail-source-highlights { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--sage-divider-hairline); display: grid; gap: 8px; }
@@ -94,7 +94,7 @@ export const SAGE_V2_SHELL_CSS: string = `
 .sage-desktop .rail-source-card-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: var(--sage-fs-sm); font-weight: 600; color: var(--sage-ink); }
 .sage-desktop .rail-source-excerpt { margin: 0; font-size: var(--sage-fs-sm); color: var(--sage-muted); line-height: 1.45; }
 .sage-desktop.first-run { justify-content: space-between; overflow: hidden; }
-.sage-desktop .first-run-main { flex: 1 1 auto; min-height: 0; justify-content: safe center; padding: 32px 24px 24px; overflow-y: auto; }
+.sage-desktop .first-run-main { flex: 1 1 auto; min-height: 0; justify-content: safe center; padding: 32px 24px 28px; overflow-y: auto; }
 .sage-desktop .first-run-brand { gap: 8px; margin-bottom: 16px; }
 .sage-desktop.onboarding-page .first-run-brand { width: min(680px, 100%); }
 .sage-desktop .first-run-panel { width: min(420px, 100%); padding: 28px 32px; border: 1px solid var(--sage-border); border-radius: 14px; background: var(--sage-surface); }
