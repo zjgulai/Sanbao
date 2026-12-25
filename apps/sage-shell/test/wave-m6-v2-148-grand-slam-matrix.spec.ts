@@ -68,6 +68,7 @@ const MODAL_SPEC_WIDTHS: Readonly<Partial<Record<string, number>>> = {
   A09: 460,
   '82': 460,
   'DS1-A4': 480,
+  'DS2-A10d': 480,
   '01b': 560,
   'DS1-A3': 560,
   '56': 580,
@@ -85,7 +86,7 @@ const THEME_RADIUS_PX: Readonly<Record<HarnessThemeStyle, string>> = {
 }
 const SETTINGS_1440_CODES = new Set([
   '14', '68', '68b', '69', '70', '71', '72', '73', '74', '75', '76', '77', '78', '79', '80', '81',
-  '99', 'A13', 'DS1-A2', 'DS1-A5b', 'DS1-A5c', 'DS1-B3a', 'DS1-B5',
+  '99', 'A13', 'A13b', 'DS1-A2', 'DS1-A5b', 'DS1-A5c', 'DS1-B3a', 'DS1-B5',
 ])
 
 const DRAWER_SELECTOR = '.wf-detail-drawer, .plugin-drawer, .connector-drawer, .inbox-channels-drawer, .sage-side-chat-drawer'
@@ -505,7 +506,7 @@ describe('Wave M6 (ADR-0697): 148/148 Stitch V2 grand slam coverage, 120-combo m
     expect(coverageMap.totalAppScreens).toBe(148)
     expect(coverageMap.coveredCount).toBe(148)
     expect(coverageMap.screens).toHaveLength(148)
-    expect(STITCH_V2_APP_SCREENS).toHaveLength(148)
+    expect(STITCH_V2_APP_SCREENS).toHaveLength(155)
 
     const danglingScenarios: string[] = []
     const invalidPages: string[] = []

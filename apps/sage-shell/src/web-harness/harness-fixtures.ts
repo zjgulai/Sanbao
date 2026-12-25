@@ -34,6 +34,7 @@ import {
   M61_MARKET_V2_5_OFFICIAL_PLUGIN_PAGE,
   M61_MARKET_V2_5_OFFICIAL_SOURCES,
 } from './harness-scenario-presets-m61.js'
+import { U3_LEDGER_FIXTURE } from './harness-scenario-presets-u3.js'
 import { buildScenarioWireState, createScenarioSseResponse } from './harness-sse-scenarios.js'
 import type { HarnessColorMode, HarnessThemeStyle, HarnessUrlState } from './url-state.js'
 
@@ -484,6 +485,7 @@ export function createHarnessFixtureStore(options: {
             })
           }
           if (resource === 'account') return jsonResponse({ state: 'read', data: { id: 'acct-demo-01', displayName: '示例卖家账户', email: 'seller@example.invalid' } })
+          if (resource === 'usage-ledger') return jsonResponse({ state: 'read', data: U3_LEDGER_FIXTURE })
           if (resource === 'store-runs') return jsonResponse({ state: 'read', data: [] })
           return jsonResponse({ state: 'read', data: null })
         }
@@ -512,6 +514,29 @@ export function createHarnessFixtureStore(options: {
         }
         if (action === 'open-website') {
           return jsonResponse({ state: 'opened', url: 'https://sagegogo.com/pages/billing.html#credits' })
+        }
+        if (action === 'store-upload-file' && body?.purpose === 'appeal') {
+          const filename = typeof body?.filename === 'string' ? body.filename : 'appeal-proof.png'
+          return jsonResponse({
+            state: 'read',
+            data: { id: `att-appeal-${String(Date.now())}`, filename, size: 128000, content_type: 'image/png', expires_at: FIXED_HARNESS_ISO },
+          })
+        }
+        if (action === 'store-appeal-supplement' || action === 'store-retry') {
+          return jsonResponse({
+            state: 'read',
+            data: {
+              run_id: typeof body?.runId === 'string' ? body.runId : 'run-u3-demo',
+              state: action === 'store-retry' ? 'running' : 'delivered',
+              sample_size: null,
+              sample_tier: null,
+              failure_code: '',
+              charged: 40,
+              beta: false,
+              appeal_deadline: null,
+              deliverables: [],
+            },
+          })
         }
         return jsonResponse({ state: 'read', data: {} })
       }

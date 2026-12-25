@@ -12,6 +12,7 @@ import type { DesktopAppUpdaterStatus } from '../client/client-readout-parsers.j
 import type { Page } from '../desktop-home-content.js'
 import { runDesktopUpdaterAction } from '../session/governance.js'
 import { BILLING_ROLE_LABEL, BILLING_STATUS_LABEL } from '../settings/billing-account-modals.js'
+import { requestOpenUsageLedger } from '../settings/usage-ledger-refunds-page.js'
 import {
   DEVICE_PREFERENCE_OPTIONS,
   DEVICE_PREFERENCE_OPTION_LABELS,
@@ -345,6 +346,7 @@ export function AccountEntry({
       ) : null}
       <div className="usage-actions">
         <button type="button" className="text-button" aria-label="刷新状态" onClick={() => { monitor?.onRefreshState?.(); setUsageNote('已触发状态刷新。') }}>刷新状态</button>
+        <button type="button" className="text-button" aria-label="查看用量详情" onClick={() => { closeUsage(); requestOpenUsageLedger(); if (onOpenUsage !== undefined) onOpenUsage(); else navigate('用量与账单') }}>查看用量详情 →</button>
         <button type="button" className="primary-button" aria-label="用量与账单" onClick={() => { closeUsage(); if (onOpenUsage !== undefined) onOpenUsage(); else navigate('用量与账单') }}>打开用量与账单</button>
       </div>
       {usageNote !== '' ? <p className="usage-row" role="status">{usageNote}</p> : null}

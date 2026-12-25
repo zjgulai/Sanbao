@@ -37,12 +37,14 @@ export function BillingAccountSelector({
   disabled = false,
   disabledTitle,
   onRequestSwitch,
+  onOpenLedger,
 }: {
   readonly projection: BillingAccountProjection
   readonly defaultOpen?: boolean
   readonly disabled?: boolean
   readonly disabledTitle?: string
   readonly onRequestSwitch: (targetAccountId: string) => void
+  readonly onOpenLedger?: () => void
 }): ReactNode {
   const [open, setOpen] = useState(defaultOpen)
   const active = projection.accounts.find((a) => a.accountId === projection.activeBillingAccountId) ?? null
@@ -105,6 +107,16 @@ export function BillingAccountSelector({
               </button>
             )
           })}
+          {onOpenLedger !== undefined ? (
+            <button
+              type="button"
+              className="text-button"
+              data-testid="ds1-a2-open-ledger"
+              onClick={() => { setOpen(false); onOpenLedger() }}
+            >
+              查看用量详情 →
+            </button>
+          ) : null}
         </div>
       ) : null}
     </div>
@@ -524,12 +536,14 @@ export function CloudLedgerKpiCard({
   rateLimited,
   syncOffline,
   fallbackSyncedAt,
+  onOpenLedger,
 }: {
   readonly billing: DesktopCloudBillingSnapshot | null
   readonly account: BillingAccountEntry | null
   readonly rateLimited: boolean
   readonly syncOffline: boolean
   readonly fallbackSyncedAt?: string | null | undefined
+  readonly onOpenLedger?: () => void
 }): ReactNode {
   const ctx = billing?.accountContext ?? null
   const kind = ctx?.kind ?? account?.kind ?? null
@@ -570,6 +584,11 @@ export function CloudLedgerKpiCard({
         {`本期已消耗 ${consumed} · 预留冻结 ${reserved}${sharedQuota === '—' ? '' : ` · 共享池配额 ${sharedQuota}`}`}
       </p>
       {summary !== '' ? <p className="usage-kpi-sub ds1-num" data-ledger-context="true">{summary}</p> : null}
+      {onOpenLedger !== undefined ? (
+        <div className="sg-row-actions">
+          <button type="button" className="text-button" onClick={onOpenLedger}>查看用量详情 →</button>
+        </div>
+      ) : null}
     </section>
   )
 }

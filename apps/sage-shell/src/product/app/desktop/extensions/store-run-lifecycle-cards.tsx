@@ -24,6 +24,18 @@ import {
   type StoreRunUnitRowView,
   type StoreRunView,
 } from './store-run-contract.js'
+export {
+  StoreAppealVerdictDualCard,
+  StoreInterruptedRetryCard,
+  StorePartialDeliveryCard,
+  type AppealVerdictViewMode,
+  type StoreAppealVerdictDualCardProps,
+  type StoreInterruptedCachedUnit,
+  type StoreInterruptedRetryCardProps,
+  type StorePartialDeliveryCardProps,
+  type StorePartialDeliveryUnit,
+} from './store-run-closure-cards.js'
+export { AppealSupplementModal, type AppealSupplementModalProps } from '../session/appeal-supplement-modal.js'
 
 const ROLE_LABEL: Readonly<Record<BillingAccountEntry['role'], string>> = {
   owner: '所有者',
@@ -112,49 +124,18 @@ export function StoreQuoteBillingSwitcher({
   )
 }
 
-function describeQuoteBlock(
-  reason: QuoteBlockReason,
-  quote: StoreQuoteView,
-): {
-  readonly badge: string
-  readonly detail: string
-  readonly screen: string
-} {
-  const availableText = quote.funding?.available !== null && quote.funding?.available !== undefined
-    ? String(quote.funding.available)
-    : '—'
-  switch (reason) {
-    case 'member_shared_cap_reached':
-      return {
-        badge: '共享额度用完',
-        detail: '你本周期的企业共享额度已用完，请联系企业管理员调高你的上限，或切换为个人计费账户。',
-        screen: 'ds1-a6a',
-      }
-    case 'member_enterprise_balance_insufficient':
-      return {
-        badge: '企业余额不足',
-        detail: `企业账户可用额度不足（需 ${String(quote.maxCredits)} credits，当前可用 ${availableText} credits），请联系企业管理员加购或切换个人计费账户。`,
-        screen: 'ds1-a6b',
-      }
-    case 'admin_enterprise_balance_insufficient':
-      return {
-        badge: '企业余额不足',
-        detail: `企业账户可用额度不足（需 ${String(quote.maxCredits)} credits，当前可用 ${availableText} credits），请前往官网加购 credits 后重新报价。`,
-        screen: 'ds1-a6c',
-      }
-    case 'enterprise_no_shared_seat':
-      return {
-        badge: '未分配席位',
-        detail: '当前管理员账号尚未分配企业共享席位，请前往官网企业控制台指派席位后刷新。',
-        screen: 'ds1-a6c',
-      }
-    case 'personal_balance_insufficient':
-      return {
-        badge: '余额不足',
-        detail: `当前计费账户可用额度不足（需 ${String(quote.maxCredits)} credits，当前可用 ${availableText} credits），请先加购 credits 或切换其他计费账户。`,
-        screen: 'a05b',
-      }
-  }
+const QUOTE_BLOCK_CONFIG: Readonly<Record<QuoteBlockReason, { readonly badge: string; readonly screen: string; readonly detail: (maxCredits: number, avail: string) => string }>> = {
+  member_shared_cap_reached: { badge: '共享额度用完', screen: 'ds1-a6a', detail: () => '你本周期的企业共享额度已用完，请联系企业管理员调高你的上限，或切换为个人计费账户。' },
+  member_enterprise_balance_insufficient: { badge: '企业余额不足', screen: 'ds1-a6b', detail: (m, a) => `企业账户可用额度不足（需 ${String(m)} credits，当前可用 ${a} credits），请联系企业管理员加购或切换个人计费账户。` },
+  admin_enterprise_balance_insufficient: { badge: '企业余额不足', screen: 'ds1-a6c', detail: (m, a) => `企业账户可用额度不足（需 ${String(m)} credits，当前可用 ${a} credits），请前往官网加购 credits 后重新报价。` },
+  enterprise_no_shared_seat: { badge: '未分配席位', screen: 'ds1-a6c', detail: () => '当前管理员账号尚未分配企业共享席位，请前往官网企业控制台指派席位后刷新。' },
+  personal_balance_insufficient: { badge: '余额不足', screen: 'a05b', detail: (m, a) => `当前计费账户可用额度不足（需 ${String(m)} credits，当前可用 ${a} credits），请先加购 credits 或切换其他计费账户。` },
+}
+
+function describeQuoteBlock(reason: QuoteBlockReason, quote: StoreQuoteView) {
+  const availableText = quote.funding?.available != null ? String(quote.funding.available) : '—'
+  const cfg = QUOTE_BLOCK_CONFIG[reason]
+  return { badge: cfg.badge, detail: cfg.detail(quote.maxCredits, availableText), screen: cfg.screen }
 }
 
 export function StoreQuoteConfirmCard({
@@ -162,6 +143,7 @@ export function StoreQuoteConfirmCard({
   busy,
   billingAccounts,
   onStart,
+  onRequoteSameAccount,
   onSelectBillingAccount,
   onOpenWebsite,
 }: {
@@ -169,6 +151,7 @@ export function StoreQuoteConfirmCard({
   readonly busy: boolean
   readonly billingAccounts?: BillingAccountProjection | null
   readonly onStart: (quoteId: string) => void
+  readonly onRequoteSameAccount?: () => void
   readonly onSelectBillingAccount?: (accountId: string) => void
   readonly onOpenWebsite?: (section: 'billing-credits' | 'enterprise-console') => void
 }): ReactNode {
@@ -239,7 +222,19 @@ export function StoreQuoteConfirmCard({
       ) : null}
 
       {isExpired ? (
-        <p className="control-note" role="status">报价已过期（30 分钟有效），请重新点击「生成报价」。</p>
+        <div className="u3-tone-strip" data-tone="warning" role="status">
+          <span>原报价已过期（超过 30 分钟未确认，原预留已释放）</span>
+          {onRequoteSameAccount !== undefined ? (
+            <button
+              type="button"
+              className={busy ? 'primary-button ds1-solid-disabled' : 'primary-button'}
+              disabled={busy}
+              onClick={onRequoteSameAccount}
+            >
+              {busy ? '提交中…' : '按原账户重新获取报价'}
+            </button>
+          ) : null}
+        </div>
       ) : null}
 
       {blockMeta !== null ? (
@@ -448,7 +443,15 @@ const APPEAL_STATUS_BADGE: Readonly<Record<StoreAppealStatus, string>> = {
   appeal_rejected: '维持原判',
 }
 
-export function StoreAppealTimelineCard({ run }: { readonly run: StoreRunView }): ReactNode {
+export function StoreAppealTimelineCard({
+  run,
+  onOpenSupplement,
+  onOpenRefundLedger,
+}: {
+  readonly run: StoreRunView
+  readonly onOpenSupplement?: () => void
+  readonly onOpenRefundLedger?: () => void
+}): ReactNode {
   const status = run.appeal?.status ?? run.appealStatus ?? null
   if (status === null) return null
   const appeal = run.appeal ?? null
@@ -498,6 +501,20 @@ export function StoreAppealTimelineCard({ run }: { readonly run: StoreRunView })
           {appeal?.decidedAt ? <small className="ds1-num">{appeal.decidedAt}</small> : null}
         </li>
       </ol>
+      {status === 'appealing' && onOpenSupplement !== undefined ? (
+        <div className="page-tools">
+          <button type="button" className="sg-button sg-button-secondary" data-testid="store-appeal-supplement-btn" onClick={onOpenSupplement}>
+            补充材料
+          </button>
+        </div>
+      ) : null}
+      {status === 'appeal_approved' && onOpenRefundLedger !== undefined ? (
+        <div className="page-tools">
+          <button type="button" className="text-button" onClick={onOpenRefundLedger}>
+            查看退款流水（A13b）
+          </button>
+        </div>
+      ) : null}
     </section>
   )
 }

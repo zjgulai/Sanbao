@@ -17,11 +17,16 @@ import {
   type StoreRunView,
 } from './store-run-contract.js'
 import {
+  AppealSupplementModal,
   StoreAppealDialog,
   StoreAppealTimelineCard,
   StoreCancelSettlementCard,
   StoreContentReviewAuditCard,
+  StoreInterruptedRetryCard,
+  StorePartialDeliveryCard,
 } from './store-run-lifecycle-cards.js'
+import { retryStoreRun, submitAppealSupplement } from './store-run-client.js'
+import { requestOpenUsageLedger } from '../settings/usage-ledger-refunds-page.js'
 import {
   StoreRunQuoteSteps,
   type StoreRunPanelProps,
@@ -59,6 +64,7 @@ function RunResult(props: StoreRunPanelProps & { readonly run: StoreRunView }): 
   } = props
 
   const [appealDialogOpen, setAppealDialogOpen] = useState(false)
+  const [supplementModalOpen, setSupplementModalOpen] = useState(false)
   useEffect(() => {
     if (run.appeal !== undefined && run.appeal !== null) setAppealDialogOpen(false)
     if (run.appealStatus !== undefined && run.appealStatus !== null) setAppealDialogOpen(false)
@@ -138,6 +144,51 @@ function RunResult(props: StoreRunPanelProps & { readonly run: StoreRunView }): 
       ) : null}
 
       {run.state === 'cancelled' ? <StoreCancelSettlementCard run={run} /> : null}
+
+      {run.state === 'failed' && !insufficient && run.interruptedUnitIndex != null ? (
+        <StoreInterruptedRetryCard
+          runId={run.runId}
+          interruptedTime={run.interruptedAt ?? '刚刚'}
+          interruptedUnitPosition={run.interruptedUnitIndex}
+          totalUnits={run.units ?? run.progress?.total ?? 5}
+          interruptedFilename={run.interruptedFilename ?? '待审素材'}
+          reservedCredits={run.reserved ?? run.maxCredits ?? 0}
+          accountName="当前计费账户"
+          cachedUnits={(run.unitRows ?? []).filter((u) => u.state === 'delivered').map((u) => ({
+            position: u.position,
+            filename: u.filename,
+            statusLabel: '已生成草稿',
+          }))}
+          cachedInputCount={run.cachedInputCount ?? run.units ?? 5}
+          busy={busy}
+          onCancelAndRelease={(id) => { onCancelRun?.(id) }}
+          onRetryFromCheckpoint={async (id) => { await retryStoreRun(id) }}
+        />
+      ) : null}
+
+      {run.state === 'delivered' && run.partialDelivery === true && run.unitRows !== undefined && run.unitRows.length > 0 ? (
+        <StorePartialDeliveryCard
+          runId={run.runId}
+          workflowTitle={run.workflowNameZh ?? workflowTitle ?? '工业级内容审核'}
+          appealDeadlineLabel={run.appealDeadline ? `交付后 72 小时内（${run.appealDeadline} 前）可申诉` : '交付后 72 小时内可申诉'}
+          reservedCredits={run.reserved ?? run.maxCredits ?? run.charged + (run.refunded ?? 0)}
+          chargedCredits={run.charged}
+          refundedCredits={run.refunded ?? run.releasedCredits ?? 0}
+          units={run.unitRows.map((u) => ({
+            position: u.position,
+            filename: u.filename,
+            summary: u.reason || (u.billable ? '合格交付' : '未合格未计费'),
+            qualified: u.billable,
+            chargedCredits: u.billable ? (run.unitPrice ?? 10) : 0,
+            refundedCredits: u.billable ? 0 : (run.unitPrice ?? 10),
+          }))}
+          busy={busy}
+          onAppeal={(id) => {
+            onAppeal(id)
+            if (onSubmitAppeal !== undefined) setAppealDialogOpen(true)
+          }}
+        />
+      ) : null}
 
       {notice === null ? null : (
         <div className="sage-store-result__sample" data-tone={notice.tone} role="status">
@@ -259,7 +310,32 @@ function RunResult(props: StoreRunPanelProps & { readonly run: StoreRunView }): 
         />
       ) : null}
 
-      {hasAppeal ? <StoreAppealTimelineCard run={run} /> : null}
+      {hasAppeal ? (
+        <StoreAppealTimelineCard
+          run={run}
+          onOpenSupplement={() => setSupplementModalOpen(true)}
+          onOpenRefundLedger={() => requestOpenUsageLedger()}
+        />
+      ) : null}
+
+      {supplementModalOpen && hasAppeal ? (
+        <AppealSupplementModal
+          appealNumber={run.appeal?.number ?? 'AP-PENDING'}
+          deadlineLabel={run.appeal?.supplementDeadlineLabel ?? '运营复核中'}
+          originalClaim={run.appeal?.reason || '已提交申诉主张'}
+          busy={busy}
+          onSubmit={async ({ appealNumber, note, attachments }) => {
+            await submitAppealSupplement({
+              runId: run.runId,
+              appealNumber,
+              note,
+              fileIds: attachments.map((a) => a.fileId),
+            })
+            setSupplementModalOpen(false)
+          }}
+          onCancel={() => setSupplementModalOpen(false)}
+        />
+      ) : null}
 
       {message === null ? null : <p className="sage-store-quote__message" role="status">{message}</p>}
 

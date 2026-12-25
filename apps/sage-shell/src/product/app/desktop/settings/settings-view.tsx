@@ -131,6 +131,12 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, route
     setPane(resolveV2NavId(initialPane))
     if (initialPane.startsWith('enterprise')) setEnterpriseTab(resolveEnterpriseTab(initialPane))
   }, [initialPane])
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined
+    const onOpenLedger = (): void => { setPane('usage') }
+    window.addEventListener('sage:open-usage-ledger', onOpenLedger)
+    return () => { window.removeEventListener('sage:open-usage-ledger', onOpenLedger) }
+  }, [])
   const extraPage = SETTINGS_MISSING_PAGES.find((item) => item.pane === pane)
   const currentPaneLabel = SETTINGS_V2_VISIBLE_NAV.find((entry) => entry.id === pane)?.label ?? '设置'
   return <div className="settings-shell">

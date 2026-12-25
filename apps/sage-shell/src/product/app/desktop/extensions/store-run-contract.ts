@@ -179,6 +179,9 @@ export interface StoreAppealView {
   readonly decisionReason: string
   readonly decidedAt: string | null
   readonly refundCredits: number
+  readonly supplementDeadlineLabel?: string | null
+  readonly reviewerLabel?: string | null
+  readonly remediationNote?: string | null
 }
 
 export interface StoreOccurrenceRefInput {
@@ -234,6 +237,11 @@ export interface StoreRunView {
   readonly workspaceFiles?: readonly StoreWorkspaceMaterializedFileView[]
   readonly appeal?: StoreAppealView | null
   readonly appealStatus?: StoreAppealStatus | null
+  readonly interruptedAt?: string | null
+  readonly interruptedUnitIndex?: number | null
+  readonly interruptedFilename?: string | null
+  readonly cachedInputCount?: number | null
+  readonly partialDelivery?: boolean
 }
 
 export interface StoreSignupReceiptView {
@@ -446,6 +454,9 @@ function parseAppeal(input: unknown, fallbackStatus: StoreAppealStatus | null): 
     decisionReason,
     decidedAt,
     refundCredits,
+    ...(isNonEmptyString(input.supplement_deadline_label) ? { supplementDeadlineLabel: input.supplement_deadline_label } : {}),
+    ...(isNonEmptyString(input.reviewer_label) ? { reviewerLabel: input.reviewer_label } : {}),
+    ...(isNonEmptyString(input.remediation_note) ? { remediationNote: input.remediation_note } : {}),
   }
 }
 
@@ -514,6 +525,11 @@ export function parseRun(input: unknown): StoreRunView | null {
     ...(workspaceFiles === undefined ? {} : { workspaceFiles }),
     appeal,
     appealStatus,
+    ...(isNonEmptyString(input.interrupted_at) ? { interruptedAt: input.interrupted_at } : {}),
+    ...(isSafeCount(input.interrupted_unit_index) ? { interruptedUnitIndex: input.interrupted_unit_index } : {}),
+    ...(isNonEmptyString(input.interrupted_filename) ? { interruptedFilename: input.interrupted_filename } : {}),
+    ...(isSafeCount(input.cached_input_count) ? { cachedInputCount: input.cached_input_count } : {}),
+    ...(typeof input.partial_delivery === 'boolean' ? { partialDelivery: input.partial_delivery } : {}),
   }
 }
 
