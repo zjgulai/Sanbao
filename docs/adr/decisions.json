@@ -28578,6 +28578,46 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0716",
+      "title": "ADR-0716 · Wave U3.5 包体瘦身、165 屏线上 Stitch PRD2 真源重封与 agent-desktop 1.4.1 全覆盖真机零失败验收",
+      "status": "accepted（2026-12-25）",
+      "date": "2026-12-25",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "通过 Chrome 136 原生 CSS 嵌套与去重将 desktop-bundle.js 由 3,387,073 B 压缩至 3,355,250 B（wave-m1 上限收紧至 3,365,000 B）；将 .sg-brand-row 内联入 42px .sidebar-top（x=80px 避让红绿灯）消除 76px 侧栏位移；修复 A16b/A02b/55b/32/32b Top-5 差异屏使全站最大 pixelmatch 由 43.017% 降至 10.866%。",
+          "constraints": [
+            "desktop-bundle.js <= 3,365,000 B 且零 web-harness 字符串",
+            "1440/1024/800 真机 macOS 红绿灯 (0..76 x 0..38) 零重叠"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "按精准解冻授权 100% live_mcp 拉取线上 Stitch 165 屏（155 App 屏）与最新 designMd（849a6f17...）原子重封 baseline/2.7、三份规格索引、DESIGN.md 与 stitch-baseline-integrity PIN；刷新实机 app13 至 13/13 passed（pilot 5/5 passed），并落盘 u35-resealed-155-report.json（155/155 readyOk、pixelmatch 中位 4.953% / 最大 10.866%、盒套盒=0、非动画 opacity<1=0）。",
+          "constraints": [
+            "stitch-baseline-integrity 165/165 pass 且 stitch-visual-parity 0 违规",
+            "app13 13/13 passed (0 failed, 0 invalid) 且不伪造夹具文案刷假绿"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "新建 scripts/acceptance/agent-desktop-full-ui-ux-audit.mjs 并以 agent-desktop 1.4.1（--session + PID 锁定 --window-id，零 --app Sage）执行真实 Electron 121 态全覆盖审计，检出并当场修复 U35-REAL-01..06 六项真实产品缺陷后复跑达成 121/121 PASS（Matrix-A 68/68、Matrix-B 33/33、Matrix-C 20/20，failed=0，orphanClean=true）。",
+          "constraints": [
+            "agent-desktop 全程使用 --window-id 锁定子进程 PID，禁止 --app Sage",
+            "十项硬不变量 121/121 failed === 0 且退出后 0 孤儿 Electron 进程"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "保持所有未解冻商业/契约/品牌文件 0 字节改动与 106/106 静态路由及临界行数守恒，串行跑穿 5 道终审门禁（81/81 全绿）后推送 feat/ui-u35-baseline-reseal-and-agent-desktop-full-audit，不动 main。",
+          "constraints": [
+            "contracts-pin.json、packaging-sage/product.json、assets/sage/manifest.json、2026-11-26-billing-accounts-*.json、docs/evidence/dev-00/* 相对 5b0dd8b0 零字节改动",
+            "verify-pin、typecheck、SAGE_REQUIRE_CONTRACTS=1 apps/sage-shell test、test:gate、CI=1 gate:strict 全绿"
+          ]
+        }
+      ]
     }
   ]
 }
