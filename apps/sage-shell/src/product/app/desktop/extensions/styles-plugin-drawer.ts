@@ -58,7 +58,6 @@ export const SAGE_DESKTOP_PLUGIN_DRAWER_CSS: string = `
 .sage-desktop .access-plan-dim-chip { padding: 2px 6px; border: 0; border-radius: 4px; font-size: var(--sage-fs-xs); background: var(--sage-raised); color: var(--sage-muted); font-variant-numeric: tabular-nums; }
 .sage-desktop .access-plan-dim-chip[data-dim-pass="true"] { background: var(--sage-success-soft); color: var(--sage-success); }
 .sage-desktop .access-plan-dim-chip[data-dim-pass="false"] { background: var(--sage-danger-soft); color: var(--sage-danger); }
-/* Wave U2: shared 24% drawer scrim, unified 400px docked drawer shell, frosted modal locks */
 :root .sage-desktop.sage-desktop .sage-drawer-scrim { position: fixed; inset: 0; z-index: 44; background: color-mix(in oklab, var(--sage-ink) 24%, transparent); }
 :root[data-sage-theme-effective="dark"] .sage-desktop.sage-desktop .sage-drawer-scrim { background: color-mix(in oklab, var(--sage-canvas) 60%, transparent); }
 @media (prefers-color-scheme: dark) {
@@ -92,13 +91,13 @@ export const SAGE_DESKTOP_PLUGIN_DRAWER_CSS: string = `
   :root[data-sage-theme-effective="unknown"] .sage-desktop.sage-desktop .sage-modal-frosted-backdrop,
   :root:not([data-sage-theme-effective]) .sage-desktop.sage-desktop .sage-modal-frosted-backdrop { background: color-mix(in oklab, var(--sage-canvas) 65%, transparent); }
 }
-:root .sage-desktop.sage-desktop .sage-wizard-modal { width: min(720px, calc(100vw - 48px)); max-height: min(840px, calc(100vh - 48px)); border-radius: 14px; border: 1px solid var(--sage-border); background: var(--sage-surface); color: var(--sage-ink); display: flex; flex-direction: column; overflow: hidden; box-sizing: border-box; }
+:root .sage-desktop.sage-desktop .sage-wizard-modal { width: min(720px, calc(100vw - 48px)); max-height: min(840px, calc(100vh - 48px)); border-radius: 14px; border: 0; box-shadow: 0 0 0 1px var(--sage-border), var(--sage-shadow); background: var(--sage-surface); color: var(--sage-ink); display: flex; flex-direction: column; overflow: hidden; box-sizing: border-box; }
 :root .sage-desktop.sage-desktop .sage-wizard-modal-head { flex: none; padding: 20px 24px 12px; border-bottom: 1px solid var(--sage-divider-hairline); display: flex; flex-direction: column; gap: 10px; }
 :root .sage-desktop.sage-desktop .sage-wizard-modal-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px 24px; display: flex; flex-direction: column; gap: 14px; }
 :root .sage-desktop.sage-desktop .sage-wizard-modal-body .sg-profile-layout { grid-template-columns: 1fr; gap: 12px; }
 :root .sage-desktop.sage-desktop .sage-wizard-modal-foot { flex: none; padding: 12px 24px 20px; border-top: 1px solid var(--sage-divider-hairline); background: var(--sage-surface); display: flex; flex-direction: column; gap: 8px; }
 :root .sage-desktop.sage-desktop .mcp-form.sage-mcp-modal,
-:root[data-sage-style] .sage-desktop.sage-desktop .mcp-form.sage-mcp-modal { width: min(680px, calc(100vw - 48px)); max-height: min(840px, calc(100vh - 48px)); border-radius: 14px; border: 1px solid var(--sage-border); background: var(--sage-surface); display: flex; flex-direction: column; gap: 0; padding: 0; overflow: hidden; box-shadow: none; box-sizing: border-box; }
+:root[data-sage-style] .sage-desktop.sage-desktop .mcp-form.sage-mcp-modal { width: min(680px, calc(100vw - 48px)); max-height: min(840px, calc(100vh - 48px)); border-radius: 14px; border: 0; box-shadow: 0 0 0 1px var(--sage-border), var(--sage-shadow); background: var(--sage-surface); display: flex; flex-direction: column; gap: 0; padding: 0; overflow: hidden; box-sizing: border-box; }
 :root .sage-desktop.sage-desktop .sage-mcp-modal > .mcp-form-header { flex: none; padding: 20px 24px 12px; }
 :root .sage-desktop.sage-desktop .sage-mcp-modal > .sg-mcp-v2 { flex: 1 1 auto; min-height: 0; gap: 0; overflow: hidden; }
 .sage-desktop .sg-mcp-scroll-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 12px; }

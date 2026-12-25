@@ -7,8 +7,14 @@ import { MarketPluginDrawer } from '../src/product/app/desktop/extensions/market
 import { WorkflowDetailDrawer } from '../src/product/app/desktop/extensions/workflow-detail-drawer.js'
 import { SessionSideChatDrawer } from '../src/product/app/desktop/session/session-side-chat-drawer.js'
 import { DesktopSettingsView } from '../src/product/app/desktop/settings/settings-view.js'
+import { SAGE_DESKTOP_MCP_CSS } from '../src/product/app/desktop/extensions/styles-mcp.js'
+import { SAGE_DESKTOP_PLUGIN_DRAWER_CSS } from '../src/product/app/desktop/extensions/styles-plugin-drawer.js'
+import { SAGE_DESKTOP_SHELL_CSS } from '../src/product/app/desktop/styles-shell.js'
 import { SAGE_DESKTOP_CSS } from '../src/product/app/desktop/styles.js'
 import { AccountEntry } from '../src/product/app/desktop/ui/sidebar-account-entry.js'
+import { SAGE_DESKTOP_CRAFT_CSS } from '../src/product/app/desktop/ui/styles-craft.js'
+import { SAGE_V2_SHELL_CSS } from '../src/product/app/desktop/ui/styles-v2-shell.js'
+import { SAGE_EXCEL_DIFF_CSS } from '../src/product/app/desktop/windows/styles-excel-diff.js'
 import type { DevicePreferencesController } from '../src/product/app/desktop/settings/device-preferences.js'
 
 const disposers: Array<() => void> = []
@@ -114,5 +120,49 @@ describe('Wave U2 (ADR-0714) shell craft invariants', () => {
     }))
     expect(scHost.querySelector('.sage-drawer-scrim')).toBeNull()
     expect(scHost.querySelector('section.sage-side-chat-drawer[role="dialog"][aria-modal="true"]')).not.toBeNull()
+  })
+
+  it('enforces Wave U3 craft-zero invariants: zero CSS comments, deduped shell CSS, zero solid box-in-box, border-t symmetry and 800x900 traffic-light clearance', () => {
+    for (const sheet of [
+      SAGE_DESKTOP_SHELL_CSS,
+      SAGE_DESKTOP_CRAFT_CSS,
+      SAGE_DESKTOP_MCP_CSS,
+      SAGE_DESKTOP_PLUGIN_DRAWER_CSS,
+      SAGE_V2_SHELL_CSS,
+      SAGE_EXCEL_DIFF_CSS,
+    ]) {
+      expect(sheet).not.toContain('/*')
+      expect(sheet).not.toContain('color-mix(in srgb')
+      expect(sheet).not.toContain('color-mix(in oklch')
+    }
+    expect(SAGE_DESKTOP_SHELL_CSS.match(/\.sage-desktop \.experts-group \{/gu)?.length).toBe(1)
+    expect(SAGE_DESKTOP_SHELL_CSS.match(/transition-duration:\s*0\.01ms !important/gu)?.length).toBe(1)
+
+    for (const selector of [
+      '.sage-action-dock .sage-estimate-panel',
+      '.sage-estimate-panel .sage-chat-card-l1',
+      '.sage-action-dock .sage-keyboard-approval-dock',
+      '.sage-plan-card .sage-quote-card',
+      '.usage-card .orch-step-inspector',
+      '.usage-card .deliverable-preview-panel',
+      '.inbox-channels .inbox-wake-funnel',
+      '.deliverable-auto-modal .deliverable-auto-steps',
+      '.delivery-card .delivery-appeal-status',
+      '#artifact-rail-panel-browser .companion-browser-panel',
+      '.composer .composer-slash-menu',
+      '.sg-dialog-backdrop > .sg-dialog',
+      '.ds1-modal-backdrop > .ds1-modal-card',
+    ]) {
+      expect(SAGE_DESKTOP_CRAFT_CSS).toContain(selector)
+    }
+
+    expect(SAGE_DESKTOP_MCP_CSS).toContain('.wf-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 16px;')
+    expect(SAGE_DESKTOP_MCP_CSS).toContain('.wf-drawer-spec { display: flex; flex-direction: column; gap: 10px; padding-top: 24px;')
+    expect(SAGE_V2_SHELL_CSS).toContain('.inbox-split-layout .sg-task-row-trailing { width: 100%; justify-content: space-between; flex-wrap: wrap; padding-top: 12px;')
+    expect(SAGE_V2_SHELL_CSS).toContain('.welcome-content.partition-page.usage-page { width: 100%; max-width: 840px; margin: 0; padding: 0; padding-bottom: 0 !important; }')
+    expect(SAGE_V2_SHELL_CSS).toContain('.sage-desktop[data-macos-traffic-lights="true"]:has(.product-sidebar:not(.mobile-expanded)) .session-header { padding-left: 36px; }')
+    expect(SAGE_DESKTOP_CRAFT_CSS).toContain('.ws-undo-stack .ws-undo-panel { padding-top: 12px; }')
+    expect(SAGE_DESKTOP_CRAFT_CSS).toContain('.knowledge-dialog > div > footer.mcp-form-footer { padding-top: 20px; }')
+    expect(SAGE_DESKTOP_CRAFT_CSS).toContain('.deliverable-preview-panel .deliverable-relay-section { padding-top: 14px; }')
   })
 })
