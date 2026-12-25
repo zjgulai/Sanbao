@@ -64,13 +64,15 @@ export function MarketPluginDrawer({
           : '安装'
 
   return (
-    <aside
-      className="plugin-drawer"
-      role="dialog"
-      aria-modal="true"
-      aria-label={`扩展包市场详情 ${entry.displayName}`}
-      data-market-drawer={entry.id}
-    >
+    <>
+      <div className="sage-drawer-scrim" aria-hidden="true" onClick={onClose} />
+      <section
+        className="plugin-drawer"
+        role="dialog"
+        aria-modal="true"
+        aria-label={`扩展包市场详情 ${entry.displayName}`}
+        data-market-drawer={entry.id}
+      >
       <section className="plugin-drawer-body">
         <header className="plugin-drawer-head">
           <div>
@@ -186,6 +188,7 @@ export function MarketPluginDrawer({
           </span>
         </footer>
       </section>
-    </aside>
+    </section>
+    </>
   )
 }
