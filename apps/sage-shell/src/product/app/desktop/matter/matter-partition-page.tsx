@@ -275,7 +275,7 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
     ? !isWorkflowTasksMode
     : page === 'action'
       ? inboxMode === 'matters' && !channelsOpen
-      : deliverableTab === 'matters' && (artifacts === undefined || artifacts.preview.state === 'closed')
+      : (artifacts === undefined || artifacts.preview.state === 'closed')
   const dismissedIds = page === 'action' ? new Set([...ignoredIds, ...handledIds]) : null
   const items = dismissedIds !== null && dismissedIds.size > 0
     ? baseItems.filter((entry) => !dismissedIds.has(entry.itemId))

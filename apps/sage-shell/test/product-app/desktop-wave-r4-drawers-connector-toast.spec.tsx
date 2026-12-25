@@ -84,7 +84,7 @@ describe('Wave R4 · A21/45 400px 抽屉、A18b 连接器分步反馈、82/83 �
     await act(async () => {
       host.querySelector<HTMLButtonElement>('button[aria-label="查看 BrowserSkill 详情"]')?.click()
     })
-    const drawer = host.querySelector<HTMLElement>('aside.plugin-drawer[aria-label="扩展包市场详情 BrowserSkill"]')!
+    const drawer = host.querySelector<HTMLElement>('section.plugin-drawer[aria-label="扩展包市场详情 BrowserSkill"]')!
     expect(drawer).not.toBeNull()
     expect(drawer.textContent).toContain('兼容性与受控扩展点')
     expect(drawer.textContent).toContain('启用步骤')
@@ -100,7 +100,7 @@ describe('Wave R4 · A21/45 400px 抽屉、A18b 连接器分步反馈、82/83 �
     await act(async () => {
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     })
-    expect(host.querySelector('aside.plugin-drawer[aria-label="扩展包市场详情 BrowserSkill"]')).toBeNull()
+    expect(host.querySelector('section.plugin-drawer[aria-label="扩展包市场详情 BrowserSkill"]')).toBeNull()
   })
 
   it('45 / 98_e4: ExtensionsPage keeps skill list visible when opening 400px PresetSkillDetail drawer and closes on Escape', async () => {
@@ -111,14 +111,14 @@ describe('Wave R4 · A21/45 400px 抽屉、A18b 连接器分步反馈、82/83 �
     await act(async () => { inspectBtn.click() })
 
     expect(host.querySelector('[aria-label="预置技能"]')).not.toBeNull()
-    const drawer = host.querySelector<HTMLElement>('aside.plugin-drawer[aria-label="技能详情抽屉"]')!
+    const drawer = host.querySelector<HTMLElement>('section.plugin-drawer[aria-label="技能详情抽屉"]')!
     expect(drawer).not.toBeNull()
     expect(drawer.querySelector('section[aria-label^="技能详情 "]')).not.toBeNull()
 
     await act(async () => {
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     })
-    expect(host.querySelector('aside.plugin-drawer[aria-label="技能详情抽屉"]')).toBeNull()
+    expect(host.querySelector('section.plugin-drawer[aria-label="技能详情抽屉"]')).toBeNull()
     expect(host.querySelector('[aria-label="预置技能"]')).not.toBeNull()
   })
 

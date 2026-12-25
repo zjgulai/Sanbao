@@ -218,7 +218,7 @@ describe('T01 complete desktop visual structure and honest read states', () => {
     click(button(container, '设置项 快捷键'))
     await settle()
     expect(fetcher.mock.calls.some(([url, init]) => url === '/.sage/settings' && (init?.method ?? 'GET') === 'GET')).toBe(true)
-    click(button(container, '返回应用'))
+    click(button(container, '新任务'))
     await settle()
 
     act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true, shiftKey: true, bubbles: true })) })
@@ -384,6 +384,7 @@ describe('T01 complete desktop visual structure and honest read states', () => {
     expect(container.querySelector('[data-desktop-read="read"]')).not.toBeNull()
     if (status === 'ready') {
       expect(container.querySelector('#desktop-read-status')).toBeNull()
+      click(button(container, '全部任务'))
       expect(node(container, '.shell-status[data-runtime="ready"]').getAttribute('title')).toBe('安全状态：ready')
     } else {
       expect(node(container, '#desktop-read-status').textContent).toContain(`安全状态：${status}`)
@@ -1294,38 +1295,38 @@ describe('P7-O2 composer send readiness', () => {
     await settle()
     expect(container.querySelector('.home-composer')).not.toBeNull()
 
-    click(button(container, '用量'))
-    const usageDialog = node(container, '[role="dialog"][aria-label="用量"]')
-    expect(usageDialog.textContent).toContain('暂无本轮实时用量 · 查看本地预估')
+    click(button(container, '账号与设置'))
+    click(button(container, '实时用量与上下文'))
+    const usageDialog = node(container, '#usage-popover-dialog')
+    expect(usageDialog.textContent).toContain('实时用量与上下文状态')
     expect(usageDialog.textContent).not.toContain('套餐额度')
     expect(usageDialog.textContent).not.toContain('资源包')
     expect(usageDialog.textContent).not.toContain('本月额度统计即将推出')
     expect(usageDialog.textContent).not.toContain('usage-provider-unavailable')  // F-003
     // 详情 is the only action; it navigates and asks no service.
     const beforeActions = requests.mock.calls.length
-    // aria-expanded tracks the open state, and Escape restores focus to the opener.
-    const opener = button(container, '用量')
-    expect(opener.getAttribute('aria-expanded')).toBe('true')
+    // Escape restores focus to the account opener.
+    const opener = button(container, '账号与设置')
     key(usageDialog, 'Escape')
-    expect(container.querySelector('[role="dialog"][aria-label="用量"]')).toBeNull()
-    expect(opener.getAttribute('aria-expanded')).toBe('false')
+    expect(container.querySelector('#usage-popover-dialog')).toBeNull()
     expect(document.activeElement).toBe(opener)
-    // B2 (ADR-0438): 详情 navigates to the real 用量与账单 page and closes the popover on the way —
-    // the earlier local "not wired" answer would have left the user on the same screen.
+    // B2 (ADR-0438): 打开用量与账单 navigates to the real 用量与账单 page and closes the popover on the way.
     click(opener)
-    const reopened = container.querySelector<HTMLElement>('[role="dialog"][aria-label="用量"]')!
+    click(button(container, '实时用量与上下文'))
+    const reopened = container.querySelector<HTMLElement>('#usage-popover-dialog')!
     click(button(reopened, '用量与账单'))
     expect(container.querySelector('[aria-label="用量与账单"]')).not.toBeNull()
-    expect(container.querySelector('[role="dialog"][aria-label="用量"]')).toBeNull()
+    expect(container.querySelector('#usage-popover-dialog')).toBeNull()
     // The page's only new call is the billing section's own GET read (/.sage/billing);
     // the 详情 action itself asks no service and writes nothing.
     const callsAfter = requests.mock.calls.slice(beforeActions)
     expect(callsAfter.every((call) => call[0] === '/.sage/billing')).toBe(true)
     // An outside pointerdown closes it as well.
     click(opener)
-    expect(container.querySelector('[role="dialog"][aria-label="用量"]')).not.toBeNull()
+    click(button(container, '实时用量与上下文'))
+    expect(container.querySelector('#usage-popover-dialog')).not.toBeNull()
     act(() => { document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })) })
-    expect(container.querySelector('[role="dialog"][aria-label="用量"]')).toBeNull()
+    expect(container.querySelector('#usage-popover-dialog')).toBeNull()
 
     click(button(container, '自动化'))
     expect(node(container, '.automation-page h1').textContent).toBe('自动化')
@@ -1392,13 +1393,13 @@ describe('P7-O2 composer send readiness', () => {
   it('closes the usage dialog automatically when another sidebar page is opened', async () => {
     const { container } = mount(async () => blocked)
     await settle()
-    click(button(container, '用量'))
-    expect(container.querySelector('[role="dialog"][aria-label="用量"]')).not.toBeNull()
+    click(button(container, '账号与设置'))
+    click(button(container, '实时用量与上下文'))
+    expect(container.querySelector('#usage-popover-dialog')).not.toBeNull()
     // Navigating away must never leave the popover stuck over the sidebar navigation.
     click(button(container, '搜索'))
     expect(container.querySelector('.search-page')).not.toBeNull()
-    expect(container.querySelector('[role="dialog"][aria-label="用量"]')).toBeNull()
-    expect(button(container, '用量').getAttribute('aria-expanded')).toBe('false')
+    expect(container.querySelector('#usage-popover-dialog')).toBeNull()
   })
 })
 describe('first-matter execution-environment handoff (P1-T3)', () => {
@@ -2069,6 +2070,7 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
   it('W2c: 顶栏运行状态徽章如实反映 runtime 三态，点击进入帮助与诊断', async () => {
     const { container } = mount(async () => ({ kind: 'read' as const, runtime: { status: 'recovering' as const, message: '运行时正在恢复。', retryable: true } }))
     await settle()
+    click(button(container, '全部任务'))
     const chip = node<HTMLButtonElement>(container, '.shell-status')
     expect(chip.dataset.runtime).toBe('recovering')
     expect(chip.textContent).toContain('恢复中')
@@ -2378,7 +2380,7 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     expect(container.querySelector('.settings-appearance')).toBeNull()
     expect(container.querySelector('[aria-label="模型"]')).not.toBeNull()
     // Ordinary navigation resets the landing pane.
-    click(button(container, '返回应用'))
+    click(button(container, '新任务'))
     await settle()
     click(button(container, '账号与设置'))
     click(button(container, '账号与设置页'))

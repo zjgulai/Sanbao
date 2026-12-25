@@ -385,7 +385,7 @@ describe('Wave S5C-2 Stitch 2.7 Settings UI Panes', () => {
       },
     }))
     const extWriteChip = [...toolsNode.querySelectorAll<HTMLButtonElement>('[aria-label="按权限风险筛选"] button')]
-      .find((b) => b.textContent?.includes('外部写入 1'))!
+      .find((b) => b.textContent?.includes('仅看高危写入 1'))!
     await act(async () => { extWriteChip.click() })
     expect(toolsNode.querySelectorAll('[aria-label="工具列表"] li')).toHaveLength(1)
     expect(toolsNode.textContent).toContain('mcp__amazon__update_listing')

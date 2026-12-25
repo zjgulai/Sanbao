@@ -112,16 +112,16 @@ describe('sidebar modal shells (GUI-04 S1)', () => {
     expect(document.activeElement?.getAttribute('aria-label')).toBe('全部任务')
   })
 
-  it('account panel is a non-modal dialog and appearance is a disclosure', async () => {
+  it('account panel is a menu and appearance is a disclosure (ADR-0714)', async () => {
     const container = await mount(matterList([item('a')]), readablePreferencesController)
     const opener = button(container, '账号与设置')!
-    expect(opener.getAttribute('aria-haspopup')).toBe('dialog')
+    expect(opener.getAttribute('aria-haspopup')).toBe('menu')
     await act(async () => { opener.click() })
     await settle()
     const panel = container.querySelector<HTMLElement>('#sage-account-menu')!
-    expect(panel.getAttribute('role')).toBe('dialog')
+    expect(panel.getAttribute('role')).toBe('menu')
     expect(panel.hasAttribute('aria-modal')).toBe(false)
-    expect(panel.querySelector('[role="menuitem"]')).toBeNull()
+    expect(panel.querySelector('[role="menuitem"]')).not.toBeNull()
     expect(panel.contains(document.activeElement)).toBe(true)
     const appearance = panelButton(container, '外观')!
     expect(appearance.getAttribute('aria-controls')).toBe('sage-account-appearance')

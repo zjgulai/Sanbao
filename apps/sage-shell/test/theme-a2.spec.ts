@@ -79,7 +79,7 @@ describe('GUI-03-A2 approved paint scope', () => {
   it('uses scoped paint consumers without replacing unrelated action or surface roles', () => {
     expect(SAGE_DESKTOP_CSS).toContain('background: var(--sage-primary); color: var(--sage-primary-text)')
     expect(SAGE_DESKTOP_CSS).toContain('.composer-mode-chip[data-attachment-stage] { background: var(--sage-attachment); }')
-    expect(SAGE_DESKTOP_CSS).toContain('.shell-topline .sidebar-badge { background: var(--sage-unread); color: var(--sage-unread-text); }')
+    expect(SAGE_DESKTOP_CSS).toContain(':is(.sg-page-header-zone0, .session-header-zone0) .sidebar-badge { background: var(--sage-unread); color: var(--sage-unread-text); }')
     expect(SAGE_DESKTOP_CSS).toContain('.md-link { color: var(--sage-link); }')
     expect(SAGE_DESKTOP_CSS).toContain('border-color: var(--sage-field-border)')
     expect(SAGE_DESKTOP_CSS).toContain('.sidebar-row.active { background: var(--sage-overlay)')

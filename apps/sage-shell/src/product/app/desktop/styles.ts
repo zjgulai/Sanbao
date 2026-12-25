@@ -114,7 +114,6 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 36px; }
 .sage-desktop .composer-mode-chip button { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; min-height: 24px; margin: -4px -4px -4px 0; font-size: var(--sage-fs-xs); color: var(--sage-muted); border-radius: 999px; }
 .sage-desktop .composer-mode-chip button:hover { color: var(--sage-ink); background: var(--sage-overlay); }
 .sage-desktop .composer-mode-chip[data-attachment-stage] { background: var(--sage-attachment); }
-.sage-desktop .shell-topline .sidebar-badge { background: var(--sage-unread); color: var(--sage-unread-text); }
 .sage-desktop .composer-site-tag { color: var(--sage-faint); flex-shrink: 0; }
 .sage-desktop .relative { position: relative; }
 .sage-desktop .small-menu { position: absolute; bottom: 100%; left: 0; min-width: 196px; max-height: min(320px, 60dvh); overflow-y: auto; z-index: 40; background: var(--sage-surface); border: 1px solid var(--sage-border-tertiary); border-radius: 14px; padding: 8px; box-shadow: var(--sage-shadow); }
@@ -236,8 +235,6 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 36px; }
 }
 .sage-desktop .settings-nav { min-width: 0; display: flex; flex-direction: column; gap: 12px; align-self: start; padding: 16px; border: 1px solid var(--sage-border); border-radius: 14px; background: var(--sage-sidebar); box-shadow: none; }
 .sage-desktop .settings-nav > .text-button { justify-content: flex-start; font-weight: 600; color: var(--sage-brand); background: var(--sage-surface); border: 1px solid var(--sage-border-tertiary); border-radius: 10px; padding: 8px 12px; }
-.sage-desktop .settings-nav-group { display: grid; gap: 4px; }
-.sage-desktop .settings-nav-group-label { margin: 12px 8px 4px; font-size: var(--sage-fs-sm); font-weight: 600; color: var(--sage-faint); }
 .sage-desktop .settings-nav ul { display: grid; gap: 4px; margin: 4px 0 0; padding: 0; list-style: none; }
 .sage-desktop .settings-nav ul button { display: block; width: 100%; text-align: left; padding: 8px 12px; border-radius: 10px; font-size: var(--sage-fs-body); color: var(--sage-ink); }
 .sage-desktop .settings-nav ul button:hover:not(:disabled) { background: var(--sage-bubble); }

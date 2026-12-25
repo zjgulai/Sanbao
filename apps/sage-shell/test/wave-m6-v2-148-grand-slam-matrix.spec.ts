@@ -590,7 +590,7 @@ describe('Wave M6 (ADR-0697): 148/148 Stitch V2 grand slam coverage, 120-combo m
       url: `${baseUrl}/?hud=hidden&mode=fixture&theme=fashion-editorial&colorMode=light&scale=standard&scenario=68b-appearance-switched`,
     })
     await cdp.waitFor(
-      'document.readyState === "complete" && document.querySelector(".product-sidebar") !== null && document.querySelector(".shell-topline") !== null',
+      'document.readyState === "complete" && document.querySelector(".product-sidebar") !== null',
     )
 
     let comboCount = 0
@@ -722,8 +722,8 @@ describe('Wave M6 (ADR-0697): 148/148 Stitch V2 grand slam coverage, 120-combo m
             if (metrics.scrollWidth > metrics.clientWidth) {
               failures.push(`${label}: overflow ${String(metrics.scrollWidth)}>${String(metrics.clientWidth)}`)
             }
-            if (metrics.topH < 40 || metrics.topH > 44 || metrics.topY > 2) {
-              failures.push(`${label}: topline h=${String(metrics.topH)} y=${String(metrics.topY)}`)
+            if (metrics.topH !== 0) {
+              failures.push(`${label}: unexpected .shell-topline h=${String(metrics.topH)}`)
             }
             if (metrics.sbW < vp.expectedSidebarMin || metrics.sbW > vp.expectedSidebarMax) {
               failures.push(`${label}: sidebar w=${String(metrics.sbW)}`)
@@ -1161,10 +1161,12 @@ describe('Wave M6 (ADR-0697): 148/148 Stitch V2 grand slam coverage, 120-combo m
         if (probe.sidebar === null || probe.sidebar.width < 255 || probe.sidebar.width > 257) {
           screenErrors.push(`sidebar w=${probe.sidebar === null ? 'missing' : String(Math.round(probe.sidebar.width))}`)
         }
-        if (probe.header === null) {
-          screenErrors.push('missing .shell-topline / .session-header')
-        } else if (probe.header.height < 40 || probe.header.height > 44 || probe.header.top > 2) {
-          screenErrors.push(`${probe.header.kind} h=${String(Math.round(probe.header.height))} y=${String(Math.round(probe.header.top))}`)
+        if (probe.header !== null) {
+          if (probe.header.kind === 'topline') {
+            screenErrors.push(`unexpected .shell-topline h=${String(Math.round(probe.header.height))}`)
+          } else if (probe.header.height < 40 || probe.header.height > 44 || probe.header.top > 2) {
+            screenErrors.push(`${probe.header.kind} h=${String(Math.round(probe.header.height))} y=${String(Math.round(probe.header.top))}`)
+          }
         }
       }
 

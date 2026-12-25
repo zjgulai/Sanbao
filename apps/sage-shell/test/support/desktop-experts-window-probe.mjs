@@ -145,7 +145,8 @@ async function run() {
   assert.equal(await evaluate('document.activeElement.getAttribute("aria-label")'), '我创建的 0')
   await key('Tab')
   assert.equal(await evaluate('document.activeElement.getAttribute("aria-label")'), '专家团队')
-  for (let index = 0; index < 7; index += 1) await key('Tab', 8)
+  // ADR-0714: inline Zone 0 renders 运行状态 + 通知中心 between 新建专家 and 全部 53 (+2 stops).
+  for (let index = 0; index < 9; index += 1) await key('Tab', 8)
   assert.equal(await evaluate('document.activeElement.getAttribute("aria-label")'), '搜索专家')
   const focusRing = await evaluate('getComputedStyle(document.activeElement).boxShadow')
   assert.ok(focusRing && focusRing !== 'none' && focusRing.includes('2px'), `expected box-shadow focus ring, got: ${focusRing}`)
@@ -154,7 +155,8 @@ async function run() {
   assert.equal(await evaluate('document.querySelector(".expert-card").dataset.expertId'), 'AGT-001')
   await command('Input.insertText', { text: '-missing' })
   await waitFor('document.querySelectorAll(".expert-card").length === 0', 'search miss')
-  for (let index = 0; index < 9; index += 1) await key('Tab')
+  // ADR-0714: inline Zone 0 adds 2 stops (运行状态 + 通知中心) before the filter tabs.
+  for (let index = 0; index < 11; index += 1) await key('Tab')
   // E2: the 经营域 filter sits before the assistant action and empty-state action in tab order.
   assert.equal(await evaluate('document.activeElement.getAttribute("aria-label")'), '按经营域筛选')
   await key('Tab')

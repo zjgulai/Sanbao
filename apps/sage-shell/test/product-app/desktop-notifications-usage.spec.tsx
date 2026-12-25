@@ -119,9 +119,16 @@ const button = (container: HTMLElement, label: string) => {
 const click = async (node: HTMLElement) => { await act(async () => { node.click(); await Promise.resolve() }) }
 const section = (container: HTMLElement, label: string) => container.querySelector<HTMLElement>(`section[aria-label="${label}"]`)
 const rows = (container: HTMLElement) => Array.from(section(container, '通知中心')?.querySelectorAll('[data-notification-kind]') ?? [])
+const openNotificationsPage = async (container: HTMLElement) => {
+  if (container.querySelector('button[aria-label="通知中心"]') === null) {
+    await click(button(container, '全部任务'))
+  }
+  await click(button(container, '通知中心'))
+}
 const openUsagePage = async (container: HTMLElement) => {
-  await click(button(container, '用量'))
-  const dialog = container.querySelector<HTMLElement>('[role="dialog"][aria-label="用量"]')
+  await click(button(container, '账号与设置'))
+  await click(button(container, '实时用量与上下文'))
+  const dialog = container.querySelector<HTMLElement>('#usage-popover-dialog')
   expect(dialog, 'usage popover').not.toBeNull()
   await click(button(dialog as HTMLElement, '用量与账单'))
 }
@@ -175,10 +182,10 @@ describe('relative time (Q3-17)', () => {
 })
 
 describe('notification centre (frame 61 / R10)', () => {
-  it('is reachable from the shell bell on every page, not from the sidebar', async () => {
+  it('is reachable from the Zone 0 inline bell on primary list pages, not from the sidebar', async () => {
     const container = await mount(withState({ matterList: LIST }))
     expect(container.querySelector('nav[aria-label="主导航"]')?.textContent).not.toContain('通知中心')
-    await click(button(container, '通知中心'))
+    await openNotificationsPage(container)
     expect(section(container, '通知中心')).not.toBeNull()
   })
 
@@ -189,7 +196,7 @@ describe('notification centre (frame 61 / R10)', () => {
       notificationItem('n3', 'system', { title: '系统更新', createdAt: '2026-11-08T08:00:00Z' }),
     ]
     const container = await mount(withState({ matterList: LIST }))
-    await click(button(container, '通知中心'))
+    await openNotificationsPage(container)
     expect(button(container, '全部').textContent).toContain('3')
     expect(button(container, '未读').textContent).toContain('2')
     expect(button(container, '任务进展').textContent).toContain('1')
@@ -204,7 +211,7 @@ describe('notification centre (frame 61 / R10)', () => {
       notificationItem('n3', 'system', { title: '系统更新', createdAt: '2026-11-08T08:00:00Z' }),
     ]
     const container = await mount(withState({ matterList: LIST }))
-    await click(button(container, '通知中心'))
+    await openNotificationsPage(container)
     await click(button(container, '未读'))
     expect(rows(container).map(row => row.textContent)).toHaveLength(2)
     expect(section(container, '通知中心')?.textContent).not.toContain('服务恢复')
@@ -222,7 +229,7 @@ describe('notification centre (frame 61 / R10)', () => {
       notificationItem('n2', 'task', { title: '构建失败', createdAt: '2026-11-08T09:00:00Z' }),
     ]
     const container = await mount(withState({ matterList: LIST }))
-    await click(button(container, '通知中心'))
+    await openNotificationsPage(container)
     await click(button(container, '标记已读 构建完成'))
     const writes = calls.filter(call => call.url === '/.sage/notifications')
     expect(writes).toHaveLength(1)
@@ -235,7 +242,7 @@ describe('notification centre (frame 61 / R10)', () => {
   it('keeps a row unread when the write is refused, and names the code', async () => {
     records = [notificationItem('n1', 'task', { title: '构建完成' })]
     const container = await mount(withState({ matterList: LIST }))
-    await click(button(container, '通知中心'))
+    await openNotificationsPage(container)
     // The route answers notification-not-found when the ledger no longer holds the id.
     const target = records[0]
     records = []
@@ -250,7 +257,7 @@ describe('notification centre (frame 61 / R10)', () => {
       notificationItem('n2', 'service', { title: '服务恢复', createdAt: '2026-11-08T09:00:00Z' }),
     ]
     const container = await mount(withState({ matterList: LIST }))
-    await click(button(container, '通知中心'))
+    await openNotificationsPage(container)
     await click(button(container, '全部已读'))
     expect(section(container, '通知中心')?.textContent).toContain('已把 2 条提醒设为已读。')
     expect(button(container, '未读').textContent).toContain('0')
@@ -260,18 +267,18 @@ describe('notification centre (frame 61 / R10)', () => {
   it('reads the same stored read state after a fresh mount — nothing is cached in the view', async () => {
     records = [notificationItem('n1', 'task', { title: '构建完成' })]
     const first = await mount(withState({ matterList: LIST }))
-    await click(button(first, '通知中心'))
+    await openNotificationsPage(first)
     await click(button(first, '标记已读 构建完成'))
     records = records.map(item => ({ ...item, readAt: '2026-11-08T12:00:00Z' }))
     const second = await mount(withState({ matterList: LIST }))
-    await click(button(second, '通知中心'))
+    await openNotificationsPage(second)
     expect(button(second, '未读').textContent).toContain('0')
     expect(rows(second)[0]?.getAttribute('data-notification-read')).toBe('true')
   })
 
   it('says when notifications appear instead of showing a fake action', async () => {
     const container = await mount(withState({ matterList: LIST }))
-    await click(button(container, '通知中心'))
+    await openNotificationsPage(container)
     const text = section(container, '通知中心')?.textContent ?? ''
     expect(text).toContain('还没有通知')
     expect(text).toContain('任务进展、服务状态变化和系统消息会产生通知')
@@ -282,7 +289,7 @@ describe('notification centre (frame 61 / R10)', () => {
   it('renders the named ledger reason and no counts when the store is unavailable', async () => {
     ledger = { state: 'unavailable', reason: 'notification-store-unavailable' }
     const container = await mount(withState({ matterList: LIST }))
-    await click(button(container, '通知中心'))
+    await openNotificationsPage(container)
     const text = section(container, '通知中心')?.textContent ?? ''
     expect(text).toContain('通知没加载出来')
     expect(text).not.toContain('notification-store-unavailable')  // F-003: 原因码只进 data-reason，不进正文
@@ -295,7 +302,7 @@ describe('notification centre (frame 61 / R10)', () => {
   it('routes the pending-actions line to the inbox from the real matter count', async () => {
     records = [notificationItem('n1', 'task', { title: '构建完成' })]
     const container = await mount(withState({ matterList: LIST }))
-    await click(button(container, '通知中心'))
+    await openNotificationsPage(container)
     const center = section(container, '通知中心')!
     expect(center.classList.contains('notifications-page')).toBe(true)
     expect(center.querySelector('.sg-page-header')).not.toBeNull()

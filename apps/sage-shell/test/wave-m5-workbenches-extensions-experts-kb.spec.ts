@@ -223,9 +223,7 @@ describe('Wave M5 (ADR-0696): workbenches, extension failures, experts, and know
       })()`)
       if (opts.expectSidebar !== false) expect(m.sbW, `${label} sidebar`).toBe(256)
       if (opts.expectTopline !== false) {
-        expect(m.topH, `${label} topline height`).toBeGreaterThanOrEqual(40)
-        expect(m.topH, `${label} topline height`).toBeLessThanOrEqual(44)
-        expect(m.topY, `${label} topline y`).toBe(0)
+        expect(m.topH, `${label} topline bar removed in ADR-0714`).toBe(0)
       }
       expect(m.overflowX, `${label} horizontal overflow`).toBe(false)
       expect(m.visibleText, `${label} jargon`).not.toMatch(FORBIDDEN_JARGON_RE)

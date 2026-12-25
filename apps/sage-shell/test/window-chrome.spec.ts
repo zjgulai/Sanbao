@@ -23,7 +23,7 @@ describe('main window chrome', () => {
   it('ships drag regions, with every control inside them opted out', () => {
     expect(SAGE_DESKTOP_CSS).toContain('.sage-desktop .sidebar-top { -webkit-app-region: drag; }')
     expect(SAGE_DESKTOP_CSS).toContain('.sage-desktop .sidebar-top .icon-button { -webkit-app-region: no-drag; }')
-    expect(SAGE_DESKTOP_CSS).toContain('.sage-desktop .shell-topline .icon-button { -webkit-app-region: no-drag; }')
+    expect(SAGE_DESKTOP_CSS).toContain('.sage-desktop :is(.sg-page-header-zone0, .session-header-zone0) .icon-button { width: 32px; height: 32px; min-height: 32px; border-radius: 6px; flex-shrink: 0; -webkit-app-region: no-drag; }')
     // The lights sit at x 18..70; the reserve must clear them before the collapse button.
     expect(SAGE_DESKTOP_CSS).toContain('.sage-desktop .window-dots { width: 60px; height: 12px; }')
   })

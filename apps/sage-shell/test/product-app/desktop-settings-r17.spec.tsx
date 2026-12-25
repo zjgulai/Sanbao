@@ -66,7 +66,8 @@ describe('R17-A: the settings shell (QDR.P06)', () => {
       expect(button(container, label), label).toBeDefined()
     }
     expect(button(container, '设置项 外观与语言').getAttribute('aria-current')).toBe('page')
-    expect(nav.textContent).toContain('搜索设置')
+    expect(nav.querySelectorAll('li button')).toHaveLength(12)
+    expect(nav.textContent).not.toContain('搜索设置')
     expect(container.querySelector('[aria-label="设置项 扩展管理"]')).toBeNull()
   })
 
@@ -115,36 +116,25 @@ describe('R17-A: the settings shell (QDR.P06)', () => {
     expect(readOnly.container.querySelector('[aria-label="登录"]')).toBeNull()
   })
 
-  it('filters the entries by the search box and restores with 清空搜索', () => {
-    const { container } = mount(createElement(DesktopSettingsView, { controller: inertController }))
-    search(container, '外观')
-    expect(container.querySelector('[aria-label="设置项 外观与语言"]')).not.toBeNull()
-    expect(container.querySelector('[aria-label="设置项 快捷键"]')).toBeNull()
-    search(container, 'sanbao-fixture-no-match')
-    expect(container.querySelector('[aria-label="设置导航"]')!.textContent).toContain('没有匹配的设置项')
-    click(button(container, '清空搜索'))
-    expect(container.querySelector('[aria-label="设置项 快捷键"]')).not.toBeNull()
-  })
-
-  it('routes 返回应用 through the provided back navigation', () => {
+  it('omits the search box and 返回应用 button in the purified 12-item flat settings nav (ADR-0714)', () => {
     const onBack = vi.fn()
     const { container } = mount(createElement(DesktopSettingsView, { controller: inertController, onBack }))
-    click(button(container, '返回应用'))
-    expect(onBack).toHaveBeenCalledTimes(1)
+    const nav = container.querySelector('[aria-label="设置导航"]')!
+    expect(nav.querySelector('input')).toBeNull()
+    expect(container.querySelector('button[aria-label="返回应用"]')).toBeNull()
+    expect(nav.querySelectorAll('li button')).toHaveLength(12)
   })
 
-  // Wave M2 (ADR-0693 / Stitch 68): strictly 12 visible entries in 3 groups, with 企业管理
-  // consolidated into one item backed by four segmented tabs.
-  it('renders the 12-entry grouped settings navigation and opens the supplemental panes', () => {
+  // Wave U2 (ADR-0714 / Stitch 68): strictly 12 flat visible entries without group headers,
+  // with 企业管理 consolidated into one item backed by four segmented tabs.
+  it('renders the 12-entry flat settings navigation and opens the supplemental panes', () => {
     const { container } = mount(createElement(DesktopSettingsView, { controller: inertController }))
     const nav = container.querySelector('[aria-label="设置导航"]')!
     expect(nav.querySelectorAll('li button')).toHaveLength(12)
     for (const group of ['个人与外观', '能力与安全', '系统与支持']) {
-      expect(nav.textContent).toContain(group)
+      expect(nav.textContent).not.toContain(group)
     }
-    search(container, '崩溃')
     expect(container.querySelector('[aria-label="设置项 帮助与诊断"]')).not.toBeNull()
-    search(container, '')
     expect(nav.textContent).not.toContain('归档管理')
     expect(nav.querySelector('details.settings-nav-fold')).toBeNull()
     click(button(container, '设置项 企业管理'))

@@ -28481,6 +28481,54 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0714",
+      "title": "ADR-0714 · Wave U2 壳层精修、Zone 0 内联收口、遮罩/透明度/嵌套框收敛与 70 自动滚动修复",
+      "status": "accepted（2026-12-25）",
+      "date": "2026-12-25",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "退役独立 .shell-topline 栏，通过 PageHeaderZone0Context 与样式门控将 Zone 0 收口为精确 11 屏内联（15, 15b, 27, 39, 48, 54, 57, A01, A14, A15, A17）；修复 03 首页 safe center 裁切与 800x900 macOS 红绿灯净空；page.tsx 向 Sidebar 传递 hasActiveMatter={sessionActiveView}。",
+          "constraints": [
+            "zone0ToplineBarCount === 0 且 zone0InlineHeaderCount === 11",
+            "03 首页问候标题 y >= 48px 且 800x900 红绿灯零重叠"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "抽屉统一为 section[role=dialog][aria-modal=true]；详情抽屉与 A21/A21b 使用 semantic color-mix(in oklab, ...) 的 .sage-drawer-scrim，A10a 侧聊抽屉移除全屏深色遮罩；新建专家向导、mcp-form 与 excel-diff-panel 统一改为限高磨砂模态并保持底层页面可见。",
+          "constraints": [
+            "零 color-mix(in srgb) 与零裸 rgba() 混入桌面样式",
+            "theme-tokens、desktop-design-md-sync、desktop-static-surface-scale 与 desktop-orphan-classes 全绿"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "移除侧栏底部 UsageEntry 行；AccountEntry 改为 aria-haspopup=menu 与 #sage-account-menu[role=menu]，头像派生为 李/本（账=0），内嵌 实时用量与上下文 并修复外部 click 关闭浮层；设置导航纯化为 12 项扁平按钮；企业管理共享单一 EnterprisePoolSummary；M4_TOOLS_CATALOG_FIXTURE 补齐至 7 项工具（2 项高危写入）。",
+          "constraints": [
+            "accountAvatars 不含 账，accountHaspopup 全为 menu",
+            "设置导航 strictly 12 项，无 返回应用 / 搜索设置 / 分组标题"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "锁定三档按钮高度并豁免多行选择卡（squashed=0，单行换行=0）；全站非 keyframe opacity < 1 清零并固定 select:disabled opacity: 1；拆解高频实线框套框（122/58 -> 33/18）；清理 7 个死 CSS 类并补充 .diagnostics-export-host；将 settings-models-controls.tsx 中 INPUT#models-instance-key 的裸 autoFocus 改为 focus({ preventScroll: true }) 修复 70 页自动滚动遮挡 添加模型。",
+          "constraints": [
+            "opacityFullCount === 0 且 stylesTsCssRuleOnly === 0",
+            "70 打开时 scrollTop === 0，添加模型 hit === SELF 且 colliding === []"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "还原 docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/ 以保护冻结 baseline-render-summary.json 与 stitch-visual-parity（基线重封归 Wave U3.5）；迁移全部单测并新增 wave-u2-shell-craft.spec.tsx；20 个冻结文件相对 5b0dd8b076a2eeec73a0ed3aedac631ce57e1674 零字节改动，desktop-bundle.js <= 3,360,000 B（实测 3,348,423 B），提交后串行跑通全部五道门禁再推送 fix/ui-u2-shell-craft-and-pixel-convergence。",
+          "constraints": [
+            "verify-pin、typecheck、SAGE_REQUIRE_CONTRACTS=1 apps/sage-shell test、test:gate、CI=1 gate:strict 全绿",
+            "不触碰 main 分支，禁止 --force 推送"
+          ]
+        }
+      ]
     }
   ]
 }

@@ -246,9 +246,7 @@ describe('Wave M4 (ADR-0695): settings wiring, main guards, memory bars, and hon
         expect(m.navHasExt, item.id).toBe(false)
         expect(m.mainW, item.id).toBeGreaterThanOrEqual(834)
         expect(m.mainW, item.id).toBeLessThanOrEqual(844)
-        expect(m.topH, item.id).toBeGreaterThanOrEqual(40)
-        expect(m.topH, item.id).toBeLessThanOrEqual(44)
-        expect(m.topY, item.id).toBe(0)
+        expect(m.topH, item.id).toBe(0)
         expect(m.overflowX, item.id).toBe(false)
         if (item.id === '69' || item.id === '99') {
           expect(m.text, item.id).not.toMatch(FORBIDDEN_LEAK_RE)

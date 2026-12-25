@@ -167,7 +167,7 @@ describe('Wave M5 Extensions (A14b, A14c, A20b, A21b, A01, A20, A01p, A16b, 45/9
       host.querySelector<HTMLButtonElement>('button[aria-label="查看 BrowserSkill 详情"]')?.click()
     })
     expect(host.querySelector('.sg-toast')).toBeNull()
-    const drawer = host.querySelector('aside.plugin-drawer[data-market-drawer="browser-skill"]')!
+    const drawer = host.querySelector('section.plugin-drawer[data-market-drawer="browser-skill"]')!
     expect(drawer).not.toBeNull()
     const retryBtn = drawer.querySelector<HTMLButtonElement>('button[aria-label="抽屉安装 BrowserSkill"]')!
     expect(retryBtn.textContent).toBe('重试安装')
@@ -285,7 +285,7 @@ describe('Wave M5 Extensions (A14b, A14c, A20b, A21b, A01, A20, A01p, A16b, 45/9
       initialPluginReceipts: receipts,
     }))
     await flush()
-    const drawer = impactHost.querySelector('aside.plugin-drawer')!
+    const drawer = impactHost.querySelector('section.plugin-drawer')!
     expect(drawer.textContent).toContain('停用并卸载「Nexscope」？')
     expect(drawer.textContent).toContain('一并停用的技能')
     expect(drawer.textContent).toContain('一并停用的连接器')

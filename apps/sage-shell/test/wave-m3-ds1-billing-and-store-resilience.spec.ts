@@ -266,8 +266,7 @@ describe('Wave M3 (ADR-0694): 17 DS1-* multi-billing accounts & cloud Store resi
           expect(probe.railW, `${entry.id} railW`).toBeLessThanOrEqual(302)
           expect(probe.lead, `${entry.id} lead`).toBe('律衡')
         } else if (entry.group === 'workspace') {
-          expect(probe.topH, `${entry.id} topH`).toBe(42)
-          expect(probe.topY, `${entry.id} topY`).toBe(0)
+          expect(probe.topH, `${entry.id} topH`).toBeNull()
         } else if (entry.group === 'modal-560') {
           expect(probe.modalW, `${entry.id} modalW`).toBe(560)
           expect(probe.modalRad, `${entry.id} modalRad`).toBe('14px')

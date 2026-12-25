@@ -59,11 +59,11 @@ export const SAGE_DESKTOP_PLUGIN_DRAWER_CSS: string = `
 .sage-desktop .access-plan-dim-chip[data-dim-pass="true"] { background: var(--sage-success-soft); color: var(--sage-success); }
 .sage-desktop .access-plan-dim-chip[data-dim-pass="false"] { background: var(--sage-danger-soft); color: var(--sage-danger); }
 /* Wave U2: shared 24% drawer scrim, unified 400px docked drawer shell, frosted modal locks */
-:root .sage-desktop.sage-desktop .sage-drawer-scrim { position: fixed; inset: 0; z-index: 44; background: rgba(17, 17, 17, 0.24); }
-:root[data-sage-theme-effective="dark"] .sage-desktop.sage-desktop .sage-drawer-scrim { background: rgba(0, 0, 0, 0.36); }
+:root .sage-desktop.sage-desktop .sage-drawer-scrim { position: fixed; inset: 0; z-index: 44; background: color-mix(in oklab, var(--sage-ink) 24%, transparent); }
+:root[data-sage-theme-effective="dark"] .sage-desktop.sage-desktop .sage-drawer-scrim { background: color-mix(in oklab, var(--sage-canvas) 60%, transparent); }
 @media (prefers-color-scheme: dark) {
   :root[data-sage-theme-effective="unknown"] .sage-desktop.sage-desktop .sage-drawer-scrim,
-  :root:not([data-sage-theme-effective]) .sage-desktop.sage-desktop .sage-drawer-scrim { background: rgba(0, 0, 0, 0.36); }
+  :root:not([data-sage-theme-effective]) .sage-desktop.sage-desktop .sage-drawer-scrim { background: color-mix(in oklab, var(--sage-canvas) 60%, transparent); }
 }
 :root .sage-desktop.sage-desktop :is(.plugin-drawer, .wf-detail-drawer, .connector-drawer, .inbox-channels-drawer, .sage-side-chat-drawer),
 :root[data-sage-style] .sage-desktop.sage-desktop :is(.plugin-drawer, .wf-detail-drawer, .connector-drawer, .inbox-channels-drawer, .sage-side-chat-drawer) {
@@ -79,18 +79,18 @@ export const SAGE_DESKTOP_PLUGIN_DRAWER_CSS: string = `
 :root .sage-desktop.sage-desktop .market-topbar { gap: 12px; flex-wrap: wrap; overflow: visible; }
 :root .sage-desktop.sage-desktop .market-topbar-actions { flex: 1 1 360px; min-width: 0; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-left: auto; }
 :root .sage-desktop.sage-desktop .market-topbar-actions > input { flex: 1 1 220px; min-width: 0; max-width: 320px; }
-:root .sage-desktop.sage-desktop .ds1-modal-backdrop { position: fixed; inset: 0; z-index: 60; background: color-mix(in srgb, var(--sage-canvas) 65%, transparent); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
-:root[data-sage-theme-effective="dark"] .sage-desktop.sage-desktop .ds1-modal-backdrop { background: rgba(0, 0, 0, 0.56); }
+:root .sage-desktop.sage-desktop .ds1-modal-backdrop { position: fixed; inset: 0; z-index: 60; background: color-mix(in oklab, var(--sage-canvas) 65%, transparent); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+:root[data-sage-theme-effective="dark"] .sage-desktop.sage-desktop .ds1-modal-backdrop { background: color-mix(in oklab, var(--sage-canvas) 70%, transparent); }
 @media (prefers-color-scheme: dark) {
   :root[data-sage-theme-effective="unknown"] .sage-desktop.sage-desktop .ds1-modal-backdrop,
-  :root:not([data-sage-theme-effective]) .sage-desktop.sage-desktop .ds1-modal-backdrop { background: rgba(0, 0, 0, 0.56); }
+  :root:not([data-sage-theme-effective]) .sage-desktop.sage-desktop .ds1-modal-backdrop { background: color-mix(in oklab, var(--sage-canvas) 70%, transparent); }
 }
 :root .sage-desktop.sage-desktop .ds1-modal-card { max-height: min(840px, calc(100vh - 48px)); overflow-y: auto; }
-:root .sage-desktop.sage-desktop .sage-modal-frosted-backdrop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 24px; background: color-mix(in srgb, var(--sage-canvas) 65%, rgba(17, 17, 17, 0.14)); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); box-sizing: border-box; }
-:root[data-sage-theme-effective="dark"] .sage-desktop.sage-desktop .sage-modal-frosted-backdrop { background: rgba(0, 0, 0, 0.48); }
+:root .sage-desktop.sage-desktop .sage-modal-frosted-backdrop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 24px; background: color-mix(in oklab, var(--sage-canvas) 65%, color-mix(in oklab, var(--sage-ink) 14%, transparent)); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); box-sizing: border-box; }
+:root[data-sage-theme-effective="dark"] .sage-desktop.sage-desktop .sage-modal-frosted-backdrop { background: color-mix(in oklab, var(--sage-canvas) 65%, transparent); }
 @media (prefers-color-scheme: dark) {
   :root[data-sage-theme-effective="unknown"] .sage-desktop.sage-desktop .sage-modal-frosted-backdrop,
-  :root:not([data-sage-theme-effective]) .sage-desktop.sage-desktop .sage-modal-frosted-backdrop { background: rgba(0, 0, 0, 0.48); }
+  :root:not([data-sage-theme-effective]) .sage-desktop.sage-desktop .sage-modal-frosted-backdrop { background: color-mix(in oklab, var(--sage-canvas) 65%, transparent); }
 }
 :root .sage-desktop.sage-desktop .sage-wizard-modal { width: min(720px, calc(100vw - 48px)); max-height: min(840px, calc(100vh - 48px)); border-radius: 14px; border: 1px solid var(--sage-border); background: var(--sage-surface); color: var(--sage-ink); display: flex; flex-direction: column; overflow: hidden; box-sizing: border-box; }
 :root .sage-desktop.sage-desktop .sage-wizard-modal-head { flex: none; padding: 20px 24px 12px; border-bottom: 1px solid var(--sage-divider-hairline); display: flex; flex-direction: column; gap: 10px; }
@@ -107,8 +107,8 @@ export const SAGE_DESKTOP_PLUGIN_DRAWER_CSS: string = `
 :root .sage-desktop.sage-desktop .sage-mcp-modal .sg-mcp-footer { flex: none; padding: 12px 24px 20px; background: var(--sage-surface); }
 :root .sage-desktop.sage-desktop .mcp-a18b-step-row { border: 0; border-bottom: 1px solid var(--sage-divider-hairline); border-left: 2px solid var(--sage-border); border-radius: 0; background: transparent; padding: 8px 12px; }
 :root .sage-desktop.sage-desktop .sg-mcp-preset-card { height: auto; white-space: normal; align-items: flex-start; }
-.sage-excel-diff-backdrop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 24px; background: rgba(17, 17, 17, 0.24); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); box-sizing: border-box; }
-:root[data-sage-theme-effective="dark"] .sage-excel-diff-backdrop { background: rgba(0, 0, 0, 0.48); }
+.sage-excel-diff-backdrop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 24px; background: color-mix(in oklab, var(--sage-ink) 24%, transparent); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); box-sizing: border-box; }
+:root[data-sage-theme-effective="dark"] .sage-excel-diff-backdrop { background: color-mix(in oklab, var(--sage-canvas) 60%, transparent); }
 .sage-excel-diff-modal { width: min(1120px, calc(100vw - 64px)); max-width: min(1120px, calc(100vw - 64px)); height: min(836px, calc(100vh - 48px)); max-height: min(836px, calc(100vh - 48px)); border-radius: 14px; border: 1px solid var(--sage-border); background: var(--sage-canvas); overflow: hidden; display: flex; flex-direction: column; box-sizing: border-box; }
 .sage-desktop.sage-desktop.excel-diff-window[data-embedded="true"] { min-height: 0; height: 100%; max-height: 100%; overflow: hidden; }
 @media (max-width: 1024px) { :root .sage-desktop.sage-desktop :is(.plugin-drawer, .wf-detail-drawer, .connector-drawer, .inbox-channels-drawer, .sage-side-chat-drawer) { width: min(400px, 100vw); } }

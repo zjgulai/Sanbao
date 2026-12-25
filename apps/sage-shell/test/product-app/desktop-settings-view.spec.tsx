@@ -245,7 +245,7 @@ describe('desktop settings appearance view', () => {
     }
     expect(optionsOf('language')).toEqual({
       values: ['zh', 'en', 'de'],
-      labels: ['简体中文（当前完整支持）', 'English (US)（筹备中）', 'Deutsch（筹备中）'],
+      labels: ['跟随系统（简体中文）', 'English (US)（暂未支持）', 'Deutsch（暂未支持）'],
     })
     const langSelect = container.querySelector<HTMLSelectElement>('select[name="language"]')!
     expect([...langSelect.options].map(option => option.disabled)).toEqual([false, true, true])

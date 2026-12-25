@@ -133,13 +133,12 @@ describe('Wave M2: shell pixel handshake, 68/68b horizontal cards, honest i18n g
       await chrome.nav(`${srv.url}?hud=hidden&page=%E6%96%B0%E4%BB%BB%E5%8A%A1&scenario=03c-home-sage&theme=fashion-editorial`, 1440, 900)
       await chrome.waitFor('document.querySelector(".home-composer") !== null')
       const m03 = await chrome.evalJson<{
-        topH: number; topY: number; sbW: number; navRowH: number; acctH: number; acctBottom: number
+        hasTopline: boolean; sbW: number; navRowH: number; acctH: number; acctBottom: number
         composerW: number; radius: string
       }>(`(() => {
         const b = (s) => document.querySelector(s).getBoundingClientRect();
         return {
-          topH: Math.round(b('.shell-topline').height),
-          topY: Math.round(b('.shell-topline').y),
+          hasTopline: document.querySelector('.shell-topline') !== null,
           sbW: Math.round(b('.product-sidebar').width),
           navRowH: Math.round(b('.sidebar-nav-section .sidebar-row').height),
           acctH: Math.round(b('.account-row').height),
@@ -148,9 +147,7 @@ describe('Wave M2: shell pixel handshake, 68/68b horizontal cards, honest i18n g
           radius: getComputedStyle(document.documentElement).getPropertyValue('--sage-radius').trim(),
         };
       })()`)
-      expect(m03.topH).toBeGreaterThanOrEqual(40)
-      expect(m03.topH).toBeLessThanOrEqual(44)
-      expect(m03.topY).toBe(0)
+      expect(m03.hasTopline).toBe(false)
       expect(m03.sbW).toBe(256)
       expect(m03.navRowH).toBeGreaterThanOrEqual(33)
       expect(m03.navRowH).toBeLessThanOrEqual(35)
@@ -247,9 +244,11 @@ describe('Wave M2: shell pixel handshake, 68/68b horizontal cards, honest i18n g
       await chrome.waitFor('document.querySelector("[data-updater-pill=downloaded]") !== null')
       await chrome.evalJson('document.querySelector("[data-updater-pill=downloaded]").click()')
       await chrome.waitFor('document.querySelector(".updater-popover") !== null')
-      await chrome.evalJson('document.querySelector("button[aria-label=用量]").click()')
-      await chrome.waitFor('document.querySelector("#sidebar-usage-panel") !== null')
-      const usageHasToken = await chrome.evalJson<boolean>('/\\btoken(s)?\\b/i.test(document.querySelector("#sidebar-usage-panel")?.textContent || "")')
+      await chrome.evalJson('document.querySelector("button[aria-label=账号与设置]").click()')
+      await chrome.waitFor('document.querySelector("button[aria-label=实时用量与上下文]") !== null')
+      await chrome.evalJson('document.querySelector("button[aria-label=实时用量与上下文]").click()')
+      await chrome.waitFor('document.querySelector("#usage-popover-dialog") !== null')
+      const usageHasToken = await chrome.evalJson<boolean>('/\\btoken(s)?\\b/i.test(document.querySelector("#usage-popover-dialog")?.textContent || "")')
       expect(usageHasToken).toBe(false)
 
       // 6) A02 right drawer 400x900 @ x=1040, rad=0, shadow=none

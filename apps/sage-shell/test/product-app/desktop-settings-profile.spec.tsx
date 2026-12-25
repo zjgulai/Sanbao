@@ -155,12 +155,9 @@ describe('the profile settings pane (QDR.P06.settings.profile)', () => {
     expect(button?.disabled).toBe(true)
   })
 
-  it('exposes the observed back navigation only when the seam supplies it', async () => {
+  it('omits the legacy 返回应用 button after Wave U2 settings-nav purification', async () => {
     const onBack = vi.fn()
     const withBack = await mountProfile(account(), onBack)
-    const back = withBack.querySelector<HTMLButtonElement>('button[aria-label="返回应用"]')
-    expect(back).not.toBeNull()
-    act(() => { back?.click() })
-    expect(onBack).toHaveBeenCalledTimes(1)
+    expect(withBack.querySelector<HTMLButtonElement>('button[aria-label="返回应用"]')).toBeNull()
   })
 })

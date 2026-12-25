@@ -162,7 +162,7 @@ describe('ADR-0636 Wave 2 Dynamic Type UI, persistence rollback, 200% zoom heade
   it('enforces 200% zoom header collapse, non-home sticky topline separation, and 7-tier Dynamic Type CSS rules', () => {
     expect(SAGE_DESKTOP_STATIC_SURFACE_CSS).toContain('.sage-desktop .sg-page-header-text { flex: 0 1 auto; width: 100%; }')
     expect(SAGE_DESKTOP_STATIC_SURFACE_CSS).toContain('.sage-desktop .sg-page-header-actions { flex: 0 1 auto; width: 100%; justify-content: flex-start; gap: 8px; }')
-    expect(SAGE_DESKTOP_CRAFT_CSS).toContain('.sage-desktop .home-page:not(:has(.welcome-content.sg-home)) > .shell-topline { flex-shrink: 0; position: sticky; top: 0; z-index: 5;')
+    expect(SAGE_DESKTOP_CRAFT_CSS).not.toContain('.shell-topline')
     expect(SAGE_DESKTOP_CRAFT_CSS).toContain('.sage-desktop .home-page > :is(.experts-page, .partition-page) { flex: 1 1 auto; min-height: 0; }')
     for (const tier of SAGE_TEXT_SCALE_TOKEN_NAMES) {
       expect(SAGE_DESKTOP_CRAFT_CSS).toContain(`var(--sage-fs-${tier})`)

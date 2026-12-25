@@ -219,7 +219,7 @@ export function ExtensionsPage(props: ExtensionsPageProps = {}): ReactNode {
     const skillsCat = effectiveRead !== null ? effectiveRead.categories.skills : null
     const installedSkills = skillsCat?.state === 'read' ? skillsCat.items : localItems.技能
     return <>
-      <PageHeader title="扩展管理" subtitle="管理本机已安装的扩展包、连接器和技能。" />
+      <PageHeader title="扩展管理" subtitle="管理本机已安装的扩展包、连接器和技能。" showZone0={false} />
       <div className="sg-toolbar page-tools extensions-install-row">{tabsRow}</div>
       <section className="extensions-page" aria-label="扩展市场" data-zone0-inline="false">
         <ExtensionsMarketView kind={kind} onKind={setMarketKind}

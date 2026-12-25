@@ -252,30 +252,30 @@ describe('new expert wizard (frames 32-38)', () => {
     const container = await mount()
     await click(button(container, '专家'))
     await click(button(container, '新建专家'))
-    const page = section(container, '新建专家')!
+    const page = section(container, '新建专家向导')!
     expect(page.textContent).toContain('第 1 / 7 步')
 
-    const identity = section(container, '新建专家')!
+    const identity = section(container, '新建专家向导')!
     expect(identity.querySelector('input[aria-label="专家名称"]')?.getAttribute('aria-required')).toBe('true')
     expect(identity.querySelector('input[aria-label="岗位名称"]')?.getAttribute('aria-required')).toBe('true')
     await click(button(container, '下一步'))
-    expect(section(container, '新建专家')?.querySelector('textarea[aria-label="职责描述"]')?.getAttribute('aria-required')).toBe('true')
+    expect(section(container, '新建专家向导')?.querySelector('textarea[aria-label="职责描述"]')?.getAttribute('aria-required')).toBe('true')
     for (let step = 2; step < 7; step += 1) await click(button(container, '下一步'))
-    expect(section(container, '新建专家')?.textContent).toContain('第 7 / 7 步')
+    expect(section(container, '新建专家向导')?.textContent).toContain('第 7 / 7 步')
 
     const submit = button(container, '创建专家')
     expect(submit.hasAttribute('disabled')).toBe(true)
     expect(submit.getAttribute('aria-describedby')).toBe('new-expert-required-note')
-    const requiredNote = section(container, '新建专家')?.querySelector('#new-expert-required-note')
+    const requiredNote = section(container, '新建专家向导')?.querySelector('#new-expert-required-note')
     expect(requiredNote?.textContent).toContain('专家名称、岗位名称、职责描述')
     expect(requiredNote?.textContent).toContain('「身份」与「职责」')
     // 文案收口后：页头 role=status 是唯一说明，同时写清「能做什么」与「为什么不能保存」。
-    const note = section(container, '新建专家')?.querySelector('[role="status"]')?.textContent ?? ''
+    const note = section(container, '新建专家向导')?.querySelector('[role="status"]')?.textContent ?? ''
     expect(note).toContain('走完七步')
     expect(note).toContain('写入本地专家目录')
     expect(note).toContain('/.sage/experts')
     // 同一事实不再重复：底部那条旧说明已删除。
-    expect(section(container, '新建专家')?.textContent).not.toContain('落盘路径不存在')
+    expect(section(container, '新建专家向导')?.textContent).not.toContain('落盘路径不存在')
   })
 
   it('keeps the registry untouched — the counts the catalogue shows never move', async () => {
@@ -294,7 +294,7 @@ describe('new expert wizard (frames 32-38)', () => {
     const container = await mount()
     await click(button(container, '专家'))
     await click(button(container, '新建专家'))
-    const page = section(container, '新建专家')!
+    const page = section(container, '新建专家向导')!
     typeInto(page.querySelector<HTMLInputElement>('input[aria-label="专家名称"]')!, '小满')
     typeInto(page.querySelector<HTMLInputElement>('input[aria-label="岗位名称"]')!, '私域运营')
     await click(button(container, '下一步'))
@@ -309,8 +309,8 @@ describe('new expert wizard (frames 32-38)', () => {
     expect(JSON.parse(String((post![1] as RequestInit).body))).toMatchObject({
       action: 'create', name: '小满', role: '私域运营', duty: '负责社群与复购',
     })
-    expect(section(container, '新建专家')?.textContent).toContain('专家已保存到本地目录：USR-NEW00001')
-    expect(section(container, '新建专家')?.textContent).toContain('不授予运行时权限')
+    expect(section(container, '新建专家向导')?.textContent).toContain('专家已保存到本地目录：USR-NEW00001')
+    expect(section(container, '新建专家向导')?.textContent).toContain('不授予运行时权限')
   })
 
   it('pre-fills draft fields when copying from an existing built-in expert and returns from 专家团队 via 返回专家目录 (S5)', async () => {
@@ -322,7 +322,7 @@ describe('new expert wizard (frames 32-38)', () => {
     expect(section(container, '专家')).not.toBeNull()
 
     await click(button(container, '新建专家'))
-    const page = section(container, '新建专家')!
+    const page = section(container, '新建专家向导')!
     const copyRadio = Array.from(page.querySelectorAll('label')).find((el) => el.textContent?.includes('从现有专家复制'))?.querySelector('input')!
     await click(copyRadio)
     const firstBuiltin = EXPERT_REGISTRY.experts[0]!
@@ -341,6 +341,6 @@ describe('new expert wizard (frames 32-38)', () => {
     expect(section(container, '专家协作网络')?.querySelector('.sg-page-header')).not.toBeNull()
     await click(button(container, '专家'))
     await click(button(container, '新建专家'))
-    expect(section(container, '新建专家')?.querySelector('.sg-page-header')).not.toBeNull()
+    expect(section(container, '新建专家向导')?.querySelector('.sg-page-header')).not.toBeNull()
   })
 })

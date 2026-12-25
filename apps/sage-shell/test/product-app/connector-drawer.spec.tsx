@@ -68,7 +68,7 @@ describe('T-W2-02: connector five-state separation', () => {
 describe('T-W2-02: 400px four-segment drawer', () => {
   it('renders the account/credential, tools, full knowledge list and folded diagnostics segments', () => {
     const container = mount({ server: server(), onClose: () => {} })
-    expect(container.querySelector('aside[role="dialog"][aria-label="连接详情"]')).not.toBeNull()
+    expect(container.querySelector('section[role="dialog"][aria-label="连接详情"]')).not.toBeNull()
     expect(container.textContent).toContain('账号与授权凭据状态')
     expect(container.textContent).toContain('暴露工具')
     expect(container.textContent).toContain('关联知识库')

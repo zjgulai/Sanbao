@@ -450,12 +450,14 @@ describe('the Repo Wiki ungenerated workspace (OBS02.repo-wiki.setup / knowledge
     expect(autoDialog.querySelector('input[aria-label="工作区"]')).toBeNull()
     await click(control(autoDialog as HTMLElement, '取消'))
 
-    // 4. QDR.OBS01.usage.open
-    await click(control(container, '用量'))
-    const usageDialog = container.querySelector('[role="dialog"][aria-label="用量"]')!
-    expect(usageDialog.getAttribute('data-usage-monitor')).toBe('read')
-    expect(usageDialog.textContent).toContain('运行监控已读（记录 2 条）')
-    await click(control(container, '用量'))
+    // 4. QDR.OBS01.usage.open (via account menu -> 实时用量与上下文 after Wave U2)
+    await click(control(container, '账号与设置'))
+    await click(control(container, '实时用量与上下文'))
+    const usageDialog = container.querySelector('#usage-popover-dialog')!
+    expect(usageDialog).not.toBeNull()
+    expect(usageDialog.textContent).toContain('实时用量与上下文状态')
+    expect(usageDialog.textContent).toContain('打开用量与账单')
+    await click(control(usageDialog as HTMLElement, '关闭实时用量浮层'))
 
     // 5. QDR.P02.search.empty
     await click(control(container, '搜索'))
@@ -502,8 +504,9 @@ describe('the Repo Wiki ungenerated workspace (OBS02.repo-wiki.setup / knowledge
     expect(negContainer.querySelector('nav[aria-label="主导航"] button[aria-label="站点"]')).toBeNull()
     await click(control(negContainer, '自动化'))
     expect(negContainer.querySelector('section[aria-label="自动化"]')?.getAttribute('data-automation-workspaces')).toBe('unverified')
-    await click(control(negContainer, '用量'))
-    expect(negContainer.querySelector('[role="dialog"][aria-label="用量"]')?.getAttribute('data-usage-monitor')).toBe('unavailable')
+    await click(control(negContainer, '账号与设置'))
+    await click(control(negContainer, '实时用量与上下文'))
+    expect(negContainer.querySelector('#usage-popover-dialog .usage-status-pill')?.getAttribute('data-state')).toBe('idle')
   })
 })
 

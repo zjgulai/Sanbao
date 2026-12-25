@@ -100,7 +100,7 @@ export const SAGE_V2_FOUNDATION_CSS = `
 .sage-desktop .extensions-add-menu button { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; }
 .sage-desktop .extensions-add-menu strong { font-size: var(--sage-fs-body-sm); font-weight: 500; color: var(--sage-ink); }
 .sage-desktop .extensions-add-menu small { font-size: var(--sage-fs-sm); color: var(--sage-muted); }
-.sage-desktop .mcp-form { position: relative; display: flex; flex-direction: column; gap: 12px; padding: 24px 24px 16px; border: 1px solid var(--sage-border); border-radius: 14px; background: var(--sage-surface); box-shadow: var(--sage-shadow); }
+.sage-desktop .mcp-form { position: relative; display: flex; flex-direction: column; gap: 12px; padding: 24px; border: 1px solid var(--sage-border); border-radius: 14px; background: var(--sage-surface); box-shadow: var(--sage-shadow); }
 .sage-desktop .mcp-form-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; border-bottom: 1px solid var(--sage-divider); }
 .sage-desktop .mcp-field { display: flex; flex-direction: column; gap: 4px; font-size: var(--sage-fs-body-sm); color: var(--sage-ink); }
 .sage-desktop .mcp-field input, .sage-desktop .mcp-field select, .sage-desktop .mcp-field textarea { border: 1px solid var(--sage-border-tertiary); border-radius: 6px; min-height: 38px; padding: 8px 12px; background: var(--sage-surface); color: var(--sage-ink); font-family: inherit; font-size: var(--sage-fs-body-sm); }

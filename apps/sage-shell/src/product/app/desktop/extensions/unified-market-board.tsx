@@ -393,8 +393,10 @@ export function UnifiedMarketBoard({
       const blocked = inspectedItem.blacklistedReason !== null
       const inlineError = drawerInlineErrors[inspectedItem.id] ?? null
       const disabled = busyAction || already || !inspectedItem.installable
-      return <aside className="plugin-drawer" role="dialog" aria-modal="true"
-        aria-label={`市场条目详情 ${displayName}`}>
+      return <>
+        <div className="sage-drawer-scrim" aria-hidden="true" onClick={() => setInspectedItem(null)} />
+        <section className="plugin-drawer" role="dialog" aria-modal="true"
+          aria-label={`市场条目详情 ${displayName}`}>
         <section className="plugin-drawer-body">
           <header className="plugin-drawer-head">
             <div>
@@ -438,7 +440,8 @@ export function UnifiedMarketBoard({
             </div>
           </footer>
         </section>
-      </aside>
+        </section>
+      </>
     })() : null}
     {inspectedItem === null && listToastError !== null ? (
       <FloatingToast

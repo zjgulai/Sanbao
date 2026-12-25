@@ -52,9 +52,7 @@ export function SessionSideChatDrawer({
   }, [open, onClose])
   if (!open) return null
 
-  return <>
-    <div className="sage-drawer-scrim" aria-hidden="true" onClick={onClose} />
-    <section className="sage-side-chat-drawer"
+  return <section className="sage-side-chat-drawer"
       ref={drawer}
       onKeyDown={(event) => {
         if (event.nativeEvent.isComposing) return
@@ -90,5 +88,4 @@ export function SessionSideChatDrawer({
         {...(onAdoptToMain === undefined ? {} : { onAdoptToMain })}
         {...(onChanged === undefined ? {} : { onChanged })} />
     </section>
-  </>
 }

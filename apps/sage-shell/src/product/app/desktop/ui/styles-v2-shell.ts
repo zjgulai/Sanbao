@@ -18,7 +18,7 @@ export const SAGE_V2_SHELL_CSS: string = `
 .sage-desktop .home-page:has(.settings-shell) { overflow: hidden; }
 .sage-desktop .home-updater-float { position: absolute; top: 12px; right: 16px; z-index: 10; display: inline-flex; align-items: center; -webkit-app-region: no-drag; }
 .sage-desktop .sg-page-header-zone0 { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; -webkit-app-region: no-drag; }
-.sage-desktop [data-zone0-inline="false"] .sg-page-header-zone0, .sage-desktop:has([role="dialog"][aria-modal="true"]) .sg-page-header-zone0, .sage-desktop:has(.plugin-drawer, .wf-detail-drawer, .sage-side-chat-drawer, .sg-modal-backdrop, .ds1-modal-backdrop, .excel-diff-modal-backdrop) .sg-page-header-zone0 { display: none; }
+.sage-desktop [data-zone0-inline="false"] .sg-page-header-zone0, .sage-desktop:has([role="dialog"][aria-modal="true"]) .sg-page-header-zone0, .sage-desktop:has(.plugin-drawer, .wf-detail-drawer, .sage-side-chat-drawer, .ds1-modal-backdrop, .sage-excel-diff-backdrop, .sage-modal-frosted-backdrop, .deliverable-preview-panel) .sg-page-header-zone0, :root:has(.sage-excel-diff-backdrop) .sage-desktop .sg-page-header-zone0 { display: none; }
 .sage-desktop :is(.sg-page-header-zone0, .session-header-zone0, .home-updater-float) .shell-status { height: 28px; min-height: 28px; padding: 0 10px; border-radius: 999px; font-size: var(--sage-fs-xs); font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; flex-shrink: 0; -webkit-app-region: no-drag; }
 .sage-desktop :is(.sg-page-header-zone0, .session-header-zone0, .home-updater-float) .shell-status-dot { width: 6px; height: 6px; border-radius: 999px; flex: none; }
 .sage-desktop :is(.sg-page-header-zone0, .session-header-zone0) .icon-button { width: 32px; height: 32px; min-height: 32px; border-radius: 6px; flex-shrink: 0; -webkit-app-region: no-drag; }
@@ -146,8 +146,7 @@ export const SAGE_V2_SHELL_CSS: string = `
   .sage-desktop .settings-nav-trigger, .sage-desktop .settings-nav-close, .sage-desktop .settings-nav-scrim { display: none; }
   .sage-desktop .settings-nav-panel { display: block; height: auto; }
   .sage-desktop .settings-nav { flex-direction: row; align-items: center; gap: 6px; padding: 4px 12px; overflow-x: auto; }
-  .sage-desktop .settings-nav > .text-button, .sage-desktop .settings-nav .settings-search, .sage-desktop .settings-nav-group-label { display: none; }
-  .sage-desktop .settings-nav-group { display: flex; flex-direction: row; gap: 6px; }
+  .sage-desktop .settings-nav > .text-button, .sage-desktop .settings-nav .settings-search { display: none; }
   .sage-desktop .settings-nav ul { display: flex; flex-direction: row; gap: 6px; }
   .sage-desktop .settings-nav ul button { white-space: nowrap; scroll-snap-align: start; border: 1px solid var(--sage-border-tertiary); border-radius: 999px; min-height: 28px; padding: 4px 10px; font-size: var(--sage-fs-xs); }
   .sage-desktop .settings-shell > .settings-pane { padding: 8px 16px 32px; }

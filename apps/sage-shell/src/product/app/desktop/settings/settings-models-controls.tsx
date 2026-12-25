@@ -82,6 +82,10 @@ export function InstanceCredentialCard({ controller }: { readonly controller: In
   const [busy, setBusy] = useState(false)
   const [verifying, setVerifying] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
+  const keyInputRef = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    keyInputRef.current?.focus({ preventScroll: true })
+  }, [])
   const refresh = async (): Promise<void> => {
     setRead(await controller.read())
   }
@@ -125,7 +129,7 @@ export function InstanceCredentialCard({ controller }: { readonly controller: In
     <p>内置 DeepSeek 模型使用此密钥，保存在本机且不回显明文。</p>
     <div className="models-cred-inline">
       <label className="sg-sr-only" htmlFor="models-instance-key">API Key（{INSTANCE_CREDENTIAL_NAME}）</label>
-      <input id="models-instance-key" type="password" aria-label="实例 API Key 输入" autoFocus
+      <input ref={keyInputRef} id="models-instance-key" type="password" aria-label="实例 API Key 输入"
         placeholder={`粘贴 ${INSTANCE_CREDENTIAL_NAME}`} value={draft} autoComplete="off" spellCheck={false}
         onChange={event => setDraft(event.currentTarget.value)} />
       <button type="button" className="primary-button" aria-label="保存实例 API Key"

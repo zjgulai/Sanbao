@@ -199,9 +199,11 @@ export function AccountEntry({
     }
     document.addEventListener('keydown', onKey)
     document.addEventListener('pointerdown', outside)
+    document.addEventListener('click', outside)
     return () => {
       document.removeEventListener('keydown', onKey)
       document.removeEventListener('pointerdown', outside)
+      document.removeEventListener('click', outside)
     }
   }, [usageOpen])
   const keys = (event: KeyboardEvent) => {
