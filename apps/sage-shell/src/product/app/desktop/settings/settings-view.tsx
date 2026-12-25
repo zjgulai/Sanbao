@@ -27,7 +27,6 @@ import { ToolsCatalogPane } from './settings-tools-pane.js'
 import type { DesktopToolsCatalog } from './tools-catalog-parser.js'
 import {
   SETTINGS_V2_VISIBLE_NAV,
-  filterSettingsV2Nav,
   resolveEnterpriseTab,
   resolveV2NavId,
   type EnterpriseTabId,
@@ -121,11 +120,9 @@ type SettingsPane = SettingsNavPaneId | SettingsV2NavItemId
 
 export type { SettingsPane }
 
-const V2_NAV_GROUPS = ['个人与外观', '能力与安全', '系统与支持'] as const
-
-/** Wave M2 (ADR-0693 / Stitch 68): 210px flush directory showing strictly 12 V2 items,
- *  folding enterprise sub-views into segmented tabs and embedding Usage & Billing inline. */
-export function DesktopSettingsView({ controller, credential, modelRoutes, routeMetrics, routing, toolsCatalog, leaves, account, settings, onBack, onNavigatePage, onOpenUsage, initialPane, usageBilling, diagnostics, activeSession, runtimeCapabilities, activeApprovalGrants, onRevokeApprovalGrant, onLockWorkspace, automation, readoutKnowledge, matterList }: DesktopSettingsViewProps): ReactNode {
+/** Wave U2 (ADR-0714): pure 210px flush directory showing strictly the flat 12 standard V2 items
+ *  in exact canonical order (no back button, search box, or group headings). */
+export function DesktopSettingsView({ controller, credential, modelRoutes, routeMetrics, routing, toolsCatalog, leaves, account, settings, onNavigatePage, onOpenUsage, initialPane, usageBilling, diagnostics, activeSession, runtimeCapabilities, activeApprovalGrants, onRevokeApprovalGrant, onLockWorkspace, automation, readoutKnowledge, matterList }: DesktopSettingsViewProps): ReactNode {
   const copy = useDesktopCopy()
   const [pane, setPane] = useState<SettingsV2NavItemId>(() => (initialPane === undefined ? 'appearance' : resolveV2NavId(initialPane)))
   const [enterpriseTab, setEnterpriseTab] = useState<EnterpriseTabId>(() => (initialPane === undefined ? 'policy' : resolveEnterpriseTab(initialPane)))
@@ -134,37 +131,17 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, route
     setPane(resolveV2NavId(initialPane))
     if (initialPane.startsWith('enterprise')) setEnterpriseTab(resolveEnterpriseTab(initialPane))
   }, [initialPane])
-  const [query, setQuery] = useState('')
-  const visible = filterSettingsV2Nav(query)
   const extraPage = SETTINGS_MISSING_PAGES.find((item) => item.pane === pane)
   const currentPaneLabel = SETTINGS_V2_VISIBLE_NAV.find((entry) => entry.id === pane)?.label ?? '设置'
   return <div className="settings-shell">
     <SettingsNavDrawer currentLabel={currentPaneLabel}>
     <nav className="settings-nav" aria-label="设置导航">
-      {onBack !== undefined
-        ? <button type="button" className="text-button" aria-label="返回应用" onClick={() => onBack()}>返回应用</button>
-        : null}
-      <label className="settings-search">
-        <span>搜索设置</span>
-        <input type="search" value={query} aria-label="搜索设置" placeholder="搜索设置..."
-          onChange={event => setQuery(event.currentTarget.value)} />
-      </label>
-      {visible.length === 0
-        ? <p className="settings-nav-empty">没有匹配的设置项。<button type="button" className="text-button"
-          aria-label="清空搜索" onClick={() => setQuery('')}>清空搜索</button></p>
-        : V2_NAV_GROUPS.map((group) => {
-          const items = visible.filter((entry) => entry.group === group)
-          if (items.length === 0) return null
-          return <div className="settings-nav-group" key={group}>
-            <p className="settings-nav-group-label">{group}</p>
-            <ul>
-              {items.map((entry) => <li key={entry.id}>
-                <button type="button" className="text-button" aria-current={pane === entry.id ? 'page' : undefined}
-                  aria-label={`设置项 ${entry.label}`} onClick={() => setPane(entry.id)}>{entry.label}</button>
-              </li>)}
-            </ul>
-          </div>
-        })}
+      <ul>
+        {SETTINGS_V2_VISIBLE_NAV.map((entry) => <li key={entry.id}>
+          <button type="button" className="text-button" aria-current={pane === entry.id ? 'page' : undefined}
+            aria-label={`设置项 ${entry.label}`} onClick={() => setPane(entry.id)}>{entry.label}</button>
+        </li>)}
+      </ul>
     </nav>
     </SettingsNavDrawer>
     <div className="settings-pane">

@@ -105,7 +105,7 @@ export function buildM2ScenarioWireState(scenarioId: M2ScenarioId): HarnessScena
       sessionApprovals: EMPTY_APPROVALS,
       usage: {
         state: 'read',
-        plan: { remaining: 680, total: 1000 },
+        plan: { remaining: 6820, total: 8000 },
         resources: { remaining: 240, total: 500 },
         readAt: AT_2,
       },

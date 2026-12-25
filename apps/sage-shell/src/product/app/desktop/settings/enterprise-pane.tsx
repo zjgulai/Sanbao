@@ -14,7 +14,7 @@ import type { DesktopAutomation } from '../lifecycle-actions.js'
 import type { DesktopApprovalGrant } from '../session/session.js'
 import { FeatureGateNotice } from '../ui/feature-gate-banner.js'
 import { explainRefusal, recentRefusals, subscribeRefusals } from '../ui/reason-copy.js'
-import { EnterpriseGovernanceView } from './enterprise-governance-views.js'
+import { EnterpriseGovernanceView, EnterprisePoolSummary } from './enterprise-governance-views.js'
 import type { DesktopToolsCatalog } from './tools-catalog-parser.js'
 
 const ENTERPRISE_PANES = [
@@ -179,6 +179,7 @@ export function EnterprisePane({
     setExportNote(`已导出审计记录 CSV（共 ${String(auditRows.length)} 条，已自动脱敏本机路径）。`)
   }
 
+  const enterpriseAccount = billingAccounts?.accounts.find((entry) => entry.kind === 'enterprise') ?? null
   return (
     <section className="settings-pane" aria-label={pane.title}>
       <h1>{showTabs ? '企业管理' : pane.title}</h1>
@@ -231,6 +232,15 @@ export function EnterprisePane({
         : null}
       {pane.id === 'policy'
         ? <>
+          {enterpriseAccount !== null && enterpriseAccount.availableCredits !== null && enterpriseAccount.cycleQuotaCredits != null ? (
+            <section className="usage-card" aria-label="企业共享池额度摘要">
+              <div className="models-section-head">
+                <h2>企业共享池额度摘要</h2>
+                <span className="settings-policy-badge ds1-num">只读</span>
+              </div>
+              <EnterprisePoolSummary enterpriseAccount={enterpriseAccount} />
+            </section>
+          ) : null}
           <section className="usage-card" aria-label="本机安全合规基线">
             <div className="models-section-head">
               <h2>本机安全合规基线（只读）</h2>
