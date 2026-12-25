@@ -14,6 +14,7 @@ import {
   readDesktopExcelDiff,
 } from '../composer/excel-diff.js'
 import { excelDiffRefusalText } from '../composer/excel-diff-copy.js'
+import { isImeComposing } from '../ui/keyboard-guards.js'
 
 type Phase = 'loading' | 'ready' | 'confirming' | 'written' | 'refused'
 
@@ -136,6 +137,18 @@ export function ExcelDiffPanel({
     })
     return () => { cancelled = true }
   }, [reviewId, initialReview, embedded])
+
+  useEffect(() => {
+    if (!embedded || onClose === undefined || typeof document === 'undefined') return undefined
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (!isImeComposing(event) && event.key === 'Escape' && !event.defaultPrevented) {
+        event.preventDefault()
+        onClose()
+      }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [embedded, onClose])
 
   const confirm = async (): Promise<void> => {
     if (review === null || phase !== 'ready') return

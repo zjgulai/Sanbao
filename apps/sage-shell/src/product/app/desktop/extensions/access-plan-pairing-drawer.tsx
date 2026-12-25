@@ -223,13 +223,15 @@ export function AccessPlanPairingDrawer({
   const confirmDisabled = preview === null || confirmBusy || pullBusy
 
   return (
-    <aside
-      className="plugin-drawer access-plan-drawer"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Store 接入计划核验与装配确认单"
-      data-access-plan-drawer="true"
-    >
+    <>
+      <div className="sage-drawer-scrim" aria-hidden="true" onClick={onClose} />
+      <section
+        className="plugin-drawer access-plan-drawer"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Store 接入计划核验与装配确认单"
+        data-access-plan-drawer="true"
+      >
       <section className="plugin-drawer-body">
         <header className="plugin-drawer-head">
           <div>
@@ -447,6 +449,11 @@ export function AccessPlanPairingDrawer({
                           })}
                         </ul>
                       )}
+                      {bucket === '知识中心' ? (
+                        <p className="access-plan-kb-layer-row" data-kb-ownership-layer="official-readonly">
+                          知识包归属层：Sage 知识包（官方只读） · 官方策展只读快照，不覆盖本地资料
+                        </p>
+                      ) : null}
                     </div>
                   )
                 })}
@@ -492,6 +499,19 @@ export function AccessPlanPairingDrawer({
                 />
                 <span>部分组件未就绪时保留已通过核验的安全组件</span>
               </label>
+              <div className="access-plan-four-state-bar" aria-label="四态回执预期汇总">
+                <span className="access-plan-state-pill" data-item-state="succeeded">{`复用已就绪 ${String(preview.reusedComponents.length)}`}</span>
+                <span className="access-plan-state-pill">{`本次新增 ${String(preview.addedComponents.length + preview.automationSlugs.length)}`}</span>
+                <span className="access-plan-state-pill" data-item-state="pending">待补齐 0</span>
+                <span className="access-plan-state-pill">已跳过 0</span>
+              </div>
+              <div className="access-plan-seven-dims" aria-label="7 维运行就绪门禁">
+                {ACCESS_PLAN_SEVEN_DIMENSIONS.map((dimKey) => (
+                  <span key={dimKey} className="access-plan-dim-chip" data-dim-key={dimKey}>
+                    {`${SEVEN_DIM_LABEL[dimKey]} · 待核验`}
+                  </span>
+                ))}
+              </div>
             </section>
 
             <footer className="plugin-drawer-foot">
@@ -576,6 +596,18 @@ export function AccessPlanPairingDrawer({
 
             <section aria-label="分项四态回执与 7 维门禁灯">
               <h2>分项四态回执与 7 维门禁结果</h2>
+              <div className="access-plan-four-state-bar" aria-label="四态回执汇总">
+                <span className="access-plan-state-pill" data-item-state="succeeded">
+                  {`复用已就绪 ${String(mountResult.items.filter((i) => i.disposition === 'reused' && i.state === 'succeeded').length)}`}
+                </span>
+                <span className="access-plan-state-pill" data-item-state="succeeded">
+                  {`本次新增 ${String(mountResult.items.filter((i) => i.disposition === 'added' && i.state === 'succeeded').length)}`}
+                </span>
+                <span className="access-plan-state-pill" data-item-state="pending">
+                  {`待补齐 ${String(mountResult.items.filter((i) => i.state !== 'succeeded').length)}`}
+                </span>
+                <span className="access-plan-state-pill">已跳过 0</span>
+              </div>
               <ul className="access-plan-list">
                 {mountResult.items.map((item) => {
                   const passedCount = countPassedDimensions(item.sevenDim)
@@ -627,6 +659,7 @@ export function AccessPlanPairingDrawer({
           </>
         ) : null}
       </section>
-    </aside>
+    </section>
+    </>
   )
 }

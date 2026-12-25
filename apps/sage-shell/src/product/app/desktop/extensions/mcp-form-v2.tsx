@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react'
 
 import { Button } from '../ui/button.js'
 import { ConfirmDialog } from '../ui/dialog.js'
@@ -48,6 +48,7 @@ export interface McpFormV2Props {
   }
   readonly initialServerName?: string
   readonly onClose: () => void
+  readonly requestCloseRef?: MutableRefObject<() => void>
   readonly onProbe: (draft: McpFormV2Draft) => Promise<McpProbeOutcome>
   readonly onSave: (draft: McpFormV2Draft) => Promise<McpSaveV2Outcome>
   readonly onCheckSaved?: (draft: McpFormV2Draft) => Promise<{ readonly settled: boolean; readonly message: string; readonly restartRequired?: boolean }>
@@ -76,6 +77,7 @@ export function McpFormV2({
   editingImpact,
   initialServerName,
   onClose,
+  requestCloseRef,
   onProbe,
   onSave,
   onCheckSaved,
@@ -137,6 +139,14 @@ export function McpFormV2({
 
   const escStateRef = useRef({ dirty, busy, confirmKind, onClose })
   escStateRef.current = { dirty, busy, confirmKind, onClose }
+  if (requestCloseRef !== undefined) {
+    requestCloseRef.current = () => {
+      const current = escStateRef.current
+      if (current.confirmKind !== null || current.busy) return
+      if (current.dirty) setConfirmKind('discard')
+      else current.onClose()
+    }
+  }
 
   useEffect(() => {
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
@@ -333,6 +343,7 @@ export function McpFormV2({
   }
 
   return <section className="sg-mcp-v2" aria-label="配置外部连接">
+    <div className="sg-mcp-scroll-body">
     {restartPending
       ? <div className="sg-mcp-banner" role="status">
         <span className="sg-mcp-banner-copy">配置已保存，需要重启 Sage 后新连接才会生效。</span>
@@ -571,6 +582,7 @@ export function McpFormV2({
       onCheckList={() => { void handleCheckSaveResult() }}
       onRetrySave={() => { void handleSave() }}
     />
+    </div>
 
     <div className="sg-mcp-footer">
       {editingServer !== undefined && onDelete !== undefined

@@ -102,9 +102,12 @@ export function WorkflowDetailDrawer({
     setCopyNotice('请手动复制上方连接地址并粘贴到其他 AI 工具。')
   }
 
-  return <aside
+  return <>
+    <div className="sage-drawer-scrim" aria-hidden="true" onClick={onClose} />
+    <section
     className="wf-detail-drawer"
     role="dialog"
+    aria-modal="true"
     aria-label={`工作流详情：${item.title}`}
     data-workflow-slug={item.slug}
     data-workflow-status={item.status}>
@@ -226,5 +229,6 @@ export function WorkflowDetailDrawer({
         </div>
         : null}
     </div>
-  </aside>
+  </section>
+  </>
 }
