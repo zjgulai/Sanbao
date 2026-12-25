@@ -28618,6 +28618,46 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0717",
+      "title": "ADR-0717 · Sage v0.3.2 正式双公证 GA 发布、五大公证真包终验与 `sage-appui` 22/22 封账",
+      "status": "accepted（2026-12-25）",
+      "date": "2026-12-25",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "将唯一版本真源升级为 0.3.2（Commit 1 ac5c13de788e74df8e043c57bdb5119a0baca712），新增 verify-appui-closure.mjs（22/22 VERIFIED, 0 OPEN）与 agent-desktop --packaged-app 两阶段自举巡检，并根治 A13b usage-ledger 400、侧栏待处理与工作区树按钮高度/窄屏换行及 sage:// 冷启动 bootstrap 竞态三项真包实测缺陷。",
+          "constraints": [
+            "冻结文件零字节改动；106/106 路由分母、临界文件行数、page.tsx < 800 与 desktop-bundle.js <= 3,365,000 B 零越界",
+            "cloud-commerce-session-service.ts 维持 4 处 rootEligibility/sameLease 守卫"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "在干净 Commit 1 ac5c13de788e74df8e043c57bdb5119a0baca712 上完成 Developer ID（KUCMBTLGS8）签名与 Sage.app / Sage-0.3.2-arm64.dmg Apple 官方双公证装订（submission 1a7cf294-1d77-4085-8ce8-1fe6b1eca13d 与 24a15f28-f893-4798-8984-569f136fc650），装订后生成 Sage-0.3.2-mac.zip 与 Epoch 1.4 双制品 latest-mac.json 并通过 Draft 2020-12 Schema 0 errors 校验。",
+          "constraints": [
+            "source.commit 等于 ac5c13de788e74df8e043c57bdb5119a0baca712 且 relevantTrackedWorktreeClean=true",
+            "latest-mac.json 必须在 DMG stapler staple 之后生成且 ZIP/DMG SHA-256 逐字节一致"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "在装订成品上串行一次通过五大公证真包终验（均 exit 0）：accept-dmg + 独立 baseline、无 mock 25s 真钥匙串探针 + root-ownership-matrix（诚实记录 summary 6/16/0 与 releaseVerified=false）、sage:// 退出态冷启动 [COLD01, COLD02] 与非法 workflows/* 拒止、0.3.1->0.3.2 324,715,172 B 流式 302+SHA-256 及 Zone0/03 首页更新胶囊双态校验、以及 DMG 拷出成品 agent-desktop 1.4.1 48/48 PASS（failed=0, orphanProcessClean=true）。",
+          "constraints": [
+            "五项终验严格串行、零并发 Sage.app 实例、零伪造或豁免",
+            "agent-desktop 全程 PID 锁定 --window-id，禁止 --app Sage"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "通过 promote-evidence.mjs --replace 晋级 17 份真实验收证据并更新 current-release-manifest.json 至 0.3.2；构建 --lock-offline 离线众测包 sanbao-v2-crowdtest-0.3.2.tar.gz 并与 DMG/ZIP/latest-mac.json 归档至 /private/tmp/sage-ga-0.3.2-handoff/；清理 staging 与临时挂载卷，独立提交 Commit 2（不改写 Commit 1）并由实跑 gate:strict 退出码最终裁决。",
+          "constraints": [
+            "离线众测包零 .map / __stitch_v2_png / ._* / 本机绝对用户路径，index.html 零外链 https?://",
+            "Commit 2 独立叠加证据与文档，绝不 amend 或重写已公证 Commit 1"
+          ]
+        }
+      ]
     }
   ]
 }
