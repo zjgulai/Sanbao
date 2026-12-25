@@ -55,6 +55,9 @@ jobs:
             fi
           fi
 
+      - name: Use overlay scrollbars on headless macOS
+        run: defaults write NSGlobalDomain AppleShowScrollBars -string WhenScrolling
+
       - uses: actions/checkout@v7
         with:
           # `changed-packages` 要能解析基线；浅克隆里 `origin/main` 可能不可达（ADR-0102
@@ -153,6 +156,9 @@ jobs:
               echo "Spotlight indexing already disabled or immutable"
             fi
           fi
+
+      - name: Use overlay scrollbars on headless macOS
+        run: defaults write NSGlobalDomain AppleShowScrollBars -string WhenScrolling
 
       - uses: actions/checkout@v7
         with:

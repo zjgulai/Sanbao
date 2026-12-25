@@ -19,6 +19,7 @@ async function openChrome(allowedPort: number) {
   const child = spawn(chromePath, [
     '--headless=new',
     '--hide-scrollbars',
+    '--enable-features=OverlayScrollbar',
     '--disable-gpu',
     '--no-first-run',
     '--no-default-browser-check',

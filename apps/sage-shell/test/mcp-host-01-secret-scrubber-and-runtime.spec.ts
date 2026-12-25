@@ -1,5 +1,5 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto'
-import { mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -209,10 +209,18 @@ describe('MCP-HOST-01: SecretScrubber, safeStorage vault, 0700/0600 permissions 
     const localUvx = mkExe(localBin, 'uvx')
 
     const res = resolveMacArm64Runtimes({ sageRoot, homeDir: fakeHome })
+    const homebrewBin = '/opt/homebrew/bin'
+    const expectedNpx = existsSync(join(homebrewBin, 'npx')) ? join(homebrewBin, 'npx') : newNpx
+    const expectedUvx = existsSync(join(homebrewBin, 'uvx')) ? join(homebrewBin, 'uvx') : localUvx
     expect(res.binaries.node).toBe(sageNode)
-    expect(res.binaries.npx).toBe(newNpx)
-    expect(res.binaries.uvx).toBe(localUvx)
-    expect(res.cleanPath.indexOf(sageBin)).toBeLessThan(res.cleanPath.indexOf(localBin))
+    expect(res.binaries.npx).toBe(expectedNpx)
+    expect(res.binaries.uvx).toBe(expectedUvx)
+    if (res.cleanPath.split(':').includes(homebrewBin)) {
+      expect(res.cleanPath.indexOf(sageBin)).toBeLessThan(res.cleanPath.indexOf(homebrewBin))
+      expect(res.cleanPath.indexOf(homebrewBin)).toBeLessThan(res.cleanPath.indexOf(localBin))
+    } else {
+      expect(res.cleanPath.indexOf(sageBin)).toBeLessThan(res.cleanPath.indexOf(localBin))
+    }
     expect(res.cleanPath.indexOf(localBin)).toBeLessThan(res.cleanPath.indexOf(nvmNew))
     expect(res.cleanPath.indexOf(nvmNew)).toBeLessThan(res.cleanPath.indexOf(nvmOld))
 

@@ -473,7 +473,7 @@ describe('Wave H2 (ADR-0691 / ADR-0692): 148 App Screens, Craft 2.7 Inline-Style
           await chrome.evaluate('document.querySelector("button[aria-label=\\"去连接器授权\\"]").click()')
           await chrome.waitFor('document.querySelector("[data-return-to-session=\\"true\\"]")?.innerText.includes("已就绪 · 点击返回原会话继续执行")')
         } else if (meta.id === 'A10a-side-chat') {
-          await chrome.waitFor('(() => { const c = document.querySelector(".conversation"); return c !== null && c.scrollHeight > c.clientHeight + 80; })()')
+          await chrome.waitFor('(() => { const c = document.querySelector(".conversation"); return c !== null && c.scrollHeight > c.clientHeight + 80 && document.querySelector("button.side-panel-toggle") !== null && document.querySelector("[data-rail]") !== null; })()')
           const wasOpen = await chrome.evaluate<boolean>(`(() => {
             const c = document.querySelector('.conversation');
             c.scrollTop = 120;
