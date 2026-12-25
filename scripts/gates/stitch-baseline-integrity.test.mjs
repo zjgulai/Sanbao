@@ -134,7 +134,7 @@ test('空 screens 必须判红（空射程不能像全绿）', () => {
   assert.ok(result.violations.some((v) => v.includes('空射程')))
 })
 
-test('屏数与真 PIN（158）不符必须判红（生产口径，不注入 pin）', () => {
+test('屏数与真 PIN（165）不符必须判红（生产口径，不注入 pin）', () => {
   const fixture = createFixture()
   const result = checkStitchBaselineIntegrity({
     repoRoot: '/x',
@@ -147,7 +147,7 @@ test('屏数与真 PIN（158）不符必须判红（生产口径，不注入 pin
     listDir: () => ['node_a.html', 'node_b.html'],
   })
   assert.equal(result.passed, false)
-  assert.ok(result.violations.some((v) => v.includes('PIN（158）')))
+  assert.ok(result.violations.some((v) => v.includes('PIN（165）')))
 })
 
 test('屏数被改（缩分母）必须判红', () => {

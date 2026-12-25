@@ -120,7 +120,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     }
     .tabular-nums { font-variant-numeric: tabular-nums; }
   </style>
-  <style data-stitch-original-href="fbd57a7cf0590e09===../../sage-craft.css">/* Sage Desktop 2.7 — Unified Craft, Theme Token Matrix, Optical Precision & WCAG 2.2 AA Layer */
+  <style data-stitch-original-href="be924e09a6738c2c===../../sage-craft.css">/* Sage Desktop 2.7 — Unified Craft, Theme Token Matrix, Optical Precision & WCAG 2.2 AA Layer */
 :root {
   /* Default theme: fashion-editorial (light) */
   --sage-primary-rgb: 17 17 17;
@@ -148,7 +148,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-warning-soft-rgb: 251 244 233;
   --sage-danger-soft-rgb: 250 237 237;
 
-  --sage-radius: 14px;
+  --sage-radius: 10px;
   --sage-radius-control: 6px;
   --sage-radius-block: 10px;
   --sage-radius-card: var(--sage-radius);
@@ -270,7 +270,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-success-soft-rgb: 235 246 241;
   --sage-warning-soft-rgb: 251 244 233;
   --sage-danger-soft-rgb: 250 237 237;
-  --sage-radius: 10px;
+  --sage-radius: 14px;
   --sage-radius-control: 6px;
   --sage-radius-block: 10px;
   --sage-radius-card: var(--sage-radius);
@@ -554,9 +554,6 @@ h1, h2, h3, p {
   hanging-punctuation: first allow-end last;
 }
 
-button, [role="tab"], [role="menuitem"], .rounded-pill {
-  text-box: trim-both cap alphabetic;
-}
 
 time, code, pre, kbd, table td, .tabular-nums {
   font-variant-numeric: tabular-nums;
@@ -759,10 +756,12 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
       </div>
 
       <!-- Filter Chips -->
-      <div class="flex items-center gap-xs text-caption-sm">
-        <span class="px-md py-xs rounded-pill bg-raised border border-border text-ink font-medium tabular-nums">全部 <span id="count-all">5</span></span>
-        <span class="px-md py-xs rounded-pill bg-surface border border-border-tertiary text-muted tabular-nums">卡住 0</span>
-        <span class="px-md py-xs rounded-pill bg-surface border border-border-tertiary text-muted tabular-nums">等你处理 <span id="count-wait">3</span></span>
+      <div role="group" aria-label="任务状态筛选" class="flex items-center gap-xs text-caption-sm flex-wrap">
+        <button type="button" aria-pressed="true" class="px-md py-xs rounded-pill bg-raised border border-ink text-ink font-medium tabular-nums">全部 <span id="count-all">5</span></button>
+        <button type="button" aria-pressed="false" class="px-md py-xs rounded-pill bg-surface border border-border-tertiary text-muted hover:text-ink tabular-nums">待验收 2</button>
+        <button type="button" aria-pressed="false" class="px-md py-xs rounded-pill bg-surface border border-border-tertiary text-muted hover:text-ink tabular-nums">申诉中 1</button>
+        <button type="button" aria-pressed="false" class="px-md py-xs rounded-pill bg-surface border border-border-tertiary text-muted hover:text-ink tabular-nums">卡住 0</button>
+        <button type="button" aria-pressed="false" class="px-md py-xs rounded-pill bg-surface border border-border-tertiary text-muted hover:text-ink tabular-nums">等你处理 <span id="count-wait">3</span></button>
       </div>
 
       <!-- Task List -->
@@ -809,7 +808,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             <div class="text-caption-sm text-muted mt-1 tabular-nums">北美上新 Q1 · 工作流「工业级内容审核」 · 正在审核第 3/5 张</div>
           </div>
           <div class="flex items-center gap-md shrink-0">
-            <span class="px-sm py-xs rounded-pill bg-raised border border-border-tertiary text-ink text-badge-xs tabular-nums">进行中 2/4</span>
+            <span class="px-sm py-xs rounded-pill bg-raised border border-border-tertiary text-ink text-badge-xs tabular-nums">进行中 3/5 张</span>
             <span class="w-6 h-6 rounded-pill bg-raised text-ink text-badge-xs flex items-center justify-center">律</span>
             <span class="text-caption-sm text-faint">2 天</span>
           </div>

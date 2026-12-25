@@ -3,7 +3,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>App端 · 48 收件（待我决定）</title>
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-  <script id="tailwind-config" data-stitch-original-src="a3b0ef73a72e8197===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+  <script id="tailwind-config" data-stitch-original-src="d8e8c97f0fb39332===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
 globalThis.tailwind = globalThis.tailwind || {};
 globalThis.tailwind.config = {
   darkMode: 'class',
@@ -34,6 +34,11 @@ globalThis.tailwind.config = {
         'success-soft': 'rgb(var(--sage-success-soft-rgb) / <alpha-value>)',
         'warning-soft': 'rgb(var(--sage-warning-soft-rgb) / <alpha-value>)',
         'danger-soft': 'rgb(var(--sage-danger-soft-rgb) / <alpha-value>)',
+        'disabled': '#f4f0e8',
+        'disabled-text': '#656058',
+        'divider-hairline': '#f0ebe2',
+        'action-pressed': '#d2cbbe',
+        'tag-text': '#6b3f2e',
         'dark-canvas': '#0e0d0c',
         'dark-sidebar': '#161412',
         'dark-surface': '#1a1815',
@@ -51,6 +56,11 @@ globalThis.tailwind.config = {
         'dark-success-soft': '#17261f',
         'dark-warning-soft': '#282015',
         'dark-danger-soft': '#2a1919',
+        'dark-disabled': '#221f1b',
+        'dark-disabled-text': '#9c9589',
+        'dark-divider-hairline': '#25221d',
+        'dark-action-pressed': '#c8c0b4',
+        'dark-tag-text': '#e8b4bc',
       },
       borderRadius: {
         'control': 'var(--sage-radius-control, 6px)',
@@ -112,7 +122,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     }
     .tabular-nums { font-variant-numeric: tabular-nums; }
   </style>
-  <style data-stitch-original-href="fbd57a7cf0590e09===../../sage-craft.css">/* Sage Desktop 2.7 — Unified Craft, Theme Token Matrix, Optical Precision & WCAG 2.2 AA Layer */
+  <style data-stitch-original-href="be924e09a6738c2c===../../sage-craft.css">/* Sage Desktop 2.7 — Unified Craft, Theme Token Matrix, Optical Precision & WCAG 2.2 AA Layer */
 :root {
   /* Default theme: fashion-editorial (light) */
   --sage-primary-rgb: 17 17 17;
@@ -140,7 +150,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-warning-soft-rgb: 251 244 233;
   --sage-danger-soft-rgb: 250 237 237;
 
-  --sage-radius: 14px;
+  --sage-radius: 10px;
   --sage-radius-control: 6px;
   --sage-radius-block: 10px;
   --sage-radius-card: var(--sage-radius);
@@ -262,7 +272,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-success-soft-rgb: 235 246 241;
   --sage-warning-soft-rgb: 251 244 233;
   --sage-danger-soft-rgb: 250 237 237;
-  --sage-radius: 10px;
+  --sage-radius: 14px;
   --sage-radius-control: 6px;
   --sage-radius-block: 10px;
   --sage-radius-card: var(--sage-radius);
@@ -546,9 +556,6 @@ h1, h2, h3, p {
   hanging-punctuation: first allow-end last;
 }
 
-button, [role="tab"], [role="menuitem"], .rounded-pill {
-  text-box: trim-both cap alphabetic;
-}
 
 time, code, pre, kbd, table td, .tabular-nums {
   font-variant-numeric: tabular-nums;
@@ -844,7 +851,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
                 <h2 id="inbox-detail-title" class="font-headline text-headline-page text-ink" data-design-text-token="headline-page">使用 Jungle Scout 读取竞品销量</h2>
                 <span id="inbox-detail-pill" class="px-sm py-xs rounded-pill bg-surface border border-warning/50 text-warning font-badge text-badge-xs shrink-0" data-design-text-token="badge-xs">需要你确认</span>
               </div>
-              <p id="inbox-decision-point" class="font-body text-body-sm font-medium text-ink" data-design-text-token="body-sm">一句话决策点：是否授权望野本次只读查询 Amazon.de 前 50 名竞品销量估算（约 40 Credits）？</p>
+              <p id="inbox-decision-point" class="font-body text-body-sm font-medium text-ink" data-design-text-token="body-sm">一句话决策点：是否授权望野本次只读查询 Amazon.de 前 50 名竞品销量估算（约 40 credits）？</p>
               <p id="inbox-detail-desc" class="font-body text-body-md text-muted" data-design-text-token="body-md">望野想用 Jungle Scout 读取 Amazon.de 小家电类目前 50 名竞品的销量估算。</p>
             </div>
 
@@ -855,7 +862,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
                   <span class="w-1.5 h-1.5 rounded-pill bg-brand shrink-0" aria-hidden="true"></span>
                   <span id="inbox-rec-title" class="font-body text-body-sm font-medium text-ink" data-design-text-token="body-sm">Sage 建议：批准 · 只读查询不写入任何外部店铺数据</span>
                 </div>
-                <span id="inbox-rec-compare" class="font-caption text-caption-sm text-muted tabular-nums" data-design-text-token="caption-sm">影响面对比：约 40 Credits（本月剩余 1,860，占比 2.1%）· 比人工逐个统计快 40 分钟</span>
+                <span id="inbox-rec-compare" class="font-caption text-caption-sm text-muted tabular-nums" data-design-text-token="caption-sm">影响面对比：约 40 credits（本月剩余 1,860，占比 2.1%）· 比人工逐个统计快 40 分钟</span>
               </div>
               <span class="px-sm py-xs rounded-pill bg-raised text-muted font-badge text-badge-xs shrink-0" data-design-text-token="badge-xs">推荐</span>
             </section>
@@ -878,7 +885,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
                 <span id="inbox-meta-scope" class="font-body text-body-sm text-ink" data-design-text-token="body-sm">Amazon.de · 小家电类目 · 前 50 名</span>
 
                 <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">预计消耗</span>
-                <span id="inbox-meta-cost" class="font-body text-body-sm text-ink tabular-nums" data-design-text-token="body-sm">约 40 Credits · 计入企业额度</span>
+                <span id="inbox-meta-cost" class="font-body text-body-sm text-ink tabular-nums" data-design-text-token="body-sm">约 40 credits · 计入企业额度</span>
 
                 <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">有效期</span>
                 <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">仅本次任务</span>
@@ -911,14 +918,14 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         {
           crumb: '德国市场进入 / 德国站竞品格局调研',
           title: '使用 Jungle Scout 读取竞品销量',
-          decisionPoint: '一句话决策点：是否授权望野本次只读查询 Amazon.de 前 50 名竞品销量估算（约 40 Credits）？',
+          decisionPoint: '一句话决策点：是否授权望野本次只读查询 Amazon.de 前 50 名竞品销量估算（约 40 credits）？',
           desc: '望野想用 Jungle Scout 读取 Amazon.de 小家电类目前 50 名竞品的销量估算。',
           recTitle: 'Sage 建议：批准 · 只读查询不写入任何外部店铺数据',
-          recCompare: '影响面对比：约 40 Credits（本月剩余 1,860，占比 2.1%）· 比人工逐个统计快 40 分钟',
+          recCompare: '影响面对比：约 40 credits（本月剩余 1,860，占比 2.1%）· 比人工逐个统计快 40 分钟',
           initiator: '望野（主责专家）· 任务负责人 Lillian Li',
           action: '只读查询，不写入任何外部系统',
           scope: 'Amazon.de · 小家电类目 · 前 50 名',
-          cost: '约 40 Credits · 计入企业额度',
+          cost: '约 40 credits · 计入企业额度',
           status: 'pending'
         },
         {

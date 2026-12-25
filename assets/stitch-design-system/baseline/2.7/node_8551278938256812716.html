@@ -120,7 +120,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     }
     .tabular-nums { font-variant-numeric: tabular-nums; }
   </style>
-  <style data-stitch-original-href="fbd57a7cf0590e09===../../sage-craft.css">/* Sage Desktop 2.7 — Unified Craft, Theme Token Matrix, Optical Precision & WCAG 2.2 AA Layer */
+  <style data-stitch-original-href="be924e09a6738c2c===../../sage-craft.css">/* Sage Desktop 2.7 — Unified Craft, Theme Token Matrix, Optical Precision & WCAG 2.2 AA Layer */
 :root {
   /* Default theme: fashion-editorial (light) */
   --sage-primary-rgb: 17 17 17;
@@ -148,7 +148,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-warning-soft-rgb: 251 244 233;
   --sage-danger-soft-rgb: 250 237 237;
 
-  --sage-radius: 14px;
+  --sage-radius: 10px;
   --sage-radius-control: 6px;
   --sage-radius-block: 10px;
   --sage-radius-card: var(--sage-radius);
@@ -270,7 +270,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-success-soft-rgb: 235 246 241;
   --sage-warning-soft-rgb: 251 244 233;
   --sage-danger-soft-rgb: 250 237 237;
-  --sage-radius: 10px;
+  --sage-radius: 14px;
   --sage-radius-control: 6px;
   --sage-radius-block: 10px;
   --sage-radius-card: var(--sage-radius);
@@ -554,9 +554,6 @@ h1, h2, h3, p {
   hanging-punctuation: first allow-end last;
 }
 
-button, [role="tab"], [role="menuitem"], .rounded-pill {
-  text-box: trim-both cap alphabetic;
-}
 
 time, code, pre, kbd, table td, .tabular-nums {
   font-variant-numeric: tabular-nums;
@@ -792,13 +789,12 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         <div class="flex items-center justify-between gap-md px-md py-xs rounded-control bg-surface border border-border-tertiary flex-wrap">
           <div class="flex items-center gap-sm flex-wrap">
             <span class="font-caption text-caption-sm text-muted">当前计费账户</span>
-            <button type="button" class="h-8 inline-flex items-center gap-xs px-sm rounded-control bg-raised hover:bg-overlay border border-border-tertiary text-ink font-body text-[13px] leading-[20px] transition-colors">
-              <span class="font-medium">李琳 · 个人</span>
-              <span class="text-faint">·</span>
-              <span class="font-caption text-caption-sm text-muted tabular-nums">可用 1,180 credits</span>
+            <button id="wf-billing-toggle" type="button" data-account="enterprise" class="h-8 inline-flex items-center gap-xs px-sm rounded-control bg-raised hover:bg-overlay border border-border-tertiary text-ink font-body text-[13px] leading-[20px] transition-colors">
+              <span id="wf-billing-label" class="font-medium tabular-nums">众妙之门 · 企业 · Teams（共享池可用 6,820 / 8,000 credits）</span>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="text-muted shrink-0"><path d="m6 9 6 6 6-6"></path></svg>
             </button>
           </div>
-          <p class="text-[12px] leading-[18px] text-faint">企业账户暂时只能在网站使用。</p>
+          <span class="font-caption text-caption-sm text-faint tabular-nums">点击可切换至个人账户</span>
         </div>
 
         <div class="flex items-start justify-between gap-md">
@@ -1032,6 +1028,18 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         activeView = 'all';
         applyFilter();
         input?.focus();
+      });
+
+      const billingBtn = document.getElementById('wf-billing-toggle');
+      const billingLabel = document.getElementById('wf-billing-label');
+      billingBtn?.addEventListener('click', () => {
+        const isEnt = billingBtn.getAttribute('data-account') === 'enterprise';
+        billingBtn.setAttribute('data-account', isEnt ? 'personal' : 'enterprise');
+        if (billingLabel) {
+          billingLabel.textContent = isEnt
+            ? '李琳 · 个人（可用 1,180 credits）'
+            : '众妙之门 · 企业 · Teams（共享池可用 6,820 / 8,000 credits）';
+        }
       });
     })();
   </script>

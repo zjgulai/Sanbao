@@ -3,7 +3,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>App端 · 82 确认弹窗与撤销提示条</title>
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-  <script id="tailwind-config" data-stitch-original-src="a3b0ef73a72e8197===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+  <script id="tailwind-config" data-stitch-original-src="d8e8c97f0fb39332===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
 globalThis.tailwind = globalThis.tailwind || {};
 globalThis.tailwind.config = {
   darkMode: 'class',
@@ -34,6 +34,11 @@ globalThis.tailwind.config = {
         'success-soft': 'rgb(var(--sage-success-soft-rgb) / <alpha-value>)',
         'warning-soft': 'rgb(var(--sage-warning-soft-rgb) / <alpha-value>)',
         'danger-soft': 'rgb(var(--sage-danger-soft-rgb) / <alpha-value>)',
+        'disabled': '#f4f0e8',
+        'disabled-text': '#656058',
+        'divider-hairline': '#f0ebe2',
+        'action-pressed': '#d2cbbe',
+        'tag-text': '#6b3f2e',
         'dark-canvas': '#0e0d0c',
         'dark-sidebar': '#161412',
         'dark-surface': '#1a1815',
@@ -51,6 +56,11 @@ globalThis.tailwind.config = {
         'dark-success-soft': '#17261f',
         'dark-warning-soft': '#282015',
         'dark-danger-soft': '#2a1919',
+        'dark-disabled': '#221f1b',
+        'dark-disabled-text': '#9c9589',
+        'dark-divider-hairline': '#25221d',
+        'dark-action-pressed': '#c8c0b4',
+        'dark-tag-text': '#e8b4bc',
       },
       borderRadius: {
         'control': 'var(--sage-radius-control, 6px)',
@@ -110,7 +120,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     }
     .tabular-nums { font-variant-numeric: tabular-nums; }
   </style>
-  <style data-stitch-original-href="fbd57a7cf0590e09===../../sage-craft.css">/* Sage Desktop 2.7 — Unified Craft, Theme Token Matrix, Optical Precision & WCAG 2.2 AA Layer */
+  <style data-stitch-original-href="be924e09a6738c2c===../../sage-craft.css">/* Sage Desktop 2.7 — Unified Craft, Theme Token Matrix, Optical Precision & WCAG 2.2 AA Layer */
 :root {
   /* Default theme: fashion-editorial (light) */
   --sage-primary-rgb: 17 17 17;
@@ -138,7 +148,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-warning-soft-rgb: 251 244 233;
   --sage-danger-soft-rgb: 250 237 237;
 
-  --sage-radius: 14px;
+  --sage-radius: 10px;
   --sage-radius-control: 6px;
   --sage-radius-block: 10px;
   --sage-radius-card: var(--sage-radius);
@@ -260,7 +270,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-success-soft-rgb: 235 246 241;
   --sage-warning-soft-rgb: 251 244 233;
   --sage-danger-soft-rgb: 250 237 237;
-  --sage-radius: 10px;
+  --sage-radius: 14px;
   --sage-radius-control: 6px;
   --sage-radius-block: 10px;
   --sage-radius-card: var(--sage-radius);
@@ -544,9 +554,6 @@ h1, h2, h3, p {
   hanging-punctuation: first allow-end last;
 }
 
-button, [role="tab"], [role="menuitem"], .rounded-pill {
-  text-box: trim-both cap alphabetic;
-}
 
 time, code, pre, kbd, table td, .tabular-nums {
   font-variant-numeric: tabular-nums;
@@ -758,19 +765,22 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 
     <!-- Right 1184px × 900px Task Workspace + Modal & Toasts -->
     <div class="w-[1184px] h-[900px] shrink-0 flex flex-col bg-canvas relative overflow-hidden">
-      <!-- 42px Top Bar with State Preview Switcher -->
-      <header class="h-[42px] shrink-0 px-lg flex items-center justify-between border-b border-border-tertiary bg-canvas relative z-20">
-        <span class="font-caption text-caption-sm text-faint">工作区 · 确认弹窗与撤销提示条交互态</span>
-        <div class="flex items-center gap-xs bg-raised border border-border rounded-pill p-[2px]" role="tablist" aria-label="确认弹窗类型切换">
-          <button type="button" role="tab" data-mode="danger" aria-selected="false" class="mode-tab px-sm py-[3px] rounded-pill text-muted hover:text-ink font-caption text-caption-sm transition-colors">危险确认</button>
-          <button type="button" role="tab" data-mode="external" aria-selected="true" class="mode-tab px-sm py-[3px] rounded-pill bg-surface text-ink font-caption text-caption-sm transition-colors">外部授权确认</button>
-          <button type="button" role="tab" data-mode="partial" aria-selected="false" class="mode-tab px-sm py-[3px] rounded-pill text-muted hover:text-ink font-caption text-caption-sm transition-colors">部分成功单步恢复</button>
+      <!-- 42px Top Bar with 8-State Interactive Switcher -->
+      <header class="h-[42px] shrink-0 px-lg flex items-center justify-between border-b border-border-tertiary bg-canvas relative z-20 gap-md">
+        <span class="font-caption text-caption-sm text-faint whitespace-nowrap">工作区 · 8 项安全确认与恢复交互态</span>
+        <div class="flex items-center gap-[2px] bg-raised border border-border rounded-pill p-[2px]" role="tablist" aria-label="确认弹窗类型切换">
+          <button type="button" role="tab" data-mode="danger" aria-selected="false" class="mode-tab px-sm py-[3px] rounded-pill text-muted hover:text-ink font-caption text-caption-sm whitespace-nowrap transition-colors">1 危险确认</button>
+          <button type="button" role="tab" data-mode="external" aria-selected="true" class="mode-tab px-sm py-[3px] rounded-pill bg-surface text-ink font-caption text-caption-sm whitespace-nowrap transition-colors">2 外部授权</button>
+          <button type="button" role="tab" data-mode="partial" aria-selected="false" class="mode-tab px-sm py-[3px] rounded-pill text-muted hover:text-ink font-caption text-caption-sm whitespace-nowrap transition-colors">3 部分成功</button>
+          <button type="button" role="tab" data-mode="timeout" aria-selected="false" class="mode-tab px-sm py-[3px] rounded-pill text-muted hover:text-ink font-caption text-caption-sm whitespace-nowrap transition-colors">4 超时待核对</button>
+          <button type="button" role="tab" data-mode="connector" aria-selected="false" class="mode-tab px-sm py-[3px] rounded-pill text-muted hover:text-ink font-caption text-caption-sm whitespace-nowrap transition-colors">5 暂停/撤销</button>
         </div>
       </header>
 
       <!-- Workspace Content Backdrop -->
       <main class="flex-1 min-h-0 relative flex items-center justify-center p-xl">
-        <div class="w-full max-w-[820px] flex flex-col gap-md opacity-45 pointer-events-none select-none" aria-hidden="true">
+        <div class="absolute inset-0 flex items-center justify-center p-xl pointer-events-none select-none" aria-hidden="true">
+          <div class="w-full max-w-[820px] flex flex-col gap-md opacity-45">
           <div class="flex items-center justify-between pb-sm border-b border-border-tertiary">
             <div class="flex flex-col gap-xs">
               <h2 class="font-headline text-headline-section text-ink">德国站竞品格局调研</h2>
@@ -785,6 +795,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
           <div class="bg-surface border border-border rounded-[10px] p-lg flex flex-col gap-sm">
             <div class="h-3 w-3/4 rounded-control bg-raised"></div>
             <div class="h-3 w-1/3 rounded-control bg-raised"></div>
+          </div>
           </div>
         </div>
 
@@ -802,8 +813,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             <h1 class="font-headline text-headline-section text-ink">移除工作区「品牌官网改版」？</h1>
             <p class="font-body text-body-sm text-muted leading-relaxed">只解除 Sage 中的登记与关联，不会删除本机文件夹和已产生的任务成果。此操作不可撤销。</p>
             <div class="flex items-center justify-end gap-sm pt-md border-t border-border-tertiary">
-              <button type="button" class="px-lg py-xs rounded-control bg-surface border border-border text-body-sm text-ink hover:bg-raised">取消</button>
-              <button type="button" class="px-lg py-xs rounded-control bg-brand text-on-brand text-body-sm font-medium">移除工作区</button>
+              <button type="button" class="h-8 px-lg rounded-control bg-surface border border-border text-body-sm text-ink hover:bg-raised whitespace-nowrap">取消</button>
+              <button type="button" class="h-8 px-lg rounded-control bg-brand text-on-brand text-body-sm font-medium whitespace-nowrap">移除工作区</button>
             </div>
           </section>
 
@@ -811,14 +822,14 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
           <section id="dialog-external" class="w-[460px] bg-surface border border-border rounded-[14px] p-xl flex flex-col gap-md" role="dialog" aria-modal="true" aria-label="外部授权确认">
             <div class="flex items-center justify-between">
               <span class="px-sm py-xs rounded-pill bg-warning-soft text-warning font-badge text-badge-xs">外部工具授权</span>
-              <span class="font-caption text-caption-sm text-faint tabular-nums">约 40 Credits</span>
+              <span class="font-caption text-caption-sm text-faint tabular-nums">约 40 credits</span>
             </div>
             <h1 class="font-headline text-headline-section text-ink">批准使用 Jungle Scout？</h1>
-            <p class="font-body text-body-sm text-muted leading-relaxed">望野将只读读取 Amazon.de 小家电类目前 50 名竞品的销量估算，约 40 Credits。仅本次任务有效。</p>
+            <p class="font-body text-body-sm text-muted leading-relaxed">望野将只读读取 Amazon.de 小家电类目前 50 名竞品的销量估算，约 40 credits。仅本次任务有效。</p>
             <div class="flex items-center justify-end gap-sm pt-md border-t border-border-tertiary">
-              <button type="button" class="px-md py-xs rounded-control text-body-sm text-muted hover:text-ink">拒绝</button>
-              <button type="button" class="px-md py-xs rounded-control bg-surface border border-border text-body-sm text-ink hover:bg-raised">修改范围</button>
-              <button type="button" class="px-lg py-xs rounded-control bg-primary text-on-primary text-body-sm font-medium hover:bg-primary-hover">批准</button>
+              <button type="button" class="h-8 px-md rounded-control text-body-sm text-muted hover:text-ink whitespace-nowrap">拒绝</button>
+              <button type="button" class="h-8 px-md rounded-control bg-surface border border-border text-body-sm text-ink hover:bg-raised whitespace-nowrap">修改范围</button>
+              <button type="button" class="h-8 px-lg rounded-control bg-primary text-on-primary text-body-sm font-medium hover:bg-primary-hover whitespace-nowrap">批准</button>
             </div>
           </section>
 
@@ -830,26 +841,65 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             </div>
             <p class="font-body text-body-sm text-muted leading-relaxed">「飞书 · 华东运营团队」连接配置已保存，但同时登记为外部知识库失败。仅重试失败步骤，不会重复创建连接。</p>
             <div class="flex items-center justify-end gap-sm pt-md border-t border-border-tertiary">
-              <button type="button" class="px-md py-xs rounded-control bg-surface border border-border text-body-sm text-muted hover:text-ink">关闭面板</button>
-              <button type="button" class="px-lg py-xs rounded-control bg-primary text-on-primary text-body-sm font-medium hover:bg-primary-hover">重试失败步骤</button>
+              <button type="button" class="h-8 px-md rounded-control bg-surface border border-border text-body-sm text-muted hover:text-ink whitespace-nowrap">关闭面板</button>
+              <button type="button" class="h-8 px-lg rounded-control bg-primary text-on-primary text-body-sm font-medium hover:bg-primary-hover whitespace-nowrap">重试失败步骤</button>
+            </div>
+          </section>
+
+          <!-- Mode 4: 超时未知结果待核对（严禁盲目重发） -->
+          <section id="dialog-timeout" class="hidden w-[460px] bg-surface border border-border rounded-[14px] p-xl flex flex-col gap-md" role="dialog" aria-modal="true" aria-label="超时未知结果待核对">
+            <div class="flex items-center justify-between gap-sm">
+              <span class="px-sm py-xs rounded-pill bg-warning-soft text-warning font-badge text-badge-xs shrink-0">结果待核对</span>
+              <span class="font-caption text-caption-sm text-faint tabular-nums">已等待 30s 超时</span>
+            </div>
+            <h1 class="font-headline text-headline-section text-ink">外部写入超时 · 严禁盲目重发</h1>
+            <p class="font-body text-body-sm text-muted leading-relaxed">向 Amazon SP-API 提交价格同步请求未在时限内收到回执，无法确认对方是否已执行。请先核对远端状态，切勿直接重发以免重复扣费或覆盖。</p>
+            <div class="flex items-center justify-end gap-sm pt-md border-t border-border-tertiary">
+              <button type="button" class="h-8 px-md rounded-control bg-surface border border-border text-body-sm text-ink hover:bg-raised whitespace-nowrap">停止后续</button>
+              <button type="button" class="h-8 px-lg rounded-control bg-primary text-on-primary text-body-sm font-medium hover:bg-primary-hover whitespace-nowrap">核对结果</button>
+            </div>
+          </section>
+
+          <!-- Mode 5: 连接器暂停访问 vs 断开并撤销授权 -->
+          <section id="dialog-connector" class="hidden w-[460px] bg-surface border border-border rounded-[14px] p-xl flex flex-col gap-md" role="dialog" aria-modal="true" aria-label="连接器暂停与撤销">
+            <div class="flex items-center justify-between gap-sm">
+              <span class="px-sm py-xs rounded-pill bg-raised border border-border text-ink font-badge text-badge-xs shrink-0">连接器处置</span>
+              <span class="font-caption text-caption-sm text-faint">Amazon 欧洲站店铺</span>
+            </div>
+            <h1 class="font-headline text-headline-section text-ink">暂停访问，还是断开并撤销授权？</h1>
+            <p class="font-body text-body-sm text-muted leading-relaxed">「暂停访问」会保留现有 OAuth 凭证与同步配置，随时可恢复；「断开并撤销授权」将立即销毁本地令牌并解除所有关联知识库。</p>
+            <div class="flex items-center justify-end gap-sm pt-md border-t border-border-tertiary">
+              <button type="button" class="h-8 px-md rounded-control bg-surface border border-border text-body-sm text-ink hover:bg-raised whitespace-nowrap">暂停访问</button>
+              <button type="button" class="h-8 px-lg rounded-control bg-brand text-on-brand text-body-sm font-medium whitespace-nowrap">断开并撤销授权</button>
             </div>
           </section>
         </div>
 
+        <!-- Bottom-Left 8-State Spec Legend Strip -->
+        <div class="absolute bottom-6 left-6 z-20 flex items-center gap-xs px-md py-xs rounded-[10px] bg-surface border border-border text-caption-sm text-muted">
+          <span class="font-badge text-badge-xs text-ink">状态 6–8</span>
+          <span class="text-border">|</span>
+          <span>6: 5s 倒计时撤销条</span>
+          <span class="text-border">·</span>
+          <span>7: 失败常驻重试条</span>
+          <span class="text-border">·</span>
+          <button id="toast-reset-btn" type="button" class="text-ink underline hover:text-brand whitespace-nowrap">重播 5s 倒计时</button>
+        </div>
+
         <!-- Bottom-Right Fixed Toasts (44px high, 14px radius) -->
-        <div class="absolute bottom-6 right-6 z-20 flex flex-col gap-sm w-[380px]">
-          <div class="h-[44px] bg-primary text-on-primary rounded-[14px] px-md flex items-center justify-between gap-sm">
+        <div class="absolute bottom-6 right-6 z-20 flex flex-col gap-sm w-[396px]">
+          <div id="toast-undo" class="h-[44px] bg-primary text-on-primary rounded-[14px] px-md flex items-center justify-between gap-sm">
             <span class="font-body text-body-sm truncate">已归档「德国 EPR 合规清单」</span>
             <div class="flex items-center gap-sm shrink-0">
-              <button type="button" class="px-sm py-[3px] rounded-control bg-on-primary/15 text-on-primary font-caption text-caption-sm tabular-nums hover:bg-on-primary/25">撤销 (4s)</button>
+              <button id="toast-undo-btn" type="button" class="h-7 px-sm rounded-control bg-on-primary/15 text-on-primary font-caption text-caption-sm tabular-nums hover:bg-on-primary/25 whitespace-nowrap">撤销 (5s)</button>
               <button type="button" aria-label="关闭撤销提示" class="text-on-primary/80 hover:text-on-primary text-body-md leading-none">×</button>
             </div>
           </div>
 
-          <div class="h-[44px] bg-danger text-on-primary rounded-[14px] px-md flex items-center justify-between gap-sm">
-            <span class="font-body text-body-sm truncate">归档失败，任务保持原状</span>
+          <div id="toast-retry" class="h-[44px] bg-danger text-on-primary rounded-[14px] px-md flex items-center justify-between gap-sm">
+            <span class="font-body text-body-sm truncate">归档失败（不自动消失），任务保持原状</span>
             <div class="flex items-center gap-sm shrink-0">
-              <button type="button" class="px-sm py-[3px] rounded-control bg-on-primary/15 text-on-primary font-caption text-caption-sm hover:bg-on-primary/25">重试</button>
+              <button type="button" class="h-7 px-sm rounded-control bg-on-primary/15 text-on-primary font-caption text-caption-sm hover:bg-on-primary/25 whitespace-nowrap">重试</button>
               <button type="button" aria-label="关闭失败提示" class="text-on-primary/80 hover:text-on-primary text-body-md leading-none">×</button>
             </div>
           </div>
@@ -865,7 +915,9 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
       const panels = {
         danger: document.getElementById('dialog-danger'),
         external: document.getElementById('dialog-external'),
-        partial: document.getElementById('dialog-partial')
+        partial: document.getElementById('dialog-partial'),
+        timeout: document.getElementById('dialog-timeout'),
+        connector: document.getElementById('dialog-connector')
       };
 
       tabs.forEach((tab) => {
@@ -876,11 +928,26 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             const on = t === tab;
             t.setAttribute('aria-selected', String(on));
             t.className = on
-              ? 'mode-tab px-sm py-[3px] rounded-pill bg-surface text-ink font-caption text-caption-sm transition-colors'
-              : 'mode-tab px-sm py-[3px] rounded-pill text-muted hover:text-ink font-caption text-caption-sm transition-colors';
+              ? 'mode-tab px-sm py-[3px] rounded-pill bg-surface text-ink font-caption text-caption-sm whitespace-nowrap transition-colors'
+              : 'mode-tab px-sm py-[3px] rounded-pill text-muted hover:text-ink font-caption text-caption-sm whitespace-nowrap transition-colors';
           });
         });
       });
+
+      const undoBtn = document.getElementById('toast-undo-btn');
+      const resetBtn = document.getElementById('toast-reset-btn');
+      let sec = 5;
+      let timer = null;
+      const startCountdown = () => {
+        if (timer) clearInterval(timer);
+        sec = 5;
+        if (undoBtn) undoBtn.textContent = `撤销 (${sec}s)`;
+        timer = setInterval(() => {
+          sec = sec > 1 ? sec - 1 : 5;
+          if (undoBtn) undoBtn.textContent = `撤销 (${sec}s)`;
+        }, 1000);
+      };
+      resetBtn?.addEventListener('click', startCountdown);
     })();
   </script>
 

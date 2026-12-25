@@ -127,7 +127,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
       box-shadow: 0 12px 32px rgba(17, 17, 17, 0.08), 0 2px 6px rgba(17, 17, 17, 0.04);
     }
   </style>
-  <style data-stitch-original-href="fbd57a7cf0590e09===../../sage-craft.css">/* Sage Desktop 2.7 — Unified Craft, Theme Token Matrix, Optical Precision & WCAG 2.2 AA Layer */
+  <style data-stitch-original-href="be924e09a6738c2c===../../sage-craft.css">/* Sage Desktop 2.7 — Unified Craft, Theme Token Matrix, Optical Precision & WCAG 2.2 AA Layer */
 :root {
   /* Default theme: fashion-editorial (light) */
   --sage-primary-rgb: 17 17 17;
@@ -155,7 +155,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-warning-soft-rgb: 251 244 233;
   --sage-danger-soft-rgb: 250 237 237;
 
-  --sage-radius: 14px;
+  --sage-radius: 10px;
   --sage-radius-control: 6px;
   --sage-radius-block: 10px;
   --sage-radius-card: var(--sage-radius);
@@ -277,7 +277,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-success-soft-rgb: 235 246 241;
   --sage-warning-soft-rgb: 251 244 233;
   --sage-danger-soft-rgb: 250 237 237;
-  --sage-radius: 10px;
+  --sage-radius: 14px;
   --sage-radius-control: 6px;
   --sage-radius-block: 10px;
   --sage-radius-card: var(--sage-radius);
@@ -561,9 +561,6 @@ h1, h2, h3, p {
   hanging-punctuation: first allow-end last;
 }
 
-button, [role="tab"], [role="menuitem"], .rounded-pill {
-  text-box: trim-both cap alphabetic;
-}
 
 time, code, pre, kbd, table td, .tabular-nums {
   font-variant-numeric: tabular-nums;
@@ -860,10 +857,14 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
           </label>
 
           <div class="pt-sm border-t border-border-tertiary flex items-center justify-between">
-            <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">两步确认已就绪 · 仅本次生效</span>
-            <div class="flex items-center gap-md">
-              <button type="button" class="px-lg py-sm rounded-control border border-border bg-surface text-ink hover:bg-raised font-body text-body-sm transition-colors" data-design-text-token="body-sm">暂不执行</button>
-              <button type="button" class="px-lg py-sm rounded-control bg-danger text-on-primary hover:opacity-90 font-body text-body-sm transition-opacity" data-design-text-token="body-sm">确认允许这一次</button>
+            <div class="flex items-center gap-sm">
+              <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">两步确认已就绪 · 余额同步前显示 — credits</span>
+              <span class="px-sm py-xs rounded-pill bg-raised text-muted font-badge text-badge-xs">8 态计费闭环：报价/过期/加购/中断/部分/申诉</span>
+            </div>
+            <div class="flex items-center gap-sm">
+              <button type="button" class="px-md py-xs rounded-control border border-border bg-surface text-ink hover:bg-raised font-body text-body-sm transition-colors" data-design-text-token="body-sm">暂不执行</button>
+              <button type="button" disabled aria-busy="true" class="px-md py-xs rounded-control bg-disabled text-disabled-text border border-border font-body text-body-sm cursor-wait" data-design-text-token="body-sm">提交中…</button>
+              <button type="button" class="px-lg py-xs rounded-control bg-danger text-on-primary hover:bg-primary font-body text-body-sm transition-colors" data-design-text-token="body-sm">确认允许这一次</button>
             </div>
           </div>
         </section>

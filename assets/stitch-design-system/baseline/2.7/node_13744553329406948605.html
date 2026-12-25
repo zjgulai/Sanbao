@@ -3,7 +3,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>App端 · DS1-A5a 计费账户失效（已回退个人账户）</title>
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-  <script id="tailwind-config" data-stitch-original-src="a3b0ef73a72e8197===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+  <script id="tailwind-config" data-stitch-original-src="d8e8c97f0fb39332===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
 globalThis.tailwind = globalThis.tailwind || {};
 globalThis.tailwind.config = {
   darkMode: 'class',
@@ -34,6 +34,11 @@ globalThis.tailwind.config = {
         'success-soft': 'rgb(var(--sage-success-soft-rgb) / <alpha-value>)',
         'warning-soft': 'rgb(var(--sage-warning-soft-rgb) / <alpha-value>)',
         'danger-soft': 'rgb(var(--sage-danger-soft-rgb) / <alpha-value>)',
+        'disabled': '#f4f0e8',
+        'disabled-text': '#656058',
+        'divider-hairline': '#f0ebe2',
+        'action-pressed': '#d2cbbe',
+        'tag-text': '#6b3f2e',
         'dark-canvas': '#0e0d0c',
         'dark-sidebar': '#161412',
         'dark-surface': '#1a1815',
@@ -51,6 +56,11 @@ globalThis.tailwind.config = {
         'dark-success-soft': '#17261f',
         'dark-warning-soft': '#282015',
         'dark-danger-soft': '#2a1919',
+        'dark-disabled': '#221f1b',
+        'dark-disabled-text': '#9c9589',
+        'dark-divider-hairline': '#25221d',
+        'dark-action-pressed': '#c8c0b4',
+        'dark-tag-text': '#e8b4bc',
       },
       borderRadius: {
         'control': 'var(--sage-radius-control, 6px)',
@@ -112,7 +122,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     }
     .tabular-nums { font-variant-numeric: tabular-nums; }
   </style>
-  <style data-stitch-original-href="fbd57a7cf0590e09===../../sage-craft.css">/* Sage Desktop 2.7 — Unified Craft, Theme Token Matrix, Optical Precision & WCAG 2.2 AA Layer */
+  <style data-stitch-original-href="be924e09a6738c2c===../../sage-craft.css">/* Sage Desktop 2.7 — Unified Craft, Theme Token Matrix, Optical Precision & WCAG 2.2 AA Layer */
 :root {
   /* Default theme: fashion-editorial (light) */
   --sage-primary-rgb: 17 17 17;
@@ -140,7 +150,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-warning-soft-rgb: 251 244 233;
   --sage-danger-soft-rgb: 250 237 237;
 
-  --sage-radius: 14px;
+  --sage-radius: 10px;
   --sage-radius-control: 6px;
   --sage-radius-block: 10px;
   --sage-radius-card: var(--sage-radius);
@@ -262,7 +272,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-success-soft-rgb: 235 246 241;
   --sage-warning-soft-rgb: 251 244 233;
   --sage-danger-soft-rgb: 250 237 237;
-  --sage-radius: 10px;
+  --sage-radius: 14px;
   --sage-radius-control: 6px;
   --sage-radius-block: 10px;
   --sage-radius-card: var(--sage-radius);
@@ -546,9 +556,6 @@ h1, h2, h3, p {
   hanging-punctuation: first allow-end last;
 }
 
-button, [role="tab"], [role="menuitem"], .rounded-pill {
-  text-box: trim-both cap alphabetic;
-}
 
 time, code, pre, kbd, table td, .tabular-nums {
   font-variant-numeric: tabular-nums;
@@ -815,11 +822,16 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             <button type="button" data-scenario="经营复盘与财务" aria-pressed="false" class="wf-chip px-md py-xs rounded-pill bg-surface border border-border-tertiary text-muted hover:text-ink font-caption text-caption-sm transition-colors whitespace-nowrap">经营复盘与财务</button>
             <button type="button" data-scenario="品牌建设" aria-pressed="false" class="wf-chip px-md py-xs rounded-pill bg-surface border border-border-tertiary text-muted hover:text-ink font-caption text-caption-sm transition-colors whitespace-nowrap">品牌建设</button>
             <button type="button" data-scenario="内容与社媒" aria-pressed="false" class="wf-chip px-md py-xs rounded-pill bg-surface border border-border-tertiary text-muted hover:text-ink font-caption text-caption-sm transition-colors whitespace-nowrap">内容与社媒</button>
+            <button type="button" data-scenario="老客复购与会员" aria-pressed="false" class="wf-chip px-md py-xs rounded-pill bg-surface border border-border-tertiary text-muted hover:text-ink font-caption text-caption-sm transition-colors whitespace-nowrap">老客复购与会员</button>
+            <button type="button" data-scenario="出海准备与政策" aria-pressed="false" class="wf-chip px-md py-xs rounded-pill bg-surface border border-border-tertiary text-muted hover:text-ink font-caption text-caption-sm transition-colors whitespace-nowrap">出海准备与政策</button>
           </div>
-          <div id="wf-view-tabs" role="group" aria-label="工作流视图切换" class="inline-flex items-center p-xs rounded-control bg-raised border border-border-tertiary gap-xs shrink-0">
-            <button type="button" data-view="all" aria-pressed="true" class="wf-view-btn px-sm py-xs rounded-control bg-surface text-ink font-caption text-caption-sm font-medium">全部</button>
-            <button type="button" data-view="used" aria-pressed="false" class="wf-view-btn px-sm py-xs rounded-control text-muted hover:text-ink font-caption text-caption-sm">用过的</button>
-            <button type="button" data-view="scheduled" aria-pressed="false" class="wf-view-btn px-sm py-xs rounded-control text-muted hover:text-ink font-caption text-caption-sm">定期运行</button>
+          <div class="flex items-center gap-sm shrink-0">
+            <button type="button" id="wf-clear-search" class="h-8 px-sm rounded-control border border-border-tertiary bg-surface hover:bg-raised text-muted hover:text-ink font-caption text-caption-sm whitespace-nowrap transition-colors">清空搜索</button>
+            <div id="wf-view-tabs" role="group" aria-label="工作流视图切换" class="inline-flex items-center p-xs rounded-control bg-raised border border-border-tertiary gap-xs shrink-0">
+              <button type="button" data-view="all" aria-pressed="true" class="wf-view-btn px-sm py-xs rounded-control bg-surface text-ink font-caption text-caption-sm font-medium">全部</button>
+              <button type="button" data-view="used" aria-pressed="false" class="wf-view-btn px-sm py-xs rounded-control text-muted hover:text-ink font-caption text-caption-sm">用过的</button>
+              <button type="button" data-view="scheduled" aria-pressed="false" class="wf-view-btn px-sm py-xs rounded-control text-muted hover:text-ink font-caption text-caption-sm">定期运行</button>
+            </div>
           </div>
         </div>
       </div>

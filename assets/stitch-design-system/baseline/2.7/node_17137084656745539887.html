@@ -3,7 +3,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>App端 · 83 四类通用异常态</title>
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-  <script id="tailwind-config" data-stitch-original-src="a3b0ef73a72e8197===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+  <script id="tailwind-config" data-stitch-original-src="d8e8c97f0fb39332===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
 globalThis.tailwind = globalThis.tailwind || {};
 globalThis.tailwind.config = {
   darkMode: 'class',
@@ -34,6 +34,11 @@ globalThis.tailwind.config = {
         'success-soft': 'rgb(var(--sage-success-soft-rgb) / <alpha-value>)',
         'warning-soft': 'rgb(var(--sage-warning-soft-rgb) / <alpha-value>)',
         'danger-soft': 'rgb(var(--sage-danger-soft-rgb) / <alpha-value>)',
+        'disabled': '#f4f0e8',
+        'disabled-text': '#656058',
+        'divider-hairline': '#f0ebe2',
+        'action-pressed': '#d2cbbe',
+        'tag-text': '#6b3f2e',
         'dark-canvas': '#0e0d0c',
         'dark-sidebar': '#161412',
         'dark-surface': '#1a1815',
@@ -51,6 +56,11 @@ globalThis.tailwind.config = {
         'dark-success-soft': '#17261f',
         'dark-warning-soft': '#282015',
         'dark-danger-soft': '#2a1919',
+        'dark-disabled': '#221f1b',
+        'dark-disabled-text': '#9c9589',
+        'dark-divider-hairline': '#25221d',
+        'dark-action-pressed': '#c8c0b4',
+        'dark-tag-text': '#e8b4bc',
       },
       borderRadius: {
         'control': 'var(--sage-radius-control, 6px)',
@@ -110,7 +120,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     }
     .tabular-nums { font-variant-numeric: tabular-nums; }
   </style>
-  <style data-stitch-original-href="fbd57a7cf0590e09===../../sage-craft.css">/* Sage Desktop 2.7 — Unified Craft, Theme Token Matrix, Optical Precision & WCAG 2.2 AA Layer */
+  <style data-stitch-original-href="be924e09a6738c2c===../../sage-craft.css">/* Sage Desktop 2.7 — Unified Craft, Theme Token Matrix, Optical Precision & WCAG 2.2 AA Layer */
 :root {
   /* Default theme: fashion-editorial (light) */
   --sage-primary-rgb: 17 17 17;
@@ -138,7 +148,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-warning-soft-rgb: 251 244 233;
   --sage-danger-soft-rgb: 250 237 237;
 
-  --sage-radius: 14px;
+  --sage-radius: 10px;
   --sage-radius-control: 6px;
   --sage-radius-block: 10px;
   --sage-radius-card: var(--sage-radius);
@@ -260,7 +270,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-success-soft-rgb: 235 246 241;
   --sage-warning-soft-rgb: 251 244 233;
   --sage-danger-soft-rgb: 250 237 237;
-  --sage-radius: 10px;
+  --sage-radius: 14px;
   --sage-radius-control: 6px;
   --sage-radius-block: 10px;
   --sage-radius-card: var(--sage-radius);
@@ -544,9 +554,6 @@ h1, h2, h3, p {
   hanging-punctuation: first allow-end last;
 }
 
-button, [role="tab"], [role="menuitem"], .rounded-pill {
-  text-box: trim-both cap alphabetic;
-}
 
 time, code, pre, kbd, table td, .tabular-nums {
   font-variant-numeric: tabular-nums;
@@ -699,7 +706,10 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
                 <span class="font-body text-body-sm font-medium text-ink">工作区还没有任务</span>
                 <span class="font-caption text-caption-sm text-muted">在输入框描述目标，专家会开始工作</span>
               </div>
-              <button type="button" class="state-btn self-start px-md py-xs rounded-control bg-primary text-on-primary font-caption text-caption-sm">新建任务</button>
+              <div class="flex items-center gap-xs">
+                <button type="button" class="state-btn px-md py-xs rounded-control bg-primary text-on-primary font-caption text-caption-sm whitespace-nowrap">新建任务</button>
+                <button type="button" class="state-btn px-md py-xs rounded-control bg-surface border border-border hover:bg-raised text-ink font-caption text-caption-sm whitespace-nowrap">聚焦输入框</button>
+              </div>
             </div>
             <div class="p-md rounded-control bg-canvas border border-border-tertiary flex flex-col justify-between gap-sm">
               <div class="flex flex-col gap-xs">
@@ -758,20 +768,20 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             <div class="p-md rounded-control bg-canvas border border-border-tertiary flex flex-col justify-between gap-sm">
               <div class="flex flex-col gap-xs">
                 <span class="font-body text-body-sm font-medium text-danger">任务列表暂时无法读取</span>
-                <span class="font-caption text-caption-sm text-muted">已加载的内容保留在下方，错误码仅记入诊断包</span>
+                <span class="font-caption text-caption-sm text-muted">底层错误码不在界面展示，仅记录在『设置 › 帮助与诊断』脱敏诊断包中</span>
               </div>
-              <button type="button" class="state-btn self-start px-md py-xs rounded-control bg-surface border border-border hover:bg-raised text-ink font-caption text-caption-sm">重试</button>
+              <button type="button" class="state-btn self-start px-md py-xs rounded-control bg-surface border border-border hover:bg-raised text-ink font-caption text-caption-sm whitespace-nowrap">重试</button>
             </div>
             <div class="p-md rounded-control bg-canvas border border-border-tertiary flex flex-col justify-between gap-sm">
               <div class="flex flex-col gap-xs">
                 <span class="font-body text-body-sm font-medium text-danger">连接授权已过期，无法访问</span>
                 <span class="font-caption text-caption-sm text-muted">保留已选范围与阻塞原因，绝不静默回退全工作区</span>
               </div>
-              <button type="button" class="state-btn self-start px-md py-xs rounded-control bg-surface border border-border hover:bg-raised text-ink font-caption text-caption-sm">重新授权</button>
+              <button type="button" class="state-btn self-start px-md py-xs rounded-control bg-surface border border-border hover:bg-raised text-ink font-caption text-caption-sm whitespace-nowrap">重新授权</button>
             </div>
           </div>
 
-          <p class="font-caption text-caption-sm text-faint border-t border-border-tertiary pt-sm">服务不可用时绝不显示“还没有…”；用量读不到时显示“—”而非 0。</p>
+          <p class="font-caption text-caption-sm text-faint border-t border-border-tertiary pt-sm">服务不可用时绝不显示“还没有…”；用量读不到时显示“—”而非 0；错误码仅记入诊断包。</p>
         </section>
 
         <!-- Quadrant 4: 无权限隔离 (Permission Isolation) -->
@@ -790,14 +800,17 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
                 <span class="font-body text-body-sm font-medium text-ink">你还不是这个工作区的成员</span>
                 <span class="font-caption text-caption-sm text-muted">失权任务直接移出列表，不显示对象内容</span>
               </div>
-              <button type="button" class="state-btn self-start px-md py-xs rounded-control bg-surface border border-border hover:bg-raised text-ink font-caption text-caption-sm">申请加入</button>
+              <div class="flex items-center gap-xs">
+                <button type="button" class="state-btn px-md py-xs rounded-control bg-surface border border-border hover:bg-raised text-ink font-caption text-caption-sm whitespace-nowrap">申请加入</button>
+                <button type="button" class="state-btn px-md py-xs rounded-control bg-surface border border-border hover:bg-raised text-muted hover:text-ink font-caption text-caption-sm whitespace-nowrap">返回</button>
+              </div>
             </div>
             <div class="p-md rounded-control bg-canvas border border-border-tertiary flex flex-col justify-between gap-sm">
               <div class="flex flex-col gap-xs">
                 <span class="font-body text-body-sm font-medium text-ink">目标容器无读取权限</span>
                 <span class="font-caption text-caption-sm text-muted">仅标明覆盖缺口与部分结果，不泄露容器名称</span>
               </div>
-              <button type="button" class="state-btn self-start px-md py-xs rounded-control bg-surface border border-border hover:bg-raised text-ink font-caption text-caption-sm">调整范围</button>
+              <button type="button" class="state-btn self-start px-md py-xs rounded-control bg-surface border border-border hover:bg-raised text-ink font-caption text-caption-sm whitespace-nowrap">调整范围</button>
             </div>
           </div>
 
@@ -808,7 +821,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 
       <!-- Bottom Rule Strip -->
       <footer class="px-md py-sm rounded-[10px] bg-raised border border-border-tertiary font-caption text-caption-sm text-faint shrink-0">
-        统一准则：空 ≠ 读不到——服务不可用时绝不显示“还没有…”；数量读不到时显示“数量未知”或“—”而不是 0；外部连接失效时保留已选与阻塞原因，绝不静默扩大查询范围。
+        统一准则：空 ≠ 读不到——服务不可用时绝不显示“还没有…”；数量读不到时显示“数量未知”或“—”而不是 0；外部连接失效时保留已选与阻塞原因；底层错误码不在界面展示，仅记录在『设置 › 帮助与诊断』脱敏诊断包中。
       </footer>
 
     </main>

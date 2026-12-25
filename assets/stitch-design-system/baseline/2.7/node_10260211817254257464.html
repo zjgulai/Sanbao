@@ -3,7 +3,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>App端 · 73 设置 › 帮助与诊断</title>
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-  <script id="tailwind-config" data-stitch-original-src="a3b0ef73a72e8197===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+  <script id="tailwind-config" data-stitch-original-src="d8e8c97f0fb39332===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
 globalThis.tailwind = globalThis.tailwind || {};
 globalThis.tailwind.config = {
   darkMode: 'class',
@@ -34,6 +34,11 @@ globalThis.tailwind.config = {
         'success-soft': 'rgb(var(--sage-success-soft-rgb) / <alpha-value>)',
         'warning-soft': 'rgb(var(--sage-warning-soft-rgb) / <alpha-value>)',
         'danger-soft': 'rgb(var(--sage-danger-soft-rgb) / <alpha-value>)',
+        'disabled': '#f4f0e8',
+        'disabled-text': '#656058',
+        'divider-hairline': '#f0ebe2',
+        'action-pressed': '#d2cbbe',
+        'tag-text': '#6b3f2e',
         'dark-canvas': '#0e0d0c',
         'dark-sidebar': '#161412',
         'dark-surface': '#1a1815',
@@ -51,6 +56,11 @@ globalThis.tailwind.config = {
         'dark-success-soft': '#17261f',
         'dark-warning-soft': '#282015',
         'dark-danger-soft': '#2a1919',
+        'dark-disabled': '#221f1b',
+        'dark-disabled-text': '#9c9589',
+        'dark-divider-hairline': '#25221d',
+        'dark-action-pressed': '#c8c0b4',
+        'dark-tag-text': '#e8b4bc',
       },
       borderRadius: {
         'control': 'var(--sage-radius-control, 6px)',
@@ -112,7 +122,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     }
     .tabular-nums { font-variant-numeric: tabular-nums; }
   </style>
-  <style data-stitch-original-href="fbd57a7cf0590e09===../../sage-craft.css">/* Sage Desktop 2.7 — Unified Craft, Theme Token Matrix, Optical Precision & WCAG 2.2 AA Layer */
+  <style data-stitch-original-href="be924e09a6738c2c===../../sage-craft.css">/* Sage Desktop 2.7 — Unified Craft, Theme Token Matrix, Optical Precision & WCAG 2.2 AA Layer */
 :root {
   /* Default theme: fashion-editorial (light) */
   --sage-primary-rgb: 17 17 17;
@@ -140,7 +150,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-warning-soft-rgb: 251 244 233;
   --sage-danger-soft-rgb: 250 237 237;
 
-  --sage-radius: 14px;
+  --sage-radius: 10px;
   --sage-radius-control: 6px;
   --sage-radius-block: 10px;
   --sage-radius-card: var(--sage-radius);
@@ -262,7 +272,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-success-soft-rgb: 235 246 241;
   --sage-warning-soft-rgb: 251 244 233;
   --sage-danger-soft-rgb: 250 237 237;
-  --sage-radius: 10px;
+  --sage-radius: 14px;
   --sage-radius-control: 6px;
   --sage-radius-block: 10px;
   --sage-radius-card: var(--sage-radius);
@@ -546,9 +556,6 @@ h1, h2, h3, p {
   hanging-punctuation: first allow-end last;
 }
 
-button, [role="tab"], [role="menuitem"], .rounded-pill {
-  text-box: trim-both cap alphabetic;
-}
 
 time, code, pre, kbd, table td, .tabular-nums {
   font-variant-numeric: tabular-nums;
@@ -770,7 +777,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
           <section class="bg-surface border border-border rounded-card p-xl flex items-center justify-between gap-md">
             <div class="flex flex-col gap-xs">
               <div class="flex items-center gap-sm">
-                <span class="font-headline text-headline-section text-ink tabular-nums" data-design-text-token="headline-section">Sage v0.2.11</span>
+                <span class="font-headline text-headline-section text-ink tabular-nums" data-design-text-token="headline-section">Sage v0.3.1</span>
                 <span class="px-sm py-xs rounded-pill bg-surface border border-success/40 text-success font-badge text-badge-xs" data-design-text-token="badge-xs">Apple 公证最新</span>
               </div>
               <span class="font-mono text-mono-code text-faint tabular-nums" data-design-text-token="mono-code">macOS Apple Silicon arm64 · Developer ID: KUCMBTLGS8</span>
@@ -784,7 +791,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
               <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">本机运行环境健康自检</h2>
               <div class="flex items-center gap-sm">
                 <span id="health-last-checked" class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">上次自检：刚刚</span>
-                <button id="btn-recheck-health" type="button" class="px-sm py-xs rounded-control bg-raised hover:bg-overlay text-ink font-caption text-caption-sm transition-colors" data-design-text-token="caption-sm">重新检测</button>
+                <button id="btn-recheck-health" type="button" class="h-7 px-sm rounded-control bg-surface border border-border hover:bg-raised text-ink font-caption text-caption-sm whitespace-nowrap transition-colors" data-design-text-token="caption-sm">重新验证</button>
               </div>
             </div>
             <div class="flex flex-col divide-y divide-border-tertiary">
@@ -848,7 +855,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 
       if (btnUpdate) {
         btnUpdate.addEventListener('click', function () {
-          btnUpdate.textContent = '已校验 · 当前为 v0.2.11 最新版';
+          btnUpdate.textContent = '已校验 · 当前为 v0.3.1 最新版';
           setTimeout(function () { btnUpdate.textContent = '检查更新'; }, 2200);
         });
       }
@@ -862,7 +869,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
       if (btnBundle && bundleDesc) {
         btnBundle.addEventListener('click', function () {
           btnBundle.textContent = '已导出（1.4 MB）';
-          bundleDesc.textContent = '已生成脱敏诊断包 sage-diag-v0.2.11-20261219.zip（API 密钥、访问凭证与客户文档正文已物理剥离）。';
+          bundleDesc.textContent = '已生成脱敏诊断包 sage-diag-v0.3.1-20261219.zip（API 密钥、访问凭证与客户文档正文已物理剥离）。';
         });
       }
     })();
