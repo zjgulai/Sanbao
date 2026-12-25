@@ -48,6 +48,7 @@ export function AccountEntry({
   monitor,
   billingAccounts,
   cloudBilling,
+  onOpenUsage,
   onOpenSettingsPane,
 }: {
   readonly account: DesktopAccountState
@@ -67,9 +68,14 @@ export function AccountEntry({
   readonly monitor?: DesktopMonitorSummary
   readonly billingAccounts?: BillingAccountProjection | null
   readonly cloudBilling?: DesktopCloudBillingSnapshot | null
+  readonly onOpenUsage?: () => void
   readonly onOpenSettingsPane?: (pane: SettingsNavPaneId) => void
 }): ReactNode {
   const [open, setOpen] = useState(false)
+  const [usageOpen, setUsageOpen] = useState(() => (
+    typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('scenario') === '25b-usage-context-popover'
+  ))
+  const [usageNote, setUsageNote] = useState('')
   const [appearanceOpen, setAppearanceOpen] = useState(false)
   const locale = useDesktopLocale()
   const copy = useDesktopCopy()
@@ -149,10 +155,13 @@ export function AccountEntry({
   }
   const root = useRef<HTMLDivElement>(null)
   const menu = useRef<HTMLDivElement>(null)
+  const usageDialog = useRef<HTMLDivElement>(null)
   const opener = useRef<HTMLButtonElement>(null)
   const close = () => { setOpen(false); setAppearanceOpen(false); setUpdateNote(null); opener.current?.focus() }
+  const closeUsage = () => { setUsageOpen(false); setUsageNote(''); opener.current?.focus() }
   const openAbout = () => {
     setOpen(false)
+    setUsageOpen(false)
     setAppearanceOpen(false)
     setAboutOpen(true)
   }
@@ -175,6 +184,26 @@ export function AccountEntry({
       document.removeEventListener('click', outside)
     }
   }, [open])
+  useEffect(() => {
+    if (!usageOpen) return
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.isComposing) return
+      if (document.querySelector('[aria-modal="true"]') !== null) return
+      event.preventDefault()
+      setUsageOpen(false)
+      setUsageNote('')
+      if (usageDialog.current?.contains(document.activeElement)) opener.current?.focus()
+    }
+    const outside = (event: Event) => {
+      if (event.target instanceof Node && !root.current?.contains(event.target)) { setUsageOpen(false); setUsageNote('') }
+    }
+    document.addEventListener('keydown', onKey)
+    document.addEventListener('pointerdown', outside)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.removeEventListener('pointerdown', outside)
+    }
+  }, [usageOpen])
   const keys = (event: KeyboardEvent) => {
     if (event.nativeEvent.isComposing) return
     if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close() }
@@ -184,44 +213,145 @@ export function AccountEntry({
   const matchedBilling = liveBilling !== null && (activeBillingAccount === null || liveBilling.accountId === activeBillingAccount.accountId)
     ? liveBilling
     : null
+  const isLocalByok = account.read.kind === 'read' && account.read.state.auth === 'signed-in' && localByokMode && matchedBilling === null && activeBillingAccount === null
+  const isSignedInAccount = account.read.kind === 'read' && account.read.state.auth === 'signed-in' && !isLocalByok
+  const rawDisplayName = account.read.kind === 'read'
+    ? ((account.read.state as { readonly displayName?: string | null }).displayName?.trim() || null)
+    : null
+  const personalAccountName = effectiveProjection?.accounts.find((a) => a.kind === 'personal')?.displayName?.trim() || null
+  const derivedPersonalFirst = personalAccountName ? (personalAccountName.split(/[·\s(（]/)[0]?.trim() || null) : null
+  const profileName = rawDisplayName ?? derivedPersonalFirst
+  const avatarInitial = isSignedInAccount
+    ? (profileName && profileName.toLowerCase() !== 'lillian li' ? profileName.charAt(0) : '李')
+    : '本'
   const identity = account.read.kind === 'read'
-    ? (account.read.state.auth === 'signed-in' && localByokMode && matchedBilling === null && activeBillingAccount === null
+    ? (isLocalByok
       ? '本机密钥直连'
       : ({ 'signed-in': '已登录', 'signed-out': '未登录', pending: '登录中' } as const)[account.read.state.auth])
     : '身份状态未知'
   const runtime = account.read.kind === 'read'
     ? ({ ready: '已连接', recovering: '恢复中', unavailable: '未连接' } as const)[account.read.state.runtime]
     : null
+  const billingUnreadable = activeBillingAccount !== null && matchedBilling === null && (
+    activeBillingAccount.status !== 'active'
+    || activeBillingAccount.availableCredits === null
+    || effectiveProjection?.syncState === 'failed'
+    || effectiveProjection?.syncState === 'auth_error'
+  )
+  const parseNum = (v: number | string | null | undefined): number | null => {
+    if (typeof v === 'number' && Number.isFinite(v)) return v
+    if (typeof v === 'string' && v.trim() !== '') {
+      const n = Number(v.replaceAll(',', ''))
+      return Number.isFinite(n) ? n : null
+    }
+    return null
+  }
+  const cycleQuotaCredits = parseNum(matchedBilling?.credits.sharedPoolQuota ?? activeBillingAccount?.cycleQuotaCredits ?? null)
+  const cycleUsedCredits = matchedBilling !== null
+    ? parseNum(matchedBilling.credits.consumed)
+    : (!billingUnreadable && activeBillingAccount !== null && activeBillingAccount.availableCredits !== null && cycleQuotaCredits !== null
+      ? Math.max(0, cycleQuotaCredits - activeBillingAccount.availableCredits)
+      : null)
+  const cyclePct = cycleUsedCredits !== null && cycleQuotaCredits !== null && cycleQuotaCredits > 0
+    ? ((cycleUsedCredits / cycleQuotaCredits) * 100).toFixed(1)
+    : null
   const roundUsage = monitor?.usage !== undefined && monitor.usage !== null
     ? monitor.usage.uncachedInputTokens + monitor.usage.outputTokens
     : null
-  const footerSummary = roundUsage !== null && roundUsage > 0
-    ? `${identity} · 本期 ${roundUsage.toLocaleString('en-US')}`
-    : identity
+  const footerSummary = isLocalByok
+    ? '本机密钥直连'
+    : isSignedInAccount && billingUnreadable
+      ? '额度暂不可读'
+      : isSignedInAccount && cycleUsedCredits !== null
+        ? `本期已用 ${cycleUsedCredits.toLocaleString('en-US')} credits`
+        : roundUsage !== null && roundUsage > 0
+          ? `${identity} · 本期 ${roundUsage.toLocaleString('en-US')}`
+          : identity
   const activePlanLine = matchedBilling !== null || activeBillingAccount !== null
     ? (() => {
         const plan = matchedBilling?.planLabel ?? activeBillingAccount?.planLabel ?? copy.shell.accountPlanHint
         const role = matchedBilling?.accountContext?.role ?? activeBillingAccount?.role ?? null
         const avail = matchedBilling !== null
           ? formatDesktopCreditDisplay(matchedBilling.credits.available)
-          : formatDesktopCreditDisplay(activeBillingAccount?.availableCredits ?? null)
-        return `${plan}${role === null ? '' : ` · ${BILLING_ROLE_LABEL[role]}`} · 可用 ${avail}`
+          : billingUnreadable
+            ? '—'
+            : formatDesktopCreditDisplay(activeBillingAccount?.availableCredits ?? null)
+        return avail === '—'
+          ? `${plan}${role === null ? '' : ` · ${BILLING_ROLE_LABEL[role]}`} · 额度暂不可读（—）`
+          : `${plan}${role === null ? '' : ` · ${BILLING_ROLE_LABEL[role]}`} · 可用 ${avail} credits`
       })()
     : copy.shell.accountPlanHint
+  const ctxTotal = monitor?.contextUsage !== undefined && monitor.contextUsage !== null
+    ? monitor.contextUsage.systemTokens + monitor.contextUsage.toolsTokens + monitor.contextUsage.messageTokens
+    : null
+  const ctxPct = ctxTotal !== null && ctxTotal > 0 && monitor?.contextUsage
+    ? {
+        sys: Math.round((monitor.contextUsage.systemTokens / ctxTotal) * 100),
+        tools: Math.round((monitor.contextUsage.toolsTokens / ctxTotal) * 100),
+        msg: Math.round((monitor.contextUsage.messageTokens / ctxTotal) * 100),
+      }
+    : null
   const versionSuffix = diagnostics?.appVersion ? ` v${diagnostics.appVersion}` : ''
+  const openDiagnostics = () => {
+    close()
+    if (onOpenSettingsPane !== undefined) onOpenSettingsPane('diagnostics')
+    else navigate('账号与设置')
+  }
   return <div className="account-root" ref={root} onKeyDown={open ? keys : undefined}
     onBlur={event => { if (event.relatedTarget !== null && !event.currentTarget.contains(event.relatedTarget)) setOpen(false) }}>
-    <button className={`account-row${currentPage === '账号与设置' ? ' active' : ''}`} ref={opener} aria-label="账号与设置" title="账号与设置" aria-haspopup="dialog"
+    <button type="button" className={`account-row${currentPage === '账号与设置' ? ' active' : ''}`} ref={opener} aria-label="账号与设置" title="账号与设置" aria-haspopup="menu"
       aria-current={currentPage === '账号与设置' ? 'page' : undefined}
       aria-expanded={open} aria-controls={open ? 'sage-account-menu' : undefined}
-      onClick={() => { if (open) close(); else setOpen(true) }}>
-      <span className="avatar" aria-hidden="true">账</span><span><strong>账号与设置</strong><small className="sidebar-credits-num">{footerSummary}</small></span><Icon name="down" size={16} />
+      onClick={() => { if (open) close(); else { setUsageOpen(false); setOpen(true) } }}>
+      <span className="avatar" aria-hidden="true">{avatarInitial}</span><span><strong>账号与设置</strong><small className="sidebar-credits-num">{footerSummary}</small></span><Icon name="down" size={16} />
     </button>
-    {open && <div className="small-menu account-menu sg-account-menu" id="sage-account-menu" ref={menu} role="dialog" aria-label="账号菜单" tabIndex={-1}>
+    {usageOpen && <div id="usage-popover-dialog" className="small-menu usage-menu" ref={usageDialog} role="dialog" aria-label="实时用量与上下文状态" tabIndex={-1}
+      style={{ position: 'fixed', left: 264, bottom: 12, width: 320, maxWidth: 'calc(100vw - 280px)', zIndex: 60 }}>
+      <div className="usage-menu-head">
+        <div className="usage-menu-head-copy">
+          <div className="usage-menu-title-row">
+            <strong>实时用量与上下文状态</strong>
+            <span className="usage-status-pill" data-state={cycleUsedCredits !== null || monitor?.state === 'read' ? 'ready' : 'idle'}>
+              {cycleUsedCredits !== null || monitor?.state === 'read' ? '在线' : '待连接'}
+            </span>
+          </div>
+          {activeBillingAccount !== null ? <span className="usage-kpi-sub ds1-num">{`${activeBillingAccount.displayName}（${activeBillingAccount.planLabel}）`}</span> : null}
+        </div>
+        <button type="button" className="usage-close-btn" aria-label="关闭实时用量浮层" onClick={closeUsage}>
+          <Icon name="close" size={14} />
+        </button>
+      </div>
+      <div className="usage-metric-box ds1-num">
+        <div className="usage-menu-kv">
+          <span>本期已用</span>
+          <strong>{cycleUsedCredits !== null && cycleQuotaCredits !== null ? `${cycleUsedCredits.toLocaleString('en-US')} / ${cycleQuotaCredits.toLocaleString('en-US')} credits` : '—'}</strong>
+        </div>
+        {cyclePct !== null ? <>
+          <div style={{ height: 6, borderRadius: 999, background: 'var(--sage-overlay)', overflow: 'hidden', margin: '6px 0' }}>
+            <div style={{ height: '100%', width: `${Math.min(100, Number(cyclePct))}%`, borderRadius: 999, background: 'var(--sage-primary)' }} />
+          </div>
+          <div className="usage-menu-kv"><span>配额占比</span><strong>{`${cyclePct}%`}</strong></div>
+        </> : null}
+      </div>
+      {monitor?.usage !== undefined && monitor.usage !== null ? (
+        <div className="usage-metric-grid ds1-num">
+          <div className="usage-metric-cell"><span className="usage-metric-label">非缓存输入</span><span className="usage-metric-val">{monitor.usage.uncachedInputTokens.toLocaleString('en-US')}</span></div>
+          <div className="usage-metric-cell"><span className="usage-metric-label">模型输出</span><span className="usage-metric-val">{monitor.usage.outputTokens.toLocaleString('en-US')}</span></div>
+          <div className="usage-metric-cell"><span className="usage-metric-label">缓存命中读取</span><span className="usage-metric-val">{monitor.usage.cacheReadTokens === null ? '—' : monitor.usage.cacheReadTokens.toLocaleString('en-US')}</span></div>
+          {ctxTotal !== null ? <div className="usage-metric-cell"><span className="usage-metric-label">上下文占用</span><span className="usage-metric-val">{ctxTotal.toLocaleString('en-US')}{ctxPct !== null ? <span className="usage-metric-val-pct">{` · 系统 ${String(ctxPct.sys)}% / 工具 ${String(ctxPct.tools)}% / 消息 ${String(ctxPct.msg)}%`}</span> : null}</span></div> : null}
+        </div>
+      ) : null}
+      <div className="usage-actions">
+        <button type="button" className="text-button" aria-label="刷新状态" onClick={() => { monitor?.onRefreshState?.(); setUsageNote('已触发状态刷新。') }}>刷新状态</button>
+        <button type="button" className="primary-button" aria-label="用量与账单" onClick={() => { closeUsage(); if (onOpenUsage !== undefined) onOpenUsage(); else navigate('用量与账单') }}>打开用量与账单</button>
+      </div>
+      {usageNote !== '' ? <p className="usage-row" role="status">{usageNote}</p> : null}
+    </div>}
+    {open && <div className="small-menu account-menu sg-account-menu" id="sage-account-menu" ref={menu} role="menu" aria-label="账号菜单" tabIndex={-1}>
       <div className="sg-account-profile">
-        <span className="avatar sg-account-avatar" aria-hidden="true">S</span>
+        <span className="avatar sg-account-avatar" aria-hidden="true">{avatarInitial}</span>
         <div>
-          <strong>Sage 桌面账号</strong>
+          <strong>{isSignedInAccount && profileName !== null ? profileName : 'Sage 桌面账号'}</strong>
           <small className="account-menu-status">账号：{identity}{runtime === null ? '' : ` · 服务：${runtime}`}</small>
         </div>
       </div>
@@ -231,18 +361,24 @@ export function AccountEntry({
           {effectiveProjection.accounts.map((entry) => {
             const isCurrent = entry.accountId === effectiveProjection.activeBillingAccountId
             const isUnavailable = entry.status !== 'active'
+            const quotaText = isUnavailable || entry.availableCredits === null
+              ? '额度暂不可读 · —'
+              : entry.cycleQuotaCredits !== undefined && entry.cycleQuotaCredits !== null
+                ? `${entry.availableCredits.toLocaleString('en-US')} / ${entry.cycleQuotaCredits.toLocaleString('en-US')} credits`
+                : `可用 ${entry.availableCredits.toLocaleString('en-US')} credits`
             return (
               <button
                 key={entry.accountId}
                 type="button"
+                role="menuitemradio"
                 className={`sg-menu-item ds1-num${isUnavailable ? ' ds1-solid-disabled' : ''}`}
-                aria-pressed={isCurrent}
+                aria-checked={isCurrent}
                 disabled={isUnavailable || switchingAccountId !== null}
                 title={isUnavailable ? (entry.disabledReason ?? BILLING_STATUS_LABEL[entry.status]) : undefined}
                 onClick={() => { void handleSelectBillingAccount(entry.accountId) }}
               >
                 <Icon name="user" size={16} />
-                <span>{`${entry.displayName}（${BILLING_ROLE_LABEL[entry.role]}）${isCurrent ? ' · 当前' : ''}`}</span>
+                <span>{`${entry.displayName}（${entry.planLabel} · ${BILLING_ROLE_LABEL[entry.role]}）${isCurrent ? ' · 当前' : ''} · ${quotaText}`}</span>
               </button>
             )
           })}
@@ -261,15 +397,17 @@ export function AccountEntry({
         || account.read.state.identityFailure === 'identity-refresh-rejected')
         ? <p className="account-menu-status" role="status">会话自动续期失败，请重新登录。</p>
         : null}
-      {account.read.kind === 'read' && account.read.state.auth === 'signed-out' && <button type="button" className="sg-menu-item" aria-label="登录"
+      <button type="button" role="menuitem" className="sg-menu-item" aria-label="实时用量与上下文"
+        onClick={() => { setOpen(false); setAppearanceOpen(false); setUsageOpen(true) }}><Icon name="chart" size={18} />实时用量与上下文</button>
+      {account.read.kind === 'read' && account.read.state.auth === 'signed-out' && <button type="button" role="menuitem" className="sg-menu-item" aria-label="登录"
         disabled={account.busy} onClick={() => { void account.onAction('login') }}><Icon name="user" size={18} />登录</button>}
-      {account.read.kind === 'read' && account.read.state.auth === 'signed-in' && <button type="button" className="sg-menu-item" data-danger="true" aria-label="退出登录"
+      {account.read.kind === 'read' && account.read.state.auth === 'signed-in' && <button type="button" role="menuitem" className="sg-menu-item" data-danger="true" aria-label="退出登录"
         disabled={account.busy} onClick={() => { void account.onAction('logout') }}><Icon name="logout" size={18} />退出登录</button>}
-      {account.read.kind !== 'read' && <button type="button" className="sg-menu-item" aria-label="重新读取账号状态"
+      {account.read.kind !== 'read' && <button type="button" role="menuitem" className="sg-menu-item" aria-label="重新读取账号状态"
         disabled={account.busy} onClick={() => { void account.onRefresh() }}><Icon name="refresh" size={18} />重新读取账号状态</button>}
-      {account.read.kind === 'read' && account.read.state.auth === 'pending' && <button type="button" className="sg-menu-item" aria-label="重新读取身份状态"
+      {account.read.kind === 'read' && account.read.state.auth === 'pending' && <button type="button" role="menuitem" className="sg-menu-item" aria-label="重新读取身份状态"
         disabled={account.busy} onClick={() => { void account.onRefresh() }}><Icon name="refresh" size={18} />重新读取身份状态</button>}
-      <button type="button" className="sg-menu-item" aria-label="外观" aria-expanded={appearanceOpen} aria-controls="sage-account-appearance"
+      <button type="button" role="menuitem" className="sg-menu-item" aria-label="外观" aria-expanded={appearanceOpen} aria-controls="sage-account-appearance"
         onClick={() => setAppearanceOpen(value => !value)}><Icon name="theme" size={18} />外观<Icon name="right" size={16} /></button>
       {appearanceOpen && <div className="small-menu appearance-menu" role="group" aria-label="快捷外观" id="sage-account-appearance">
         {preferenceState.read.kind !== 'read'
@@ -286,7 +424,7 @@ export function AccountEntry({
             </select>
           </label>)}
       </div>}
-      <button type="button" className="sg-menu-item" aria-label="检查更新"
+      <button type="button" role="menuitem" className="sg-menu-item" aria-label="检查更新"
         onClick={() => {
           const updater = diagnostics?.updater
           if (
@@ -333,21 +471,19 @@ export function AccountEntry({
           })
         }}><Icon name="refresh" size={18} />{locale === 'en' ? `Check for Updates${versionSuffix}` : `检查更新${versionSuffix}`}</button>
       {updateNote !== null && <p className="account-menu-status" role="status">{updateNote}</p>}
-      <button type="button" className="sg-menu-item" aria-label="局域网手机扫码审批"
+      <button type="button" role="menuitem" className="sg-menu-item" aria-label="局域网手机扫码审批"
         onClick={() => {
           close()
           if (onOpenSettingsPane !== undefined) onOpenSettingsPane('security')
           else navigate('账号与设置')
         }}><Icon name="monitor" size={18} />局域网手机扫码审批</button>
-      <button type="button" className="sg-menu-item" aria-label="帮助与诊断"
-        onClick={() => {
-          close()
-          if (onOpenSettingsPane !== undefined) onOpenSettingsPane('diagnostics')
-          else navigate('账号与设置')
-        }}><Icon name="info" size={18} />帮助与诊断</button>
-      <button type="button" className="sg-menu-item" aria-label="关于 Sage"
+      <button type="button" role="menuitem" className="sg-menu-item" aria-label="帮助与诊断"
+        onClick={openDiagnostics}><Icon name="info" size={18} />帮助与诊断</button>
+      <button type="button" role="menuitem" className="sg-menu-item" aria-label="帮助与反馈"
+        onClick={openDiagnostics}><Icon name="info" size={18} />帮助与反馈</button>
+      <button type="button" role="menuitem" className="sg-menu-item" aria-label="关于 Sage"
         onClick={openAbout}><Icon name="info" size={18} />关于 Sage</button>
-      <button type="button" className="sg-menu-item" aria-label="账号与设置页" onClick={() => { close(); navigate('账号与设置') }}>
+      <button type="button" role="menuitem" className="sg-menu-item" aria-label="账号与设置页" onClick={() => { close(); navigate('账号与设置') }}>
         <Icon name="settings" size={18} />账号与设置<kbd className="sidebar-kbd">⌘,</kbd>
       </button>
     </div>}

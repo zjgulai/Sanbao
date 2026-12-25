@@ -17,7 +17,7 @@ import { explainRefusal } from './ui/reason-copy.js'
 import { SidebarNavGroups, type SidebarNavItemSpec } from './ui/sidebar-nav-groups.js'
 import { attentionBadgeForMatter, SidebarAttention, type DesktopAttentionItem, type DesktopAttentionSummary } from './ui/sidebar-attention.js'
 import { AccountEntry, type DesktopAccountState } from './ui/sidebar-account-entry.js'
-import { UsageEntry, type DesktopMonitorSummary } from './ui/sidebar-usage-entry.js'
+import type { DesktopMonitorSummary } from './ui/sidebar-usage-entry.js'
 import { NO_SIDEBAR_OVERLAY, SidebarOverlayDialogs, type SidebarOverlay } from './ui/sidebar-overlay-dialogs.js'
 import { workspaceGlyph, workspaceTone } from './workspace/workspace-appearance.js'
 
@@ -123,7 +123,7 @@ export function workspaceSummaryOf(state: DesktopReadState): WorkspaceSummaryCar
   return entry === undefined ? { bound: false } : { bound: true, workspaceId: entry.workspaceId, title: entry.title, path: entry.path }
 }
 
-export function Sidebar({ page, navigate, account, preferences, workspaceId, workspaceTitle, searchTrigger, monitor, diagnostics, inboxCount, inProgressCount, attention, onSelectAttention, onOpenUsage, onOpenSettingsPane, matterGroups, onOpenMatter, onOpenWorkspace, onWorkspaceMutate, onMatterAction, onMatterBatch, onNewInWorkspace }: { readonly page: Page; readonly navigate: (page: Page) => void; readonly account: DesktopAccountState; readonly preferences: DevicePreferencesController; readonly workspaceId?: string; /** P7-O3: the bound workspace's real title; undefined = not yet read (never the literal fallback). */ readonly workspaceTitle?: string; readonly searchTrigger?: RefObject<HTMLButtonElement | null>; readonly monitor?: DesktopMonitorSummary; readonly diagnostics?: { readonly appVersion?: string | null; readonly build?: { readonly distribution: string; readonly trialBuild: boolean } | null; readonly dataRoot?: string | null; readonly harnessVersion: string | null; readonly profileGeneration: string | null; readonly manifestSha256Short: string | null; readonly updater?: DesktopAppUpdaterStatus | undefined }; /** ADR-0438 D8: the 收件 badge is the待处理 total and the 进行中 badge is the in-progress count. Both are the SAME `matterList.counts` the workspace page shows — one source, so the two surfaces can never disagree. `null` = not read yet, which renders no badge rather than a fabricated 0. */ readonly inboxCount?: number | null; readonly inProgressCount?: number | null; readonly attention?: DesktopAttentionSummary | null; readonly onSelectAttention?: (item: DesktopAttentionItem) => void; readonly onOpenUsage?: () => void; readonly onOpenSettingsPane?: (pane: SettingsNavPaneId) => void; /** Frame 03 workspace tree; undefined = matter list unread (bound-workspace row fallback stays). */ readonly matterGroups?: readonly SidebarMatterGroup[]; readonly onOpenMatter?: (matterRef: string) => void; readonly onOpenWorkspace?: (workspaceId: string) => void
+export function Sidebar({ page, hasActiveMatter, navigate, account, preferences, workspaceId, workspaceTitle, searchTrigger, monitor, diagnostics, inboxCount, inProgressCount, attention, onSelectAttention, onOpenUsage, onOpenSettingsPane, matterGroups, onOpenMatter, onOpenWorkspace, onWorkspaceMutate, onMatterAction, onMatterBatch, onNewInWorkspace }: { readonly page: Page; /** Wave U2: when a workspace matter session is active, suppress nav active highlight for single-active mutual exclusion. */ readonly hasActiveMatter?: boolean; readonly navigate: (page: Page) => void; readonly account: DesktopAccountState; readonly preferences: DevicePreferencesController; readonly workspaceId?: string; /** P7-O3: the bound workspace's real title; undefined = not yet read (never the literal fallback). */ readonly workspaceTitle?: string; readonly searchTrigger?: RefObject<HTMLButtonElement | null>; readonly monitor?: DesktopMonitorSummary; readonly diagnostics?: { readonly appVersion?: string | null; readonly build?: { readonly distribution: string; readonly trialBuild: boolean } | null; readonly dataRoot?: string | null; readonly harnessVersion: string | null; readonly profileGeneration: string | null; readonly manifestSha256Short: string | null; readonly updater?: DesktopAppUpdaterStatus | undefined }; /** ADR-0438 D8: the 收件 badge is the待处理 total and the 进行中 badge is the in-progress count. Both are the SAME `matterList.counts` the workspace page shows — one source, so the two surfaces can never disagree. `null` = not read yet, which renders no badge rather than a fabricated 0. */ readonly inboxCount?: number | null; readonly inProgressCount?: number | null; readonly attention?: DesktopAttentionSummary | null; readonly onSelectAttention?: (item: DesktopAttentionItem) => void; readonly onOpenUsage?: () => void; readonly onOpenSettingsPane?: (pane: SettingsNavPaneId) => void; /** Frame 03 workspace tree; undefined = matter list unread (bound-workspace row fallback stays). */ readonly matterGroups?: readonly SidebarMatterGroup[]; readonly onOpenMatter?: (matterRef: string) => void; readonly onOpenWorkspace?: (workspaceId: string) => void
   /** Figma 24 「…」菜单的真实写路径：rename/delete 走 workspace/mutate；未提供时菜单不渲染。 */
   readonly onWorkspaceMutate?: (request: WorkspaceMutationRequest) => Promise<DesktopWorkspaceMutationOutcome>
   /** Figma 25 任务行交互：右键菜单/双击重命名/悬停归档/置顶分区的写路径；未提供时全部不渲染。 */
@@ -372,6 +372,7 @@ export function Sidebar({ page, navigate, account, preferences, workspaceId, wor
         : null}
     </button>
   }
+  const activeNavPage: Page | null = hasActiveMatter === true ? null : page
   return <aside className={`product-sidebar ${collapsed ? 'collapsed' : ''} ${mobileExpanded ? 'mobile-expanded' : ''}`} aria-label="桌面侧栏">
     <div className="sidebar-top">
       {/* Reserve source titlebar geometry; native window controls remain main-owned. */}
@@ -384,7 +385,7 @@ export function Sidebar({ page, navigate, account, preferences, workspaceId, wor
         <SageBrandLogo width={92} height={40} />
       </div>
       <div className="sidebar-primary">
-        <button className={`sidebar-row new-task ${page === '新任务' ? 'active' : ''}`} aria-label="新任务" title="新任务" aria-current={page === '新任务' ? 'page' : undefined} onClick={() => navigate('新任务')}><Icon name="compose" />新任务<kbd className="sidebar-kbd">⌘N</kbd></button>
+        <button className={`sidebar-row new-task ${activeNavPage === '新任务' ? 'active' : ''}`} aria-label="新任务" title="新任务" aria-current={activeNavPage === '新任务' ? 'page' : undefined} onClick={() => navigate('新任务')}><Icon name="compose" />新任务<kbd className="sidebar-kbd">⌘N</kbd></button>
         <SidebarAttention summary={attention} onSelectItem={(item) => { if (onSelectAttention !== undefined) onSelectAttention(item); else onOpenMatter?.(item.matterRef) }} />
         <SidebarNavGroups
           items={navigation.map((item): SidebarNavItemSpec => {
@@ -399,12 +400,12 @@ export function Sidebar({ page, navigate, account, preferences, workspaceId, wor
                 : {}),
             }
           })}
-          activeLabel={page}
+          activeLabel={activeNavPage ?? ''}
           onSelect={(label) => navigate(label as Page)}
         />
         <div className="sidebar-divider" />
-        <div className="sidebar-label"><button type="button" className="sidebar-label-link" aria-label="工作区" title="工作区" aria-current={page === '工作区' ? 'page' : undefined} onClick={() => navigate('工作区')}>工作区</button><span className="sidebar-label-actions">
-          <button type="button" className={page === '全部任务' ? 'sidebar-label-link is-active' : 'sidebar-label-link'} aria-label="全部任务" title="全部任务" aria-current={page === '全部任务' ? 'page' : undefined} onClick={() => navigate('全部任务')}>全部任务</button>
+        <div className="sidebar-label"><button type="button" className="sidebar-label-link" aria-label="工作区" title="工作区" aria-current={activeNavPage === '工作区' ? 'page' : undefined} onClick={() => navigate('工作区')}>工作区</button><span className="sidebar-label-actions">
+          <button type="button" className={activeNavPage === '全部任务' ? 'sidebar-label-link is-active' : 'sidebar-label-link'} aria-label="全部任务" title="全部任务" aria-current={activeNavPage === '全部任务' ? 'page' : undefined} onClick={() => navigate('全部任务')}>全部任务</button>
         </span></div>
         {/* ADR-0448 D5: an unread binding renders no row text — frame 03's workspace tree has no
             placeholder entry, and the old fixed copy stayed on screen for every fresh install.
@@ -518,9 +519,7 @@ export function Sidebar({ page, navigate, account, preferences, workspaceId, wor
             : <button className="sidebar-row workspace-row" aria-label={`工作区 ${workspaceTitle}`} title={workspaceTitle} onClick={() => { if (workspaceId !== undefined && onOpenWorkspace !== undefined) onOpenWorkspace(workspaceId); else navigate('工作区') }}><span className="workspace-mark"><Icon name="folder" size={16} /></span><span>{workspaceTitle}</span><Icon name="down" size={16} /></button>}
       </div>
       <div className="sidebar-bottom">
-        <UsageEntry page={page} {...(monitor === undefined ? {} : { monitor })} {...(onOpenUsage === undefined ? {} : { onOpenUsage })} />
-        <div className="sidebar-divider" />
-        <AccountEntry account={account} navigate={navigate} preferences={preferences} currentPage={page} {...(monitor === undefined ? {} : { monitor })} {...(diagnostics === undefined ? {} : { diagnostics })} {...(onOpenSettingsPane === undefined ? {} : { onOpenSettingsPane })} />
+        <AccountEntry account={account} navigate={navigate} preferences={preferences} {...(activeNavPage === null ? {} : { currentPage: activeNavPage })} {...(monitor === undefined ? {} : { monitor })} {...(diagnostics === undefined ? {} : { diagnostics })} {...(onOpenUsage === undefined ? {} : { onOpenUsage })} {...(onOpenSettingsPane === undefined ? {} : { onOpenSettingsPane })} />
       </div>
     </nav>
     <SidebarOverlayDialogs

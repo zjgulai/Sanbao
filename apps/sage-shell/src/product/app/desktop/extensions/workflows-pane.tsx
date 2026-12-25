@@ -424,8 +424,12 @@ export function WorkflowsPane({
     </article>
   )
 
+  const hasFallbackBanner = activeBillingAccounts?.fallbackNotice != null && !fallbackDismissed
+  const hasResilienceState = storeResilience != null && storeResilience.mode !== 'none'
+  const isRootA01 = selectedItem === null && !hasResilienceState && !hasFallbackBanner
+
   return (
-    <section className="workflows-pane" aria-label="工作流">
+    <section className="workflows-pane" aria-label="工作流" data-zone0-inline={isRootA01 ? 'true' : 'false'}>
       <PageHeader
         title="工作流"
         subtitle="结果确定、可报价验收的标准交付流程；运行中的实例可在「进行中」追踪"

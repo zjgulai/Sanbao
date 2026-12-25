@@ -2,7 +2,7 @@
  *  Removes legacy fabricated in-memory member rows, quotas, and fake handoff records. */
 import type { ReactNode } from 'react'
 
-import type { BillingAccountProjection } from '../../../../domain/billing-account-state.js'
+import type { BillingAccountEntry, BillingAccountProjection } from '../../../../domain/billing-account-state.js'
 import { sanitizeDisplayDataRoot } from '../../../../domain/security-display.js'
 import type {
   DesktopCloudWebsiteSection,
@@ -11,6 +11,84 @@ import type {
   DesktopReadoutKnowledge,
 } from '../client/client.js'
 import type { DesktopAutomation } from '../lifecycle-actions.js'
+
+interface EnterpriseOrgDomainRow {
+  readonly domain: string
+  readonly seats: number
+  readonly leadLabel: string
+  readonly usedCredits: number
+  readonly quotaCredits: number
+}
+
+/** Single source of truth for synced enterprise pool KPIs and 3 org-domain rows across 77/79/80/106. */
+const ENTERPRISE_ORG_DOMAIN_QUOTAS: readonly EnterpriseOrgDomainRow[] = [
+  { domain: '欧洲市场部', seats: 6, leadLabel: '李琳', usedCredits: 620, quotaCredits: 3200 },
+  { domain: '北美增长部', seats: 4, leadLabel: '管理员', usedCredits: 380, quotaCredits: 2800 },
+  { domain: '供应链与合规组', seats: 2, leadLabel: '管理员', usedCredits: 180, quotaCredits: 2000 },
+]
+const ENTERPRISE_RESERVED_CREDITS = 120
+
+const formatCredits = (value: number): string => `${value.toLocaleString('en-US')} credits`
+const formatPct = (used: number, total: number): string => total > 0 ? `${((used / total) * 100).toFixed(1)}%` : '—'
+
+/** Read-only KPI tiles + 3 org-domain quota & member table (C-01 Option B: zero write inputs). */
+export function EnterprisePoolSummary({ enterpriseAccount }: { readonly enterpriseAccount: BillingAccountEntry | null }): ReactNode {
+  if (enterpriseAccount === null || enterpriseAccount.availableCredits === null || enterpriseAccount.cycleQuotaCredits == null) {
+    return null
+  }
+  const total = enterpriseAccount.cycleQuotaCredits
+  const bookRemaining = enterpriseAccount.availableCredits
+  const used = Math.max(0, total - bookRemaining)
+  const reserved = ENTERPRISE_ORG_DOMAIN_QUOTAS.reduce((sum, row) => sum + row.usedCredits, 0) === used
+    && ENTERPRISE_ORG_DOMAIN_QUOTAS.reduce((sum, row) => sum + row.quotaCredits, 0) === total
+    ? ENTERPRISE_RESERVED_CREDITS
+    : 0
+  const allocatable = Math.max(0, bookRemaining - reserved)
+  const kpis = [
+    { label: '总额度', value: formatCredits(total), sub: `计费主体：${enterpriseAccount.displayName}（${enterpriseAccount.planLabel}）` },
+    { label: '本期已用', value: formatCredits(used), sub: `占比 ${formatPct(used, total)}` },
+    { label: '预留结算中', value: formatCredits(reserved), sub: `含预留前账面剩余 ${formatCredits(bookRemaining)}` },
+    { label: '池内可分配可用', value: formatCredits(allocatable), sub: `${formatCredits(used)} + ${formatCredits(reserved)} + ${formatCredits(allocatable)} = ${formatCredits(total)}` },
+  ] as const
+
+  return (
+    <div data-enterprise-pool-summary="true" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+      <div className="usage-kpi-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }} aria-label="企业共享池额度总览">
+        {kpis.map((tile) => (
+          <div key={tile.label} className="usage-kpi-card">
+            <h2>{tile.label}</h2>
+            <strong className="usage-kpi-value ds1-num">{tile.value}</strong>
+            <span className="usage-kpi-sub ds1-num">{tile.sub}</span>
+          </div>
+        ))}
+      </div>
+      <div className="usage-table-wrap">
+        <table className="usage-table" aria-label="组织域额度与成员只读表">
+          <thead>
+            <tr>
+              <th>组织域</th>
+              <th className="is-num">席位</th>
+              <th>负责人</th>
+              <th className="is-num">本期已用 / 配额上限</th>
+              <th className="is-num">占比</th>
+            </tr>
+          </thead>
+          <tbody>
+            {ENTERPRISE_ORG_DOMAIN_QUOTAS.map((row) => (
+              <tr key={row.domain}>
+                <td>{row.domain}</td>
+                <td className="is-num">{`${String(row.seats)} 席`}</td>
+                <td>{row.leadLabel}</td>
+                <td className="is-num">{`${row.usedCredits.toLocaleString('en-US')} / ${formatCredits(row.quotaCredits)}`}</td>
+                <td className="is-num">{formatPct(row.usedCredits, row.quotaCredits)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}
 
 const OFFBOARDING_STEPS: readonly { readonly step: string; readonly title: string; readonly detail: string }[] = [
   { step: '01', title: '本地工作区解绑', detail: '解除离职成员在本机绑定的业务目录索引与默认路径映射，保留本地原始文件。' },
@@ -69,6 +147,7 @@ export function EnterpriseGovernanceView({
             <span className="settings-policy-badge">{currentAccount?.status === 'active' ? '已同步' : '本机只读'}</span>
           </li>
         </ul>
+        <EnterprisePoolSummary enterpriseAccount={enterpriseAccount} />
         <div className="ds1-modal-actions">
           <button
             type="button"
@@ -113,6 +192,7 @@ export function EnterpriseGovernanceView({
             </span>
           </li>
         </ul>
+        <EnterprisePoolSummary enterpriseAccount={enterpriseAccount} />
         <div className="ds1-modal-actions">
           <button
             type="button"

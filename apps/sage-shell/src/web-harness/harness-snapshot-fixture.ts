@@ -23,7 +23,7 @@ export function buildDesktopStateEnvelope(options: {
     service: {
       status: 'unavailable',
       reason: 'authenticated',
-      auth: { status: 'signed-in', displayName: null },
+      auth: { status: 'signed-in', displayName: '李琳' },
       correlation: `corr-${urlState.scenario}`,
       command: null,
     },
@@ -216,9 +216,9 @@ export function buildDesktopStateEnvelope(options: {
     usageTokens: scenario.usageTokens ?? { state: 'read', pressureTokens: 14200, contextWindow: 128000, readAt: FIXED_HARNESS_ISO },
     ...(scenario.billingAccounts !== undefined
       ? { billingAccounts: scenario.billingAccounts }
-      : urlState.scenario.startsWith('m4-')
-        ? { billingAccounts: M4_ENTERPRISE_ACCOUNTS }
-        : {}),
+      : urlState.scenario === 'm61-14-quota-exhausted' || urlState.scenario === 'a05-quote-low-balance'
+        ? {}
+        : { billingAccounts: M4_ENTERPRISE_ACCOUNTS }),
     ...(urlState.scenario.startsWith('m4-') ? { toolsCatalog: M4_TOOLS_CATALOG_FIXTURE } : {}),
     ...(scenario.storeResilience === undefined ? {} : { storeResilience: scenario.storeResilience }),
     localTokenLimits: {
