@@ -96,31 +96,39 @@ export function InstalledPluginDetail({
   readonly initialArmedUninstall?: boolean
 }): ReactNode {
   const [armed, setArmed] = useState<'update' | 'uninstall' | null>(initialArmedUninstall && !plugin.readOnly ? 'uninstall' : null)
+  const [uninstallFocus, setUninstallFocus] = useState<'modal' | 'drawer'>('modal')
   const displayName = normalizeExtensionDisplayName(plugin.id, plugin.displayName)
+  const uninstallModalOpen = armed === 'uninstall' && !plugin.readOnly && uninstallFocus === 'modal'
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
       if (!isImeComposing(event) && event.key === 'Escape') {
         event.preventDefault()
-        onBack()
+        if (uninstallModalOpen) setArmed(null)
+        else onBack()
       }
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
-  }, [onBack])
+  }, [onBack, uninstallModalOpen])
   const actionable = onAction !== undefined && !plugin.readOnly && plugin.packageName !== ''
   const points = EXTENSION_POINTS.filter((point) => plugin.extensionPoints.includes(point))
   const undeclared = plugin.extensionPoints.filter((point) => !(EXTENSION_POINTS as readonly string[]).includes(point))
   const fire = (action: PluginLifecycleAction) => {
     if (action === 'update' || action === 'uninstall') {
-      if (armed !== action) { setArmed(action); return }
+      if (armed !== action) {
+        if (action === 'uninstall') setUninstallFocus('modal')
+        setArmed(action)
+        return
+      }
       setArmed(null)
     }
     onAction?.(action, plugin)
   }
   return <>
-    <div className="sage-drawer-scrim" aria-hidden="true" onClick={onBack} />
+    <div className="sage-drawer-scrim" data-uninstall-scrim={uninstallModalOpen ? 'true' : undefined} aria-hidden="true" onClick={uninstallModalOpen ? () => setArmed(null) : onBack} />
     <section className="plugin-drawer" role="dialog" aria-modal="true"
-      aria-label={`${displayName}扩展包详情`} data-plugin-tier={plugin.tier}>
+      aria-label={`${displayName}扩展包详情`} data-plugin-tier={plugin.tier}
+      data-uninstall-layer={uninstallModalOpen ? 'behind' : 'front'}>
     <section className="plugin-drawer-body">
       <header className="plugin-drawer-head">
         <div>
@@ -185,32 +193,6 @@ export function InstalledPluginDetail({
                   onClick={() => fire('uninstall')}>{armed === 'uninstall' ? '查看影响面' : '卸载'}</button>
               </div>
               : <p className="page-note">当前安装清单没有提供可执行的生命周期入口。</p>}
-        {armed === 'uninstall' && !plugin.readOnly
-          ? <div className="plugin-uninstall-impact" role="region" aria-label="卸载影响面" data-m5-screen="a16b">
-            <h3>{`停用并卸载「${displayName}」？`}</h3>
-            <ul className="sg-list">
-              <li key="impact-skills" className="matter-row">
-                <span className="sg-count-badge">一并停用的技能</span>
-                <span>{capabilityLine(plugin.capabilityCounts.skills, plugin.declaredSkills)}</span>
-              </li>
-              <li key="impact-connectors" className="matter-row">
-                <span className="sg-count-badge">一并停用的连接器</span>
-                <span>{capabilityLine(plugin.capabilityCounts.connectors, plugin.declaredConnectors)}</span>
-              </li>
-              {affectedKnowledgeBases === undefined ? null : <li key="affected-kb" className="matter-row">
-                <span className="sg-count-badge">受影响的知识库</span>
-                <span>{affectedKnowledgeBases.length === 0 ? '无' : affectedKnowledgeBases.join('、')}</span>
-              </li>}
-            </ul>
-            <p className="page-note" data-impact-note="remote-unaffected">远端业务资料不受影响，已生成的任务成果与本地知识快照保留；修改将在重启后生效。</p>
-            <div className="market-card-actions">
-              <button type="button" className="primary-button" disabled={actionBusy}
-                aria-label={`确认卸载 ${displayName}`}
-                onClick={() => { setArmed(null); onAction?.('uninstall', plugin) }}>确认卸载（重启后生效）</button>
-              <button type="button" className="text-button" onClick={() => setArmed(null)}>取消</button>
-            </div>
-          </div>
-          : null}
         {armed === 'update' && !plugin.readOnly
           ? <p className="page-note" role="note">再次点击「确认更新」确认本次更新；更新会写入新版本批次，重启后生效。</p>
           : null}
@@ -229,6 +211,48 @@ export function InstalledPluginDetail({
       />
     </section>
   </section>
+    {armed === 'uninstall' && !plugin.readOnly ? <>
+      <div className="plugin-uninstall-mode-pill" role="group" aria-label="卸载确认与恢复视图切换">
+        <button type="button" className="plugin-uninstall-mode-btn" aria-pressed={uninstallFocus === 'modal'}
+          onClick={() => setUninstallFocus('modal')}>卸载影响确认弹窗</button>
+        <button type="button" className="plugin-uninstall-mode-btn" aria-pressed={uninstallFocus === 'drawer'}
+          onClick={() => setUninstallFocus('drawer')}>右侧单步恢复抽屉</button>
+      </div>
+      {uninstallFocus === 'modal' ? <div className="plugin-uninstall-modal-wrap" onClick={() => setArmed(null)}>
+        <section className="plugin-uninstall-impact plugin-uninstall-modal" role="dialog" aria-modal="true"
+          aria-label="卸载影响面" data-m5-screen="a16b" onClick={(event) => event.stopPropagation()}>
+          <div className="plugin-uninstall-modal-head">
+            <div>
+              <span className="plugin-uninstall-danger-badge">高危操作确认 · 市场扩展包</span>
+              <h3>{`停用并卸载「${displayName}」？`}</h3>
+            </div>
+            <span className="page-note">{formatPluginVersion(plugin.version)}</span>
+          </div>
+          <p className="page-note">卸载后将同步移除该扩展包提供的能力入口。请核对以下受影响范围：</p>
+          <div className="plugin-uninstall-impact-rows">
+            <div className="plugin-uninstall-impact-row">
+              <span className="plugin-uninstall-impact-label">一并停用的技能</span>
+              <span>{capabilityLine(plugin.capabilityCounts.skills, plugin.declaredSkills)}</span>
+            </div>
+            <div className="plugin-uninstall-impact-row">
+              <span className="plugin-uninstall-impact-label">一并停用的连接器</span>
+              <span>{capabilityLine(plugin.capabilityCounts.connectors, plugin.declaredConnectors)}</span>
+            </div>
+            {affectedKnowledgeBases === undefined ? null : <div className="plugin-uninstall-impact-row">
+              <span className="plugin-uninstall-impact-label">受影响的知识库</span>
+              <span>{affectedKnowledgeBases.length === 0 ? '无' : affectedKnowledgeBases.join('、')}</span>
+            </div>}
+          </div>
+          <p className="page-note" data-impact-note="remote-unaffected">远端业务资料不受影响，已生成的任务成果与本地知识快照保留；修改将在重启后生效。</p>
+          <footer className="plugin-uninstall-modal-foot">
+            <button type="button" className="text-button" onClick={() => setArmed(null)}>取消</button>
+            <button type="button" className="primary-button" disabled={actionBusy}
+              aria-label={`确认卸载 ${displayName}`}
+              onClick={() => { setArmed(null); onAction?.('uninstall', plugin) }}>确认卸载（重启后生效）</button>
+          </footer>
+        </section>
+      </div> : null}
+    </> : null}
   </>
 }
 

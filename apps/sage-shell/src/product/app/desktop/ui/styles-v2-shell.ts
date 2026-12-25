@@ -3,7 +3,11 @@
 export const SAGE_V2_SHELL_CSS: string = `
 .sage-desktop.product-window { overflow: hidden; }
 .sage-desktop .product-sidebar { width: 256px; height: 100%; overflow: hidden; }
-.sage-desktop .sidebar-top { height: 42px; min-height: 42px; padding: 0 12px; display: flex; align-items: center; justify-content: space-between; }
+.sage-desktop .sidebar-top { height: 42px; min-height: 42px; padding: 0 12px; gap: 8px; display: flex; align-items: center; justify-content: flex-start; }
+.sage-desktop .window-dots { flex-shrink: 0; }
+.sage-desktop .sg-brand-row { margin-right: auto; padding: 0; display: flex; align-items: center; flex-shrink: 0; }
+.sage-desktop .product-sidebar.collapsed .sg-brand-row { display: none; }
+.sage-desktop:not([data-macos-traffic-lights="true"]) .product-sidebar.collapsed .sidebar-top { height: 42px; min-height: 42px; padding: 0 8px; justify-content: center; }
 .sage-desktop .sidebar-content { padding: 4px 10px 0; }
 .sage-desktop .sidebar-row { height: 34px; min-height: 34px; padding: 0 10px; border-radius: 6px; margin-bottom: 2px; gap: 10px; font-size: var(--sage-fs-body-sm); }
 .sage-desktop .sidebar-row.new-task { height: 36px; min-height: 36px; border-radius: 10px; border: 1px solid var(--sage-border); background: var(--sage-surface); color: var(--sage-ink); padding: 0 10px; margin-bottom: 8px; }
@@ -137,6 +141,9 @@ export const SAGE_V2_SHELL_CSS: string = `
 @media (max-width: 860px) {
   .sage-desktop .product-sidebar:not(.mobile-expanded) { width: 52px; }
   .sage-desktop .product-sidebar:not(.mobile-expanded) .sidebar-content { padding: 4px 4px 8px; }
+  .sage-desktop .product-sidebar:not(.mobile-expanded) .sg-brand-row { display: none; }
+  .sage-desktop .product-sidebar:not(.mobile-expanded) .window-dots { display: none; }
+  .sage-desktop:not([data-macos-traffic-lights="true"]) .product-sidebar:not(.mobile-expanded) .sidebar-top { height: 42px; min-height: 42px; padding: 0 8px; justify-content: center; }
   .sage-desktop[data-macos-traffic-lights="true"] .product-sidebar:not(.mobile-expanded) .window-dots { display: none; }
   .sage-desktop[data-macos-traffic-lights="true"] .product-sidebar:not(.mobile-expanded) .sidebar-top { height: auto; min-height: 0; padding: 40px 8px 8px; justify-content: center; }
   .sage-desktop[data-macos-traffic-lights="true"]:has(.product-sidebar:not(.mobile-expanded)) .session-header { padding-left: 36px; }

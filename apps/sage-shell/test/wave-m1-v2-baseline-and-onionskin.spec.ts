@@ -294,8 +294,8 @@ describe('Wave M1: Stitch V2 (11167952065278097692) Baseline, CSS Slimming, Mono
     const bundlePath = join(SHELL_ROOT, 'lib/main/desktop-bundle.js')
     const bundleBytes = statSync(bundlePath).size
     // ADR-0701 D5 calibrated M1 snapshot (3,276,985 B) to <= 3,310,000 B after Wave F4; ADR-0709
-    // Wave H2-Desktop recalibrated to <= 3,360,000 B; ADR-0715 Wave U3 recalibrates to <= 3,390,000 B.
-    expect(bundleBytes).toBeLessThanOrEqual(3_390_000)
+    // Wave H2-Desktop recalibrated to <= 3,360,000 B; Wave U3.5 Step 1 slims back to <= 3,365,000 B.
+    expect(bundleBytes).toBeLessThanOrEqual(3_365_000)
 
     const bundleText = readFileSync(bundlePath, 'utf8')
     for (const forbidden of [
