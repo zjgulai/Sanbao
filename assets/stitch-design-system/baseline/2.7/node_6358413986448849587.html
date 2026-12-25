@@ -122,7 +122,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     }
     .tabular-nums { font-variant-numeric: tabular-nums; }
   </style>
-  <style data-stitch-original-href="fbd57a7cf0590e09===../../sage-craft.css">/* Sage Desktop 2.7 — Unified Craft, Theme Token Matrix, Optical Precision & WCAG 2.2 AA Layer */
+  <style data-stitch-original-href="be924e09a6738c2c===../../sage-craft.css">/* Sage Desktop 2.7 — Unified Craft, Theme Token Matrix, Optical Precision & WCAG 2.2 AA Layer */
 :root {
   /* Default theme: fashion-editorial (light) */
   --sage-primary-rgb: 17 17 17;
@@ -150,7 +150,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-warning-soft-rgb: 251 244 233;
   --sage-danger-soft-rgb: 250 237 237;
 
-  --sage-radius: 14px;
+  --sage-radius: 10px;
   --sage-radius-control: 6px;
   --sage-radius-block: 10px;
   --sage-radius-card: var(--sage-radius);
@@ -272,7 +272,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-success-soft-rgb: 235 246 241;
   --sage-warning-soft-rgb: 251 244 233;
   --sage-danger-soft-rgb: 250 237 237;
-  --sage-radius: 10px;
+  --sage-radius: 14px;
   --sage-radius-control: 6px;
   --sage-radius-block: 10px;
   --sage-radius-card: var(--sage-radius);
@@ -556,9 +556,6 @@ h1, h2, h3, p {
   hanging-punctuation: first allow-end last;
 }
 
-button, [role="tab"], [role="menuitem"], .rounded-pill {
-  text-box: trim-both cap alphabetic;
-}
 
 time, code, pre, kbd, table td, .tabular-nums {
   font-variant-numeric: tabular-nums;
@@ -770,6 +767,21 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             <span class="px-sm py-xs rounded-pill bg-raised text-danger font-badge text-badge-xs" data-design-text-token="badge-xs">高危写入</span>
             <span class="px-sm py-xs rounded-pill bg-primary text-on-primary font-badge text-badge-xs" data-design-text-token="badge-xs">使用中</span>
           </div>
+
+          <!-- Submit-Lock State & Balance Sync Placeholder Rule -->
+          <div class="pt-sm border-t border-border-tertiary flex flex-col gap-xs">
+            <div class="flex items-center justify-between gap-sm">
+              <span class="font-caption text-caption-sm text-faint">防连点提交锁（实底态 · 禁 opacity）</span>
+              <button type="button" disabled aria-busy="true" class="px-md py-xs rounded-control bg-disabled text-disabled-text border border-border font-body text-body-sm inline-flex items-center gap-xs cursor-wait shrink-0">
+                <span class="w-2 h-2 rounded-pill bg-faint"></span>
+                <span>提交中…</span>
+              </button>
+            </div>
+            <div class="flex items-center justify-between gap-sm">
+              <span class="font-caption text-caption-sm text-faint">余额同步前占位（禁提前渲染 0）</span>
+              <span class="px-sm py-xs rounded-control bg-raised text-faint font-mono text-mono-code tabular-nums">同步中 · — credits</span>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -811,6 +823,24 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
       </section>
 
     </div>
+
+    <!-- Session Workflow Billing 8-State Constraint Matrix -->
+    <section class="bg-surface border border-border rounded-card p-lg flex flex-col gap-sm">
+      <div class="flex items-center justify-between">
+        <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">4. 会话工作流计费卡 8 态约束矩阵</h2>
+        <span class="font-caption text-caption-sm text-faint tabular-nums">全小写 credits · tabular-nums · 零 ERR_* 裸码 · 余额同步前显示骨架/—</span>
+      </div>
+      <div class="grid grid-cols-4 gap-sm font-caption text-caption-sm">
+        <div class="p-sm rounded-block bg-raised flex items-center justify-between"><span class="text-ink">1. 报价确认</span><span class="text-muted">预留额度 · 防连点锁</span></div>
+        <div class="p-sm rounded-block bg-raised flex items-center justify-between"><span class="text-ink">2. 报价过期重算</span><span class="text-warning">刷新报价 · 0 重复扣费</span></div>
+        <div class="p-sm rounded-block bg-raised flex items-center justify-between"><span class="text-ink">3. 加购到账续跑</span><span class="text-success">自动解锁 · 一键继续</span></div>
+        <div class="p-sm rounded-block bg-raised flex items-center justify-between"><span class="text-ink">4. 异常中断重试</span><span class="text-danger">免重传 · 中文诊断</span></div>
+        <div class="p-sm rounded-block bg-raised flex items-center justify-between"><span class="text-ink">5. 部分交付计费</span><span class="text-success">仅按合格数实扣</span></div>
+        <div class="p-sm rounded-block bg-raised flex items-center justify-between"><span class="text-ink">6. 申诉补充材料</span><span class="text-muted">律 · 律衡复核</span></div>
+        <div class="p-sm rounded-block bg-raised flex items-center justify-between"><span class="text-ink">7. 申诉成立退费</span><span class="text-success">原路退回共享池</span></div>
+        <div class="p-sm rounded-block bg-raised flex items-center justify-between"><span class="text-ink">8. 申诉维持原判</span><span class="text-muted">附证据链说明</span></div>
+      </div>
+    </section>
 
   </div>
   </div>

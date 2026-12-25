@@ -503,9 +503,9 @@ describe('Wave M6 (ADR-0697): 148/148 Stitch V2 grand slam coverage, 120-combo m
 
     expect(HARNESS_SCENARIO_IDS.length).toBeGreaterThanOrEqual(82)
     expect(D04_05_FORBIDDEN_RULES).toHaveLength(24)
-    expect(coverageMap.totalAppScreens).toBe(148)
-    expect(coverageMap.coveredCount).toBe(148)
-    expect(coverageMap.screens).toHaveLength(148)
+    expect(coverageMap.totalAppScreens).toBe(155)
+    expect(coverageMap.coveredCount).toBe(155)
+    expect(coverageMap.screens).toHaveLength(155)
     expect(STITCH_V2_APP_SCREENS).toHaveLength(155)
 
     const danglingScenarios: string[] = []
@@ -548,7 +548,7 @@ describe('Wave M6 (ADR-0697): 148/148 Stitch V2 grand slam coverage, 120-combo m
     expect(missingIdx, 'missing baseline-index entries').toEqual([])
     expect(missingV2, 'missing stitch-v2-screen-states.ts entries').toEqual([])
     expect(stateMismatches, 'coverage-map vs stitch-v2-screen-states drift').toEqual([])
-    expect(uniqueStateKeys.size, 'expected 148 unique full screen states').toBe(148)
+    expect(uniqueStateKeys.size, 'expected 155 unique full screen states').toBe(155)
     expect(missingPng, `missing baseline PNGs in ${baselinePngDir}`).toEqual([])
 
     const failedRoutes: string[] = []

@@ -132,8 +132,11 @@ async function run() {
     if (state?.onboarding === true || state?.shell === true) break
     await sleep(100)
   }
-  // 完成 onboarding（与 all-pages-sweep 探针同一路径）
-  await win.webContents.executeJavaScript(`fetch('/.sage/settings', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ family: 'onboarding', patch: { completed: true } }) }).then((response) => response.json().catch(() => null)).then(() => { window.dispatchEvent(new Event('focus')); return true })`).catch(() => null)
+  // 完成 onboarding 并写入与基线一致的个人资料名（与 all-pages-sweep 探针同一路径）
+  await win.webContents.executeJavaScript(`Promise.all([
+    fetch('/.sage/settings', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ family: 'onboarding', patch: { completed: true } }) }).then((r) => r.json().catch(() => null)),
+    fetch('/.sage/settings', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ family: 'profile', patch: { displayName: '李明' } }) }).then((r) => r.json().catch(() => null)),
+  ]).then(() => { window.dispatchEvent(new Event('focus')); return true })`).catch(() => null)
   if (seenLogin) {
     const clickedTrial = await win.webContents.executeJavaScript(`(() => {
       const node = document.querySelector('[aria-label="先试用，不登录"]') ?? [...document.querySelectorAll('button')].find((b) => (b.textContent ?? '').includes('先试用，不登录'))
@@ -170,6 +173,48 @@ async function run() {
     }
     const anchorFound = await waitAnchor(win, t.appPage)
     if (!anchorFound) throw new Error(`anchor not found after opening ${t.appPage} (${t.id})`)
+    if (t.appPage === '搜索') {
+      await win.webContents.executeJavaScript(`(() => {
+        const ta = document.querySelector('textarea[aria-label="搜索查询"]')
+        if (!ta) return false
+        const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set
+        if (setter) setter.call(ta, '德国')
+        else ta.value = '德国'
+        ta.dispatchEvent(new Event('input', { bubbles: true }))
+        return true
+      })()`).catch(() => false)
+      await sleep(150)
+      await win.webContents.executeJavaScript(`(() => {
+        const btn = document.querySelector('button[aria-label="执行搜索"]')
+        if (btn) btn.click()
+        return !!btn
+      })()`).catch(() => false)
+      const searchDeadline = Date.now() + 5_000
+      while (Date.now() < searchDeadline) {
+        const hasHits = await win.webContents.executeJavaScript(
+          `((document.querySelector('.search-page') ?? document.body).innerText ?? '').includes('相关任务')`,
+        ).catch(() => false)
+        if (hasHits) break
+        await sleep(100)
+      }
+      await sleep(200)
+    }
+    if (t.appPage === '收件') {
+      const inboxDeadline = Date.now() + 5_000
+      while (Date.now() < inboxDeadline) {
+        const ready = await win.webContents.executeJavaScript(
+          `document.querySelector('.inbox-decision-pane') !== null`,
+        ).catch(() => false)
+        if (ready) break
+        await sleep(100)
+      }
+      await win.webContents.executeJavaScript(`(() => {
+        const tab = [...document.querySelectorAll('[role="tab"], button')].find((el) => (el.textContent ?? '').includes('需要我决定'))
+        if (tab) tab.click()
+        return !!tab
+      })()`).catch(() => false)
+      await sleep(250)
+    }
     if (t.id.includes('settings-billing')) {
       const billingClicked = await win.webContents.executeJavaScript(`(() => {
         const navItem = document.querySelector('[aria-label="设置项 用量与账单"]') ?? document.querySelector('[aria-label="打开用量与账单"]')
@@ -196,6 +241,16 @@ async function run() {
       mobile: false,
     })
     await sleep(350)
+    if (t.appPage === '搜索') {
+      await win.webContents.executeJavaScript(`(() => {
+        const scroller = document.querySelector('.search-dialog, .search-page')
+        if (scroller && scroller.scrollHeight > scroller.clientHeight) {
+          scroller.scrollTop = 520
+        }
+        return scroller ? { top: scroller.scrollTop, sh: scroller.scrollHeight, ch: scroller.clientHeight } : null
+      })()`).catch(() => null)
+      await sleep(150)
+    }
     await win.webContents.executeJavaScript(
       'new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))',
     ).catch(() => null)

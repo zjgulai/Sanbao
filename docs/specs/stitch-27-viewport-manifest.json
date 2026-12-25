@@ -1,17 +1,17 @@
 {
   "schema": "sage.stitch-27-viewport-manifest.v1",
   "kind": "stitch-sageos-2.7-viewport-manifest",
-  "createdAt": "2026-12-20",
-  "source": "docs/specs/stitch-27-baseline-index.json → screens[].viewport（2026-12-20 Wave 8 终局封印：138 桌面 App + 3 规范 + 2 Prototype 锁定 1440×900，3 中窄屏锁定 1024×900，7 极窄屏锁定 800×900，5 网站端归档保持 1440×1024）",
+  "createdAt": "2026-12-25",
+  "source": "docs/specs/stitch-27-baseline-index.json → screens[].viewport（2026-12-25 Wave U3.5 165 屏 live_mcp 原子封印：145 桌面 App + 3 规范 + 2 Prototype 锁定 1440×900，3 中窄屏锁定 1024×900，7 极窄屏锁定 800×900，5 网站端归档保持 1440×1024）",
   "counts": {
-    "expected": 158,
+    "expected": 165,
     "distinctViewports": 4
   },
   "viewports": [
     {
       "width": 1440,
       "height": 900,
-      "count": 143
+      "count": 150
     },
     {
       "width": 800,
@@ -476,7 +476,7 @@
       "title": "App端 · A03 详情抽屉（筹备中 · 商品分镜）"
     },
     "node_14742076851742436615": {
-      "width": 1440,
+      "width": 1024,
       "height": 900,
       "title": "App端 · A04 详情抽屉浮层（1024 窄窗口）"
     },
@@ -536,7 +536,7 @@
       "title": "App端 · A01p 扩展管理 › 市场空态占位（四期前）"
     },
     "node_2747812994944858937": {
-      "width": 1024,
+      "width": 1440,
       "height": 900,
       "title": "App端 · A02b 详情抽屉（展开全部区块）"
     },
@@ -819,6 +819,41 @@
       "width": 1440,
       "height": 900,
       "title": "App端 · A08f 会话确定性业务核算卡（四大跨境核算器契约）"
+    },
+    "node_17599902628567375419": {
+      "width": 1440,
+      "height": 900,
+      "title": "App端 · A13b 账号与设置 › 用量明细与退款记录"
+    },
+    "node_6716181317504990162": {
+      "width": 1440,
+      "height": 900,
+      "title": "App端 · DS3-A05d 会话报价卡（报价过期与重算）"
+    },
+    "node_18157629027597260096": {
+      "width": 1440,
+      "height": 900,
+      "title": "App端 · DS3-A05e 会话报价卡（加购到账后继续运行）"
+    },
+    "node_16589163139222231837": {
+      "width": 1440,
+      "height": 900,
+      "title": "App端 · DS3-A07f 会话 · 运行异常中断与免重传重试"
+    },
+    "node_5455676792598722506": {
+      "width": 1440,
+      "height": 900,
+      "title": "App端 · DS3-A08f 会话 · 部分交付与按合格计费"
+    },
+    "node_13245862614531708195": {
+      "width": 1440,
+      "height": 900,
+      "title": "App端 · DS2-A10d 会话 · 申诉补充材料弹窗"
+    },
+    "node_15637195162616175934": {
+      "width": 1440,
+      "height": 900,
+      "title": "App端 · DS3-A10c 会话 · 申诉判定结果（成立退费与维持原判对照）"
     }
   }
 }

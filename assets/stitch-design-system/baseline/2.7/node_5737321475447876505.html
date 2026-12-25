@@ -3,7 +3,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>App端 · 25 侧栏账户浮层与菜单</title>
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-  <script id="tailwind-config" data-stitch-original-src="a3b0ef73a72e8197===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+  <script id="tailwind-config" data-stitch-original-src="d8e8c97f0fb39332===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
 globalThis.tailwind = globalThis.tailwind || {};
 globalThis.tailwind.config = {
   darkMode: 'class',
@@ -34,6 +34,11 @@ globalThis.tailwind.config = {
         'success-soft': 'rgb(var(--sage-success-soft-rgb) / <alpha-value>)',
         'warning-soft': 'rgb(var(--sage-warning-soft-rgb) / <alpha-value>)',
         'danger-soft': 'rgb(var(--sage-danger-soft-rgb) / <alpha-value>)',
+        'disabled': '#f4f0e8',
+        'disabled-text': '#656058',
+        'divider-hairline': '#f0ebe2',
+        'action-pressed': '#d2cbbe',
+        'tag-text': '#6b3f2e',
         'dark-canvas': '#0e0d0c',
         'dark-sidebar': '#161412',
         'dark-surface': '#1a1815',
@@ -51,6 +56,11 @@ globalThis.tailwind.config = {
         'dark-success-soft': '#17261f',
         'dark-warning-soft': '#282015',
         'dark-danger-soft': '#2a1919',
+        'dark-disabled': '#221f1b',
+        'dark-disabled-text': '#9c9589',
+        'dark-divider-hairline': '#25221d',
+        'dark-action-pressed': '#c8c0b4',
+        'dark-tag-text': '#e8b4bc',
       },
       borderRadius: {
         'control': 'var(--sage-radius-control, 6px)',
@@ -115,7 +125,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
       box-shadow: 0 12px 32px rgba(17, 17, 17, 0.08), 0 2px 6px rgba(17, 17, 17, 0.04);
     }
   </style>
-  <style data-stitch-original-href="fbd57a7cf0590e09===../../sage-craft.css">/* Sage Desktop 2.7 — Unified Craft, Theme Token Matrix, Optical Precision & WCAG 2.2 AA Layer */
+  <style data-stitch-original-href="be924e09a6738c2c===../../sage-craft.css">/* Sage Desktop 2.7 — Unified Craft, Theme Token Matrix, Optical Precision & WCAG 2.2 AA Layer */
 :root {
   /* Default theme: fashion-editorial (light) */
   --sage-primary-rgb: 17 17 17;
@@ -143,7 +153,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-warning-soft-rgb: 251 244 233;
   --sage-danger-soft-rgb: 250 237 237;
 
-  --sage-radius: 14px;
+  --sage-radius: 10px;
   --sage-radius-control: 6px;
   --sage-radius-block: 10px;
   --sage-radius-card: var(--sage-radius);
@@ -265,7 +275,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-success-soft-rgb: 235 246 241;
   --sage-warning-soft-rgb: 251 244 233;
   --sage-danger-soft-rgb: 250 237 237;
-  --sage-radius: 10px;
+  --sage-radius: 14px;
   --sage-radius-control: 6px;
   --sage-radius-block: 10px;
   --sage-radius-card: var(--sage-radius);
@@ -549,9 +559,6 @@ h1, h2, h3, p {
   hanging-punctuation: first allow-end last;
 }
 
-button, [role="tab"], [role="menuitem"], .rounded-pill {
-  text-box: trim-both cap alphabetic;
-}
 
 time, code, pre, kbd, table td, .tabular-nums {
   font-variant-numeric: tabular-nums;
@@ -767,7 +774,10 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" class="text-faint shrink-0"><rect width="14" height="20" x="5" y="2" rx="2"></rect><path d="M12 18h.01"></path></svg>
           </button>
           <button id="menu-check-update" type="button" role="menuitem" class="w-full text-left px-sm py-xs rounded-control hover:bg-raised text-ink font-body text-body-sm flex items-center justify-between transition-colors">
-            <span data-design-text-token="body-sm">检查更新（当前 v0.2.11）</span>
+            <span data-design-text-token="body-sm">检查更新（当前 v0.3.1）</span>
+          </button>
+          <button type="button" role="menuitem" class="w-full text-left px-sm py-xs rounded-control hover:bg-raised text-ink font-body text-body-sm flex items-center justify-between transition-colors">
+            <span data-design-text-token="body-sm">帮助与反馈</span>
           </button>
         </div>
 
@@ -783,7 +793,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
       <div class="px-md pt-md flex items-center justify-end gap-sm shrink-0">
         <button id="topline-update-pill" type="button" class="px-sm py-xs rounded-pill bg-surface border border-border flex items-center gap-xs font-caption text-caption-sm text-ink hover:bg-raised tabular-nums transition-colors" data-design-text-token="caption-sm">
           <span class="w-2 h-2 rounded-pill bg-brand" aria-hidden="true"></span>
-          <span>更新已就绪 v0.2.12</span>
+          <span>更新已就绪 v0.3.2</span>
         </button>
         <button type="button" title="查看帮助与诊断" class="px-sm py-xs rounded-pill bg-surface border border-border-tertiary flex items-center gap-xs font-caption text-caption-sm text-muted hover:text-ink" data-design-text-token="caption-sm">
           <span class="w-2 h-2 rounded-pill bg-success" aria-hidden="true"></span>

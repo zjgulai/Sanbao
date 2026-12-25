@@ -26,6 +26,11 @@ colors:
   success-soft: "#edf6f1"
   warning-soft: "#fbf4e9"
   danger-soft: "#faeded"
+  disabled: "#f4f0e8"
+  disabled-text: "#656058"
+  divider-hairline: "#f0ebe2"
+  action-pressed: "#d2cbbe"
+  tag-text: "#6b3f2e"
   dark-canvas: "#0e0d0c"
   dark-sidebar: "#161412"
   dark-surface: "#1a1815"
@@ -52,14 +57,6 @@ colors:
   dark-on-brand: "#111111"
   dark-primary-hover: "#dcd7ce"
   dark-unread: "#f25f71"
-  # ADR-0653 follow-up (2026-12-16): disabled pair promoted from prose rule
-  # (see Craft & De-Noising Addendum §2 and Quick Audit Gate) to first-class tokens.
-  # Values are aliases of `raised` / `faint` per surface, verified AA >= 4.5:1.
-  disabled: "#f4f0e8"
-  disabled-text: "#656058"
-  divider-hairline: "#f0ebe2"
-  action-pressed: "#d2cbbe"
-  tag-text: "#6b3f2e"
   dark-disabled: "#221f1b"
   dark-disabled-text: "#9c9589"
   dark-divider-hairline: "#25221d"
@@ -408,9 +405,9 @@ Seven strict desktop font sizes at `standard` scale: `11 / 12 / 13 / 14 / 16 / 2
   - Apply `overscroll-behavior: contain` to all inner scroll containers (`.product-surface`, `.sidebar-primary`, `.conversation`, `.artifact-rail-scroll-body`, drawers, popovers, dialogs, reasoning bodies).
   - Standard left navigation rail: `256px` (`<=950px: 185px` → `<=860px: 52px` icon rail, `⌘\` expands; locked category topology — never reorder or rename sidebar groups); right rail narrow drawer threshold `1100px`.
   - Scroll stability: `scrollbar-gutter: stable` on primary scrolling regions; `.conversation` uses `scroll-behavior: auto` so programmatic stream-follow and history-prepend compensation stay `instant` without stutter, reserving `behavior: 'smooth'` strictly for explicit user click on the scroll-to-bottom pill.
-  - Top-Line & Narrow/200% Zoom Discipline: On non-Home routes, `.shell-topline` stays sticky at `top: 0` (`flex-shrink: 0`) with a subtle `--sage-divider-hairline` bottom border and frosted `--sage-canvas` backdrop (opaque under `prefers-reduced-transparency` / `prefers-contrast`) while `.experts-page` / `.partition-page` own single-container flex scrolling (`flex: 1 1 auto; min-height: 0`) so scrolled cards never overlap status pills or spawn double scrollbars. Below `700px` (including `200%` zoom at `1280px`), `.sg-page-header-text` and `.sg-page-header-actions` reset `flex: 0 1 auto; width: 100%` so column stacking never inherits a `260px` vertical height void.
+  - Top-Line & Narrow/200% Zoom Discipline (`FRONTEND_ENGINEERING_ALIGNMENT.md §1.2`): Abolish the standalone `42px` full-row `.shell-topline` bar; instead render the `Zone 0` status capsule (`已就绪` / `待配置模型凭证` + notification bell) inline at the top-right of `PageHeader` on the 11 core level-1 list pages (`A01 / 15 / 15b / 48 / 54 / 27 / 39 / A14 / A15 / A17 / 57`) without adding extra topbar height. `.experts-page` / `.partition-page` own single-container flex scrolling (`flex: 1 1 auto; min-height: 0`) so scrolled cards never overlap status pills or spawn double scrollbars. Below `700px` (including `200%` zoom at `1280px`), `.sg-page-header-text` and `.sg-page-header-actions` reset `flex: 0 1 auto; width: 100%` so column stacking never inherits a `260px` vertical height void.
 - **Cross-Border E-Commerce Editorial Craft**:
-  - **Multi-Currency & SKU Precision**: All marketplace metrics (`USD / EUR / GBP / JPY`, SKU/ASIN/VAT/ROAS, credits, timestamps) use `tabular-nums` (`font-variant-numeric: tabular-nums`) and right-align numeric table columns so financial and compliance audits scan effortlessly.
+  - **Multi-Currency & SKU Precision**: All marketplace metrics (`USD / EUR / GBP / JPY`, SKU/ASIN/VAT/ROAS, lowercase `credits`, timestamps) use `tabular-nums` (`font-variant-numeric: tabular-nums`) and right-align numeric table columns so financial and compliance audits scan effortlessly. Always write `credits` in lowercase (never `Credits`).
   - **Restrained Luxury Whitespace**: Keep operational prose capped at `72ch`, separate sections with `24–32px` breathing room and `border-tertiary` hairlines rather than nested boxes, and strip marketing badges or decorative gradients from seller workspaces.
 
 ## Elevation & Depth
@@ -530,10 +527,11 @@ The following five normative contracts were extracted from the 81-screen desktop
 5. **Offline Resilience & Honest State Containers**:
    - Background network outages transition sessions to `stale-offline` read-only mode with a visible status banner, preserved local draft footer (`本地草稿 · 本期 1,180 credits`), and explicit retry action (`app-session-offline-resilience`); empty, offline, permission-denied, and quota states render honestly via `StatePanel` (`app-empty-error-states`).
 6. **Button Hierarchy, Tag 18, Switch & Icon Geometry (v1.3 Gap-Fill)**:
-   - **Buttons**: Primary (`h-8` / `32px`, `px-4`, `13px/18px 500`, max 1 per screen/section; page header top-right action is an explicit exception at `h-9` / `36px`, `rounded-control` `6px`). Secondary (`h-8` / `32px`, `px-3`, `1px solid border`, `surface`/`transparent` bg). Text/Ghost (`h-8`, `13px 500 muted`, hover `ink`). Disabled uses `raised` bg + `faint` text (never `opacity: 0.4`).
+   - **Buttons (3-Level Height Lock + `whitespace-nowrap`)**: `36px` (`h-9`, PageHeader top-right primary action), `32px` (`h-8`, standard Primary/Secondary/Text buttons, `px-4` / `px-3`, `13px/18px 500`, max 1 solid Primary per screen/section), and `28px` (`h-7`, compact inline/toolbar actions). Every single-line button enforces `whitespace-nowrap` and `text-box: trim-both cap alphabetic`. Disabled buttons use solid `--sage-disabled` (`#f4f0e8` / `#221f1b`) bg + `--sage-disabled-text` (`#656058` / `#9c9589`) with `text-box: trim-both cap alphabetic` compressed optical height (never `opacity: 0.4`).
    - **Tag 18 (`Tag`)**: `18px` height (`rounded-pill` `999px`, `px-2`, `11px 500`) across 7 semantic variants (`neutral`, `info`, `success`, `warning`, `danger`, `outline`, `emphasis`).
-   - **Switch**: `36 × 22px` pill (`rounded-pill`, `1px` border, `14px` knob, `140ms` transition); On = `primary` fill + white knob; Off = `raised` fill + `faint` knob.
+   - **Switch**: `36 × 22px` pill (`role="switch"`, `rounded-pill`, `1px` border, `14px` knob, `140ms` transition); On = `primary` fill + white knob; Off = `raised` fill + `faint` knob.
    - **IconTile / IconButton / StepMarker**: `IconTile 36px` (`rounded-block` `10px`), `IconButton 28px` (`rounded-control` `6px`), `StepMarker 20px` (`rounded-pill`).
+   - **Lowercase `credits` Hard Constraint**: All UI copy, badges, sidebars, and quote cards MUST write `credits` in lowercase (never `Credits`).
 7. **StatePanel, Toast & Three-Location Failure Feedback (v1.3 Gap-Fill)**:
    - **Read failure (`A14b`)**: Full-area `StatePanel` (`44px` icon tile `rounded-card` `14px` → `16px/24px 600` title → `13px/22px muted` description → max 2 buttons, e.g. `"扩展暂时无法读取"` + `"重试"`). Never impersonate a read failure as an empty list.
    - **Refresh failure (`A14c`)**: Keep existing list intact and show an inline top banner with `"重试"`.

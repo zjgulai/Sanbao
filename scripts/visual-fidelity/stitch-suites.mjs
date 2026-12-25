@@ -14,6 +14,7 @@ const NEW_TASK_SCREEN_ID = 'node_7122358522196340610'
 const WORKFLOW_SCREEN_ID = 'node_8551278938256812716'
 const EXPERTS_SCREEN_ID = 'node_16841272954448933559'
 const SETTINGS_BILLING_SCREEN_ID = 'node_13479630322728804461'
+const STATE_PANEL_MATRIX_CONTROL_ID = 'node_17137084656745539887'
 
 export const PILOT_SCREENS = [
   {
@@ -23,7 +24,7 @@ export const PILOT_SCREENS = [
     viewport: { width: 1440, height: 900 },
     appPage: '新任务',
     appPageMatch: 'page',
-    controlScreenId: WORKFLOW_SCREEN_ID,
+    controlScreenId: STATE_PANEL_MATRIX_CONTROL_ID,
   },
   {
     id: 'workflow-1440x900',
@@ -32,7 +33,7 @@ export const PILOT_SCREENS = [
     viewport: { width: 1440, height: 900 },
     appPage: '工作流',
     appPageMatch: 'page',
-    controlScreenId: NEW_TASK_SCREEN_ID,
+    controlScreenId: STATE_PANEL_MATRIX_CONTROL_ID,
   },
   {
     id: 'conversation-canvas-1440x900',
@@ -41,7 +42,7 @@ export const PILOT_SCREENS = [
     viewport: { width: 1440, height: 900 },
     appPage: '新任务',
     appPageMatch: 'approximate',
-    controlScreenId: 'node_4377864920773457872',
+    controlScreenId: STATE_PANEL_MATRIX_CONTROL_ID,
   },
   {
     id: 'settings-narrow-800x900',
@@ -59,35 +60,32 @@ export const PILOT_SCREENS = [
     viewport: { width: 1440, height: 900 },
     appPage: '账号与设置',
     appPageMatch: 'page',
-    controlCandidateId: 'control-app-newtask-1440x900',
+    controlScreenId: STATE_PANEL_MATRIX_CONTROL_ID,
   },
 ]
 
 export const PILOT_CONTROL_PROBES = [
   { id: 'control-app-newtask-800x900', screenId: null, viewport: { width: 800, height: 900 }, appPage: '新任务' },
-  { id: 'control-app-newtask-1440x900', screenId: null, viewport: { width: 1440, height: 900 }, appPage: '新任务' },
 ]
 
-export const APP13_CONTROL_PROBES = [
-  { id: 'control-app-newtask-1440x900', screenId: null, viewport: { width: 1440, height: 900 }, appPage: '新任务' },
-]
+export const APP13_CONTROL_PROBES = []
 
 // 13 个实机导航页 × V2 权威视口基准屏（screenId 取自 baseline index；顺序与
 // docs/specs/2026-12-12-stitch-27-surface-contract.json 的 sweepPages 一致，账号与设置放最后）。
 export const APP13_SCREENS = [
-  { id: 'app13-new-task-1440x900', screenId: NEW_TASK_SCREEN_ID, title: 'App端 · 03 新建任务', viewport: { width: 1440, height: 900 }, appPage: '新任务', appPageMatch: 'page', controlScreenId: WORKFLOW_SCREEN_ID },
-  { id: 'app13-search-1440x900', screenId: 'node_14737326481006823184', title: 'App端 · 26 全局搜索', viewport: { width: 1440, height: 900 }, appPage: '搜索', appPageMatch: 'page', controlScreenId: NEW_TASK_SCREEN_ID },
-  { id: 'app13-workflow-1440x900', screenId: WORKFLOW_SCREEN_ID, title: 'App端 · A01 工作流', viewport: { width: 1440, height: 900 }, appPage: '工作流', appPageMatch: 'page', controlScreenId: NEW_TASK_SCREEN_ID },
-  { id: 'app13-experts-1440x900', screenId: EXPERTS_SCREEN_ID, title: 'App端 · 27 专家目录', viewport: { width: 1440, height: 900 }, appPage: '专家', appPageMatch: 'page', controlScreenId: NEW_TASK_SCREEN_ID },
-  { id: 'app13-knowledge-1440x900', screenId: 'node_11378458243446537301', title: 'App端 · 39 知识中心', viewport: { width: 1440, height: 900 }, appPage: '知识中心', appPageMatch: 'page', controlScreenId: NEW_TASK_SCREEN_ID },
-  { id: 'app13-extensions-1440x900', screenId: 'node_10803004661731719531', title: 'App端 · A14 扩展管理 › 扩展包', viewport: { width: 1440, height: 900 }, appPage: '扩展', appPageMatch: 'page', controlScreenId: NEW_TASK_SCREEN_ID },
-  { id: 'app13-inbox-1440x900', screenId: 'node_10240129445266952018', title: 'App端 · 48 收件（待我决定）', viewport: { width: 1440, height: 900 }, appPage: '收件', appPageMatch: 'page', controlScreenId: NEW_TASK_SCREEN_ID },
-  { id: 'app13-artifacts-1440x900', screenId: 'node_9455389801435077729', title: 'App端 · 54 成果', viewport: { width: 1440, height: 900 }, appPage: '成果', appPageMatch: 'page', controlScreenId: NEW_TASK_SCREEN_ID },
-  { id: 'app13-automations-1440x900', screenId: 'node_15732003075981349621', title: 'App端 · 57 自动化', viewport: { width: 1440, height: 900 }, appPage: '自动化', appPageMatch: 'page', controlScreenId: NEW_TASK_SCREEN_ID },
-  { id: 'app13-in-progress-1440x900', screenId: 'node_8555411049583612665', title: 'App端 · 15 进行中总览', viewport: { width: 1440, height: 900 }, appPage: '进行中', appPageMatch: 'page', controlScreenId: NEW_TASK_SCREEN_ID },
-  { id: 'app13-workspace-1440x900', screenId: 'node_18230488464774649683', title: 'App端 · 16 工作区总览', viewport: { width: 1440, height: 900 }, appPage: '工作区', appPageMatch: 'page', controlScreenId: NEW_TASK_SCREEN_ID },
-  { id: 'app13-all-tasks-1440x900', screenId: 'node_7307877746428915611', title: 'App端 · 15b 全部任务列表', viewport: { width: 1440, height: 900 }, appPage: '全部任务', appPageMatch: 'page', controlScreenId: EXPERTS_SCREEN_ID },
-  { id: 'app13-settings-billing-1440x900', screenId: SETTINGS_BILLING_SCREEN_ID, title: 'App端 · A13 账号与设置 › 用量与账单', viewport: { width: 1440, height: 900 }, appPage: '账号与设置', appPageMatch: 'page', controlCandidateId: 'control-app-newtask-1440x900' },
+  { id: 'app13-new-task-1440x900', screenId: NEW_TASK_SCREEN_ID, title: 'App端 · 03 新建任务', viewport: { width: 1440, height: 900 }, appPage: '新任务', appPageMatch: 'page', controlScreenId: STATE_PANEL_MATRIX_CONTROL_ID },
+  { id: 'app13-search-1440x900', screenId: 'node_14737326481006823184', title: 'App端 · 26 全局搜索', viewport: { width: 1440, height: 900 }, appPage: '搜索', appPageMatch: 'page', controlScreenId: STATE_PANEL_MATRIX_CONTROL_ID },
+  { id: 'app13-workflow-1440x900', screenId: WORKFLOW_SCREEN_ID, title: 'App端 · A01 工作流', viewport: { width: 1440, height: 900 }, appPage: '工作流', appPageMatch: 'page', controlScreenId: STATE_PANEL_MATRIX_CONTROL_ID },
+  { id: 'app13-experts-1440x900', screenId: EXPERTS_SCREEN_ID, title: 'App端 · 27 专家目录', viewport: { width: 1440, height: 900 }, appPage: '专家', appPageMatch: 'page', controlScreenId: STATE_PANEL_MATRIX_CONTROL_ID },
+  { id: 'app13-knowledge-1440x900', screenId: 'node_11378458243446537301', title: 'App端 · 39 知识中心', viewport: { width: 1440, height: 900 }, appPage: '知识中心', appPageMatch: 'page', controlScreenId: STATE_PANEL_MATRIX_CONTROL_ID },
+  { id: 'app13-extensions-1440x900', screenId: 'node_10803004661731719531', title: 'App端 · A14 扩展管理 › 扩展包', viewport: { width: 1440, height: 900 }, appPage: '扩展', appPageMatch: 'page', controlScreenId: STATE_PANEL_MATRIX_CONTROL_ID },
+  { id: 'app13-inbox-1440x900', screenId: 'node_10240129445266952018', title: 'App端 · 48 收件（待我决定）', viewport: { width: 1440, height: 900 }, appPage: '收件', appPageMatch: 'page', controlScreenId: STATE_PANEL_MATRIX_CONTROL_ID },
+  { id: 'app13-artifacts-1440x900', screenId: 'node_9455389801435077729', title: 'App端 · 54 成果', viewport: { width: 1440, height: 900 }, appPage: '成果', appPageMatch: 'page', controlScreenId: STATE_PANEL_MATRIX_CONTROL_ID },
+  { id: 'app13-automations-1440x900', screenId: 'node_15732003075981349621', title: 'App端 · 57 自动化', viewport: { width: 1440, height: 900 }, appPage: '自动化', appPageMatch: 'page', controlScreenId: STATE_PANEL_MATRIX_CONTROL_ID },
+  { id: 'app13-in-progress-1440x900', screenId: 'node_8555411049583612665', title: 'App端 · 15 进行中总览', viewport: { width: 1440, height: 900 }, appPage: '进行中', appPageMatch: 'page', controlScreenId: STATE_PANEL_MATRIX_CONTROL_ID },
+  { id: 'app13-workspace-1440x900', screenId: 'node_18230488464774649683', title: 'App端 · 16 工作区总览', viewport: { width: 1440, height: 900 }, appPage: '工作区', appPageMatch: 'page', controlScreenId: STATE_PANEL_MATRIX_CONTROL_ID },
+  { id: 'app13-all-tasks-1440x900', screenId: 'node_7307877746428915611', title: 'App端 · 15b 全部任务列表', viewport: { width: 1440, height: 900 }, appPage: '全部任务', appPageMatch: 'page', controlScreenId: STATE_PANEL_MATRIX_CONTROL_ID },
+  { id: 'app13-settings-billing-1440x900', screenId: SETTINGS_BILLING_SCREEN_ID, title: 'App端 · A13 账号与设置 › 用量与账单', viewport: { width: 1440, height: 900 }, appPage: '账号与设置', appPageMatch: 'page', controlScreenId: STATE_PANEL_MATRIX_CONTROL_ID },
 ]
 
 const CANONICAL_BASELINE_REUSE_DIR = 'tmp/stitch-baseline-27'

@@ -11,9 +11,9 @@
  * usage: node scripts/visual-fidelity/stitch-pilot.mjs [--suite pilot|app13] [--out <dir>]
  */
 import { spawnSync } from 'node:child_process'
-import { createHash } from 'node:crypto'
+import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
@@ -198,7 +198,87 @@ function validateProbeResults(probeResults, probeTargets) {
   }
 }
 
-function main() {
+async function seedRealisticPilotRoot(root) {
+  const { resolveSagePaths, ensureSageDirectoriesSync } = await import(pathToFileURL(join(shellRoot, 'lib', 'profile', 'paths.js')).href)
+  const { createDraftStore } = await import(pathToFileURL(join(shellRoot, 'lib', 'main', 'matter', 'draft-store.js')).href)
+  const { createPendingInputs } = await import(pathToFileURL(join(shellRoot, 'lib', 'main', 'session', 'pending-inputs.js')).href)
+  const paths = resolveSagePaths({ home: homedir(), platform: process.platform, root })
+  ensureSageDirectoriesSync(paths)
+  const baseTime = Date.now() - 60_000
+  let step = 0
+  const nextNow = () => new Date(baseTime + (step += 1000)).toISOString()
+  const drafts = createDraftStore({
+    draftsDir: paths.draftsDir,
+    now: nextNow,
+    nextId: () => randomUUID(),
+    randomKey: () => randomBytes(32),
+  })
+  const pendingInputs = createPendingInputs({
+    pendingDir: join(paths.root, 'pending-inputs'),
+    now: nextNow,
+    nextId: () => randomUUID(),
+    randomKey: () => randomBytes(32),
+  })
+  const seededMatters = [
+    {
+      matterRef: 'matter:pilot-de-compliance-pack',
+      goal: '德国站小家电欧盟 CE 认证、WEEE 回收标贴、包装法 LUCID 年度申报与德语安全警示说明全链路核验台账（含 18 个核心 SKU 逐条合规条款对照与整改节点）',
+      deliverable: '德国站 18 个核心 SKU 欧盟合规条款核验与整改台账',
+      pendingText: null,
+    },
+    {
+      matterRef: 'matter:pilot-de-ads',
+      goal: '德国站 Q4 广告投放结构与保本 ROAS 复盘清单：按 12 个主力 SKU 拆分德语核心词点击率、转化率、ACoS 波动归因与下月预算重分配执行方案',
+      deliverable: '德国站 Q4 广告结构优化与预算重分配清单',
+      pendingText: null,
+    },
+    {
+      matterRef: 'matter:pilot-de-reviews',
+      goal: '整理本周 Amazon 德国站差评归因汇总：聚焦欧标插头规格不兼容、德语说明书缺失与外箱运输破损高频客诉根因及客服话术整改方案',
+      deliverable: '德国站差评插头规格与德语说明书缺失根因汇总',
+      pendingText: null,
+    },
+    {
+      matterRef: 'matter:pilot-de-invite',
+      goal: '德国品牌官网改版与首页文案 A/B 方案协作评审：确认主视觉卖点、德语 FAQ 与退换货合规说明终稿',
+      deliverable: '德国站首页文案 A/B 对比方案与改版评审结论',
+      pendingText: '请确认本次德国官网首页文案 A/B 方案的优先上线版本。',
+    },
+    {
+      matterRef: 'matter:pilot-de-listing',
+      goal: '德国站 Listing 本地化样稿 v1：Amazon.de 五点卖点安全改写、核心关键词覆盖与品牌合规终审报告',
+      deliverable: '德国站五点卖点与德语详情页本地化终稿',
+      pendingText: '请验收德语 Listing 本地化样稿 v1 并确认是否同步到德国市场进入工作区。',
+    },
+    {
+      matterRef: 'matter:pilot-de-epr',
+      goal: '德国 EPR 与 WEEE 合规清单：核验 Amazon.de 包装法 LUCID 系统注册、电池法申报与德语说明书检查表',
+      deliverable: 'Amazon.de 包装法 LUCID 系统与 WEEE 注册合规清单',
+      pendingText: '请确认德国站小家电目标价格带（€39–69）后再输出最终合规检查表。',
+    },
+    {
+      matterRef: 'matter:pilot-de-competitor',
+      goal: '德国站竞品格局调研 · 使用 Jungle Scout 读取竞品销量',
+      deliverable: 'Amazon.de 小家电类目前 50 名竞品销量与价格带分析报告',
+      pendingText: '是否授权望野本次只读查询 Amazon.de 前 50 名竞品销量估算（约 40 credits）？',
+    },
+  ]
+  for (const item of seededMatters) {
+    const created = drafts.create(item.goal, true)
+    const draftId = created?.state === 'ready' ? created.drafts[created.drafts.length - 1]?.draftId : undefined
+    if (draftId === undefined) continue
+    drafts.update(draftId, {
+      fields: { goal: item.goal, deliverable: item.deliverable, responsibility: '李明', projectRef: '' },
+    }, true)
+    drafts.commitConversion(draftId, item.matterRef)
+    if (item.pendingText !== null) {
+      pendingInputs.pause(item.matterRef)
+      pendingInputs.enqueue(item.matterRef, item.pendingText)
+    }
+  }
+}
+
+async function main() {
   mkdirSync(outDir, { recursive: true })
   const summaryPath = join(outDir, suite.summaryName)
   rmSync(summaryPath, { force: true })
@@ -257,6 +337,10 @@ function main() {
     })
     if (mat.status !== 0) throw new Error(`materialize failed (status=${String(mat.status)}):\n${mat.stderr.slice(-800)}`)
     console.log(`[stitch-t09:${suiteName}] materialize done`)
+    if (suiteName === 'app13') {
+      await seedRealisticPilotRoot(root)
+      console.log(`[stitch-t09:${suiteName}] seeded realistic matters & inbox`)
+    }
 
     const baseTargets = probeOrder.map((id) => {
       const s = SCREENS.find((x) => x.id === id)
@@ -401,4 +485,4 @@ function main() {
   })), null, 1))
 }
 
-main()
+await main()

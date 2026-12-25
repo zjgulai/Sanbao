@@ -3,7 +3,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>App端 · 80 设置 › 企业额度分配</title>
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-  <script id="tailwind-config" data-stitch-original-src="a3b0ef73a72e8197===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+  <script id="tailwind-config" data-stitch-original-src="d8e8c97f0fb39332===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
 globalThis.tailwind = globalThis.tailwind || {};
 globalThis.tailwind.config = {
   darkMode: 'class',
@@ -34,6 +34,11 @@ globalThis.tailwind.config = {
         'success-soft': 'rgb(var(--sage-success-soft-rgb) / <alpha-value>)',
         'warning-soft': 'rgb(var(--sage-warning-soft-rgb) / <alpha-value>)',
         'danger-soft': 'rgb(var(--sage-danger-soft-rgb) / <alpha-value>)',
+        'disabled': '#f4f0e8',
+        'disabled-text': '#656058',
+        'divider-hairline': '#f0ebe2',
+        'action-pressed': '#d2cbbe',
+        'tag-text': '#6b3f2e',
         'dark-canvas': '#0e0d0c',
         'dark-sidebar': '#161412',
         'dark-surface': '#1a1815',
@@ -51,6 +56,11 @@ globalThis.tailwind.config = {
         'dark-success-soft': '#17261f',
         'dark-warning-soft': '#282015',
         'dark-danger-soft': '#2a1919',
+        'dark-disabled': '#221f1b',
+        'dark-disabled-text': '#9c9589',
+        'dark-divider-hairline': '#25221d',
+        'dark-action-pressed': '#c8c0b4',
+        'dark-tag-text': '#e8b4bc',
       },
       borderRadius: {
         'control': 'var(--sage-radius-control, 6px)',
@@ -112,7 +122,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     }
     .tabular-nums { font-variant-numeric: tabular-nums; }
   </style>
-  <style data-stitch-original-href="fbd57a7cf0590e09===../../sage-craft.css">/* Sage Desktop 2.7 — Unified Craft, Theme Token Matrix, Optical Precision & WCAG 2.2 AA Layer */
+  <style data-stitch-original-href="be924e09a6738c2c===../../sage-craft.css">/* Sage Desktop 2.7 — Unified Craft, Theme Token Matrix, Optical Precision & WCAG 2.2 AA Layer */
 :root {
   /* Default theme: fashion-editorial (light) */
   --sage-primary-rgb: 17 17 17;
@@ -140,7 +150,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-warning-soft-rgb: 251 244 233;
   --sage-danger-soft-rgb: 250 237 237;
 
-  --sage-radius: 14px;
+  --sage-radius: 10px;
   --sage-radius-control: 6px;
   --sage-radius-block: 10px;
   --sage-radius-card: var(--sage-radius);
@@ -262,7 +272,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-success-soft-rgb: 235 246 241;
   --sage-warning-soft-rgb: 251 244 233;
   --sage-danger-soft-rgb: 250 237 237;
-  --sage-radius: 10px;
+  --sage-radius: 14px;
   --sage-radius-control: 6px;
   --sage-radius-block: 10px;
   --sage-radius-card: var(--sage-radius);
@@ -546,9 +556,6 @@ h1, h2, h3, p {
   hanging-punctuation: first allow-end last;
 }
 
-button, [role="tab"], [role="menuitem"], .rounded-pill {
-  text-box: trim-both cap alphabetic;
-}
 
 time, code, pre, kbd, table td, .tabular-nums {
   font-variant-numeric: tabular-nums;
@@ -781,17 +788,42 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
           <section class="bg-surface border border-border rounded-card p-xl flex flex-col gap-md">
             <div class="flex items-start justify-between gap-lg">
               <div class="flex flex-col gap-xs">
-                <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">众妙之门 · 企业 · Teams 企业版（8,000 credits/席/月 · 组织共享池可用 6,820 credits，本期已用 1,180 credits）</span>
-                <div class="flex items-baseline gap-sm">
+                <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">众妙之门 · 企业（Teams 企业版） · 组织共享池本机只读同步</span>
+                <div class="flex items-baseline gap-sm flex-wrap">
                   <span class="font-headline text-headline-page text-ink tabular-nums" data-design-text-token="headline-page">1,180 / 8,000 credits</span>
-                  <span class="font-caption text-caption-sm text-muted tabular-nums" data-design-text-token="caption-sm">组织共享池可用 6,820 credits（14.8% 已用）</span>
+                  <span class="font-caption text-caption-sm text-muted tabular-nums" data-design-text-token="caption-sm">14.8% 已用 · 共享池剩余可用 6,700 / 6,820 credits</span>
                 </div>
               </div>
-              <button id="btn-quota-console" type="button" class="shrink-0 px-lg py-xs rounded-control bg-primary hover:bg-primary-hover text-on-primary font-body text-body-sm transition-colors" data-design-text-token="body-sm">前往官网管理共享额度 ↗</button>
+              <button id="btn-quota-console" type="button" class="h-8 shrink-0 px-lg rounded-control bg-primary hover:bg-primary-hover text-on-primary font-body text-body-sm whitespace-nowrap transition-colors" data-design-text-token="body-sm">前往官网管理共享额度 ↗</button>
             </div>
             <div class="w-full h-2 rounded-pill bg-raised overflow-hidden">
-              <div class="h-2 w-[15%] rounded-pill bg-primary"></div>
+              <div class="h-2 w-[14.8%] rounded-pill bg-primary"></div>
             </div>
+
+            <!-- 4 Read-only KPI Tiles -->
+            <div class="grid grid-cols-4 gap-md pt-xs">
+              <div class="bg-canvas border border-border-tertiary rounded-control p-md flex flex-col gap-xs">
+                <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">组织共享总额度</span>
+                <span class="font-mono text-body-md font-semibold text-ink tabular-nums" data-design-text-token="body-md">8,000 credits</span>
+                <span class="font-caption text-caption-sm text-muted tabular-nums" data-design-text-token="caption-sm">Teams 企业版月度池</span>
+              </div>
+              <div class="bg-canvas border border-border-tertiary rounded-control p-md flex flex-col gap-xs">
+                <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">本期已消耗</span>
+                <span class="font-mono text-body-md font-semibold text-ink tabular-nums" data-design-text-token="body-md">1,180 credits</span>
+                <span class="font-caption text-caption-sm text-muted tabular-nums" data-design-text-token="caption-sm">占总额度 14.8%</span>
+              </div>
+              <div class="bg-canvas border border-border-tertiary rounded-control p-md flex flex-col gap-xs">
+                <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">冻结 / 结算中</span>
+                <span class="font-mono text-body-md font-semibold text-warning tabular-nums" data-design-text-token="body-md">120 credits</span>
+                <span class="font-caption text-caption-sm text-muted tabular-nums" data-design-text-token="caption-sm">2 项进行中任务预占</span>
+              </div>
+              <div class="bg-canvas border border-border-tertiary rounded-control p-md flex flex-col gap-xs">
+                <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">当前可用额度</span>
+                <span class="font-mono text-body-md font-semibold text-success tabular-nums" data-design-text-token="body-md">6,700 / 6,820 credits</span>
+                <span class="font-caption text-caption-sm text-muted tabular-nums" data-design-text-token="caption-sm">含 120 结算后可释放</span>
+              </div>
+            </div>
+
             <p class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">共享额度池上限、增购包与超额熔断规则由官网企业账单控制台统一控制，桌面端实时只读同步。</p>
           </section>
 
@@ -799,50 +831,39 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
           <section class="flex flex-col gap-md">
             <div class="flex items-center justify-between">
               <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">各组织域月度额度分配（只读）</h2>
-              <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">当前计费周期：2026-12</span>
+              <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">当前计费周期：2026-12 · 合计 1,180 / 8,000 credits</span>
             </div>
             <div class="bg-surface border border-border rounded-card divide-y divide-border-tertiary">
               <div class="p-lg flex items-center justify-between gap-md">
                 <div class="flex flex-col gap-xs">
-                  <span class="font-body text-body-md text-ink tabular-nums" data-design-text-token="body-md">欧洲市场业务域 · 6 席</span>
-                  <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">本期已消耗 620 / 3,200 credits（19.4%）</span>
+                  <span class="font-body text-body-md text-ink tabular-nums" data-design-text-token="body-md">欧洲市场部 · 6 席</span>
+                  <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">本期已消耗 620 / 3,400 credits（18.2%）</span>
                 </div>
                 <div class="flex items-center gap-sm shrink-0">
                   <span class="px-sm py-xs rounded-pill bg-raised text-ink font-badge text-badge-xs" data-design-text-token="badge-xs">超额需管理员审批</span>
-                  <span class="font-mono text-mono-code text-ink tabular-nums" data-design-text-token="mono-code">3,200 credits</span>
+                  <span class="font-mono text-mono-code text-ink tabular-nums" data-design-text-token="mono-code">3,400 credits</span>
                 </div>
               </div>
 
               <div class="p-lg flex items-center justify-between gap-md">
                 <div class="flex flex-col gap-xs">
-                  <span class="font-body text-body-md text-ink tabular-nums" data-design-text-token="body-md">北美运营业务域 · 5 席</span>
-                  <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">本期已消耗 340 / 2,400 credits（14.2%）</span>
+                  <span class="font-body text-body-md text-ink tabular-nums" data-design-text-token="body-md">北美增长部 · 5 席</span>
+                  <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">本期已消耗 360 / 2,600 credits（13.8%）</span>
                 </div>
                 <div class="flex items-center gap-sm shrink-0">
                   <span class="px-sm py-xs rounded-pill bg-raised text-ink font-badge text-badge-xs" data-design-text-token="badge-xs">超额暂停自动化</span>
-                  <span class="font-mono text-mono-code text-ink tabular-nums" data-design-text-token="mono-code">2,400 credits</span>
+                  <span class="font-mono text-mono-code text-ink tabular-nums" data-design-text-token="mono-code">2,600 credits</span>
                 </div>
               </div>
 
               <div class="p-lg flex items-center justify-between gap-md">
                 <div class="flex flex-col gap-xs">
-                  <span class="font-body text-body-md text-ink tabular-nums" data-design-text-token="body-md">供应链品控域 · 4 席</span>
-                  <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">本期已消耗 140 / 1,400 credits（10.0%）</span>
+                  <span class="font-body text-body-md text-ink tabular-nums" data-design-text-token="body-md">供应链与合规组 · 4 席</span>
+                  <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">本期已消耗 200 / 2,000 credits（10.0%）</span>
                 </div>
                 <div class="flex items-center gap-sm shrink-0">
                   <span class="px-sm py-xs rounded-pill bg-raised text-ink font-badge text-badge-xs" data-design-text-token="badge-xs">仅提醒负责人</span>
-                  <span class="font-mono text-mono-code text-ink tabular-nums" data-design-text-token="mono-code">1,400 credits</span>
-                </div>
-              </div>
-
-              <div class="p-lg flex items-center justify-between gap-md">
-                <div class="flex flex-col gap-xs">
-                  <span class="font-body text-body-md text-ink tabular-nums" data-design-text-token="body-md">品牌合规业务域 · 3 席</span>
-                  <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">本期已消耗 80 / 1,000 credits（8.0%）</span>
-                </div>
-                <div class="flex items-center gap-sm shrink-0">
-                  <span class="px-sm py-xs rounded-pill bg-raised text-ink font-badge text-badge-xs" data-design-text-token="badge-xs">允许借用共享池</span>
-                  <span class="font-mono text-mono-code text-ink tabular-nums" data-design-text-token="mono-code">1,000 credits</span>
+                  <span class="font-mono text-mono-code text-ink tabular-nums" data-design-text-token="mono-code">2,000 credits</span>
                 </div>
               </div>
             </div>

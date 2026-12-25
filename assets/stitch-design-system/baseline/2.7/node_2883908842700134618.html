@@ -120,7 +120,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     }
     .tabular-nums { font-variant-numeric: tabular-nums; }
   </style>
-  <style data-stitch-original-href="fbd57a7cf0590e09===../../sage-craft.css">/* Sage Desktop 2.7 — Unified Craft, Theme Token Matrix, Optical Precision & WCAG 2.2 AA Layer */
+  <style data-stitch-original-href="be924e09a6738c2c===../../sage-craft.css">/* Sage Desktop 2.7 — Unified Craft, Theme Token Matrix, Optical Precision & WCAG 2.2 AA Layer */
 :root {
   /* Default theme: fashion-editorial (light) */
   --sage-primary-rgb: 17 17 17;
@@ -148,7 +148,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-warning-soft-rgb: 251 244 233;
   --sage-danger-soft-rgb: 250 237 237;
 
-  --sage-radius: 14px;
+  --sage-radius: 10px;
   --sage-radius-control: 6px;
   --sage-radius-block: 10px;
   --sage-radius-card: var(--sage-radius);
@@ -270,7 +270,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-success-soft-rgb: 235 246 241;
   --sage-warning-soft-rgb: 251 244 233;
   --sage-danger-soft-rgb: 250 237 237;
-  --sage-radius: 10px;
+  --sage-radius: 14px;
   --sage-radius-control: 6px;
   --sage-radius-block: 10px;
   --sage-radius-card: var(--sage-radius);
@@ -554,9 +554,6 @@ h1, h2, h3, p {
   hanging-punctuation: first allow-end last;
 }
 
-button, [role="tab"], [role="menuitem"], .rounded-pill {
-  text-box: trim-both cap alphabetic;
-}
 
 time, code, pre, kbd, table td, .tabular-nums {
   font-variant-numeric: tabular-nums;
@@ -751,6 +748,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         <div class="flex items-center justify-between pb-lg">
           <h1 class="font-headline text-headline-page text-ink" data-design-text-token="headline-page">工作流</h1>
           <div class="flex items-center gap-sm shrink-0">
+            <input type="search" aria-label="搜索工作流" placeholder="搜索工作流..." class="h-9 w-[220px] px-sm rounded-control bg-surface border border-border font-body text-[13px] leading-[20px] text-ink placeholder:text-faint">
             <button type="button" class="h-9 px-md rounded-control border border-border bg-surface hover:bg-raised text-ink font-body text-[13px] leading-[20px] transition-colors whitespace-nowrap" data-design-text-token="body-sm">刷新</button>
             <button type="button" title="查看帮助与诊断" class="shell-status px-sm py-xs rounded-pill bg-surface border border-border-tertiary flex items-center gap-xs font-caption text-caption-sm text-muted hover:text-ink whitespace-nowrap" data-design-text-token="caption-sm">
               <span class="w-1.5 h-1.5 rounded-pill bg-success shrink-0" aria-hidden="true"></span>
@@ -871,6 +869,13 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             <span class="px-sm py-xs rounded-pill bg-surface border border-border-tertiary font-badge text-badge-xs text-muted shrink-0" data-design-text-token="badge-xs">试用只出样例</span>
           </div>
           <p class="font-caption text-caption-sm text-muted leading-relaxed tabular-nums" data-design-text-token="caption-sm">占位价 · 交付合格才扣 credits，交付后 3 天内可申诉</p>
+        </div>
+
+        <div class="pt-md border-t border-border-tertiary flex flex-col gap-xs">
+          <div class="font-body text-body-sm font-medium text-ink" data-design-text-token="body-sm">相关能力</div>
+          <p class="font-caption text-caption-sm text-muted leading-relaxed" data-design-text-token="caption-sm">
+            自动拆解商品卖点为 15s 分镜脚本、六视图参考画面与合规字幕，并按目标平台画幅比例输出。
+          </p>
         </div>
 
         <div class="pt-md border-t border-border-tertiary flex flex-col gap-xs">
