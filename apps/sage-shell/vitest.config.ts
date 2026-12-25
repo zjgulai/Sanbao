@@ -17,7 +17,7 @@ function readProductVersion(): string {
 }
 
 const UNIT_MAX_WORKERS = process.env.CI === 'true' || process.env.CI === '1'
-  ? 2
+  ? 1
   : Math.max(1, Math.min(totalmem() <= 18 * 1024 ** 3 ? 3 : 4, Math.floor(cpus().length / 2)))
 
 export default defineConfig({

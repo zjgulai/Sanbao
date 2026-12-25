@@ -63,7 +63,7 @@ async function openHeadlessChrome(allowedPort: number): Promise<CdpSession> {
     let stderrBuf = ''
     const timer = setTimeout(() => {
       reject(new Error(`Timed out waiting for Chrome DevTools port. stderr=${stderrBuf}`))
-    }, 15_000)
+    }, process.env.CI ? 30_000 : 15_000)
     const onData = (chunk: Buffer) => {
       stderrBuf += chunk.toString('utf8')
       const match = /DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)\//u.exec(stderrBuf)
@@ -191,14 +191,21 @@ async function openHeadlessChrome(allowedPort: number): Promise<CdpSession> {
     return remote?.value as T
   }
 
-  const waitFor = async (predicateJs: string, timeoutMs = 10_000): Promise<void> => {
+  const waitFor = async (predicateJs: string, timeoutMs = process.env.CI ? 20_000 : 10_000): Promise<void> => {
     const deadline = Date.now() + timeoutMs
+    let lastTransient: unknown = null
     while (Date.now() < deadline) {
-      if (await evaluate<boolean>(`Boolean(${predicateJs})`)) return
+      try {
+        if (await evaluate<boolean>(`Boolean(${predicateJs})`)) return
+        lastTransient = null
+      } catch (err) {
+        if (!/Cannot read properties of (null|undefined)|Execution context was destroyed|Cannot find context|Inspected target navigated|frame was detached/iu.test(String(err))) throw err
+        lastTransient = err
+      }
       await new Promise((r) => setTimeout(r, 35))
     }
     const snapshot = await evaluate<string>('document.body ? document.body.innerText.slice(0, 400) : ""').catch(() => '')
-    throw new Error(`Timed out waiting for predicate: ${predicateJs}\nBody preview: ${snapshot}`)
+    throw new Error(`Timed out waiting for predicate: ${predicateJs}${lastTransient ? `\nLast error: ${String(lastTransient)}` : ''}\nBody preview: ${snapshot}`)
   }
 
   const navigate = async (url: string) => {

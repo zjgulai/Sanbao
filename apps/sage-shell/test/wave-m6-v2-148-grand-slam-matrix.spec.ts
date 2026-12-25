@@ -191,7 +191,7 @@ async function openChrome(allowedPort: number): Promise<CdpSession> {
 
   const port = await new Promise<number>((resPort, rejPort) => {
     let stderr = ''
-    const timer = setTimeout(() => rejPort(new Error(`Chrome timeout: ${stderr.slice(-400)}`)), 15_000)
+    const timer = setTimeout(() => rejPort(new Error(`Chrome timeout: ${stderr.slice(-400)}`)), process.env.CI ? 30_000 : 15_000)
     const onData = (chunk: Buffer) => {
       stderr += chunk.toString('utf8')
       const match = /DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)\//u.exec(stderr)
@@ -333,14 +333,21 @@ async function openChrome(allowedPort: number): Promise<CdpSession> {
     return (out.result as { value: T }).value
   }
 
-  const waitFor = async (predicateJs: string, timeoutMs = 10_000): Promise<void> => {
+  const waitFor = async (predicateJs: string, timeoutMs = process.env.CI ? 20_000 : 10_000): Promise<void> => {
     const start = Date.now()
+    let lastTransient: unknown = null
     while (Date.now() - start < timeoutMs) {
-      if (await evalJson<boolean>(`Boolean(${predicateJs})`)) return
+      try {
+        if (await evalJson<boolean>(`Boolean(${predicateJs})`)) return
+        lastTransient = null
+      } catch (err) {
+        if (!/Cannot read properties of (null|undefined)|Execution context was destroyed|Cannot find context|Inspected target navigated|frame was detached/iu.test(String(err))) throw err
+        lastTransient = err
+      }
       await new Promise((r) => setTimeout(r, 40))
     }
     const text = await evalJson<string>('document.body?.innerText?.slice(0, 600) ?? ""').catch(() => '')
-    throw new Error(`waitFor timeout: ${predicateJs}\nTEXT: ${text}`)
+    throw new Error(`waitFor timeout: ${predicateJs}${lastTransient ? `\nLAST: ${String(lastTransient)}` : ''}\nTEXT: ${text}`)
   }
 
   return {

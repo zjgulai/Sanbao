@@ -381,7 +381,7 @@ test('触发器涵盖 main / fix/** / release/** 与 workflow_dispatch，且 mac
     assert.equal('continue-on-error' in steps[spotlightIdx], false)
   }
   const gateScript = readFileSync(join(repoRoot, 'scripts', 'gate.mjs'), 'utf8')
-  assert.match(gateScript, /\['test',\s*process\.env\.CI\s*\?\s*900_000\s*:\s*300_000\]/)
+  assert.match(gateScript, /\['test',\s*process\.env\.CI\s*\?\s*1_200_000\s*:\s*300_000\]/)
 })
 
 test('基线反向：每个 pipefail 步骤的 run 都必须真的有 pipefail', () => {
