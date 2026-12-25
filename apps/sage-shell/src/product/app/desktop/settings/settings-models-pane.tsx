@@ -369,8 +369,6 @@ export function ModelsPane({ credential, modelRoutes, routeMetrics, routing, set
     {routes !== null && routes.length > 0 && modelRoutes !== undefined
       ? <DefaultModelSection routes={routes} activeKey={activeDefaultModel} busy={busy} onSelect={applyDefaultModel} />
       : null}
-    {credential !== undefined ? <InstanceCredentialCard controller={credential} /> : null}
-    <EmbeddingConfigCard initialConfig={runtimeCapabilities?.state === 'read' ? runtimeCapabilities.embeddingConfig : undefined} />
     {routes !== null && routes.length > 0
       ? <ul className="settings-models-list" aria-label="已配置模型">
         {routes.map(row => <ModelRouteRow
@@ -406,6 +404,11 @@ export function ModelsPane({ credential, modelRoutes, routeMetrics, routing, set
           : null}
       </div>
       : null}
+    <RoutingSection {...(routing === undefined ? {} : { routing })} {...(modelRoutes === undefined ? {} : { modelRoutes })} />
+    <ModelStrategySection {...(settings === undefined ? {} : { settings })} routes={routes} />
+    {credential !== undefined ? <InstanceCredentialCard controller={credential} /> : null}
+    <EmbeddingConfigCard initialConfig={runtimeCapabilities?.state === 'read' ? runtimeCapabilities.embeddingConfig : undefined} />
+    <RouteMetricsSection {...(routeMetrics === undefined ? {} : { routeMetrics })} />
     {formOpen && !confirming
       ? <ModelsProviderFormModal
           editRoute={editRoute} closeForm={closeForm} provider={provider} providerName={providerName} setProvider={setProvider}
@@ -430,9 +433,5 @@ export function ModelsPane({ credential, modelRoutes, routeMetrics, routing, set
         variant="danger" busy={busy}
         className="settings-modal" backdropClassName="settings-modal-backdrop" />
       : null}
-
-      <ModelStrategySection {...(settings === undefined ? {} : { settings })} routes={routes} />
-      <RouteMetricsSection {...(routeMetrics === undefined ? {} : { routeMetrics })} />
-      <RoutingSection {...(routing === undefined ? {} : { routing })} {...(modelRoutes === undefined ? {} : { modelRoutes })} />
   </section>
 }

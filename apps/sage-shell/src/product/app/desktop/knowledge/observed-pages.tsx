@@ -99,6 +99,7 @@ export function KnowledgePage({ readoutKnowledge, sessionRedactedCount = null, w
     <PageHeader
       title="知识中心"
       subtitle="集中管理本机与外部知识库，对话时按需引用。"
+      showZone0={knowledgeView === '知识库' && openedBaseId === null && !creating && !creatingMcp && cardTarget === null}
       secondaryActions={<div className="page-tools">
         <button type="button" className="text-button" aria-label="刷新"
           onClick={() => {
@@ -244,6 +245,7 @@ export function AutomationPage({ onBack, onOpenOrchestration, workspaces, playbo
     <PageHeader
       title="自动化"
       subtitle="按计划自动执行任务，并集中查看每次运行结果。"
+      showZone0={tab === '规则' && !creating && editingDef === null}
       primaryAction={{ label: '新建自动化', icon: 'plus', ariaLabel: '新建自动化', onClick: () => { setPrefillName(null); setPrefillTask(null); setEditingDef(null); setCreating(true) } }}
       secondaryActions={<div className="page-tools">
         {onOpenOrchestration === undefined ? null : <button type="button" className="text-button" aria-label="管理协作流程" onClick={onOpenOrchestration}>管理协作流程</button>}

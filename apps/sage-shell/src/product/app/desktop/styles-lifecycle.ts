@@ -26,7 +26,6 @@ export const SAGE_DESKTOP_LIFECYCLE_CSS: string = `
 .sage-desktop .partition-group-count { font-size: var(--sage-fs-sm); font-weight: 500; color: var(--sage-muted); }
 .sage-desktop .matter-partition-links { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .sage-desktop .matter-row { display: flex; align-items: center; gap: 8px; }
-.sage-desktop .shell-topline { display: flex; justify-content: flex-end; padding: 12px 0 0; }
 .sage-desktop .usage-card { display: flex; flex-direction: column; gap: 8px; padding: var(--sage-density-card-padding); border: 1px solid var(--sage-border); border-radius: var(--sage-radius); background: var(--sage-surface); }
 .sage-desktop .usage-card h2 { margin: 0; font-size: var(--sage-fs-section); font-weight: 600; }
 .sage-desktop .usage-bar { height: 6px; border-radius: 999px; background: var(--sage-overlay); overflow: hidden; }
@@ -146,8 +145,7 @@ export const SAGE_DESKTOP_LIFECYCLE_CSS: string = `
 #sage-trial-banner { display: none; height: 0; padding: 0; border: 0; overflow: hidden; }
 body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 0; }
 .sage-desktop .home-page > .desktop-read[data-desktop-read="read"] { position: absolute; width: 1px; height: 1px; padding: 0; margin: -4px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; pointer-events: none; }
-.sage-desktop .home-page:has(.welcome-content.sg-home) { height: 100dvh; max-height: 100dvh; overflow: hidden auto; justify-content: safe center; gap: 16px; padding: 56px 0 24px; box-sizing: border-box; }
-.sage-desktop .home-page:has(.welcome-content.sg-home) .shell-topline { position: absolute; top: 0; left: 0; right: 0; z-index: 5; padding: 16px 16px 0; }
+.sage-desktop .home-page:has(.welcome-content.sg-home) { height: 100dvh; max-height: 100dvh; overflow: hidden auto; justify-content: safe center; gap: 16px; padding: 48px 0 24px; box-sizing: border-box; }
 .sage-desktop .welcome-content.sg-home .tree-stamp { width: 32px; }
 .sage-desktop .home-page .home-composer { max-width: 760px; margin: 0 auto; }
 .sage-desktop .first-connect-guide { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin: 0 0 8px; padding: 12px 16px; border: 1px solid var(--sage-warning); border-radius: var(--sage-radius); background: var(--sage-surface); }

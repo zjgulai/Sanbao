@@ -334,6 +334,7 @@ export function AllTasksPage({ list, admin, initialTab, collaborationSlot, navig
       title="全部任务"
       count={counts === null ? null : countOf(counts, 'all')}
       subtitle="查看全部任务、项目与工单，按状态筛选或批量归档与恢复。"
+      showZone0={tab === 'tasks'}
       secondaryActions={<div className="page-tabs all-tasks-mode-tabs" role="tablist" aria-label="任务工作台视图" onKeyDown={handleTablistKeyDown}>
         <button type="button" role="tab" aria-selected={tab === 'tasks'}
           id="all-tasks-tab-tasks" aria-controls="all-tasks-panel"

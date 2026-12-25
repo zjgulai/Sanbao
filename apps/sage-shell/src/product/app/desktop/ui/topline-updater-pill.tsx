@@ -3,6 +3,15 @@ import type { DesktopAppUpdaterStatus } from '../client/client-readout-parsers.j
 import { runDesktopUpdaterAction } from '../session/governance.js'
 import { isImeComposing } from './keyboard-guards.js'
 
+export function hasActiveUpdaterState(updater?: DesktopAppUpdaterStatus): updater is DesktopAppUpdaterStatus {
+  return updater !== undefined && (
+    updater.state === 'available'
+    || updater.state === 'downloading'
+    || updater.state === 'downloaded'
+    || updater.state === 'error'
+  )
+}
+
 /** Wave M2 (`app_25` / ADR-0693): 4-state topline updater pill with inline restart confirmation. */
 export function ToplineUpdaterPill({
   updater,
@@ -31,13 +40,7 @@ export function ToplineUpdaterPill({
     return () => document.removeEventListener('keydown', onKey)
   }, [isPopoverOpen])
 
-  if (updater === undefined) return null
-  if (
-    updater.state !== 'available'
-    && updater.state !== 'downloading'
-    && updater.state !== 'downloaded'
-    && updater.state !== 'error'
-  ) {
+  if (!hasActiveUpdaterState(updater)) {
     return null
   }
   const suffix = updater.availableVersion ? ` v${updater.availableVersion}` : ''

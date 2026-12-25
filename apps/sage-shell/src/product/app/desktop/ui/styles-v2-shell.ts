@@ -12,15 +12,17 @@ export const SAGE_V2_SHELL_CSS: string = `
 .sage-desktop .account-row small { margin-top: 2px; line-height: 1.2; }
 .sage-desktop .product-surface { display: flex; flex-direction: column; overflow: hidden; }
 .sage-desktop .home-page { flex: 1 1 auto; min-height: 0; height: 100%; overflow-y: auto; position: relative; }
-.sage-desktop .shell-topline { height: 42px; min-height: 42px; max-height: 42px; padding: 0 16px; display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-shrink: 0; border-bottom: 1px solid var(--sage-divider-hairline); background: var(--sage-canvas); }
-.sage-desktop .home-page:not(:has(.welcome-content.sg-home)) > .shell-topline { height: 42px; min-height: 42px; padding: 0 16px; }
-.sage-desktop .home-page:has(.welcome-content.sg-home) { justify-content: center; gap: 12px; padding: 42px 0 20px; }
-.sage-desktop .home-page:has(.welcome-content.sg-home) > .shell-topline { position: absolute; top: 0; left: 0; right: 0; height: 42px; min-height: 42px; padding: 0 16px; border-bottom: 0; background: transparent; }
+.sage-desktop .home-page:has(.welcome-content.sg-home) { height: 100dvh; max-height: 100dvh; overflow-y: auto; justify-content: safe center; gap: 8px; padding: 48px 0 24px; box-sizing: border-box; }
+.sage-desktop .home-page:has(.welcome-content.sg-home) .welcome-content.sg-home > .welcome-suggestions { margin-top: 4px; }
+.sage-desktop .home-page:has(.welcome-content.sg-home) .welcome-heading { margin-bottom: 4px; }
 .sage-desktop .home-page:has(.settings-shell) { overflow: hidden; }
-.sage-desktop .home-page:not(:has(.welcome-content.sg-home)):has(.settings-shell) > .shell-topline { position: absolute; top: 0; right: 0; left: auto; z-index: 12; border-bottom: 0; background: transparent; padding: 0 16px; }
-.sage-desktop .shell-topline .shell-status { height: 26px; min-height: 26px; padding: 0 10px; border-radius: 999px; font-size: var(--sage-fs-xs); font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 6px; -webkit-app-region: no-drag; }
-.sage-desktop .shell-topline .shell-status-dot { width: 6px; height: 6px; border-radius: 999px; flex: none; }
-.sage-desktop .shell-topline .icon-button { width: 28px; height: 28px; min-height: 28px; border-radius: 6px; }
+.sage-desktop .home-updater-float { position: absolute; top: 12px; right: 16px; z-index: 10; display: inline-flex; align-items: center; -webkit-app-region: no-drag; }
+.sage-desktop .sg-page-header-zone0 { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; -webkit-app-region: no-drag; }
+.sage-desktop [data-zone0-inline="false"] .sg-page-header-zone0, .sage-desktop:has([role="dialog"][aria-modal="true"]) .sg-page-header-zone0, .sage-desktop:has(.plugin-drawer, .wf-detail-drawer, .sage-side-chat-drawer, .sg-modal-backdrop, .ds1-modal-backdrop, .excel-diff-modal-backdrop) .sg-page-header-zone0 { display: none; }
+.sage-desktop :is(.sg-page-header-zone0, .session-header-zone0, .home-updater-float) .shell-status { height: 28px; min-height: 28px; padding: 0 10px; border-radius: 999px; font-size: var(--sage-fs-xs); font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; flex-shrink: 0; -webkit-app-region: no-drag; }
+.sage-desktop :is(.sg-page-header-zone0, .session-header-zone0, .home-updater-float) .shell-status-dot { width: 6px; height: 6px; border-radius: 999px; flex: none; }
+.sage-desktop :is(.sg-page-header-zone0, .session-header-zone0) .icon-button { width: 32px; height: 32px; min-height: 32px; border-radius: 6px; flex-shrink: 0; -webkit-app-region: no-drag; }
+.sage-desktop :is(.sg-page-header-zone0, .session-header-zone0) .sidebar-badge { background: var(--sage-unread); color: var(--sage-unread-text); }
 .sage-desktop .updater-popover-wrap { position: relative; display: inline-flex; align-items: center; -webkit-app-region: no-drag; }
 .sage-desktop .updater-popover { position: absolute; top: calc(100% + 6px); right: 0; z-index: 50; width: 288px; padding: 14px; border: 1px solid var(--sage-border); border-radius: 14px; background: var(--sage-surface); color: var(--sage-ink); display: flex; flex-direction: column; gap: 10px; }
 .sage-desktop .updater-popover p { margin: 0; font-size: var(--sage-fs-body-sm); line-height: 1.45; color: var(--sage-muted); }
@@ -30,9 +32,8 @@ export const SAGE_V2_SHELL_CSS: string = `
 .sage-desktop .session-header { height: 42px; min-height: 42px; max-height: 42px; flex-wrap: nowrap; padding: 0 12px 0 16px; gap: 10px; border-bottom: 1px solid var(--sage-border); background: var(--sage-canvas); }
 .sage-desktop .session-header strong { font-size: var(--sage-fs-body); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sage-desktop .session-header-zone0 { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; -webkit-app-region: no-drag; }
-.sage-desktop .session-header-zone0 .shell-status { height: 26px; min-height: 26px; padding: 0 10px; border-radius: 999px; font-size: var(--sage-fs-xs); font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 6px; }
-.sage-desktop .session-header-zone0 .shell-status-dot { width: 6px; height: 6px; border-radius: 999px; flex: none; }
-.sage-desktop .session-header-zone0 .icon-button { width: 28px; height: 28px; min-height: 28px; border-radius: 6px; }
+.sage-desktop[data-macos-traffic-lights="true"] .product-sidebar.collapsed .sidebar-top { height: auto; min-height: 0; padding: 40px 8px 8px; justify-content: center; }
+.sage-desktop[data-macos-traffic-lights="true"]:has(.product-sidebar.collapsed) .session-header { padding-left: 36px; }
 .sage-desktop .session-context-warning { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 16px; border-bottom: 1px solid var(--sage-border); background: var(--sage-warning-soft); color: var(--sage-warning); font-size: var(--sage-fs-sm); font-variant-numeric: tabular-nums; flex-shrink: 0; }
 .sage-desktop .conversation-tail, .sage-desktop .message-scroll { width: min(100%, 760px); }
 .sage-desktop .home-composer--session { width: min(760px, calc(100% - 48px)); }
@@ -136,6 +137,10 @@ export const SAGE_V2_SHELL_CSS: string = `
 @media (max-width: 860px) {
   .sage-desktop .product-sidebar:not(.mobile-expanded) { width: 52px; }
   .sage-desktop .product-sidebar:not(.mobile-expanded) .sidebar-content { padding: 4px 4px 8px; }
+  .sage-desktop[data-macos-traffic-lights="true"] .product-sidebar:not(.mobile-expanded) .window-dots { display: none; }
+  .sage-desktop[data-macos-traffic-lights="true"] .product-sidebar:not(.mobile-expanded) .sidebar-top { height: auto; min-height: 0; padding: 40px 8px 8px; justify-content: center; }
+  .sage-desktop[data-macos-traffic-lights="true"]:has(.product-sidebar:not(.mobile-expanded)) .session-header { padding-left: 36px; }
+  .sage-desktop[data-macos-traffic-lights="true"]:has(.product-sidebar:not(.mobile-expanded)) .settings-nav { padding-left: 36px; }
   .sage-desktop .settings-shell { flex-direction: column; }
   .sage-desktop .settings-nav-slot { width: 100%; flex: 0 0 auto; height: auto; border-right: 0; border-bottom: 1px solid var(--sage-divider-hairline); overflow-x: auto; overflow-y: hidden; scroll-snap-type: x proximity; }
   .sage-desktop .settings-nav-trigger, .sage-desktop .settings-nav-close, .sage-desktop .settings-nav-scrim { display: none; }
