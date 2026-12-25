@@ -19,6 +19,14 @@ export function isMatterStalled(item: DesktopMatterListItem, nowMs = Date.now())
   return false
 }
 
+export function isWorkflowTaskStalled(item: DesktopMatterListItem): boolean {
+  return item.triggers.some((t) => t.kind === 'attempt-failed' || t.kind === 'attempt-unknown')
+}
+
+export function isWorkflowTaskAppealing(item: DesktopMatterListItem): boolean {
+  return item.itemId.includes('appeal') || item.title.includes('申诉')
+}
+
 export function needsUserAttention(item: DesktopMatterListItem): boolean {
   return item.triggers.some((t) => t.kind === 'pending-inputs') || item.acceptanceCandidateCount > 0
 }

@@ -412,7 +412,7 @@ export function MemoryPane(): ReactNode {
 
     <section className="settings-observed-group settings-observed-card" aria-label="快速添加固定偏好">
       <h3>快速添加固定偏好</h3>
-      <div className="settings-inline-input settings-memory-edit">
+      <div className="settings-inline-input settings-memory-edit settings-memory-quick-add">
         <select
           aria-label="快速添加记忆分类"
           value={quickCategory}

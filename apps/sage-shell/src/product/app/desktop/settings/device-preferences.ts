@@ -291,7 +291,7 @@ export const DEVICE_PREFERENCE_OPTION_LABELS: Readonly<Record<string, string>> =
   light: '浅色',
   dark: '深色',
   system: '跟随系统',
-  zh: '中文',
+  zh: '跟随系统（简体中文）',
   en: 'English',
   comfortable: '舒适',
   compact: '紧凑',

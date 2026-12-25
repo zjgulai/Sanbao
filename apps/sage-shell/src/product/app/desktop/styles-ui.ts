@@ -8,12 +8,12 @@ export const SAGE_DESKTOP_UI_CSS: string = `
 .sage-desktop .icon-button:disabled { color: var(--sage-disabled-text); }
 .sage-desktop .icon-button-danger { color: var(--sage-danger); }
 .sage-desktop .sg-dialog-message { margin: 0 0 16px; color: var(--sage-muted); font-size: var(--sage-fs-body-sm); line-height: 1.6; overflow-wrap: anywhere; }
-.sage-desktop .sg-dialog-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+.sage-desktop .sg-dialog-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--sage-divider); }
 .sage-desktop .sg-dialog-actions > * { flex: none; white-space: nowrap; }
 .sage-desktop .sg-button, .sage-desktop .text-button, .sage-desktop .danger-button { white-space: nowrap; }
 .sage-desktop .sg-checkbox { position: relative; display: inline-flex; align-items: center; gap: 8px; min-height: 24px; color: var(--sage-ink); font-size: var(--sage-fs-body-sm); line-height: 1.5; cursor: pointer; }
 .sage-desktop .sg-checkbox.is-disabled { color: var(--sage-disabled-text); cursor: default; }
-.sage-desktop .sg-checkbox input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; }
+.sage-desktop .sg-checkbox input { position: absolute; width: 1px; height: 1px; margin: 0; clip-path: inset(50%); overflow: hidden; border: 0; padding: 0; white-space: nowrap; opacity: 1; }
 .sage-desktop .sg-checkbox-box { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 16px; height: 16px; border: 1px solid var(--sage-border); border-radius: 6px; background: var(--sage-surface); color: var(--sage-primary-text); }
 .sage-desktop .sg-checkbox input:checked + .sg-checkbox-box { border-color: var(--sage-primary); background: var(--sage-primary); }
 .sage-desktop .sg-checkbox input:focus-visible + .sg-checkbox-box { outline: none; box-shadow: 0 0 0 2px var(--sage-focus); }
@@ -41,7 +41,7 @@ export const SAGE_DESKTOP_UI_CSS: string = `
 .sage-desktop .sg-switch.is-on .sg-switch-knob { transform: translateX(14px); }
 .sage-desktop .sg-switch:disabled .sg-switch-knob { background: var(--sage-disabled-text); }
 .sage-desktop .sg-choice-chip { display: inline-flex; align-items: center; gap: 8px; flex: none; min-height: 28px; padding: 4px 12px; border: 1px solid var(--sage-border); border-radius: 999px; background: var(--sage-surface); color: var(--sage-muted); font-size: var(--sage-fs-sm); line-height: 1.5; }
-.sage-desktop .sg-choice-chip.is-selected { border-color: var(--sage-brand-border); background: var(--sage-raised); color: var(--sage-ink); }
+.sage-desktop .sg-choice-chip:is(.is-selected, [aria-pressed="true"]) { border-color: var(--sage-brand-border); background: var(--sage-raised); color: var(--sage-ink); }
 .sage-desktop .sg-choice-chip:disabled { border-color: var(--sage-disabled); color: var(--sage-disabled-text); }
 .sage-desktop .sg-choice-chip:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--sage-focus); }
 .sage-desktop .sg-card-flush { padding: 0; overflow: hidden; }
@@ -100,7 +100,8 @@ export const SAGE_DESKTOP_UI_CSS: string = `
 .sage-desktop .sage-workflow-progress-step[data-step-state="done"], .sage-desktop .sage-workflow-progress-step[data-step-state="active"] { color: var(--sage-ink); }
 .sage-desktop .sage-workflow-step-index { width: 18px; height: 18px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-size: var(--sage-fs-xs); background: var(--sage-surface); border: 1px solid var(--sage-border); flex-shrink: 0; }
 .sage-desktop .sage-workflow-step-label { font-weight: 500; }
-.sage-desktop .sage-rail-progress-pill { flex: none; padding: 2px 8px; border: 1px solid var(--sage-border); border-radius: 999px; font-size: var(--sage-fs-xs); color: var(--sage-muted); white-space: nowrap; }
+.sage-desktop .sage-rail-progress-pill { flex: none; display: inline-flex; align-items: center; justify-content: center; min-height: 28px; padding: 2px 10px; border: 1px solid var(--sage-border); border-radius: 999px; background: var(--sage-surface); font-size: var(--sage-fs-xs); color: var(--sage-muted); white-space: nowrap; flex-shrink: 0; cursor: pointer; }
+.sage-desktop .sage-rail-progress-pill:hover { border-color: var(--sage-brand-border); color: var(--sage-ink); }
 .sage-desktop .sage-batch-progress, .sage-desktop .sage-partial-delivery { display: flex; flex-direction: column; gap: 8px; }
 .sage-desktop .sage-batch-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .sage-desktop .sage-batch-chip { padding: 4px 10px; border: 1px solid var(--sage-border); border-radius: 999px; font-size: var(--sage-fs-xs); background: var(--sage-surface); color: var(--sage-muted); }
@@ -132,7 +133,7 @@ export const SAGE_DESKTOP_UI_CSS: string = `
 .sage-desktop .delivery-appeal-step { padding: 2px 8px; border: 1px solid var(--sage-border); border-radius: 999px; font-size: var(--sage-fs-xs); color: var(--sage-muted); }
 .sage-desktop .delivery-appeal-step.is-done { border-color: var(--sage-brand-border); color: var(--sage-ink); }
 .sage-desktop .delivery-appeal-step.is-active { border-color: var(--sage-brand); color: var(--sage-brand); font-weight: 500; }
-.sage-desktop .delivery-next-steps { display: flex; flex-direction: column; gap: 6px; padding-top: 8px; border-top: 1px solid var(--sage-divider-hairline); }
+.sage-desktop .delivery-next-steps { display: flex; flex-direction: column; gap: 6px; padding-top: 12px; border-top: 1px solid var(--sage-divider-hairline); }
 .sage-desktop .appeal-modal-section { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
 .sage-desktop .appeal-modal-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .sage-desktop .side-chat-quote { margin: 8px 0; padding: 8px 10px; border-left: 2px solid var(--sage-brand); border-radius: 6px; background: var(--sage-raised); font-size: var(--sage-fs-sm); display: flex; flex-direction: column; gap: 4px; }
@@ -155,7 +156,7 @@ export const SAGE_DESKTOP_UI_CSS: string = `
 .sage-desktop .inbox-decision-pane { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-surface); }
 .sage-desktop .inbox-decision-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .sage-desktop .inprogress-kanban-board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start; }
-.sage-desktop .inprogress-kanban-col { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-raised); }
+.sage-desktop .inprogress-kanban-col { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 0; border-radius: 10px; background: var(--sage-raised); }
 .sage-desktop .inprogress-kanban-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .sage-desktop .inprogress-kanban-card { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-surface); }
 .sage-desktop .all-tasks-expert-cell { white-space: nowrap; }
@@ -172,12 +173,12 @@ export const SAGE_DESKTOP_UI_CSS: string = `
 .sage-desktop .deliverables-workbench { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 360px); gap: 12px; align-items: start; }
 .sage-desktop .deliverable-preview-panel { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-surface); }
 .sage-desktop .deliverable-preview-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.sage-desktop .deliverable-handoff-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 8px; border-top: 1px solid var(--sage-divider-hairline); }
+.sage-desktop .deliverable-handoff-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 14px; border-top: 1px solid var(--sage-divider-hairline); }
 .sage-desktop .deliverable-matter-select { width: auto; min-width: 140px; }
 .sage-desktop .experts-recommended { border-color: var(--sage-brand-border); }
 .sage-desktop .wf-roadmap-section { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-raised); }
 .sage-desktop .kb-layer-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 0; }
-.sage-desktop .login-legal-link { padding: 0; border: 0; background: transparent; color: var(--sage-brand); text-decoration: underline; cursor: pointer; font: inherit; }
+.sage-desktop .login-legal-link { display: inline-flex; align-items: center; justify-content: center; min-height: 28px; padding: 0 2px; border: 0; background: transparent; color: var(--sage-brand); text-decoration: underline; cursor: pointer; font: inherit; white-space: nowrap; flex-shrink: 0; }
 .sage-desktop .inbox-attention-aggregate { display: flex; flex-direction: column; gap: 8px; padding: 12px; margin-bottom: 12px; border: 1px solid var(--sage-brand-border); border-radius: 10px; background: var(--sage-raised); }
 .sage-desktop .inbox-attention-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .sage-desktop .onboarding-other-models { display: flex; flex-direction: column; gap: 10px; padding: 12px; margin-top: 10px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-raised); }

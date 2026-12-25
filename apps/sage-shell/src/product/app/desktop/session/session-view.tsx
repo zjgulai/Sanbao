@@ -537,7 +537,7 @@ export function DesktopSessionView({
           <button type="button" role="tab" aria-selected="false" className="sage-session-mode-tab" data-mode="orchestration" aria-label="切换至编排视图" onClick={onOpenOrchestration}>编排</button>
         </div>
         : null}
-      {workflowSteps !== null ? <span className="sage-rail-progress-pill" data-narrow-progress="true">{`运行进度 ${String(workflowDoneCount)}/4`}</span> : null}
+      {workflowSteps !== null ? <button type="button" className="sage-rail-progress-pill" data-narrow-progress="true" aria-label="运行进度" aria-pressed={railVisible} onClick={() => { preserveScrollBeforeLayout(); setRailClosed(false) }}>{`运行进度 ${String(workflowDoneCount)}/4`}</button> : null}
       <button type="button" className="text-button side-panel-toggle" aria-label="侧面板"
         aria-pressed={railVisible} data-attention={railAttention ? 'true' : undefined}
         onClick={() => {

@@ -346,6 +346,9 @@ export function buildM61ScenarioWireState(scenarioId: M61ScenarioId): HarnessSce
         usage: { state: 'read', plan: { remaining: 0, total: 1000 }, resources: { remaining: 0, total: 200 }, readAt: AT_2 },
       }
 
+    case 'm61-a06b-workflow-intake':
+      return { ...base, plans: BASE_PLANS }
+
     case 'm61-a07-session-running':
       return {
         ...base,
@@ -393,7 +396,6 @@ export function buildM61ScenarioWireState(scenarioId: M61ScenarioId): HarnessSce
 
     case 'm61-15-in-progress':
     case 'm61-15b-all-tasks':
-    case 'm61-a22-workflow-tasks':
       return {
         ...base,
         extraMatterListItems: [
@@ -406,6 +408,33 @@ export function buildM61ScenarioWireState(scenarioId: M61ScenarioId): HarnessSce
             itemId: 'matter:m61-wf-02', matterRef: 'matter:m61-wf-02', title: '欧盟站五点卖点合规预审交付',
             workspaceRef: 'workspace:demo', workspaceTitle: '德国站新品项目工作区', partition: 'acceptance',
             triggers: [], acceptanceCandidateCount: 1, lifecycle: 'active', updatedAt: AT_1, pinned: false, unread: true,
+          },
+        ],
+      }
+
+    case 'm61-a22-workflow-tasks':
+      return {
+        ...base,
+        extraMatterListItems: [
+          {
+            itemId: 'matter:m61-a22-01', matterRef: 'matter:m61-a22-01', title: '法国站 EPR 申诉复核',
+            workspaceRef: 'workspace:demo', workspaceTitle: '德国站新品项目工作区', partition: 'in-progress',
+            triggers: [{ kind: 'pending-inputs', ref: 't-a22-1', count: 1 }], acceptanceCandidateCount: 0, lifecycle: 'active', updatedAt: AT_2, pinned: true, unread: true,
+          },
+          {
+            itemId: 'matter:m61-a22-02', matterRef: 'matter:m61-a22-02', title: '欧盟站五点卖点合规预审交付',
+            workspaceRef: 'workspace:demo', workspaceTitle: '德国站新品项目工作区', partition: 'acceptance',
+            triggers: [], acceptanceCandidateCount: 1, lifecycle: 'active', updatedAt: AT_2, pinned: false, unread: true,
+          },
+          {
+            itemId: 'matter:m61-a22-03', matterRef: 'matter:m61-a22-03', title: '北美站 Listing 改版核验',
+            workspaceRef: 'workspace:demo', workspaceTitle: '德国站新品项目工作区', partition: 'acceptance',
+            triggers: [], acceptanceCandidateCount: 1, lifecycle: 'active', updatedAt: AT_1, pinned: false, unread: false,
+          },
+          {
+            itemId: 'matter:m61-a22-04', matterRef: 'matter:m61-a22-04', title: '德国站主图合规批次审核',
+            workspaceRef: 'workspace:demo', workspaceTitle: '德国站新品项目工作区', partition: 'in-progress',
+            triggers: [], acceptanceCandidateCount: 0, lifecycle: 'active', updatedAt: AT_2, pinned: false, unread: false,
           },
         ],
       }
