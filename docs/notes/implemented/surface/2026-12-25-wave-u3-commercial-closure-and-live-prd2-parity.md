@@ -27,7 +27,7 @@ source: human+ai
 1. **切片 A（`worker-billing-appeal`，`4e0f3552`）**：
    - 实装 `settings/usage-ledger-refunds-page.tsx`（`A13b`）、`session/session-quote-closure-states.tsx`（`DS3-A05d`/`DS3-A05e`）、`extensions/store-run-closure-cards.tsx`（`DS3-A07f`/`DS3-A08f` 防撞号 `ds3-a08f-partial-delivery`）、`session/appeal-supplement-modal.tsx`（`DS2-A10d`）与 `DS3-A10c` 双终态；接通 `A13`/`25b`/`DS1-A2` 的 `[查看用量详情 →]`、`A10b`/`store-run-panel.tsx` 的 `[补充材料]` 及 `DS3-A10c` 的 `[查看退款流水（A13b）]`。
    - 在 `ui/button.tsx` 固化 `S2-24` 实色忙锁（`opacity: 1`、`提交中…`），账单汇总磁贴未同步展示骨架/`—`；新增解析器落入 `client/commerce-closure-parsers.ts`（`172L`），保持 `client-readout-parsers.ts = 613L` 零新增行。
-   - 压缩去重 `styles-overhaul.ts`（至 `469L`）与 `store-run-lifecycle-cards.tsx`；100% 演示夹具落入 `src/web-harness/`（`harness-scenario-presets-u3.ts`、`harness-u3-surfaces.tsx`），将 `STITCH_V2_APP_SCREENS` 从 `148` 扩至 `155` 屏（外加 `S2-24`/`DS2-Cards`），Playwright 爬虫实测 `61/61` 控件 `DEAD_NOOP = 0`、`PAGE_ERRORS = 0`。
+   - 压缩去重 `styles-overhaul.ts`（至 `470L`）与 `store-run-lifecycle-cards.tsx`；100% 演示夹具落入 `src/web-harness/`（`harness-scenario-presets-u3.ts`、`harness-u3-surfaces.tsx`），将 `STITCH_V2_APP_SCREENS` 从 `148` 扩至 `155` 屏（外加 `S2-24`/`DS2-Cards`），Playwright 爬虫实测 `61/61` 控件 `DEAD_NOOP = 0`、`PAGE_ERRORS = 0`。
 2. **切片 B（`worker-craft-zero`，`24852d09`）**：
    - 去重 `styles-shell.ts`，拆除 `styles-mcp.ts`、`styles-plugin-drawer.ts`、`styles-craft.ts`、`styles-v2-shell.ts` 中的全部残余嵌套实线边框与不对称底栏；148 屏 `solidBoxInBox` 由 `33/18 屏` 降至 `0/0 屏`，`border-t` 对称率由 `93.37%` 升至 `99.58%`（`1189/1194`）。
    - 启动隔离实机 Electron（`800×900`、`data-macos-traffic-lights="true"`）创建活跃会话并测得：侧栏 `{x:0, y:0, w:52, h:900}`、`.session-header` `{x:52, y:0, w:748, h:42, paddingLeft:"36px"}`、最左按钮 `.session-title-edit` `{x:88, y:6.5, w:244.6, h:28}`，与左上 `x=0..76, y=0..38` 红绿灯零重叠（`anyChildOverlapsTrafficLights=false`、`scrollWidth=800`）。
@@ -60,6 +60,6 @@ source: human+ai
 
 ### 包体、路由与临界行数守恒
 
-- `apps/sage-shell/lib/main/desktop-bundle.js`：`3,387,050 B`（`<= 3,390,000 B`，较 U2 `+38,627 B`，零 `web-harness` 字符串）。
+- `apps/sage-shell/lib/main/desktop-bundle.js`：`3,387,073 B`（`<= 3,390,000 B`，较 U2 `+38,650 B`，零 `web-harness` 字符串）。
 - 路由分母：`106/106`（零新增）；20 个冻结文件与历史 Stitch 基线相对 `5b0dd8b0` 保持 `0` 字节改动。
-- 临界行数：`src/main/index.ts=1432`（`<= 1460`）、`client-readout-parsers.ts=613`（`551..620`，零新增）、`commerce-closure-parsers.ts=172`、`extensions-page.tsx=310`（`<= 395`）、`styles-overhaul.ts=469`（`451..799`）。
+- 临界行数：`src/main/index.ts=1432`（`<= 1460`）、`observed-pages.tsx=315`（`<= 420`）、`desktop-composer.tsx=548`（`501..580`）、`client-readout-parsers.ts=613`（`551..620`，零新增）、`commerce-closure-parsers.ts=172`、`extensions-page.tsx=310`（`<= 395`）、`styles-overhaul.ts=470`（`451..799`）。

@@ -28547,7 +28547,7 @@
         },
         {
           "id": "D2",
-          "text": "100% 演示夹具隔离在 src/web-harness/，去重压缩 styles-overhaul.ts/styles-shell.ts/store-run-lifecycle-cards.tsx，微调 wave-m1 包体回归上限至 3,390,000 B（实测 3,387,050 B）；新增解析器独立落入 client/commerce-closure-parsers.ts，保持 client-readout-parsers.ts=613L 与 106/106 静态路由零新增。",
+          "text": "100% 演示夹具隔离在 src/web-harness/，去重压缩 styles-overhaul.ts/styles-shell.ts/store-run-lifecycle-cards.tsx，微调 wave-m1 包体回归上限至 3,390,000 B（实测 3,387,073 B）；新增解析器独立落入 client/commerce-closure-parsers.ts，保持 client-readout-parsers.ts=613L 与 106/106 静态路由零新增。",
           "constraints": [
             "desktop-bundle.js <= 3,390,000 B 且零 web-harness 字符串",
             "client-readout-parsers.ts 保持 613L（551..620L）零新增行，106/106 路由零新增"

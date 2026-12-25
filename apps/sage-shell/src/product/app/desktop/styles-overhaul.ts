@@ -1,6 +1,7 @@
 /** Wave 139 (ADR-0429 D68): Component Class Coverage & Impeccable Overhaul Styles. */
 export const SAGE_DESKTOP_OVERHAUL_CSS: string = `
-.sage-desktop .md-link { color: var(--sage-link); text-decoration: underline; text-underline-offset: 2px; }
+.sage-desktop .md-link { color: var(--sage-link); }
+.sage-desktop .md-link { text-decoration: underline; text-underline-offset: 2px; }
 .sage-desktop .md-cites { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 12px; }
 .sage-desktop .md-cite-chip { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 4px 8px; border: 1px solid var(--sage-border-tertiary); border-radius: 999px; font-size: var(--sage-fs-xs); line-height: 18px; color: var(--sage-muted); background: var(--sage-raised); cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sage-desktop .md-cite-chip:hover { color: var(--sage-brand); border-color: var(--sage-brand); }
