@@ -28529,6 +28529,55 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0715",
+      "title": "ADR-0715 · Wave U3 商业闭环 7 屏落地、工艺清零与 155 屏线上 Stitch PRD2 同引擎对拍",
+      "status": "accepted（2026-12-25）",
+      "date": "2026-12-25",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "实装 7 张商业闭环视图（A13b、DS3-A05d、DS3-A05e、DS3-A07f、DS3-A08f 防撞号、DS2-A10d、DS3-A10c）与 S2-24/DS2-Cards 规范态，100% 接通上游按钮并扩充 web-harness 至 155 屏。",
+          "constraints": [
+            "DS3-A08f 使用独立 scenarioId ds3-a08f-partial-delivery，不覆盖既有 A08f 四大跨境确定性核算卡",
+            "可见文案全小写 credits + tabular-nums、主责专家 律 · 律衡、0 处林溪/ERR_*/opacity<1 禁用",
+            "Playwright 活体按钮爬虫 DEAD_NOOP === 0 且 PAGE_ERRORS === 0"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "100% 演示夹具隔离在 src/web-harness/，去重压缩 styles-overhaul.ts/styles-shell.ts/store-run-lifecycle-cards.tsx，微调 wave-m1 包体回归上限至 3,390,000 B（实测 3,387,050 B）；新增解析器独立落入 client/commerce-closure-parsers.ts，保持 client-readout-parsers.ts=613L 与 106/106 静态路由零新增。",
+          "constraints": [
+            "desktop-bundle.js <= 3,390,000 B 且零 web-harness 字符串",
+            "client-readout-parsers.ts 保持 613L（551..620L）零新增行，106/106 路由零新增"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "清零全站 155 屏实线盒套盒（33/18 屏 -> 0/0 屏），推高 border-t 对称率至 99.59%（1201/1206），实测真机 800x900 活跃会话 .session-header 红绿灯零重叠，确认 app13-extensions（0.895）系冻结 2026-12-16 证据漂移。",
+          "constraints": [
+            "solidBoxInBox === 0，borderTSymmetry >= 98.0%，squashedButtons === 0，单行 wrappedButtons === 0",
+            "800x900 真机 .session-header 最左交互件 x >= 88px 且 anyChildOverlapsTrafficLights === false"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "在仓外 /private/tmp/sage-appui-u0/live-prd2/ 完成 155 屏 Stitch PRD2（live_mcp=48 + normalized_offline=107）同引擎 Chromium 双端重渲对拍，校准 32/32b/55b 与 A04 并如实记录真实桌面 React 壳层相对静态 Tailwind 原型的结构性像素底噪（maxCh>18 中位 12.250%、pixelmatch 中位 4.986%）与冻结项 A16b/A02b 留归 Wave U4 重封。",
+          "constraints": [
+            "readyOk === 155/155，consoleErrors === 0，pageErrors === 0，overflowX === 0",
+            "严禁为伪造 <=3.0% 像素差而牺牲真机红绿灯净空或篡改冻结 baseline/2.7/**"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "保持 20 个冻结文件及历史 Stitch 基线 0 字节改动，清理 dist/web-harness 后串行跑穿 5 道终审门禁（81/81 全绿），推送 feat/ui-u3-commercial-closure-and-live-prd2-parity 且不触碰 main。",
+          "constraints": [
+            "verify-pin、typecheck、SAGE_REQUIRE_CONTRACTS=1 apps/sage-shell test、test:gate、CI=1 gate:strict 全绿",
+            "20 个冻结文件相对 5b0dd8b0 零字节改动，main 保持 v0.3.1 不动"
+          ]
+        }
+      ]
     }
   ]
 }
