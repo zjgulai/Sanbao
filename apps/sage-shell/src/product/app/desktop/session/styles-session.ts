@@ -163,7 +163,7 @@ export const SAGE_SESSION_CSS: string = [
 .conversation { scroll-behavior: auto; overscroll-behavior-y: contain; }
 .message-scroll { padding: 32px 32px 24px; }
 .sage-node-slot { content-visibility: auto; contain-intrinsic-size: auto 112px; margin-bottom: 20px; }
-.sage-node-slot:has(.streaming-message) { content-visibility: visible; }
+.sage-node-slot:has(.streaming-message, .sg-dialog-backdrop, [role="dialog"]) { content-visibility: visible; }
 .sage-collapsed-turn { content-visibility: auto; contain-intrinsic-size: auto 44px; transition: border-color var(--sage-motion), background-color var(--sage-motion); }
 .sage-collapsed-turn:hover { border-color: var(--sage-border); background: var(--sage-surface); }
 .user-message { margin-bottom: 20px; }

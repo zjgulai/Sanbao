@@ -21,7 +21,6 @@ import { buildProductionLibrary } from './support/build-production-library.js'
 
 const shellRoot = fileURLToPath(new URL('..', import.meta.url))
 const probe = fileURLToPath(new URL('./support/excel-diff-real-probe.mjs', import.meta.url))
-const evidenceRoot = fileURLToPath(new URL('../../../sage_evo_v5/handoff/electron-smoke-evidence', import.meta.url))
 const prefix = 'SAGE_EXCEL_DIFF_RESULT '
 const MATERIALIZE_TIMEOUT_MS = 180_000
 const KILLER_TIMEOUT_MS = 185_000
@@ -115,7 +114,10 @@ describe('T-W6-02 real isolated excel-diff window', () => {
     await mkdir(workspace, { recursive: true })
     await chmod(workspace, 0o700)
     const stamp = new Date().toISOString().replace(/[:.]/gu, '-')
-    const evidenceDir = join(evidenceRoot, `wave6-${stamp}`)
+    const customEvidenceRoot = process.env.SAGE_EXCEL_DIFF_EVIDENCE_DIR?.trim()
+    const evidenceDir = customEvidenceRoot
+      ? join(customEvidenceRoot, `wave6-${stamp}`)
+      : join(root, `wave6-${stamp}`)
     await mkdir(evidenceDir, { recursive: true })
     const screenshot = join(evidenceDir, 'excel-diff-filled.png')
     const evidenceJson = join(evidenceDir, 'excel-diff-real.json')

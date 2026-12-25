@@ -308,6 +308,7 @@ describe('Wave M5 (ADR-0696): workbenches, extension failures, experts, and know
       await nav('m5-a08d-source-locate')
       await chrome.waitFor('document.querySelector(\'[data-node-kind="market-insights"]\') !== null && (document.querySelector(\'button[aria-label^="定位来源 引用 1"]\') !== null || document.querySelector(\'button[aria-label^="查看原文档 "]\') !== null)')
       await scanShell('A08d', { expectTopline: false })
+      await chrome.waitFor('(() => { const t = document.querySelector(\'[data-node-kind="market-insights"]\')?.innerText || ""; return t.includes("经验推测") && t.includes("来源结论冲突") && t.includes("命中原文段落"); })()')
       const insightsText = await chrome.evalJson<string>('document.querySelector(\'[data-node-kind="market-insights"]\').innerText')
       expect(insightsText).toContain('经验推测')
       expect(insightsText).toContain('来源结论冲突')
