@@ -4,21 +4,14 @@ import { useDesktopCopy } from '../ui/i18n.js'
 import type { DesktopToolCatalogEntry, DesktopToolsCatalog } from './tools-catalog-parser.js'
 
 const FILTERS = [
-  { id: 'all', label: '全部' },
-  { id: 'mcp', label: '外部连接工具' },
-  { id: 'shared', label: '内置工具' },
+  { id: 'all', ariaLabel: '全部', label: '全部' },
+  { id: 'shared', ariaLabel: '内置工具', label: '系统内置' },
+  { id: 'mcp', ariaLabel: '外部连接工具', label: '外部工具' },
 ] as const
 
 type SourceFilter = typeof FILTERS[number]['id']
 
 export type ToolRiskCategory = 'read-only' | 'sandbox-file' | 'external-write'
-
-const RISK_FILTERS: readonly { readonly id: 'all' | ToolRiskCategory; readonly label: string }[] = [
-  { id: 'all', label: '全部风险' },
-  { id: 'read-only', label: '只读检索' },
-  { id: 'sandbox-file', label: '沙盒与文件' },
-  { id: 'external-write', label: '外部写入' },
-]
 
 const RISK_BADGE_LABELS: Readonly<Record<ToolRiskCategory, string>> = {
   'read-only': '只读自动放行',
@@ -60,7 +53,7 @@ export function ToolsCatalogPane({ toolsCatalog, onNavigatePage }: {
   const copy = useDesktopCopy()
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<SourceFilter>('all')
-  const [riskFilter, setRiskFilter] = useState<'all' | ToolRiskCategory>('all')
+  const [highRiskOnly, setHighRiskOnly] = useState(false)
   const extensionsJump = onNavigatePage === undefined
     ? null
     : <button type="button" className="text-button" aria-label="前往扩展"
@@ -87,17 +80,18 @@ export function ToolsCatalogPane({ toolsCatalog, onNavigatePage }: {
   }
   const q = query.trim().toLowerCase()
   const classified = toolsCatalog.entries.map((entry) => ({ entry, risk: classifyToolRisk(entry) }))
-  const riskCounts = {
+  const mcpCount = toolsCatalog.entries.filter((entry) => entry.source === 'mcp').length
+  const sharedCount = toolsCatalog.entries.length - mcpCount
+  const highRiskCount = classified.filter((item) => item.risk === 'external-write').length
+  const sourceCounts: Readonly<Record<SourceFilter, number>> = {
     all: classified.length,
-    'read-only': classified.filter((item) => item.risk === 'read-only').length,
-    'sandbox-file': classified.filter((item) => item.risk === 'sandbox-file').length,
-    'external-write': classified.filter((item) => item.risk === 'external-write').length,
-  } as const
+    shared: sharedCount,
+    mcp: mcpCount,
+  }
   const entries = classified.filter(({ entry, risk }) =>
     (filter === 'all' || entry.source === filter)
-    && (riskFilter === 'all' || risk === riskFilter)
+    && (!highRiskOnly || risk === 'external-write')
     && (q === '' || entry.name.toLowerCase().includes(q) || entry.description.toLowerCase().includes(q)))
-  const mcpCount = toolsCatalog.entries.filter((entry) => entry.source === 'mcp').length
   return <section className="settings-observed" aria-label={copy.settings.toolsTitle}>
     <header>
       <h2>{copy.settings.toolsTitle}</h2>
@@ -113,23 +107,30 @@ export function ToolsCatalogPane({ toolsCatalog, onNavigatePage }: {
           <input type="search" value={query} aria-label="搜索工具名或说明"
             placeholder="输入工具名或用途" onChange={(event) => setQuery(event.currentTarget.value)} />
         </label>
-        <span role="group" aria-label="按来源筛选">
-          {FILTERS.map((item) => <button key={item.id} type="button" className="text-button"
-            aria-pressed={filter === item.id} onClick={() => setFilter(item.id)}>{item.label}</button>)}
+        <span className="settings-chip-group" role="group" aria-label="按来源筛选">
+          {FILTERS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={`sg-choice-chip${filter === item.id ? ' is-selected' : ''}`}
+              aria-label={item.ariaLabel}
+              aria-pressed={filter === item.id}
+              onClick={() => setFilter(item.id)}
+            >
+              {`${item.label} ${String(sourceCounts[item.id])}`}
+            </button>
+          ))}
         </span>
       </div>
       <div className="settings-chip-group" role="group" aria-label="按权限风险筛选">
-        {RISK_FILTERS.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            className={`settings-chip${riskFilter === item.id ? ' is-selected' : ''}`}
-            aria-pressed={riskFilter === item.id}
-            onClick={() => setRiskFilter(item.id)}
-          >
-            {`${item.label} ${String(riskCounts[item.id])}`}
-          </button>
-        ))}
+        <button
+          type="button"
+          className={`sg-choice-chip${highRiskOnly ? ' is-selected' : ''}`}
+          aria-pressed={highRiskOnly}
+          onClick={() => setHighRiskOnly((prev) => !prev)}
+        >
+          {`仅看高危写入 ${String(highRiskCount)}`}
+        </button>
       </div>
       {toolsCatalog.grantsState === 'unavailable'
         ? <p className="settings-observed-note" role="status">授权记录暂时没加载出来，各连接器授权数暂不可见。</p>

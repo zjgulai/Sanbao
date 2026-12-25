@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 
 import { sanitizeDisplayDataRoot } from '../../../../domain/security-display.js'
 import type { DesktopReadoutDiagnostics } from '../client/client.js'
@@ -26,6 +26,11 @@ export function DiagnosticsPane({
 }): ReactNode {
   const copy = useDesktopCopy()
   const [checkedAt, setCheckedAt] = useState<string | null>(null)
+  const exportHostRef = useRef<HTMLDivElement | null>(null)
+  const reverifyAll = (): void => {
+    setCheckedAt(new Date().toISOString().slice(11, 19))
+    exportHostRef.current?.querySelector<HTMLButtonElement>('button[aria-label="重新检测运行健康度"]')?.click()
+  }
   const keychainStatus = diagnostics?.rootSealSummary?.keychainStatus
   const keychainOk = keychainStatus?.includes('已绑定') === true || (diagnostics?.manifestVerified === true)
   const keychainNote = keychainStatus === undefined
@@ -76,7 +81,20 @@ export function DiagnosticsPane({
           ))}
         </ul>
       </section>
-      <DiagnosticsExportSection {...(activeSession === undefined ? {} : { activeSession })} />
+      <div ref={exportHostRef} className="diagnostics-export-host">
+        <DiagnosticsExportSection {...(activeSession === undefined ? {} : { activeSession })} />
+        <div className="diagnostics-reverify-row">
+          <button
+            type="button"
+            className="text-button diagnostics-reverify-btn"
+            aria-label="重新验证"
+            onClick={reverifyAll}
+          >
+            重新验证
+          </button>
+          <span className="page-note">复检本机运行环境并刷新诊断状态</span>
+        </div>
+      </div>
       {/* ADR-0491 D5: runtime identifiers are support detail, not the first thing on the pane. */}
       <details className="settings-observed-group">
         <summary>技术详情：运行环境</summary>

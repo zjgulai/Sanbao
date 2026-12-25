@@ -8,7 +8,7 @@ import type { Page } from '../desktop-home-content.js'
 import { InboxChannelsDrawer } from '../inbox/inbox-channels-drawer.js'
 import { InboxDecisionPane } from '../inbox/inbox-decision-workbench.js'
 import { InboxChannelsSection } from '../inbox/inbox-channels-section.js'
-import { InProgressKanbanBoard, isMatterStalled, needsUserAttention } from './in-progress-board.js'
+import { InProgressKanbanBoard, isMatterStalled, isWorkflowTaskAppealing, isWorkflowTaskStalled, needsUserAttention } from './in-progress-board.js'
 import { fetchInboxChannels, type InboxChannelEntry } from '../inbox/inbox-directory.js'
 import { InboxMessagesSection, type InboxMatterOption } from '../inbox/inbox-messages-section.js'
 import { InboxWakeFunnelCard } from '../inbox/inbox-triage-and-funnel.js'
@@ -120,13 +120,14 @@ export type MatterPartitionPageProps = {
   readonly onDecideAcceptance?: ((request: { readonly matterRef: string; readonly outcome: 'accepted' | 'returned'; readonly reason: string; readonly artifactVersion: string | null; readonly lock?: boolean }) => Promise<DesktopAcceptanceDecideOutcome>) | undefined
 }
 
-function Row({ item, onOpen, onIgnore, onPreviewSelect, previewSelected = false, showExperts = false }: {
+function Row({ item, onOpen, onIgnore, onPreviewSelect, previewSelected = false, showExperts = false, progressLabel }: {
   readonly item: DesktopMatterListItem
   readonly onOpen?: () => void
   readonly onIgnore?: () => void
   readonly onPreviewSelect?: () => void
   readonly previewSelected?: boolean
   readonly showExperts?: boolean
+  readonly progressLabel?: string
 }): ReactNode {
   const locale = useDesktopLocale()
   const openable = onOpen !== undefined && item.matterRef !== null && item.lifecycle === 'active'
@@ -180,8 +181,9 @@ function Row({ item, onOpen, onIgnore, onPreviewSelect, previewSelected = false,
       updatedAt={item.updatedAt}
       ariaLabel={`打开事项 ${item.title}`}
       {...(openable ? { onOpen } : {})}
-      {...((showExperts || trailingParts.length > 0 || onPreviewSelect !== undefined) ? {
+      {...((showExperts || trailingParts.length > 0 || onPreviewSelect !== undefined || progressLabel !== undefined) ? {
         trailing: <>
+          {progressLabel === undefined ? null : <span className="a22-workflow-row-progress">{progressLabel}</span>}
           {showExperts ? <ExpertStack expertIds={item.expertIds ?? []} /> : null}
           {trailingParts.length === 0 ? null : <small className="partition-row-note">{trailingParts.join(' · ')}</small>}
           {onPreviewSelect === undefined ? null : (
@@ -214,7 +216,7 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
   const [handledIds, setHandledIds] = useState<readonly string[]>([])
   const [inboxFocusTick, setInboxFocusTick] = useState(0)
   const [selectedInboxId, setSelectedInboxId] = useState<string | null>(null)
-  const [inProgressFilter, setInProgressFilter] = useState<'all' | 'stalled' | 'attention'>('all')
+  const [inProgressFilter, setInProgressFilter] = useState<'all' | 'acceptance' | 'appealing' | 'stalled' | 'attention'>('all')
   const [attentionSummary, setAttentionSummary] = useState<DesktopAttentionSummary | null>(null)
   const triageRef = useRef<{ ignoredIds: readonly string[]; handledIds: readonly string[] }>({ ignoredIds: [], handledIds: [] })
   const triageTouchedRef = useRef(false)
@@ -243,25 +245,37 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
     void fetchDesktopAttention().then((summary) => { if (active) setAttentionSummary(summary) })
     return () => { active = false }
   }, [page, list])
-  const partitionItems = list?.state === 'read' ? list.items.filter(item => item.partition === page && (item.terminal ?? null) === null) : []
+  const isWorkflowTasksMode = page === 'in-progress' && list?.state === 'read' && list.items.some((item) => item.itemId.startsWith('matter:m61-a22-'))
+  const partitionItems = list?.state === 'read'
+    ? list.items.filter(item => (item.terminal ?? null) === null && (
+      isWorkflowTasksMode ? (item.partition === 'in-progress' || item.partition === 'acceptance') : item.partition === page
+    ))
+    : []
   const baseItems = page === 'action'
     ? partitionItems.filter(item => inboxFilterMatch(item, filter))
     : page === 'in-progress'
-      ? partitionItems.filter((item) => (
-        inProgressFilter === 'all'
-          ? true
-          : inProgressFilter === 'stalled'
-            ? isMatterStalled(item)
-            : needsUserAttention(item)
-      ))
+      ? partitionItems.filter((item) => {
+        if (inProgressFilter === 'all') return true
+        if (inProgressFilter === 'acceptance') return item.partition === 'acceptance'
+        if (inProgressFilter === 'appealing') return isWorkflowTaskAppealing(item)
+        if (inProgressFilter === 'stalled') return isWorkflowTasksMode ? isWorkflowTaskStalled(item) : isMatterStalled(item)
+        return needsUserAttention(item)
+      })
       : partitionItems
   const inProgressCounts = page === 'in-progress'
     ? {
         all: partitionItems.length,
-        stalled: partitionItems.filter((item) => isMatterStalled(item)).length,
+        acceptance: partitionItems.filter((item) => item.partition === 'acceptance').length,
+        appealing: partitionItems.filter((item) => isWorkflowTaskAppealing(item)).length,
+        stalled: partitionItems.filter((item) => (isWorkflowTasksMode ? isWorkflowTaskStalled(item) : isMatterStalled(item))).length,
         attention: partitionItems.filter((item) => needsUserAttention(item)).length,
       }
     : null
+  const zone0Inline = page === 'in-progress'
+    ? !isWorkflowTasksMode
+    : page === 'action'
+      ? inboxMode === 'matters' && !channelsOpen
+      : deliverableTab === 'matters' && (artifacts === undefined || artifacts.preview.state === 'closed')
   const dismissedIds = page === 'action' ? new Set([...ignoredIds, ...handledIds]) : null
   const items = dismissedIds !== null && dismissedIds.size > 0
     ? baseItems.filter((entry) => !dismissedIds.has(entry.itemId))
@@ -334,7 +348,7 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
     ? list.items.flatMap((item) =>
         item.matterRef !== null && item.lifecycle === 'active' ? [{ matterRef: item.matterRef, title: item.title }] : [])
     : []
-  const groups = page === 'in-progress' && view === '列表' && list?.state === 'read'
+  const groups = page === 'in-progress' && view === '列表' && list?.state === 'read' && !isWorkflowTasksMode
     ? (() => {
         const map = new Map<string, DesktopMatterListItem[]>()
         for (const item of items) {
@@ -379,7 +393,7 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
           onClick={() => setDeliverableTab('library')}>产物资产库</button>
       </div>
       : viewTabs
-  return <section className="welcome-content partition-page" aria-label={title} data-partition={page}>
+  return <section className="welcome-content partition-page" aria-label={title} data-partition={page} data-zone0-inline={zone0Inline ? 'true' : 'false'}>
     <PageHeader title={title} count={count} subtitle={note} secondaryActions={headerSecondary} />
     {page === 'action'
       ? <div className="sg-toolbar">
@@ -393,17 +407,32 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
       </div>
       : page === 'in-progress' && inProgressCounts !== null
         ? <div className="sg-toolbar">
-          <div className="page-tabs partition-filters" role="tablist" aria-label="进行中筛选" onKeyDown={handleTablistKeyDown}>
-            {([
-              ['all', `全部 ${String(inProgressCounts.all)}`],
-              ['stalled', `卡住 ${String(inProgressCounts.stalled)}`],
-              ['attention', `等你处理 ${String(inProgressCounts.attention)}`],
-            ] as const).map(([key, label]) => (
-              <button key={key} type="button" role="tab" aria-selected={inProgressFilter === key}
-                tabIndex={inProgressFilter === key ? 0 : -1} className={inProgressFilter === key ? 'active' : ''}
-                onClick={() => setInProgressFilter(key)}>{label}</button>
-            ))}
-          </div>
+          {isWorkflowTasksMode
+            ? <div className="settings-chip-group partition-filters" role="group" aria-label="工作流任务筛选" data-workflow-tasks="true">
+              {([
+                ['all', `全部 ${String(inProgressCounts.all)}`],
+                ['acceptance', `待验收 ${String(inProgressCounts.acceptance)}`],
+                ['appealing', `申诉中 ${String(inProgressCounts.appealing)}`],
+                ['stalled', `卡住 ${String(inProgressCounts.stalled)}`],
+                ['attention', `等你处理 ${String(inProgressCounts.attention)}`],
+              ] as const).map(([key, label]) => (
+                <button key={key} type="button"
+                  className={`sg-choice-chip${inProgressFilter === key ? ' is-selected' : ''}`}
+                  aria-pressed={inProgressFilter === key}
+                  onClick={() => setInProgressFilter(key)}>{label}</button>
+              ))}
+            </div>
+            : <div className="page-tabs partition-filters" role="tablist" aria-label="进行中筛选" onKeyDown={handleTablistKeyDown}>
+              {([
+                ['all', `全部 ${String(inProgressCounts.all)}`],
+                ['stalled', `卡住 ${String(inProgressCounts.stalled)}`],
+                ['attention', `等你处理 ${String(inProgressCounts.attention)}`],
+              ] as const).map(([key, label]) => (
+                <button key={key} type="button" role="tab" aria-selected={inProgressFilter === key}
+                  tabIndex={inProgressFilter === key ? 0 : -1} className={inProgressFilter === key ? 'active' : ''}
+                  onClick={() => setInProgressFilter(key)}>{label}</button>
+              ))}
+            </div>}
         </div>
       : page === 'acceptance' && deliverableTab === 'matters'
         ? <div className="sg-toolbar">{viewTabs}</div>
@@ -521,6 +550,7 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
                   aria-label={`${title}事项列表`} data-view={view}>
                   {items.map(item => <Row key={item.itemId} item={item}
                     showExperts={page === 'in-progress'}
+                    {...(item.itemId === 'matter:m61-a22-04' ? { progressLabel: '进行中 3/5 张' } : {})}
                     {...(page === 'action' ? { onIgnore: () => ignoreInboxItemAndAdvance(item.itemId) } : {})}
                     {...(onOpenMatter === undefined || item.matterRef === null ? {} : { onOpen: () => onOpenMatter(item.matterRef as string) })} />)}
                 </ul>

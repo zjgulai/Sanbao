@@ -100,11 +100,11 @@ export const SAGE_V2_FOUNDATION_CSS = `
 .sage-desktop .extensions-add-menu button { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; }
 .sage-desktop .extensions-add-menu strong { font-size: var(--sage-fs-body-sm); font-weight: 500; color: var(--sage-ink); }
 .sage-desktop .extensions-add-menu small { font-size: var(--sage-fs-sm); color: var(--sage-muted); }
-.sage-desktop .mcp-form { position: relative; display: flex; flex-direction: column; gap: 12px; padding: 24px; border: 1px solid var(--sage-border); border-radius: 14px; background: var(--sage-surface); box-shadow: var(--sage-shadow); }
+.sage-desktop .mcp-form { position: relative; display: flex; flex-direction: column; gap: 12px; padding: 24px 24px 16px; border: 1px solid var(--sage-border); border-radius: 14px; background: var(--sage-surface); box-shadow: var(--sage-shadow); }
 .sage-desktop .mcp-form-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; border-bottom: 1px solid var(--sage-divider); }
 .sage-desktop .mcp-field { display: flex; flex-direction: column; gap: 4px; font-size: var(--sage-fs-body-sm); color: var(--sage-ink); }
 .sage-desktop .mcp-field input, .sage-desktop .mcp-field select, .sage-desktop .mcp-field textarea { border: 1px solid var(--sage-border-tertiary); border-radius: 6px; min-height: 38px; padding: 8px 12px; background: var(--sage-surface); color: var(--sage-ink); font-family: inherit; font-size: var(--sage-fs-body-sm); }
-.sage-desktop .mcp-form-footer { display: flex; justify-content: flex-end; gap: 12px; padding-top: 12px; border-top: 1px solid var(--sage-divider); }
+.sage-desktop .mcp-form-footer { display: flex; justify-content: flex-end; gap: 12px; padding-top: 16px; border-top: 1px solid var(--sage-divider); }
 .sage-desktop .mcp-discard { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 8px; padding: 24px; background: var(--sage-surface); background: color-mix(in oklab, var(--sage-surface) 72%, transparent); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border: 0; border-radius: 14px; }
 .sage-desktop .mcp-discard p { margin: 0; font-size: var(--sage-fs-body); color: var(--sage-ink); }
 .sage-desktop .knowledge-page, .sage-desktop .automation-page { width: min(1360px, calc(100% - 56px)); margin: 0 auto 28px; display: flex; flex-direction: column; gap: 16px; padding: 28px 0; overflow-y: auto; }
@@ -121,7 +121,7 @@ export const SAGE_V2_FOUNDATION_CSS = `
 .sage-desktop .usage-root { position: relative; }
 .sage-desktop .usage-menu { width: 100%; display: flex; flex-direction: column; gap: 8px; padding: 12px 12px; }
 .sage-desktop .usage-row { font-size: var(--sage-fs-sm); color: var(--sage-muted); overflow-wrap: anywhere; }
-.sage-desktop .usage-actions { display: flex; justify-content: flex-end; gap: 8px; border-top: 1px solid var(--sage-divider-hairline); padding-top: 8px; }
+.sage-desktop .usage-actions { display: flex; justify-content: flex-end; gap: 8px; border-top: 1px solid var(--sage-divider-hairline); padding-top: 16px; }
 .sage-desktop .page-tabs { display: flex; gap: 16px; }
 .sage-desktop .page-tabs [role="tab"] { padding: 8px 12px; border: 0; border-radius: 6px; background: none; color: var(--sage-muted); font-size: var(--sage-fs-body-sm); }
 .sage-desktop .page-tabs [role="tab"].active { color: var(--sage-ink); background: var(--sage-overlay); font-weight: 600; }
@@ -144,8 +144,8 @@ export const SAGE_V2_FOUNDATION_CSS = `
 .sage-desktop .knowledge-graph-canvas svg { display: block; width: 100%; height: auto; }
 .sage-desktop .kg-edge { stroke: var(--sage-divider); stroke-width: 1; }
 .sage-desktop .kg-edge-business { stroke: var(--sage-faint); }
-.sage-desktop .kg-edge-collab { stroke: var(--sage-accent); stroke-dasharray: 4 3; opacity: .55; }
-.sage-desktop .kg-edge-handoff { stroke: var(--sage-warning); stroke-dasharray: 2 3; opacity: .7; }
+.sage-desktop .kg-edge-collab { stroke: var(--sage-border); stroke-dasharray: 4 3; }
+.sage-desktop .kg-edge-handoff { stroke: var(--sage-warning); stroke-dasharray: 2 3; }
 .sage-desktop .kg-edge-label { font-size: var(--sage-fs-xs); fill: var(--sage-faint); }
 .sage-desktop .kg-node { cursor: pointer; }
 .sage-desktop .kg-node-circle { stroke: var(--sage-surface); stroke-width: 2; }
@@ -156,7 +156,7 @@ export const SAGE_V2_FOUNDATION_CSS = `
 .sage-desktop .kg-node-channel { fill: var(--sage-muted); }
 .sage-desktop .kg-node-matter { fill: var(--sage-ink); }
 .sage-desktop .kg-node-expert { fill: var(--sage-overlay); stroke: var(--sage-divider); }
-.sage-desktop .kg-node-superseded { opacity: .45; }
+.sage-desktop .kg-node-superseded { stroke: var(--sage-border); stroke-dasharray: 3 2; }
 .sage-desktop .kg-node-selected { stroke: var(--sage-ink); stroke-width: 3; }
 .sage-desktop .kg-node-label { font-size: var(--sage-fs-xs); fill: var(--sage-surface); font-weight: 600; pointer-events: none; }
 .sage-desktop .kg-node-expert .kg-node-label { fill: var(--sage-ink); }
@@ -169,7 +169,7 @@ export const SAGE_V2_FOUNDATION_CSS = `
 .sage-desktop .kg-facts, .sage-desktop .knowledge-graph-detail ul { margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 8px; font-size: var(--sage-fs-sm); }
 .sage-desktop .kg-facts li { display: flex; flex-direction: column; }
 .sage-desktop .kg-facts em, .sage-desktop .knowledge-graph-detail li em { font-style: normal; color: var(--sage-faint); font-size: var(--sage-fs-xs); }
-.sage-desktop .kg-fact-superseded { opacity: .55; }
+.sage-desktop .kg-fact-superseded { color: var(--sage-faint); border-style: dashed; }
 .sage-desktop .knowledge-dialog { min-width: 300px; max-width: 440px; display: flex; flex-direction: column; gap: 12px; padding: var(--sage-density-card-padding); background: var(--sage-surface); border: 1px solid var(--sage-border); border-radius: 14px; box-shadow: var(--sage-shadow); }
 .sage-desktop .knowledge-dialog-header { display: flex; align-items: center; justify-content: space-between; }
 .sage-desktop .automation-dialog { box-sizing: border-box; width: min(580px, calc(100vw - 32px)); min-width: 340px; max-width: 580px; max-height: calc(100dvh - 48px); display: flex; flex-direction: column; gap: 12px; overflow: hidden; padding: var(--sage-density-card-padding); background: var(--sage-surface); border: 1px solid var(--sage-border); border-radius: 14px; box-shadow: var(--sage-shadow); }

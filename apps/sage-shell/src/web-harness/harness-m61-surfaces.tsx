@@ -32,6 +32,7 @@ function M61OnboardingSurface(): ReactNode {
 }
 
 function M61StatePanelMatrixSurface(): ReactNode {
+  const [note, setNote] = useState<string | null>(null)
   return (
     <DesktopLocaleProvider locale="zh">
       <div className="sage-desktop first-run s83-matrix" data-m61-surface="s83-matrix">
@@ -46,7 +47,7 @@ function M61StatePanelMatrixSurface(): ReactNode {
               icon="file"
               title="还没有可展示的内容"
               detail="当前工作区暂无历史任务或交付物，发起新任务后会显示在这里。"
-              primary={{ label: '新建任务', onClick: () => undefined }}
+              primary={{ label: '新建任务', onClick: () => setNote('已准备新建任务。') }}
             />
             <StatePanel
               tone="loading"
@@ -60,8 +61,8 @@ function M61StatePanelMatrixSurface(): ReactNode {
               title="暂时无法读取"
               detail="本地服务响应中断，现有资料未改动；请重试或查看诊断信息。"
               reason="local-service-unavailable"
-              primary={{ label: '重试', onClick: () => undefined }}
-              secondary={{ label: '查看诊断', onClick: () => undefined }}
+              primary={{ label: '重试', onClick: () => setNote('已发起重新读取。') }}
+              secondary={{ label: '查看诊断', onClick: () => setNote('已切换至帮助与诊断入口。') }}
             />
             <StatePanel
               tone="denied"
@@ -69,12 +70,70 @@ function M61StatePanelMatrixSurface(): ReactNode {
               title="当前账户没有访问权限"
               detail="该内容仅对授权成员开放，请联系管理员开通对应范围。"
               reason="scope-denied"
-              primary={{ label: '返回首页', onClick: () => undefined }}
+              primary={{ label: '返回首页', onClick: () => setNote('已返回首页。') }}
             />
           </div>
+          <footer className="s83-matrix-footer" aria-label="异常处理与诊断指引">
+            <p className="page-note">错误码只在「帮助与诊断」中展示，可前往设置导出脱敏诊断包</p>
+            <div className="sg-row-actions">
+              <button type="button" className="sg-button sg-button-secondary" onClick={() => setNote('已聚焦输入框。')}>聚焦输入框</button>
+              <button type="button" className="text-button" onClick={() => setNote('已返回上一页。')}>返回</button>
+            </div>
+            {note !== null ? <p className="page-note" role="status">{note}</p> : null}
+          </footer>
         </main>
       </div>
     </DesktopLocaleProvider>
+  )
+}
+
+function M61ConfirmationPatternsSurface(): ReactNode {
+  const [note, setNote] = useState<string | null>(null)
+  const patterns: ReadonlyArray<{ readonly label: string; readonly desc: string; readonly actions: readonly [string, string]; readonly danger?: boolean }> = [
+    { label: '1. 危险删除确认', desc: '不可逆删除连接或文件（上方弹窗）', actions: ['取消', '确认删除'], danger: true },
+    { label: '2. 可逆归档撤销', desc: '右下浮动撤销条（5 秒窗口）', actions: ['知道了', '撤销'] },
+    { label: '3. 超时与结果未知', desc: '写入超时未返回明确结果时提供双路核对', actions: ['停止后续', '核对结果'] },
+    { label: '4. 连接访问管控', desc: '区分临时暂停与彻底移除连接', actions: ['暂停访问', '移除连接'], danger: true },
+    { label: '5. 清空长期记忆', desc: '二次确认后执行清空并保留取消出口', actions: ['取消', '确认清空'], danger: true },
+    { label: '6. 放弃未保存草稿', desc: '关闭表单前保护未保存编辑内容', actions: ['继续编辑', '放弃改动'] },
+    { label: '7. 撤回待执行授权', desc: '撤回已签发但尚未执行的任务授权', actions: ['保留授权', '撤回授权'] },
+    { label: '8. 取消运行并保留产物', desc: '停止后续步骤并保留已完成部分交付', actions: ['继续运行', '停止并保留'] },
+  ]
+  return (
+    <div className="sage-desktop sage-wh-overlay-host" data-m61-surface="confirm-and-toast">
+      <ConfirmDialog
+        title="确认删除此连接？"
+        message="删除后对应连接器配置将被移除，关联外部知识库会标记为已断连。"
+        confirmLabel="确认删除"
+        cancelLabel="取消"
+        variant="danger"
+        onConfirm={() => setNote('已确认删除连接。')}
+        onCancel={() => setNote('已取消删除连接。')}
+      />
+      <section className="s82-pattern-sheet" aria-label="确认与撤销模式清单">
+        <strong>8 类确认 / 撤销 / 超时核对模式</strong>
+        <ul className="s82-pattern-list">
+          {patterns.map((item) => (
+            <li key={item.label} className="s82-pattern-item">
+              <span><strong>{item.label}</strong> · {item.desc}</span>
+              <span className="sg-row-actions">
+                <button type="button" className="text-button" onClick={() => setNote(`${item.label}：${item.actions[0]}`)}>{item.actions[0]}</button>
+                <button type="button" className={item.danger ? 'danger-button' : 'sg-button sg-button-secondary'} onClick={() => setNote(`${item.label}：${item.actions[1]}`)}>{item.actions[1]}</button>
+              </span>
+            </li>
+          ))}
+        </ul>
+        {note !== null ? <p className="page-note" role="status">{note}</p> : null}
+      </section>
+      <FloatingToast
+        tone="undo"
+        message="已归档 1 项任务，可立即撤销。"
+        actionLabel="撤销"
+        autoDismissMs={0}
+        onAction={() => setNote('已撤销归档。')}
+        onDismiss={() => setNote('已关闭提示条。')}
+      />
+    </div>
   )
 }
 
@@ -181,25 +240,7 @@ export function renderM61HarnessSurface(
     return (
       <>
         {desktopElement}
-        <div className="sage-desktop sage-wh-overlay-host" data-m61-surface="confirm-and-toast">
-          <ConfirmDialog
-            title="确认删除此连接？"
-            message="删除后对应连接器配置将被移除，关联外部知识库会标记为已断连。"
-            confirmLabel="确认删除"
-            cancelLabel="取消"
-            variant="danger"
-            onConfirm={() => undefined}
-            onCancel={() => undefined}
-          />
-          <FloatingToast
-            tone="undo"
-            message="已归档 1 项任务，可立即撤销。"
-            actionLabel="撤销"
-            autoDismissMs={0}
-            onAction={() => undefined}
-            onDismiss={() => undefined}
-          />
-        </div>
+        <M61ConfirmationPatternsSurface />
       </>
     )
   }

@@ -352,9 +352,9 @@ export function AppearancePane({ controller: suppliedController, leaves, setting
                 aria-disabled="true"
               >
                 {unavailable ? <option value="">暂不可选</option> : null}
-                <option value="zh">简体中文（当前完整支持）</option>
-                <option value="en" disabled>English (US)（筹备中）</option>
-                <option value="de" disabled>Deutsch（筹备中）</option>
+                <option value="zh">跟随系统（简体中文）</option>
+                <option value="en" disabled>English (US)（暂未支持）</option>
+                <option value="de" disabled>Deutsch（暂未支持）</option>
               </select>
             </label>
           }
