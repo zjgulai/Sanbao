@@ -200,8 +200,10 @@ export function ConnectorDrawer({
     })
   }
 
-  return <aside className="connector-drawer" role="dialog" aria-modal="true" aria-label="连接详情"
-    onClick={(e) => { closeGuard.handleBackdropClick(e) }}>
+  return <>
+    <div className="sage-drawer-scrim" aria-hidden="true" onClick={() => { closeGuard.requestClose() }} />
+    <section className="connector-drawer" role="dialog" aria-modal="true" aria-label="连接详情"
+      onClick={(e) => { closeGuard.handleBackdropClick(e) }}>
     <section className="connector-drawer-body" aria-label={`${server.serverName} 连接器详情`}>
       <header className="connector-drawer-head">
         <div>
@@ -330,5 +332,6 @@ export function ConnectorDrawer({
         confirmLabel="确认撤销" cancelLabel="取消" variant="danger"
         onConfirm={runRevoke} onCancel={() => setConfirmOpen(false)} />
       : null}
-  </aside>
+  </section>
+  </>
 }

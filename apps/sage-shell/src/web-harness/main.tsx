@@ -227,8 +227,41 @@ function HarnessShell(): ReactNode {
   }
 
   const renderCanvasSurface = () => {
-    if ((urlState.scenario === '55b-excel-cell-diff' || urlState.scenario === 'm5-55b-excel-diff-5col') && urlState.page === '成果') {
-      const review = urlState.scenario === 'm5-55b-excel-diff-5col' ? M5_EXCEL_DIFF_REVIEW_FIXTURE : H2_EXCEL_DIFF_REVIEW_FIXTURE
+    if (urlState.scenario === 'm5-55b-excel-diff-5col' && urlState.page === '成果') {
+      const review = M5_EXCEL_DIFF_REVIEW_FIXTURE
+      return (
+        <>
+          <DesktopPage
+            key={desktopKey}
+            initialPage={urlState.page}
+            onPageChange={handleDesktopPageChange}
+            {...h1PageProps}
+          />
+          <div
+            className="sage-excel-diff-backdrop"
+            onClick={() => applyPatch({ scenario: 'streaming-chat', page: '新任务' })}
+          >
+            <section
+              role="dialog"
+              aria-modal="true"
+              aria-label="表格差异对照"
+              className="sage-excel-diff-modal"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <ExcelDiffPanel
+                key={`${desktopKey}:55b`}
+                reviewId={review.reviewId}
+                initialReview={review}
+                embedded={true}
+                onClose={() => applyPatch({ scenario: 'streaming-chat', page: '新任务' })}
+              />
+            </section>
+          </div>
+        </>
+      )
+    }
+    if (urlState.scenario === '55b-excel-cell-diff' && urlState.page === '成果') {
+      const review = H2_EXCEL_DIFF_REVIEW_FIXTURE
       return (
         <div className="sage-wh-55b-wrap">
           <ExcelDiffPanel

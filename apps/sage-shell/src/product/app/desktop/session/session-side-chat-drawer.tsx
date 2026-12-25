@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 
 import { Icon } from '../ui/icons.js'
+import { isImeComposing } from '../ui/keyboard-guards.js'
 import { SideChatsSection } from './session-rail-sections.js'
 import type { SideChatLocalController } from './side-chat-local-state.js'
 import type { DesktopSideChats } from './session.js'
@@ -33,46 +34,61 @@ export function SessionSideChatDrawer({
   localState,
   openTick = 0,
 }: SessionSideChatDrawerProps): ReactNode {
-  const drawer = useRef<HTMLDivElement>(null)
+  const drawer = useRef<HTMLElement>(null)
   useEffect(() => {
     if (open) drawer.current?.querySelector<HTMLElement>('input, button')?.focus()
   }, [open, openTick])
-  if (!open) return null
-
-  return <div className="sage-side-chat-drawer"
-    ref={drawer}
-    onKeyDown={(event) => {
-      if (event.nativeEvent.isComposing) return
-      if (event.key === 'Escape' && !event.defaultPrevented && onClose !== undefined) {
+  useEffect(() => {
+    if (!open || onClose === undefined || typeof document === 'undefined') return undefined
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (!isImeComposing(event) && event.key === 'Escape' && !event.defaultPrevented) {
         event.preventDefault()
         event.stopPropagation()
         onClose()
       }
-    }}
-    role="dialog"
-    aria-modal="false"
-    aria-label="侧聊抽屉"
-    data-panel="side-chat">
-    <header className="sage-chat-card-head">
-      <strong><Icon name="chat" size={14} /> 侧边追问</strong>
-      {onClose === undefined
-        ? null
-        : <button type="button" className="icon-button" aria-label="关闭侧聊抽屉" onClick={onClose}>
-          <Icon name="close" size={14} />
-        </button>}
-    </header>
-    <p className="control-note">独立支线上下文 · 不污染主任务记录</p>
-    {quotedExcerpt !== undefined && quotedExcerpt !== null && quotedExcerpt.trim() !== ''
-      ? <blockquote className="side-chat-quote" data-sidechat-quote="true">
-        <strong>引用上下文</strong>
-        <span>{quotedExcerpt}</span>
-      </blockquote>
-      : null}
-    <SideChatsSection
-      sideChats={sideChats}
-      {...(localState === undefined ? {} : { localState })}
-      {...(matterRef === undefined ? {} : { matterRef })}
-      {...(onAdoptToMain === undefined ? {} : { onAdoptToMain })}
-      {...(onChanged === undefined ? {} : { onChanged })} />
-  </div>
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [open, onClose])
+  if (!open) return null
+
+  return <>
+    <div className="sage-drawer-scrim" aria-hidden="true" onClick={onClose} />
+    <section className="sage-side-chat-drawer"
+      ref={drawer}
+      onKeyDown={(event) => {
+        if (event.nativeEvent.isComposing) return
+        if (event.key === 'Escape' && !event.defaultPrevented && onClose !== undefined) {
+          event.preventDefault()
+          event.stopPropagation()
+          onClose()
+        }
+      }}
+      role="dialog"
+      aria-modal="true"
+      aria-label="侧聊抽屉"
+      data-panel="side-chat">
+      <header className="sage-chat-card-head">
+        <strong><Icon name="chat" size={14} /> 侧边追问</strong>
+        {onClose === undefined
+          ? null
+          : <button type="button" className="icon-button" aria-label="关闭侧聊抽屉" onClick={onClose}>
+            <Icon name="close" size={14} />
+          </button>}
+      </header>
+      <p className="control-note">独立支线上下文 · 不污染主任务记录</p>
+      {quotedExcerpt !== undefined && quotedExcerpt !== null && quotedExcerpt.trim() !== ''
+        ? <blockquote className="side-chat-quote" data-sidechat-quote="true">
+          <strong>引用上下文</strong>
+          <span>{quotedExcerpt}</span>
+        </blockquote>
+        : null}
+      <SideChatsSection
+        sideChats={sideChats}
+        {...(localState === undefined ? {} : { localState })}
+        {...(matterRef === undefined ? {} : { matterRef })}
+        {...(onAdoptToMain === undefined ? {} : { onAdoptToMain })}
+        {...(onChanged === undefined ? {} : { onChanged })} />
+    </section>
+  </>
 }

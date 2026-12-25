@@ -117,8 +117,10 @@ export function InstalledPluginDetail({
     }
     onAction?.(action, plugin)
   }
-  return <aside className="plugin-drawer" role="dialog" aria-modal="true"
-    aria-label={`${displayName}扩展包详情`} data-plugin-tier={plugin.tier}>
+  return <>
+    <div className="sage-drawer-scrim" aria-hidden="true" onClick={onBack} />
+    <section className="plugin-drawer" role="dialog" aria-modal="true"
+      aria-label={`${displayName}扩展包详情`} data-plugin-tier={plugin.tier}>
     <section className="plugin-drawer-body">
       <header className="plugin-drawer-head">
         <div>
@@ -226,7 +228,8 @@ export function InstalledPluginDetail({
         {...(onReconcile === undefined ? {} : { onReconcile })}
       />
     </section>
-  </aside>
+  </section>
+  </>
 }
 
 export function InstalledPluginsSection({ projection, query, onOpen, onOpenMarket }: {

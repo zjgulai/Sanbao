@@ -202,8 +202,12 @@ export function ExtensionsPage(props: ExtensionsPageProps = {}): ReactNode {
       {label === '市场' ? null : <span className="extensions-count">{countOf(label)}</span>}</button>)}
   </div>
 
+  const isRootExtList = !market
+    && (kind === '扩展包' || kind === '技能' || kind === '连接器')
+    && detail === null && !adding && !initialReadFailed && !refreshFailed && storeResilience === undefined
+
   if (detail !== null && detail.kind !== 'mcp-server' && detail.kind !== 'plugin' && detail.kind !== 'skill') {
-    return <section className="extensions-page" aria-label="扩展详情">
+    return <section className="extensions-page" aria-label="扩展详情" data-zone0-inline="false">
       {detail.kind === 'builtin-connector'
         ? <BuiltinConnectorDetail id={detail.id} onBack={() => setDetail(null)}
           onAddConnector={() => { setMcpPrefillName(detail.id.replace(/^mcp:/u, '')); setDetail(null); setAdding(true) }} />
@@ -217,7 +221,7 @@ export function ExtensionsPage(props: ExtensionsPageProps = {}): ReactNode {
     return <>
       <PageHeader title="扩展管理" subtitle="管理本机已安装的扩展包、连接器和技能。" />
       <div className="sg-toolbar page-tools extensions-install-row">{tabsRow}</div>
-      <section className="extensions-page" aria-label="扩展市场">
+      <section className="extensions-page" aria-label="扩展市场" data-zone0-inline="false">
         <ExtensionsMarketView kind={kind} onKind={setMarketKind}
           onBack={() => { setTab(kind); void controller?.refresh(); if (runtimeAvailable) void readPluginInstallStatus().then(setPluginInstallStatus) }}
           installedPluginsCount={pluginsCount} installedConnectorsCount={mcpCatalog?.state === 'read' ? mcpCatalog.servers.length : null}
@@ -234,7 +238,7 @@ export function ExtensionsPage(props: ExtensionsPageProps = {}): ReactNode {
       </section>
     </>
   }
-  return <section className="extensions-page" aria-label="扩展管理">
+  return <section className="extensions-page" aria-label="扩展管理" data-zone0-inline={isRootExtList ? 'true' : 'false'}>
     <PageHeader title="扩展管理" subtitle="管理本机已安装的扩展包、连接器和技能。" />
     {returnToSession ? <div className="sg-global-notice" role="status" data-return-to-session="true">
       <span>已就绪 · 点击返回原会话继续执行</span>

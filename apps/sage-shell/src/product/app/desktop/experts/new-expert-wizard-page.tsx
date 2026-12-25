@@ -8,6 +8,7 @@ import type { DesktopReadoutKnowledge } from '../client/client.js'
 import { readDesktopMcpServers, type DesktopMcpServer } from '../lifecycle-actions.js'
 import { FormField } from '../ui/form-field.js'
 import { Button } from '../ui/button.js'
+import { isImeComposing } from '../ui/keyboard-guards.js'
 import { PageHeader } from '../ui/page-header.js'
 
 /** 32/32b: reserved key inside existing `uiSession.draftsByMatter` (no browser storage, zero new routes). */
@@ -657,111 +658,137 @@ export function NewExpertWizardPage({
     }
   }
 
+  useEffect(() => {
+    if (onBack === undefined || typeof document === 'undefined') return undefined
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (!isImeComposing(event) && event.key === 'Escape' && !event.defaultPrevented) {
+        event.preventDefault()
+        onBack()
+      }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [onBack])
+
   const draftStatusText = draftSaveState === 'saving'
     ? '正在自动保存本地草稿…'
     : draftSaveState === 'failed'
       ? '已保留在当前页内存（草稿写入未确认）'
       : `已自动保存本地草稿 · 断点可恢复${formatSavedTime(lastSavedAt)}`
 
-  return <section className="welcome-content partition-page" aria-label="新建专家">
-    <PageHeader
-      title="新建专家"
-      subtitle={`第 ${String(index + 1)} / ${String(STEPS.length)} 步 · ${step.name}`}
-      {...(onBack === undefined ? {} : {
-        secondaryActions: <Button variant="ghost" aria-label="返回专家目录" onClick={onBack}>返回专家目录</Button>,
-      })}
-    />
-    <p className="workspace-note" role="status">
-      {createdId !== null
-        ? `专家已保存到本地目录：${createdId}。自建专家是目录条目，不授予运行时权限；内置目录仍由构建脚本固定为只读设计目录（未授权生产使用）。`
-        : '可在这里走完七步并预览专家草稿；提交会把自建专家写入本地专家目录（/.sage/experts）。内置目录由构建脚本固定为只读设计目录（未授权生产使用）。'}
-    </p>
-    <nav aria-label="七步向导进度">
-      <ol aria-label="向导步骤" style={STEPPER_STYLE}>
-        {STEPS.map((entry, position) => {
-          const state = position < index ? 'done' : position === index ? 'current' : 'pending'
-          return <li key={entry.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }} data-step-state={state}>
-            <button type="button" className="text-button"
-              aria-current={state === 'current' ? 'step' : undefined}
-              style={{
-                padding: '5px 10px',
-                borderRadius: 999,
-                border: state === 'current' ? '1px solid var(--sage-primary)' : '1px solid var(--sage-border-tertiary)',
-                background: state === 'current' ? 'var(--sage-overlay)' : 'var(--sage-surface)',
-                color: state === 'current' ? 'var(--sage-ink)' : state === 'done' ? 'var(--sage-success)' : 'var(--sage-muted)',
-                fontWeight: state === 'current' ? 600 : 500,
-                fontSize: 'var(--sage-fs-sm)',
-              }}
-              onClick={() => goToStep(position)}>
-              {`${String(position + 1)}. ${entry.name}${state === 'done' ? ' ✓' : ''}`}
-            </button>
-            {position < STEPS.length - 1 ? <span aria-hidden="true" style={{ color: 'var(--sage-faint)' }}>›</span> : null}
-          </li>
-        })}
-      </ol>
-    </nav>
-    <div className="sg-profile-layout">
-      <div className="sg-card">
-        <StepFields
-          step={step.id}
-          draft={draft}
-          patch={patch}
-          readoutKnowledge={readoutKnowledge}
-          sandboxPrompt={sandboxPrompt}
-          setSandboxPrompt={setSandboxPrompt}
-          sandboxReply={sandboxReply}
-          onRunSandbox={runSandbox}
-          onJumpToSandbox={() => goToStep(5)}
+  return <div className="sage-modal-frosted-backdrop" onClick={() => onBack?.()}>
+    <section
+      role="dialog"
+      aria-modal="true"
+      aria-label="新建专家向导"
+      className="sage-wizard-modal"
+      onClick={(e) => e.stopPropagation()}
+    >
+      <div className="sage-wizard-modal-head">
+        <PageHeader
+          title="新建专家"
+          subtitle={`第 ${String(index + 1)} / ${String(STEPS.length)} 步 · ${step.name}`}
+          {...(onBack === undefined ? {} : {
+            secondaryActions: <Button variant="ghost" aria-label="返回专家目录" onClick={onBack}>返回专家目录</Button>,
+          })}
         />
+        <nav aria-label="七步向导进度">
+          <ol aria-label="向导步骤" style={STEPPER_STYLE}>
+            {STEPS.map((entry, position) => {
+              const state = position < index ? 'done' : position === index ? 'current' : 'pending'
+              return <li key={entry.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }} data-step-state={state}>
+                <button type="button" className="text-button"
+                  aria-current={state === 'current' ? 'step' : undefined}
+                  style={{
+                    padding: '5px 10px',
+                    borderRadius: 999,
+                    border: state === 'current' ? '1px solid var(--sage-primary)' : '1px solid var(--sage-border-tertiary)',
+                    background: state === 'current' ? 'var(--sage-overlay)' : 'var(--sage-surface)',
+                    color: state === 'current' ? 'var(--sage-ink)' : state === 'done' ? 'var(--sage-success)' : 'var(--sage-muted)',
+                    fontWeight: state === 'current' ? 600 : 500,
+                    fontSize: 'var(--sage-fs-sm)',
+                  }}
+                  onClick={() => goToStep(position)}>
+                  {`${String(position + 1)}. ${entry.name}${state === 'done' ? ' ✓' : ''}`}
+                </button>
+                {position < STEPS.length - 1 ? <span aria-hidden="true" style={{ color: 'var(--sage-faint)' }}>›</span> : null}
+              </li>
+            })}
+          </ol>
+        </nav>
       </div>
-      <aside className="sg-card" aria-label="专家草稿预览">
-        <span className="sg-badge">实时预览</span>
-        <p className="sg-help">1. 岗位 SOP 职责</p>
-        <h2>{!nonEmpty(draft.name.trim()) ? '未命名专家' : draft.name}</h2>
-        <p>{!nonEmpty(draft.role.trim()) ? '岗位名称待填写' : draft.role}</p>
-        <div style={BOUNDARY_BLOCK_STYLE}>
-          <p>{!nonEmpty(draft.duty.trim()) ? '职责描述待填写。' : draft.duty}</p>
-        </div>
-        <div style={BOUNDARY_BLOCK_STYLE}>
-          <h2>2. 岗位默认知识库（支持按角色沉淀）</h2>
-          <p>{!nonEmpty(draft.knowledge.trim()) ? '未填写' : draft.knowledge}</p>
-          <p className="sg-help">支持按角色沉淀：仅作为该岗位默认知识范围，不混入其他角色目录。</p>
-        </div>
-        <div style={BOUNDARY_BLOCK_STYLE}>
-          <h2>3. 声明取用的扩展能力（已声明 ≠ 已加载）</h2>
-          <div className="sg-traits" aria-label="预览技能">
-            {draft.skills.length === 0
-              ? <span className="sg-tag">未选择技能</span>
-              : draft.skills.map(skill => <span key={skill} className="sg-tag">{skill}</span>)}
+      <div className="sage-wizard-modal-body">
+        <p className="workspace-note" role="status">
+          {createdId !== null
+            ? `专家已保存到本地目录：${createdId}。自建专家是目录条目，不授予运行时权限；内置目录仍由构建脚本固定为只读设计目录（未授权生产使用）。`
+            : '可在这里走完七步并预览专家草稿；提交会把自建专家写入本地专家目录（/.sage/experts）。内置目录由构建脚本固定为只读设计目录（未授权生产使用）。'}
+        </p>
+        <div className="sg-profile-layout">
+          <div className="sg-card">
+            <StepFields
+              step={step.id}
+              draft={draft}
+              patch={patch}
+              readoutKnowledge={readoutKnowledge}
+              sandboxPrompt={sandboxPrompt}
+              setSandboxPrompt={setSandboxPrompt}
+              sandboxReply={sandboxReply}
+              onRunSandbox={runSandbox}
+              onJumpToSandbox={() => goToStep(5)}
+            />
           </div>
-          <div className="sg-traits" aria-label="预览工具">
-            {draft.tools.length === 0
-              ? <span className="sg-tag">未选择工具</span>
-              : draft.tools.map(tool => <span key={tool} className="sg-tag">{tool}</span>)}
-          </div>
+          <section className="sg-card" aria-label="专家草稿预览">
+            <span className="sg-badge">实时预览</span>
+            <p className="sg-help">1. 岗位 SOP 职责</p>
+            <h2>{!nonEmpty(draft.name.trim()) ? '未命名专家' : draft.name}</h2>
+            <p>{!nonEmpty(draft.role.trim()) ? '岗位名称待填写' : draft.role}</p>
+            <div style={BOUNDARY_BLOCK_STYLE}>
+              <p>{!nonEmpty(draft.duty.trim()) ? '职责描述待填写。' : draft.duty}</p>
+            </div>
+            <div style={BOUNDARY_BLOCK_STYLE}>
+              <h2>2. 岗位默认知识库（支持按角色沉淀）</h2>
+              <p>{!nonEmpty(draft.knowledge.trim()) ? '未填写' : draft.knowledge}</p>
+              <p className="sg-help">支持按角色沉淀：仅作为该岗位默认知识范围，不混入其他角色目录。</p>
+            </div>
+            <div style={BOUNDARY_BLOCK_STYLE}>
+              <h2>3. 声明取用的扩展能力（已声明 ≠ 已加载）</h2>
+              <div className="sg-traits" aria-label="预览技能">
+                {draft.skills.length === 0
+                  ? <span className="sg-tag">未选择技能</span>
+                  : draft.skills.map(skill => <span key={skill} className="sg-tag">{skill}</span>)}
+              </div>
+              <div className="sg-traits" aria-label="预览工具">
+                {draft.tools.length === 0
+                  ? <span className="sg-tag">未选择工具</span>
+                  : draft.tools.map(tool => <span key={tool} className="sg-tag">{tool}</span>)}
+              </div>
+            </div>
+          </section>
         </div>
-      </aside>
-    </div>
-    <div className="wizard-actions" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-      <span className="sg-help" role="status" aria-label="草稿自动保存状态" data-draft-save-state={draftSaveState}>{draftStatusText}</span>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <button type="button" className="text-button" aria-label="上一步" disabled={index === 0}
-          onClick={() => goToStep(index - 1)}>上一步</button>
-        {last
-          ? createdId !== null
-            ? <button type="button" className="text-button" aria-label="返回专家目录" onClick={onBack}>返回专家目录</button>
-            : <button type="button" className="primary-button" aria-label="创建专家" aria-describedby="new-expert-required-note"
-              disabled={submitting || !nonEmpty(draft.name.trim()) || !nonEmpty(draft.role.trim()) || !nonEmpty(draft.duty.trim())}
-              onClick={() => { void submit() }}>
-              {submitting ? '发布中…' : '创建专家'}
-            </button>
-          : <button type="button" className="primary-button" aria-label="下一步"
-            onClick={() => goToStep(index + 1)}>{index === 5 ? '下一步：发布' : '下一步'}</button>}
       </div>
-    </div>
-    {last && createdId === null
-      ? <p id="new-expert-required-note" className="new-matter-note">必填：专家名称、岗位名称、职责描述。三项分别在「身份」与「职责」步填写。</p>
-      : null}
-    {submitError === null ? null : <p className="workspace-note" role="alert">创建失败：{submitError}</p>}
-  </section>
+      <footer className="sage-wizard-modal-foot">
+        <div className="wizard-actions" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+          <span className="sg-help" role="status" aria-label="草稿自动保存状态" data-draft-save-state={draftSaveState}>{draftStatusText}</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <button type="button" className="text-button" aria-label="上一步" disabled={index === 0}
+              onClick={() => goToStep(index - 1)}>上一步</button>
+            {last
+              ? createdId !== null
+                ? <button type="button" className="text-button" aria-label="返回专家目录" onClick={onBack}>返回专家目录</button>
+                : <button type="button" className="primary-button" aria-label="创建专家" aria-describedby="new-expert-required-note"
+                  disabled={submitting || !nonEmpty(draft.name.trim()) || !nonEmpty(draft.role.trim()) || !nonEmpty(draft.duty.trim())}
+                  onClick={() => { void submit() }}>
+                  {submitting ? '发布中…' : '创建专家'}
+                </button>
+              : <button type="button" className="primary-button" aria-label="下一步"
+                onClick={() => goToStep(index + 1)}>{index === 5 ? '下一步：发布' : '下一步'}</button>}
+          </div>
+        </div>
+        {last && createdId === null
+          ? <p id="new-expert-required-note" className="new-matter-note">必填：专家名称、岗位名称、职责描述。三项分别在「身份」与「职责」步填写。</p>
+          : null}
+        {submitError === null ? null : <p className="workspace-note" role="alert">创建失败：{submitError}</p>}
+      </footer>
+    </section>
+  </div>
 }

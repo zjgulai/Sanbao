@@ -153,7 +153,9 @@ export function PresetSkillDetail({ skill, onBack, onUseSkill, dependencies, onO
     `【协同数字员工】${skill.experts.map((e) => `${e.alias}（${e.title}）`).join('、')}`,
     `【调用方式】在会话输入框或点击上方「在对话中使用此技能」加载，自动注入对应分析维度与交付结构。`,
   ].join('\n')
-  return <aside className="plugin-drawer" role="dialog" aria-modal="true" aria-label="技能详情抽屉">
+  return <>
+    <div className="sage-drawer-scrim" aria-hidden="true" onClick={onBack} />
+    <section className="plugin-drawer" role="dialog" aria-modal="true" aria-label="技能详情抽屉">
     <section className="plugin-drawer-body" aria-label={`技能详情 ${skill.title}`}>
       <header className="plugin-drawer-head">
         <div>
@@ -203,5 +205,6 @@ export function PresetSkillDetail({ skill, onBack, onUseSkill, dependencies, onO
         <pre className="extension-sop-pre" aria-label="SOP 简报内容"><code>{sopText}</code></pre>
       </section>
     </section>
-  </aside>
+  </section>
+  </>
 }

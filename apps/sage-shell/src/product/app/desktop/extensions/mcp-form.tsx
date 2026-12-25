@@ -3,7 +3,7 @@
  * Replaces the legacy form + retired SSE selector while preserving `/.sage/extensions/mcp`
  * persistence, prefill support (`initialName`), editing (`editingServer`), probe, and host restart.
  */
-import type { ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
 
 import { Icon } from '../ui/icons.js'
 import { explainRefusal } from '../ui/reason-copy.js'
@@ -42,6 +42,7 @@ export function McpForm({
   onDeleted,
 }: McpFormProps): ReactNode {
   const editingDraft = editingServer === undefined ? undefined : mcpServerToFormV2Draft(editingServer)
+  const requestCloseRef = useRef<() => void>(onClose)
 
   const handleProbe = async (draft: McpFormV2Draft): Promise<McpProbeOutcome> => {
     const req = mcpFormV2DraftToWriteRequest('probe', draft)
@@ -120,35 +121,40 @@ export function McpForm({
     return first
   }
 
-  return <div className="mcp-form" role="dialog" aria-label={editingServer === undefined ? '添加自定义连接' : '编辑自定义连接'}>
-    <header className="mcp-form-header">
-      <h2>{editingServer === undefined ? '添加连接器' : `编辑 ${editingServer.displayName ?? editingServer.serverName}`}</h2>
-      <button type="button" className="icon-button" aria-label="取消" onClick={onClose}>
-        <Icon name="close" size={16} />
-      </button>
-    </header>
-    <McpFormV2
-      {...(editingDraft === undefined ? {} : { editingServer: editingDraft })}
-      {...(editingServer === undefined ? {} : {
-        editingImpact: {
-          ...(editingServer.affectedExpertIds === undefined ? {} : { expertIds: editingServer.affectedExpertIds }),
-          ...(editingServer.affectedWorkflowSlugs === undefined ? {} : { workflowSlugs: editingServer.affectedWorkflowSlugs }),
-          ...(editingServer.boundKnowledgeBaseIds === undefined ? {} : { boundKbIds: editingServer.boundKnowledgeBaseIds }),
-        },
-      })}
-      {...(editingDraft === undefined && initialName !== undefined ? { initialServerName: initialName } : {})}
-      onClose={onClose}
-      onProbe={handleProbe}
-      onSave={handleSave}
-      onCheckSaved={async (draft) => {
-        const req = mcpFormV2DraftToWriteRequest('save', draft)
-        if (req.action !== 'save') {
-          return { settled: false, message: '请返回连接列表刷新以核对保存状态。' }
-        }
-        return reconcileMcpSaveOutcome(req, editingServer?.updatedAt)
-      }}
-      {...(editingServer === undefined ? {} : { onDelete: handleDelete })}
-      onRestartHost={handleRestartHost}
-    />
+  return <div className="sage-modal-frosted-backdrop" onClick={(event) => {
+    if (event.target === event.currentTarget) requestCloseRef.current()
+  }}>
+    <section className="mcp-form sage-mcp-modal" role="dialog" aria-modal="true" aria-label={editingServer === undefined ? '添加自定义连接' : '编辑自定义连接'}>
+      <header className="mcp-form-header">
+        <h2>{editingServer === undefined ? '添加连接器' : `编辑 ${editingServer.displayName ?? editingServer.serverName}`}</h2>
+        <button type="button" className="icon-button" aria-label="取消" onClick={() => requestCloseRef.current()}>
+          <Icon name="close" size={16} />
+        </button>
+      </header>
+      <McpFormV2
+        {...(editingDraft === undefined ? {} : { editingServer: editingDraft })}
+        {...(editingServer === undefined ? {} : {
+          editingImpact: {
+            ...(editingServer.affectedExpertIds === undefined ? {} : { expertIds: editingServer.affectedExpertIds }),
+            ...(editingServer.affectedWorkflowSlugs === undefined ? {} : { workflowSlugs: editingServer.affectedWorkflowSlugs }),
+            ...(editingServer.boundKnowledgeBaseIds === undefined ? {} : { boundKbIds: editingServer.boundKnowledgeBaseIds }),
+          },
+        })}
+        {...(editingDraft === undefined && initialName !== undefined ? { initialServerName: initialName } : {})}
+        onClose={onClose}
+        requestCloseRef={requestCloseRef}
+        onProbe={handleProbe}
+        onSave={handleSave}
+        onCheckSaved={async (draft) => {
+          const req = mcpFormV2DraftToWriteRequest('save', draft)
+          if (req.action !== 'save') {
+            return { settled: false, message: '请返回连接列表刷新以核对保存状态。' }
+          }
+          return reconcileMcpSaveOutcome(req, editingServer?.updatedAt)
+        }}
+        {...(editingServer === undefined ? {} : { onDelete: handleDelete })}
+        onRestartHost={handleRestartHost}
+      />
+    </section>
   </div>
 }
