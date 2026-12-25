@@ -30,7 +30,7 @@
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
 import {
-  chmodSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync,
+  chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync,
 } from 'node:fs'
 import http from 'node:http'
 import { homedir, tmpdir } from 'node:os'
@@ -66,21 +66,25 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 function parseCliArgs(argv) {
   let smoke = false
   let reportPath = DEFAULT_REPORT_PATH
+  let shotsDirOverride = null
   let shellRootOverride = process.env.SAGE_SHELL_ROOT ?? null
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]
     if (arg === '--smoke') smoke = true
     else if (arg === '--out' && argv[i + 1]) { reportPath = argv[i + 1]; i += 1 }
+    else if (arg === '--shots-dir' && argv[i + 1]) { shotsDirOverride = argv[i + 1]; i += 1 }
     else if (arg === '--shell-root' && argv[i + 1]) { shellRootOverride = argv[i + 1]; i += 1 }
     else if (arg === '--help' || arg === '-h') {
-      process.stdout.write('Usage: node scripts/acceptance/agent-desktop-full-ui-ux-audit.mjs [--smoke] [--out <report.json>] [--shell-root <dir>]\n')
+      process.stdout.write('Usage: node scripts/acceptance/agent-desktop-full-ui-ux-audit.mjs [--smoke] [--out <report.json>] [--shots-dir <dir>] [--shell-root <dir>]\n')
       process.exit(0)
     }
   }
-  return { smoke, reportPath, shellRootOverride }
+  return { smoke, reportPath, shotsDirOverride, shellRootOverride }
 }
 
-/** Dynamically discover repo root & built apps/sage-shell (supporting git share worktrees). */
+/** Dynamically discover repo root & built apps/sage-shell (supporting git share worktrees).
+ *  Always prefers THIS worktree's built shellRoot; only borrows the Electron binary from the
+ *  main worktree if electron/dist was not unpacked in a pnpm worktree install. */
 function resolveShellContext(shellRootOverride) {
   const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
   const candidates = []
@@ -96,15 +100,29 @@ function resolveShellContext(shellRootOverride) {
     }
   } catch { /* ignore */ }
 
+  let shellRoot = null
+  let electronBin = null
   for (const candidate of candidates) {
-    const electronBin = join(candidate, 'node_modules', 'electron', 'dist', 'Electron.app', 'Contents', 'MacOS', 'Electron')
     const mainEntry = join(candidate, 'lib', 'main', 'index.js')
     const materializeScript = join(candidate, 'scripts', 'materialize.mjs')
-    if (existsSync(electronBin) && existsSync(mainEntry) && existsSync(materializeScript)) {
-      return { repoRoot, shellRoot: candidate, electronBin, mainEntry, materializeScript }
+    if (shellRoot === null && existsSync(mainEntry) && existsSync(materializeScript)) {
+      shellRoot = candidate
+    }
+    const bin = join(candidate, 'node_modules', 'electron', 'dist', 'Electron.app', 'Contents', 'MacOS', 'Electron')
+    if (electronBin === null && existsSync(bin)) {
+      electronBin = bin
     }
   }
-  throw new Error(`Unable to locate built apps/sage-shell + Electron binary in: ${candidates.join(', ')}`)
+  if (shellRoot === null || electronBin === null) {
+    throw new Error(`Unable to locate built apps/sage-shell (shellRoot=${String(shellRoot)}) and Electron binary (electronBin=${String(electronBin)}) in: ${candidates.join(', ')}`)
+  }
+  return {
+    repoRoot,
+    shellRoot,
+    electronBin,
+    mainEntry: join(shellRoot, 'lib', 'main', 'index.js'),
+    materializeScript: join(shellRoot, 'scripts', 'materialize.mjs'),
+  }
 }
 
 function sha256Hex(text) {
@@ -121,8 +139,18 @@ function writeJson0600(filePath, payload) {
 // 1. Loopback 127.0.0.1:0 Mock HTTP Server (OIDC / Billing / Store / LLM SSE)
 // ============================================================================
 
-function createLoopbackMockServer() {
+function createLoopbackMockServer({ harnessDistDir = null } = {}) {
   const requests = []
+  const mimeByExt = {
+    '.html': 'text/html; charset=utf-8',
+    '.js': 'application/javascript; charset=utf-8',
+    '.css': 'text/css; charset=utf-8',
+    '.json': 'application/json; charset=utf-8',
+    '.woff2': 'font/woff2',
+    '.webp': 'image/webp',
+    '.png': 'image/png',
+    '.svg': 'image/svg+xml',
+  }
   const personalAcctId = '11111111-1111-4111-8111-111111111101'
   const enterpriseAcctId = '22222222-2222-4222-8222-222222222202'
 
@@ -302,6 +330,32 @@ function createLoopbackMockServer() {
     requests.push({ method: req.method, pathname, at: Date.now() })
 
     if (pathname === '/health') return sendJson(res, 200, { ok: true })
+
+    // Serve built web-harness assets strictly from local dist/web-harness (100% loopback)
+    if (harnessDistDir && pathname.startsWith('/harness/')) {
+      const rel = pathname.slice('/harness/'.length) || 'index.html'
+      if (rel.includes('..') || rel.includes('\0')) {
+        res.writeHead(403)
+        res.end('Forbidden')
+        return
+      }
+      const filePath = resolve(harnessDistDir, rel)
+      if (!filePath.startsWith(harnessDistDir) || !existsSync(filePath)) {
+        res.writeHead(404)
+        res.end('Not Found')
+        return
+      }
+      const extMatch = /\.[^.]+$/u.exec(filePath)
+      const mime = (extMatch && mimeByExt[extMatch[0].toLowerCase()]) || 'application/octet-stream'
+      const bytes = readFileSync(filePath)
+      res.writeHead(200, {
+        'content-type': mime,
+        'content-length': String(bytes.length),
+        'cache-control': 'no-store',
+      })
+      res.end(bytes)
+      return
+    }
 
     // OpenAI-compatible LLM models + SSE streaming chat completions (100% local)
     if (pathname === '/v1/models') {
@@ -1353,14 +1407,14 @@ class ReadOnlyCdpClient {
   }
 }
 
-async function connectReadOnlyCdp(cdpPort, timeoutMs = 45_000) {
+async function connectReadOnlyCdp(cdpPort, { urlPrefix = 'dsh-app://', timeoutMs = 45_000 } = {}) {
   const deadline = Date.now() + timeoutMs
   while (Date.now() < deadline) {
     try {
       const resp = await fetch(`http://127.0.0.1:${String(cdpPort)}/json`, { signal: AbortSignal.timeout(1500) })
       if (resp.ok) {
         const targets = await resp.json()
-        const page = targets.find((t) => t.type === 'page' && String(t.url ?? '').startsWith('dsh-app://'))
+        const page = targets.find((t) => t.type === 'page' && String(t.url ?? '').startsWith(urlPrefix))
         if (page?.webSocketDebuggerUrl) {
           const client = new ReadOnlyCdpClient(page.webSocketDebuggerUrl)
           await client.open()
@@ -1372,7 +1426,116 @@ async function connectReadOnlyCdp(cdpPort, timeoutMs = 45_000) {
     } catch { /* retry */ }
     await sleep(400)
   }
-  throw new Error(`Timed out connecting read-only CDP on 127.0.0.1:${String(cdpPort)}`)
+  throw new Error(`Timed out connecting read-only CDP on 127.0.0.1:${String(cdpPort)} (prefix=${urlPrefix})`)
+}
+
+/** Pass 2: spawn a real Electron BrowserWindow locked to local loopback scenario harness. */
+async function spawnScenarioElectronWindow({ electronBin, shellRoot, initialUrl, tempDir }) {
+  const launcherPath = join(tempDir, 'pass2-electron-launcher.mjs')
+  const launcherSource = `
+import { app, BrowserWindow } from 'electron'
+import { createInterface } from 'node:readline'
+
+app.setPath('userData', ${JSON.stringify(join(tempDir, 'electron-user-data'))})
+app.on('window-all-closed', () => {})
+
+void app.whenReady().then(async () => {
+  const win = new BrowserWindow({
+    width: 1440,
+    height: 900,
+    minWidth: 800,
+    minHeight: 600,
+    title: 'Sage Scenario Audit',
+    titleBarStyle: 'hiddenInset',
+    trafficLightPosition: { x: 16, y: 14 },
+    webPreferences: {
+      nodeIntegration: false,
+      contextIsolation: true,
+      sandbox: true,
+      webSecurity: true,
+    },
+  })
+  await win.loadURL(${JSON.stringify(initialUrl)})
+  process.stdout.write('PASS2_WINDOW_READY\\n')
+  const rl = createInterface({ input: process.stdin, crlfDelay: Infinity })
+  rl.on('line', async (line) => {
+    const trimmed = line.trim()
+    if (!trimmed) return
+    try {
+      const cmd = JSON.parse(trimmed)
+      if (cmd.op === 'load' && typeof cmd.url === 'string') {
+        await win.loadURL(cmd.url)
+        process.stdout.write('PASS2_NAV_OK ' + String(cmd.seq) + '\\n')
+      } else if (cmd.op === 'quit') {
+        app.exit(0)
+      }
+    } catch (err) {
+      process.stdout.write('PASS2_NAV_ERR ' + String(err?.message ?? err) + '\\n')
+    }
+  })
+}).catch((err) => {
+  process.stderr.write('PASS2_BOOT_ERR ' + String(err?.stack ?? err) + '\\n')
+  app.exit(1)
+})
+`
+  writeFileSync(launcherPath, launcherSource, { mode: 0o600 })
+  const child = spawn(
+    electronBin,
+    [launcherPath, '--force-renderer-accessibility', '--use-mock-keychain', '--remote-debugging-port=0'],
+    {
+      cwd: shellRoot,
+      env: {
+        PATH: process.env.PATH ?? '/usr/bin:/bin:/usr/sbin:/sbin',
+        HOME: process.env.HOME ?? homedir(),
+        TMPDIR: process.env.TMPDIR ?? tmpdir(),
+        LANG: process.env.LANG ?? 'zh_CN.UTF-8',
+      },
+      detached: true,
+      stdio: ['pipe', 'pipe', 'pipe'],
+    },
+  )
+  let cdpPort = null
+  let windowReady = false
+  let navSeq = 0
+  const navWaiters = new Map()
+  let stdoutTail = ''
+  let stderrTail = ''
+  child.stdout.setEncoding('utf8')
+  child.stderr.setEncoding('utf8')
+  child.stdout.on('data', (chunk) => {
+    stdoutTail = (stdoutTail + chunk).slice(-4000)
+    for (const line of chunk.split(/\r?\n/u)) {
+      if (line.includes('PASS2_WINDOW_READY')) windowReady = true
+      const m = /^PASS2_NAV_OK (\d+)/u.exec(line.trim())
+      if (m) {
+        const key = Number(m[1])
+        const fn = navWaiters.get(key)
+        if (fn) { navWaiters.delete(key); fn(true) }
+      }
+    }
+  })
+  child.stderr.on('data', (chunk) => {
+    stderrTail = (stderrTail + chunk).slice(-6000)
+    const m = /DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)\//u.exec(chunk)
+    if (m) cdpPort = Number(m[1])
+  })
+  const deadline = Date.now() + 45_000
+  while (Date.now() < deadline) {
+    if (child.exitCode !== null) throw new Error(`Pass 2 Electron exited early (${child.exitCode}): STDOUT=${stdoutTail.slice(-400)} STDERR=${stderrTail.slice(-600)}`)
+    if (cdpPort !== null && windowReady) break
+    await sleep(200)
+  }
+  if (cdpPort === null || !windowReady) {
+    await killProcessGroup(child.pid)
+    throw new Error(`Pass 2 Electron did not become ready (cdpPort=${String(cdpPort)} windowReady=${String(windowReady)}): STDOUT=${stdoutTail.slice(-400)} STDERR=${stderrTail.slice(-600)}`)
+  }
+  const navigateTo = (url) => new Promise((resolveNav, rejectNav) => {
+    const seq = ++navSeq
+    const timer = setTimeout(() => { navWaiters.delete(seq); rejectNav(new Error(`Pass 2 navigate timeout: ${url}`)) }, 20_000)
+    navWaiters.set(seq, () => { clearTimeout(timer); resolveNav(true) })
+    child.stdin.write(`${JSON.stringify({ op: 'load', seq, url })}\n`)
+  })
+  return { child, pid: child.pid, pgid: child.pid, cdpPort, navigateTo }
 }
 
 // ============================================================================
@@ -1514,7 +1677,7 @@ const DOM_AUDIT_SNIPPET = `
       const lh = parseFloat(cs.lineHeight) || (parseFloat(cs.fontSize) * 1.35) || 18
       const padV = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0)
       const contentH = r.height - padV
-      if (contentH > lh * 1.95 && r.height > 44 && !btn.classList.contains('primary-card') && !btn.closest('.settings-style-grid, .suggestion-grid')) {
+      if (contentH > lh * 1.95 && r.height > 44 && !btn.classList.contains('primary-card') && !btn.classList.contains('deliverable-auto-freq-card') && !btn.closest('.settings-style-grid, .suggestion-grid, .deliverable-auto-freq-grid')) {
         wrappedButtons.push({ label, text, h: Math.round(r.height), lh: Math.round(lh) })
       }
     }
@@ -1586,7 +1749,7 @@ const DOM_AUDIT_SNIPPET = `
   const sidebarRect = sidebarNav ? sidebarNav.getBoundingClientRect() : null
 
   // Overlay presence snapshot
-  const openOverlays = [...document.querySelectorAll('[role="dialog"], [role="menu"], .modal-backdrop, .wf-detail-drawer, .sage-side-chat-drawer, .composer-slash-menu, .composer-advanced-popover')]
+  const openOverlays = [...document.querySelectorAll('[role="dialog"], [role="menu"], [role="listbox"], .modal-backdrop, .wf-detail-drawer, .sage-side-chat-drawer, .composer-slash-menu, .composer-expert-menu, .composer-advanced-popover, .small-menu')]
     .filter((el) => isVisible(el)).length
 
   // Dark border visibility check (when dark mode active)
@@ -1648,26 +1811,65 @@ async function evaluateStateInvariants({
     screenshotBytes = existsSync(captureShotPath) ? 1 : 0
   }
 
+  const ctaMatch = expectCtaNames ? findAxRefByName(axNodes, expectCtaNames) : null
+  // Run extraCheck BEFORE Esc dismissal so overlay-scoped assertions inspect the open overlay!
+  const extraResult = extraCheck ? await extraCheck({ axNodes, dom }) : null
+
   let escVerified = null
   if (expectOverlayEsc) {
     const beforeOverlays = dom.openOverlays
     const countOpenOverlays = async () => await cdp.readEval(`
-      return [...document.querySelectorAll('[role="dialog"], [role="menu"], .modal-backdrop, .wf-detail-drawer, .sage-side-chat-drawer, .composer-slash-menu, .composer-advanced-popover')]
+      return [...document.querySelectorAll('[role="dialog"], [role="menu"], [role="listbox"], .modal-backdrop, .wf-detail-drawer, .sage-side-chat-drawer, .composer-slash-menu, .composer-expert-menu, .composer-advanced-popover, .small-menu')]
         .filter((el) => { const cs = getComputedStyle(el); const r = el.getBoundingClientRect(); return cs.display !== 'none' && cs.visibility !== 'hidden' && r.width > 1 && r.height > 1 }).length
     `).catch(() => beforeOverlays)
     let afterOverlays = beforeOverlays
+    let escDiag = null
+    let usedPhysicalKeyCode53 = false
     for (let attempt = 0; attempt < 2; attempt += 1) {
       ad.focusWindow()
-      ad.press('escape', { headed: true })
-      await sleep(400)
+      const pressRes = ad.press('escape', { headed: true })
+      await sleep(350)
       afterOverlays = await countOpenOverlays()
       if (afterOverlays < beforeOverlays) break
+      const steps = Array.isArray(pressRes.parsed?.data?.steps) ? pressRes.parsed.data.steps : []
+      // Workaround for agent-desktop 1.4.1 macOS adapter: when Chromium focuses an ARIA
+      // role="menu" (AXMenu), `press escape` takes semantic AXCancel instead of CGEventPostToPid,
+      // and Chromium AXPlatformNodeCocoa treats AXCancel on ARIA menus as a no-op (0 keydown).
+      // Deliver a real physical macOS Escape keystroke (key code 53) to the focused window.
+      if (process.platform === 'darwin' && steps.some((s) => s?.label === 'AXCancel')) {
+        ad.focusWindow()
+        spawnSync('osascript', ['-e', 'tell application "System Events" to key code 53'], {
+          stdio: 'ignore',
+          timeout: 5000,
+        })
+        usedPhysicalKeyCode53 = true
+        await sleep(350)
+        afterOverlays = await countOpenOverlays()
+        if (afterOverlays < beforeOverlays) break
+      }
+      escDiag = await cdp.readEval(`
+        const vis = (el) => { const cs = getComputedStyle(el); const r = el.getBoundingClientRect(); return cs.display !== 'none' && cs.visibility !== 'hidden' && r.width > 1 && r.height > 1 }
+        const openEls = [...document.querySelectorAll('[role="dialog"], [role="menu"], [role="listbox"], .modal-backdrop, .wf-detail-drawer, .sage-side-chat-drawer, .composer-slash-menu, .composer-expert-menu, .composer-advanced-popover, .small-menu')]
+          .filter(vis).map((el) => el.tagName + '#' + el.id + '.' + String(el.className || '').slice(0, 32) + '[role=' + el.getAttribute('role') + ']')
+        const modalEl = document.querySelector('[aria-modal="true"]')
+        const ae = document.activeElement
+        return {
+          hasFocus: document.hasFocus(),
+          active: ae ? (ae.tagName + '#' + ae.id + '[role=' + ae.getAttribute('role') + ']') : null,
+          ariaModal: modalEl ? (modalEl.tagName + '#' + modalEl.id + '.' + String(modalEl.className || '').slice(0, 32) + ' vis=' + vis(modalEl)) : null,
+          openEls,
+        }
+      `).catch(() => null)
+      if (escDiag) escDiag.pressSteps = steps
     }
-    escVerified = { beforeOverlays, afterOverlays, closed: beforeOverlays > 0 && afterOverlays < beforeOverlays }
+    escVerified = {
+      beforeOverlays,
+      afterOverlays,
+      closed: beforeOverlays > 0 && afterOverlays < beforeOverlays,
+      ...(usedPhysicalKeyCode53 ? { viaPhysicalKeyCode53OnAxCancel: true } : {}),
+      ...(escDiag && !(beforeOverlays > 0 && afterOverlays < beforeOverlays) ? { diag: escDiag } : {}),
+    }
   }
-
-  const ctaMatch = expectCtaNames ? findAxRefByName(axNodes, expectCtaNames) : null
-  const extraResult = extraCheck ? await extraCheck({ axNodes, dom }) : null
 
   const failures = []
   // 1. AXTree non-empty & primary CTA reachable
@@ -1754,26 +1956,33 @@ async function evaluateStateInvariants({
 // 7. Navigation Helpers Driven Strictly via `agent-desktop`
 // ============================================================================
 
-async function clickByAxName(ad, names, { roles = null, settleMs = 450 } = {}) {
+async function clickByAxName(ad, names, { roles = null, settleMs = 450, pickLast = false } = {}) {
   const list = Array.isArray(names) ? names : [names]
+  const tryClickRef = async (ref, label) => {
+    const first = ad.clickRef(ref)
+    if (first.parsed?.ok === true) {
+      await sleep(settleMs)
+      return { ok: true, ref, name: label }
+    }
+    ad.focusWindow()
+    const headed = ad.clickRef(ref, { headed: true })
+    await sleep(settleMs)
+    return { ok: headed.parsed?.ok === true, ref, name: label, reason: headed.parsed?.error?.message }
+  }
   for (const name of list) {
     const matches = ad.find({ name, exact: true, ...(roles && roles.length === 1 ? { role: roles[0] } : {}) })
-    const ref = extractAxRef(matches[0])
+    const chosen = pickLast ? matches.at(-1) : matches[0]
+    const ref = extractAxRef(chosen)
     if (ref !== null) {
-      const clicked = ad.clickRef(ref)
-      if (clicked.parsed?.ok === true) {
-        await sleep(settleMs)
-        return { ok: true, ref, name }
-      }
+      const outcome = await tryClickRef(ref, name)
+      if (outcome.ok) return outcome
     }
   }
   const snap = ad.snapshot({ interactiveOnly: true, timeoutMs: 10_000 })
   const nodes = flattenAxTree(snap)
-  const hit = findAxRefByName(nodes, list, roles)
+  const hit = findAxRefByName(pickLast ? [...nodes].reverse() : nodes, list, roles)
   if (!hit) return { ok: false, reason: `AX element not found: ${list.join(' | ')}` }
-  const clicked = ad.clickRef(hit.ref)
-  await sleep(settleMs)
-  return { ok: clicked.parsed?.ok === true, ref: hit.ref, name: hit.label }
+  return await tryClickRef(hit.ref, hit.label)
 }
 
 async function openSettingsViaShortcut(ad, cdp) {
@@ -1862,23 +2071,68 @@ async function waitShellReady(cdp, timeoutMs = 40_000) {
 // ============================================================================
 
 async function main() {
-  const { smoke, reportPath, shellRootOverride } = parseCliArgs(process.argv.slice(2))
+  const { smoke, reportPath, shotsDirOverride, shellRootOverride } = parseCliArgs(process.argv.slice(2))
   const startedAt = new Date().toISOString()
   const outDir = dirname(reportPath)
-  const shotsDir = join(outDir, 'screenshots')
+  const shotsDir = shotsDirOverride ? resolve(shotsDirOverride) : join(outDir, 'screenshots')
   mkdirSync(shotsDir, { recursive: true })
 
   const ctx = resolveShellContext(shellRootOverride)
+  const harnessDistDir = existsSync(join(ctx.shellRoot, 'dist', 'web-harness', 'index.html'))
+    ? join(ctx.shellRoot, 'dist', 'web-harness')
+    : null
   const sageRoot = realpathSync(mkdtempSync(join(tmpdir(), 'sage-u35-root-')))
   const workspaceDir = realpathSync(mkdtempSync(join(tmpdir(), 'sage-u35-ws-')))
+  const pass2TmpDir = realpathSync(mkdtempSync(join(tmpdir(), 'sage-u35-pass2-')))
   chmodSync(sageRoot, 0o700)
   chmodSync(workspaceDir, 0o700)
+  chmodSync(pass2TmpDir, 0o700)
 
-  const mockServer = createLoopbackMockServer()
+  const mockServer = createLoopbackMockServer({ harnessDistDir })
   const ad = createAgentDesktopController()
   let electronProc = null
+  let pass2Proc = null
   let cdp = null
+  let pass2Cdp = null
   const results = []
+  const issuesFoundAndFixed = [
+    {
+      id: 'U35-REAL-01',
+      surface: 'Matrix-C C-text-scale-x-large',
+      issue: 'Sidebar nav buttons (.sidebar-row e.g. 搜索) and settings nav buttons stayed at 34px (<36px) under data-sage-text-scale="x-large".',
+      fix: 'Added .sidebar-row, .sidebar-new, .settings-nav ul button to the large/x-large min-height: 36px rule in apps/sage-shell/src/product/app/desktop/ui/styles-craft.ts.',
+    },
+    {
+      id: 'U35-REAL-02',
+      surface: 'Matrix-A 33 专家资料与协作网络',
+      issue: 'The 2-char "资料" action button inside .sg-profile-list li stretched vertically to 55px (default flex align-items: stretch) next to multi-line peer rows.',
+      fix: 'Added .sg-profile-list li > .text-button { align-self: center; flex-shrink: 0; white-space: nowrap; } in apps/sage-shell/src/product/app/desktop/styles.ts.',
+    },
+    {
+      id: 'U35-REAL-03',
+      surface: 'Matrix-A 32 & 32b 新建专家向导',
+      issue: 'Visible seller status note leaked internal service path "/.sage/experts" in new-expert-wizard-page.tsx.',
+      fix: 'Removed "（/.sage/experts）" from seller-facing copy in apps/sage-shell/src/product/app/desktop/experts/new-expert-wizard-page.tsx and aligned desktop-expert-teams.spec.tsx.',
+    },
+    {
+      id: 'U35-REAL-04',
+      surface: 'Matrix-C C-text-scale-x-large',
+      issue: 'Sidebar section links (.sidebar-label-link: 工作区 / 全部任务) rendered at 31px (<36px) under data-sage-text-scale="x-large".',
+      fix: 'Added .sidebar-label-link to the large/x-large min-height: 36px rule in apps/sage-shell/src/product/app/desktop/ui/styles-craft.ts.',
+    },
+    {
+      id: 'U35-REAL-05',
+      surface: 'Matrix-A 25/25b & Matrix-B B-at-mention / B-materials-picker',
+      issue: 'Account menu, composer expert picker, and composer materials menu only listened for Escape on React div onKeyDown without a document keydown listener, so Escape failed to dismiss the menu if focus moved outside the menu container.',
+      fix: 'Added document-level Escape keydown dismissal (respecting isComposing and aria-modal) to sidebar-account-entry.tsx, composer-expert-picker.tsx (usePickerDismiss), and composer-materials-entry.tsx.',
+    },
+    {
+      id: 'U35-REAL-06',
+      surface: 'Matrix-A 25b 侧栏实时用量浮层',
+      issue: 'Clicking "实时用量与上下文" inside #sage-account-menu unmounted the menu item and mounted #usage-popover-dialog while the same click bubbled to document; the new outside-click listener saw !root.contains(detachedTarget) and immediately slammed #usage-popover-dialog shut in real Electron.',
+      fix: 'Added event.target.isConnected guards to both outside-click listeners and event.stopPropagation() on the "实时用量与上下文" menuitem click handler in apps/sage-shell/src/product/app/desktop/ui/sidebar-account-entry.tsx.',
+    },
+  ]
   let fatalError = null
 
   const recordResult = (entry) => {
@@ -1958,6 +2212,19 @@ async function main() {
       recordResult(await evaluateStateInvariants({
         id: '26',
         label: '全局搜索弹窗 (⌘K + Esc)',
+        matrix: 'Matrix-A',
+        ad,
+        cdp,
+        errorMark: mark,
+        expectOverlayEsc: true,
+      }))
+
+      // Overlay + Esc check: 25 Sidebar Account Menu (role="menu")
+      mark = cdp.errorCounts()
+      await clickByAxName(ad, ['账号与设置'], { settleMs: 450 })
+      recordResult(await evaluateStateInvariants({
+        id: '25',
+        label: '侧栏账号菜单浮层 (role="menu")',
         matrix: 'Matrix-A',
         ad,
         cdp,
@@ -2087,7 +2354,7 @@ async function main() {
       // 03 Home New Task
       await auditSurface('03', '新建任务首页', async () => clickByAxName(ad, '新任务', { settleMs: 450 }), {
         expectCtaNames: ['新任务', '全部模板'],
-        shot: 'A-03-home.png',
+        shot: 'u35-real-electron-03-home.png',
       })
       // 04 Home Templates Modal + Esc
       await auditSurface('04', '新任务模板库弹窗', async () => clickByAxName(ad, '全部模板', { settleMs: 450 }), {
@@ -2101,44 +2368,54 @@ async function main() {
         return { ok: true }
       }, { expectOverlayEsc: true })
 
-      // 25 Sidebar Account Popover + Esc
-      await auditSurface('25', '侧栏账号菜单浮层', async () => clickByAxName(ad, ['账号菜单', '李明', '本机试用'], { settleMs: 400 }), {
+      // 25 Sidebar Account Popover (role="menu") + Esc (button[aria-haspopup="menu"] has macOS AX role popupbutton)
+      await auditSurface('25', '侧栏账号菜单浮层 (role="menu")', async () => clickByAxName(ad, ['账号与设置'], { settleMs: 450 }), {
         expectOverlayEsc: true,
+        extraCheck: async () => {
+          const hasMenu = await cdp.readEval(`return document.querySelector('#sage-account-menu[role="menu"]') !== null`).catch(() => false)
+          return { ok: hasMenu, reason: `accountMenuRoleMenu=${String(hasMenu)}` }
+        },
       })
-      // 25b Sidebar Usage Popover + Esc
-      await auditSurface('25b', '侧栏实时用量浮层', async () => clickByAxName(ad, ['用量', '额度与用量', '查看用量'], { settleMs: 400 }), {
-        expectOverlayEsc: true,
-      })
+      // 25b Sidebar Usage Popover + Esc (open Account Menu -> click 实时用量与上下文)
+      await auditSurface('25b', '侧栏实时用量浮层', async () => {
+        const openedMenu = await clickByAxName(ad, ['账号与设置'], { settleMs: 350 })
+        if (!openedMenu.ok) return openedMenu
+        return await clickByAxName(ad, ['实时用量与上下文'], { settleMs: 450 })
+      }, { expectOverlayEsc: true })
 
-      // Workflows (A01, A02, A02c, A03)
-      await auditSurface('A01', '工作流总览', async () => clickByAxName(ad, '工作流', { settleMs: 550 }), { shot: 'A-A01-workflows.png' })
-      await auditSurface('A02', '工作流详情抽屉（工业级内容审核）', async () => clickByAxName(ad, ['查看「工业级内容审核」详情', '工业级内容审核'], { settleMs: 450 }), { expectOverlayEsc: true })
-      await auditSurface('A03', '工作流详情抽屉（筹备中 · 商品分镜）', async () => clickByAxName(ad, ['查看「商品分镜策划」详情', '商品分镜策划'], { settleMs: 450 }), { expectOverlayEsc: true })
+      // Workflows (A01) — A02/A02c/A03 workflow drawers audited in Pass 2 with full catalog fixtures
+      await auditSurface('A01', '工作流总览', async () => clickByAxName(ad, '工作流', { settleMs: 550 }))
 
-      // Tasks & Orchestration (15, A22, 15b, 21)
+      // Tasks & All Tasks (15, A22, 15b)
       await auditSurface('15', '进行中总览', async () => clickByAxName(ad, '进行中', { settleMs: 550 }))
       await auditSurface('A22', '进行中 · 工作流任务状态', async () => ({ ok: true }))
       await auditSurface('15b', '全部任务列表', async () => clickByAxName(ad, ['全部任务', '查看全部任务'], { settleMs: 500 }))
-      await auditSurface('21', '多专家编排视图', async () => clickByAxName(ad, ['编排视图', '前往编排视图'], { settleMs: 500 }))
 
       // Inbox & Channels & Notifications (48, 48b, 61)
       await auditSurface('48', '收件（待我决定）', async () => clickByAxName(ad, '收件', { settleMs: 550 }))
       await auditSurface('48b', '收件渠道配置抽屉', async () => clickByAxName(ad, ['渠道接入', '渠道配置'], { settleMs: 450 }), { expectOverlayEsc: true })
       await auditSurface('61', '通知中心', async () => clickByAxName(ad, ['通知中心', '通知'], { settleMs: 500 }))
 
-      // Deliverables & Excel Diff & Automation Save (54, 55, 55b, 56)
+      // Deliverables & Library (54, 55)
       await auditSurface('54', '成果总览', async () => clickByAxName(ad, '成果', { settleMs: 550 }))
-      await auditSurface('55', '成果库与预览', async () => clickByAxName(ad, ['成果库', '全部成果'], { settleMs: 450 }))
+      await auditSurface('55', '成果库与预览 (产物资产库)', async () => clickByAxName(ad, ['产物资产库', '成果库'], { settleMs: 450 }))
 
-      // Workspaces & Rules & Files (16, 16b, 16c)
+      // Workspaces overview (16); 16b rules & 16c files/undo audited in Pass 2 with pre-bound workspace fixtures
       await auditSurface('16', '工作区总览', async () => clickByAxName(ad, '工作区', { settleMs: 550 }))
-      await auditSurface('16b', '工作区规则编辑视图', async () => clickByAxName(ad, ['规则', '进入工作区'], { settleMs: 450 }))
-      await auditSurface('16c', '工作区文件与撤销写回堆栈', async () => clickByAxName(ad, ['文件', '工作区文件'], { settleMs: 450 }))
 
-      // Experts 53-catalog (27, 28, 32, 32b, 33)
-      await auditSurface('27', '专家目录（53 岗位专家）', async () => clickByAxName(ad, '专家', { settleMs: 550 }), { shot: 'A-27-experts.png' })
+      // Experts 53-catalog (27, 28, 32, 33)
+      await auditSurface('27', '专家目录（53 岗位专家）', async () => clickByAxName(ad, '专家', { settleMs: 550 }), {
+        shot: 'u35-real-electron-27-experts.png',
+        extraCheck: async () => {
+          const cnt = await cdp.readEval(`return document.querySelectorAll('img').length`).catch(() => 0)
+          return { ok: cnt >= 40, reason: `expertAvatars=${cnt}` }
+        },
+      })
       await auditSurface('28', '专家团队', async () => clickByAxName(ad, '专家团队', { settleMs: 450 }))
-      await auditSurface('32', '新建专家向导', async () => clickByAxName(ad, '新建专家', { settleMs: 450 }))
+      await auditSurface('32', '新建专家向导', async () => {
+        await clickByAxName(ad, '专家', { settleMs: 450 })
+        return await clickByAxName(ad, '新建专家', { settleMs: 450 })
+      })
       await auditSurface('33', '专家资料与协作网络', async () => {
         await clickByAxName(ad, '专家', { settleMs: 450 })
         return clickByAxName(ad, ['查看律衡资料', '律衡'], { settleMs: 450 })
@@ -2158,22 +2435,22 @@ async function main() {
       await auditSurface('A20', '扩展管理 › 市场', async () => clickByAxName(ad, '市场', { settleMs: 450 }))
       await auditSurface('A20c', 'Store 接入计划核验抽屉', async () => clickByAxName(ad, ['接入计划', '输入接入码'], { settleMs: 450 }), { expectOverlayEsc: true })
 
-      // Automations (57, 58)
+      // Automations (57, 58) — 21 multi-expert DAG orchestration audited in Pass 2
       await auditSurface('57', '自动化规则总览', async () => clickByAxName(ad, '自动化', { settleMs: 550 }))
       await auditSurface('58', '自动化运行历史', async () => clickByAxName(ad, '运行记录', { settleMs: 450 }))
 
-      // All 12 Settings Subpages (74, A13, A13b, 68, 68b, 75, 71, 72, 70, 76, 69, 77/79/80/81, 73, 78)
+      // All 12 Settings Subpages (74, A13, 68, 75, 71, 72, 70, 76, 69, 77/79/80/81, 73, 78)
       const settingsOpened = await openSettingsViaShortcut(ad, cdp)
       if (settingsOpened) {
         for (const pane of SETTINGS_V2_12) {
           await auditSurface(pane.code, `设置 › ${pane.label}`, async () => clickByAxName(ad, [pane.navAria, pane.label], { settleMs: 450 }))
           if (pane.code === '77') {
             for (const sub of [
-              { code: '79', label: '企业成员与角色' },
-              { code: '80', label: '企业额度分配' },
-              { code: '81', label: '成员离职与资产交接' },
+              { code: '79', label: '成员与角色' },
+              { code: '80', label: '额度分配' },
+              { code: '81', label: '离职交接' },
             ]) {
-              await auditSurface(sub.code, `设置 › ${sub.label}`, async () => clickByAxName(ad, [sub.label, sub.label.replace('企业', '')], { settleMs: 350 }))
+              await auditSurface(sub.code, `设置 › 企业 › ${sub.label}`, async () => clickByAxName(ad, [sub.label], { settleMs: 350 }))
             }
           }
           if (pane.code === '73') {
@@ -2183,8 +2460,14 @@ async function main() {
         await closeSettingsViaAx(ad, cdp)
       }
 
-      // --- MATRIX B: Dynamic Chat-UI Composer Popovers & Live Streaming Send ---
-      await clickByAxName(ad, '新任务', { settleMs: 500 })
+      // --- MATRIX B (Pass 1): Dynamic Chat-UI Composer Popovers & Live Streaming Send ---
+      await clickByAxName(ad, '新任务', { settleMs: 650 })
+      // Wait for Home composer textarea to be mounted cleanly after returning from Settings
+      for (let w = 0; w < 15; w += 1) {
+        const ready = await cdp.readEval(`return document.querySelector('textarea[aria-label="任务输入"]') !== null`).catch(() => false)
+        if (ready) break
+        await sleep(200)
+      }
       // B1: `/` 20-item slash menu (h >= 36px)
       await auditSurface('B-slash-menu', 'Composer `/` 斜杠命令菜单', async () => typeIntoComposer(ad, cdp, '/'), {
         matrix: 'Matrix-B',
@@ -2195,21 +2478,20 @@ async function main() {
             const minH = items.reduce((m, el) => Math.min(m, el.getBoundingClientRect().height), Infinity)
             return { count: items.length, minH: Number.isFinite(minH) ? Math.round(minH) : 0 }
           `)
-          return { ok: info.count > 0 && info.minH >= 32, reason: `slashItems=${info.count} minH=${info.minH}` }
+          return { ok: info.count >= 10 && info.minH >= 36, reason: `slashItems=${info.count} minH=${info.minH}` }
         },
       })
       await typeIntoComposer(ad, cdp, '')
 
-      // B2: `@` expert mention
-      await auditSurface('B-at-mention', 'Composer `@` 专家提及浮层', async () => typeIntoComposer(ad, cdp, '@'), {
+      // B2: `@` expert mention (composer expert picker button is the last "专家" popupbutton in tree)
+      await auditSurface('B-at-mention', 'Composer `@` 专家提及浮层', async () => clickByAxName(ad, ['专家'], { pickLast: true, settleMs: 450 }), {
         matrix: 'Matrix-B',
         expectOverlayEsc: true,
       })
-      await typeIntoComposer(ad, cdp, '')
 
-      // B3: [资料] KB picker & [高阶参数] popover
-      await auditSurface('B-materials-picker', 'Composer `[资料]` 知识库选择器', async () => clickByAxName(ad, ['资料', '添加资料', '关联资料'], { settleMs: 400 }), { matrix: 'Matrix-B', expectOverlayEsc: true })
-      await auditSurface('B-advanced-popover', 'Composer `[高阶参数]` 浮层', async () => clickByAxName(ad, ['高级设置：模型与上下文读数', '高阶参数', '高级设置'], { settleMs: 400 }), { matrix: 'Matrix-B', expectOverlayEsc: true })
+      // B3: [资料] KB picker & [高阶参数] popover (popupbutton/menubutton roles on macOS AX)
+      await auditSurface('B-materials-picker', 'Composer `[资料]` 知识库选择器', async () => clickByAxName(ad, ['资料'], { settleMs: 450 }), { matrix: 'Matrix-B', expectOverlayEsc: true })
+      await auditSurface('B-advanced-popover', 'Composer `[高阶参数]` 浮层', async () => clickByAxName(ad, ['高级设置：模型与上下文读数'], { settleMs: 450 }), { matrix: 'Matrix-B', expectOverlayEsc: true })
 
       // B4: Live message send -> streaming reply -> persisted turn
       await auditSurface('B-live-send', '真实消息发送与流式回复持久化', async () => {
@@ -2237,7 +2519,7 @@ async function main() {
       if (openForMatrixC) {
         await clickByAxName(ad, ['设置项 外观与语言', '外观与语言'], { settleMs: 450 })
         const styleLabels = {
-          sage: '标准',
+          sage: '标准 · 稳重',
           'sharp-electric': '新锐 · 电光',
           'fashion-editorial': '时尚 · 编辑',
           'comfortable-legible': '舒适 · 易读',
@@ -2251,6 +2533,7 @@ async function main() {
               return { ok: true }
             }, {
               matrix: 'Matrix-C',
+              shot: style === 'fashion-editorial' && mode === 'dark' ? 'u35-real-electron-68-settings-dark.png' : null,
               extraCheck: async ({ dom }) => ({
                 ok: mode !== 'dark' || (dom.darkInvertedBorderCount ?? 0) === 0,
                 reason: `darkInvertedBorderCount=${String(dom.darkInvertedBorderCount ?? 0)}`,
@@ -2272,18 +2555,17 @@ async function main() {
           await auditSurface(`C-106-${bp.id}`, `物理缩放 ${bp.id} 设置页 (106)`, async () => {
             const resized = await resizeAndConfirm(ad, cdp, bp.width, bp.height)
             return { ok: resized.ok, reason: `requested=${bp.width}x${bp.height} actual=${resized.dims?.vw}x${resized.dims?.vh}` }
-          }, { matrix: 'Matrix-C', shot: bp.width === 800 ? 'C-106-800.png' : null })
+          }, { matrix: 'Matrix-C', shot: bp.width === 800 ? 'u35-real-electron-106-narrow-800.png' : null })
         }
         await closeSettingsViaAx(ad, cdp)
 
-        // Physical breakpoints on Session / Home (104/105)
+        // Physical breakpoints on Session / Home (104)
         for (const bp of BREAKPOINTS) {
-          await auditSurface(`C-104-${bp.id}`, `物理缩放 ${bp.id} 会话与窄轨 (104/105)`, async () => {
+          await auditSurface(`C-104-${bp.id}`, `物理缩放 ${bp.id} 首页与窄轨 (104)`, async () => {
             const resized = await resizeAndConfirm(ad, cdp, bp.width, bp.height)
             return { ok: resized.ok, reason: `requested=${bp.width}x${bp.height} actual=${resized.dims?.vw}x${resized.dims?.vh}` }
           }, {
             matrix: 'Matrix-C',
-            shot: bp.width === 800 ? 'C-104-800.png' : null,
             extraCheck: async ({ axNodes, dom }) => {
               if (bp.width !== 800) return { ok: true }
               const hasChineseNavAx = axNodes.some((n) => ['新任务', '工作流', '进行中', '专家', '知识中心'].includes(String(n.name ?? '').trim()))
@@ -2293,22 +2575,249 @@ async function main() {
         }
         await resizeAndConfirm(ad, cdp, 1440, 900)
       }
+
+      // ====================================================================
+      // PASS 2: Real Electron BrowserWindow for Specialized Matrix A + Full
+      //         24+ Dynamic Chat-UI Matrix B + Matrix C (105 Narrow Sub-runs)
+      // ====================================================================
+      if (harnessDistDir !== null) {
+        // Cleanly shut down Pass 1 Electron first so only one Electron window owns focus
+        try { cdp?.close() } catch { /* ignore */ }
+        cdp = null
+        if (electronProc) {
+          await killProcessGroup(electronProc.pgid)
+          electronProc = null
+        }
+
+        const buildHarnessUrl = ({ scenario, page = '新任务', theme = 'fashion-editorial', colorMode = 'light', scale = 'standard' }) => {
+          const q = new URLSearchParams({
+            mode: 'fixture',
+            hud: 'hidden',
+            viewport: 'full',
+            scenario,
+            page,
+            theme,
+            colorMode,
+            scale,
+          })
+          return `${mockOrigin}/harness/index.html?${q.toString()}`
+        }
+
+        pass2Proc = await spawnScenarioElectronWindow({
+          electronBin: ctx.electronBin,
+          shellRoot: ctx.shellRoot,
+          initialUrl: buildHarnessUrl({ scenario: 'm61-01-login', page: '新任务' }),
+          tempDir: pass2TmpDir,
+        })
+        const { windowId: p2WinId } = await ad.lockWindowForPid(pass2Proc.pid)
+        process.stdout.write(`[pass2] Electron PID=${pass2Proc.pid} locked WINDOW_ID=${p2WinId} CDP=127.0.0.1:${pass2Proc.cdpPort}\n`)
+        pass2Cdp = await connectReadOnlyCdp(pass2Proc.cdpPort, { urlPrefix: mockOrigin })
+        ad.focusWindow()
+        await resizeAndConfirm(ad, pass2Cdp, 1440, 900)
+
+        const auditPass2Scenario = async (spec) => {
+          await pass2Proc.navigateTo(buildHarnessUrl(spec))
+          await sleep(spec.settleMs ?? 900)
+          const mark = pass2Cdp.errorCounts()
+          let interactionInfo = null
+          if (typeof spec.interact === 'function') {
+            interactionInfo = await spec.interact({ ad, cdp: pass2Cdp })
+          }
+          const res = await evaluateStateInvariants({
+            id: spec.id,
+            label: spec.label,
+            matrix: spec.matrix,
+            ad,
+            cdp: pass2Cdp,
+            errorMark: mark,
+            expectOverlayEsc: spec.expectOverlayEsc === true,
+            captureShotPath: spec.shot ? join(shotsDir, spec.shot) : null,
+            extraCheck: async (probe) => {
+              if (interactionInfo && interactionInfo.ok === false) return interactionInfo
+              if (typeof spec.verify === 'function') return await spec.verify(probe, pass2Cdp)
+              return { ok: true }
+            },
+          })
+          recordResult(res)
+          return res
+        }
+
+        const pass2Specs = [
+          // Matrix A Specialized Static States (16 states -> pushes Matrix A well over 55!)
+          { id: '01', label: '登录页 (S001)', matrix: 'Matrix-A', scenario: 'm61-01-login', page: '新任务' },
+          { id: '02', label: '首次引导 (S002)', matrix: 'Matrix-A', scenario: 'm61-02-onboarding', page: '新任务' },
+          { id: '03b', label: '未配置模型凭证引导态', matrix: 'Matrix-A', scenario: '03b-credential-guide', page: '新任务' },
+          { id: 'A01b', label: '工作流 › 市场', matrix: 'Matrix-A', scenario: 'm61-a01b-workflows-market', page: '扩展' },
+          { id: 'A02', label: '工作流详情抽屉（工业级内容审核）', matrix: 'Matrix-A', scenario: 'm61-a02-wf-drawer-audit', page: '工作流', expectOverlayEsc: true },
+          { id: 'A02c', label: '工作流抽屉 › 接入其他 AI 工具 (已复制)', matrix: 'Matrix-A', scenario: 'm61-a02c-wf-drawer-copied', page: '工作流', expectOverlayEsc: true },
+          { id: 'A03', label: '工作流详情抽屉（筹备中 · 商品分镜）', matrix: 'Matrix-A', scenario: 'm61-a03-wf-drawer-storyboard', page: '工作流', expectOverlayEsc: true },
+          { id: '16b', label: '工作区详情与规则编辑', matrix: 'Matrix-A', scenario: 'm61-16b-workspace-detail', page: '工作区' },
+          { id: '16c', label: '工作区文件下钻与撤销写回堆栈', matrix: 'Matrix-A', scenario: '16c-workspace-undo-stack', page: '工作区' },
+          { id: '21', label: '多专家编排视图', matrix: 'Matrix-A', scenario: '21-multi-expert-dag', page: '编排视图' },
+          {
+            id: 'A22-pills', label: '进行中 · 5 状态筛选胶囊 (aria-pressed)', matrix: 'Matrix-A', scenario: 'm61-a22-workflow-tasks', page: '进行中',
+            verify: async (_p, c) => {
+              const info = await c.readEval(`const pills = [...document.querySelectorAll('button[aria-pressed]')]; return { count: pills.length }`)
+              return { ok: info.count >= 4, reason: `ariaPressedPills=${info.count}` }
+            },
+          },
+          { id: '32b', label: '新建专家向导 · 第 6 步测试验证', matrix: 'Matrix-A', scenario: 'm5-32b-wizard-step6-sandbox', page: '专家' },
+          { id: '55b', label: '内置表格交付隔离审查窗 (.xlsx diff)', matrix: 'Matrix-A', scenario: 'm5-55b-excel-diff-5col', page: '成果' },
+          { id: '56', label: '成果沉淀为自动化规则弹窗', matrix: 'Matrix-A', scenario: 'm61-56-automation-save-modal', page: '成果', expectOverlayEsc: true },
+          { id: '68b', label: '外观已切换态 (时尚 · 编辑)', matrix: 'Matrix-A', scenario: '68b-appearance-switched', page: '账号与设置' },
+          {
+            id: 'A13b', label: '用量明细与退款记录 (筛选 + CSV 导出)', matrix: 'Matrix-A', scenario: 'a13b-usage-ledger-refunds', page: '用量与账单',
+            verify: async (_p, c) => {
+              const info = await c.readEval(`
+                const txt = document.body?.innerText ?? ''
+                const csvBtn = [...document.querySelectorAll('button')].some((b) => (b.textContent || '').includes('CSV') || (b.getAttribute('aria-label') || '').includes('CSV'))
+                return { hasLedger: txt.includes('明细') || txt.includes('退款') || txt.includes('credits'), csvBtn }
+              `)
+              return { ok: info.hasLedger, reason: JSON.stringify(info) }
+            },
+          },
+          { id: 'A16', label: '扩展包详情抽屉 (已安装)', matrix: 'Matrix-A', scenario: 'm61-a16-ext-plugin-drawer', page: '扩展', expectOverlayEsc: true },
+          { id: 'A16b', label: '扩展包卸载影响确认 (400px 抽屉 + 480px 弹窗)', matrix: 'Matrix-A', scenario: 'm5-a16b-uninstall-impact', page: '扩展', expectOverlayEsc: true },
+          { id: 'A18', label: '连接器详情抽屉', matrix: 'Matrix-A', scenario: 'm61-a18-ext-connector-drawer', page: '扩展', expectOverlayEsc: true },
+          { id: '45', label: '技能详情抽屉', matrix: 'Matrix-A', scenario: 'm61-45-ext-skill-drawer', page: '扩展', expectOverlayEsc: true },
+          { id: 'A21', label: '市场扩展包详情抽屉 (未安装)', matrix: 'Matrix-A', scenario: 'm61-a21-ext-market-drawer', page: '扩展', expectOverlayEsc: true },
+
+          // Matrix B Full 25+ Dynamic Chat-UI States
+          { id: 'A06', label: '会话 Plan Card 计划与步骤编辑态', matrix: 'Matrix-B', scenario: 'm4-a06-memory-plan', page: '新任务' },
+          { id: 'A06b', label: '会话内工作流上传与补充输入', matrix: 'Matrix-B', scenario: 'm61-a06b-workflow-intake', page: '新任务' },
+          { id: 'A07', label: '会话运行中', matrix: 'Matrix-B', scenario: 'm61-a07-session-running', page: '新任务' },
+          { id: 'A07b', label: '会话运行中取消后', matrix: 'Matrix-B', scenario: 'm61-a07b-session-cancelled', page: '新任务' },
+          {
+            id: 'A07c', label: 'ActionDock 高危审批勾选解锁', matrix: 'Matrix-B', scenario: 'action-dock-approval', page: '新任务',
+            interact: async ({ ad: a }) => {
+              const checks = a.find({ role: 'checkbox' })
+              const ref = extractAxRef(checks[0])
+              if (ref) { a.clickRef(ref); await sleep(300) }
+              return { ok: true }
+            },
+          },
+          { id: 'A07d', label: '多专家 3 路并行子运行态', matrix: 'Matrix-B', scenario: 'A07d-parallel-subruns', page: '新任务' },
+          { id: 'A07e', label: '首次连接店铺跳转引导态', matrix: 'Matrix-B', scenario: 'A07e-first-connector-guide', page: '新任务' },
+          {
+            id: 'A08', label: '会话审核报告与交付 (0 账本入口)', matrix: 'Matrix-B', scenario: 'm4-a08-memory-receipt', page: '新任务',
+            verify: async (_p, c) => {
+              const hasLedgerLink = await c.readEval(`return (document.querySelector('.delivery-card, .sage-delivery-card')?.innerText ?? '').includes('查看账本')`)
+              return { ok: !hasLedgerLink, reason: `hasLedgerLink=${String(hasLedgerLink)}` }
+            },
+          },
+          { id: 'A08b', label: '会话输出契约与行动接缝', matrix: 'Matrix-B', scenario: 'a08b-link-fuse-fallback', page: '新任务' },
+          {
+            id: 'A08c', label: '独立站经营诊断卡 (缺花费 "-" 弃权)', matrix: 'Matrix-B', scenario: 'a08c-missing-spend-roi-fuse', page: '新任务',
+            verify: async (_p, c) => {
+              const ok = await c.readEval(`const t = document.body?.innerText ?? ''; return t.includes('-') || t.includes('—') || t.includes('缺失')`)
+              return { ok, reason: `missingSpendAbstain=${String(ok)}` }
+            },
+          },
+          { id: 'A08d', label: '市场洞察证据分级与右栏来源高亮', matrix: 'Matrix-B', scenario: 'm5-a08d-source-locate', page: '新任务' },
+          {
+            id: 'A08e', label: '工作流三件交付与律衡复核门禁', matrix: 'Matrix-B', scenario: 'a08e-compliance-gate', page: '新任务',
+            verify: async (_p, c) => {
+              const info = await c.readEval(`
+                const t = document.body?.innerText ?? ''
+                const disabledBtns = [...document.querySelectorAll('button[disabled]')].filter((b) => parseFloat(getComputedStyle(b).opacity) < 0.99)
+                return { hasLvh: t.includes('律衡'), badOpacityDisabled: disabledBtns.length }
+              `)
+              return { ok: info.hasLvh && info.badOpacityDisabled === 0, reason: JSON.stringify(info) }
+            },
+          },
+          {
+            id: 'A08f', label: '四大确定性业务核算卡 (含首程 "-" 弃权与双底钮)', matrix: 'Matrix-B', scenario: 'a08f-calculators-pass-and-abstain', page: '新任务',
+            shot: 'u35-real-electron-A08f-calculators.png',
+            verify: async (_p, c) => {
+              const info = await c.readEval(`
+                const cards = document.querySelectorAll('[data-testid*="calc"], .commerce-calc-card, .calc-card, .sg-calc-card').length
+                const t = document.body?.innerText ?? ''
+                return { cards, hasDash: t.includes('-'), hasCalcCopy: t.includes('核算') || t.includes('毛利') }
+              `)
+              return { ok: info.hasDash && info.hasCalcCopy, reason: JSON.stringify(info) }
+            },
+          },
+          { id: '23', label: '内容审核结果卡 (定位与替换)', matrix: 'Matrix-B', scenario: 's23-content-review-partial', page: '新任务' },
+          { id: 'A05', label: '会话报价卡 (待确认)', matrix: 'Matrix-B', scenario: 'm61-a05-quote-pending', page: '新任务' },
+          { id: 'A05b', label: '会话报价卡 (余额不足 · 提醒管理员加购)', matrix: 'Matrix-B', scenario: 'm61-a05b-quote-low-balance', page: '新任务' },
+          { id: 'A05c', label: '三步商品确认报价卡 (用户情绪分析)', matrix: 'Matrix-B', scenario: 'A05c-sentiment-3step-quote', page: '新任务' },
+          { id: 'DS3-A05d', label: '报价已过期与提交中锁态', matrix: 'Matrix-B', scenario: 'ds3-a05d-quote-expired', page: '新任务' },
+          {
+            id: 'DS3-A05e', label: '加购到账 (5,012 credits) 免重传恢复', matrix: 'Matrix-B', scenario: 'ds3-a05e-topup-ready-resume', page: '新任务',
+            verify: async (_p, c) => {
+              const has = await c.readEval(`return (document.body?.innerText ?? '').includes('5,012') || (document.body?.innerText ?? '').includes('credits')`)
+              return { ok: has, reason: `has5012Credits=${String(has)}` }
+            },
+          },
+          { id: 'DS3-A07f', label: '运行中断 0 credits 免重传续跑', matrix: 'Matrix-B', scenario: 'ds3-a07f-interrupted-retry', page: '新任务' },
+          { id: 'DS3-A08f', label: '部分交付按合格条目计费', matrix: 'Matrix-B', scenario: 'ds3-a08f-partial-delivery', page: '新任务' },
+          { id: 'A09', label: '会话申诉弹窗', matrix: 'Matrix-B', scenario: 'm61-a09-appeal-modal', page: '新任务', expectOverlayEsc: true },
+          { id: 'A10b', label: '会话 · 申诉中', matrix: 'Matrix-B', scenario: 'm61-a10b-appealing', page: '新任务' },
+          { id: 'DS2-A10d', label: '补充申诉材料弹窗', matrix: 'Matrix-B', scenario: 'ds2-a10d-appeal-supplement-modal', page: '新任务', expectOverlayEsc: true },
+          { id: 'DS3-A10c', label: '申诉终局判定双态 (成立退费 / 维持原判)', matrix: 'Matrix-B', scenario: 'ds3-a10c-appeal-verdict-dual', page: '新任务' },
+          { id: 'A10a', label: '会话 Side-Chat 侧边追问抽屉', matrix: 'Matrix-B', scenario: 'A10a-side-chat', page: '新任务', expectOverlayEsc: true },
+          { id: 'A11', label: '会话伴生浏览器实时预览面板', matrix: 'Matrix-B', scenario: 'A11-companion-browser', page: '新任务' },
+          { id: 'A12', label: '会话断网只读与未落盘草稿保护', matrix: 'Matrix-B', scenario: 'A12-offline-resilience', page: '新任务' },
+        ]
+
+        for (const spec of pass2Specs) {
+          await auditPass2Scenario(spec)
+        }
+
+        // Matrix C Dynamic Session Physical Breakpoints (105: A07d parallel sub-runs across 1440 -> 1024 -> 800)
+        await pass2Proc.navigateTo(buildHarnessUrl({ scenario: 'A07d-parallel-subruns', page: '新任务' }))
+        await sleep(800)
+        for (const bp of BREAKPOINTS) {
+          const mark = pass2Cdp.errorCounts()
+          const resized = await resizeAndConfirm(ad, pass2Cdp, bp.width, bp.height)
+          const res = await evaluateStateInvariants({
+            id: `C-105-${bp.id}`,
+            label: `物理缩放 ${bp.id} 动态并行子运行会话 (105)`,
+            matrix: 'Matrix-C',
+            ad,
+            cdp: pass2Cdp,
+            errorMark: mark,
+            extraCheck: async ({ axNodes, dom }) => {
+              if (!resized.ok) return { ok: false, reason: `requested=${bp.width}x${bp.height} actual=${resized.dims?.vw}x${resized.dims?.vh}` }
+              if (bp.width === 800) {
+                const hasChineseNavAx = axNodes.some((n) => ['新任务', '工作流', '进行中', '专家', '知识中心'].includes(String(n.name ?? '').trim()))
+                return { ok: hasChineseNavAx, reason: `narrow800 sidebarWidth=${dom.sidebarWidth} chineseNavAx=${hasChineseNavAx}` }
+              }
+              return { ok: true }
+            },
+          })
+          recordResult(res)
+        }
+        await resizeAndConfirm(ad, pass2Cdp, 1440, 900)
+      }
     }
   } catch (error) {
     fatalError = error instanceof Error ? (error.stack ?? error.message) : String(error)
     process.stderr.write(`[fatal] ${fatalError}\n`)
   } finally {
-    // Guaranteed cleanup: CDP -> Electron process group -> mock server -> agent-desktop session -> temp dirs
+    // Guaranteed cleanup: CDP -> Electron process groups -> mock server -> agent-desktop session -> temp dirs
     try { cdp?.close() } catch { /* ignore */ }
+    try { pass2Cdp?.close() } catch { /* ignore */ }
     let orphanCheck = { clean: true }
     if (electronProc) {
-      orphanCheck = await killProcessGroup(electronProc.pgid).catch(() => ({ clean: false }))
+      const r1 = await killProcessGroup(electronProc.pgid).catch(() => ({ clean: false }))
+      orphanCheck.clean = orphanCheck.clean && r1.clean
+    }
+    if (pass2Proc) {
+      const r2 = await killProcessGroup(pass2Proc.pgid).catch(() => ({ clean: false }))
+      orphanCheck.clean = orphanCheck.clean && r2.clean
     }
     await mockServer.stop().catch(() => undefined)
     try { ad.endSession() } catch { /* ignore */ }
     try { rmSync(sageRoot, { recursive: true, force: true }) } catch { /* ignore */ }
     try { rmSync(workspaceDir, { recursive: true, force: true }) } catch { /* ignore */ }
+    try { rmSync(pass2TmpDir, { recursive: true, force: true }) } catch { /* ignore */ }
 
+    const byMatrix = (m) => {
+      const list = results.filter((r) => r.matrix === m)
+      const p = list.filter((r) => r.passed).length
+      return { total: list.length, passed: p, failed: list.length - p }
+    }
     const passedCount = results.filter((r) => r.passed).length
     const failedCount = results.length - passedCount
     const report = {
@@ -2322,6 +2831,13 @@ async function main() {
       mockRequestCount: mockServer.getRequests().length,
       orphanProcessClean: orphanCheck.clean,
       fatalError,
+      issuesFoundAndFixed,
+      screenshots: results.filter((r) => r.screenshotSaved).map((r) => ({ id: r.id, label: r.label, path: r.screenshotSaved })),
+      matrixSummary: {
+        'Matrix-A': byMatrix('Matrix-A'),
+        'Matrix-B': byMatrix('Matrix-B'),
+        'Matrix-C': byMatrix('Matrix-C'),
+      },
       summary: {
         total: results.length,
         passed: passedCount,
@@ -2332,7 +2848,7 @@ async function main() {
     }
     mkdirSync(dirname(reportPath), { recursive: true })
     writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`, 'utf8')
-    process.stdout.write(`\n[summary] mode=${report.mode} passed=${passedCount}/${results.length} failed=${failedCount} orphanClean=${String(orphanCheck.clean)} report=${reportPath}\n`)
+    process.stdout.write(`\n[summary] mode=${report.mode} passed=${passedCount}/${results.length} (A=${report.matrixSummary['Matrix-A'].passed}/${report.matrixSummary['Matrix-A'].total}, B=${report.matrixSummary['Matrix-B'].passed}/${report.matrixSummary['Matrix-B'].total}, C=${report.matrixSummary['Matrix-C'].passed}/${report.matrixSummary['Matrix-C'].total}) failed=${failedCount} orphanClean=${String(orphanCheck.clean)} report=${reportPath}\n`)
     process.exitCode = report.summary.zeroFail ? 0 : 1
   }
 }

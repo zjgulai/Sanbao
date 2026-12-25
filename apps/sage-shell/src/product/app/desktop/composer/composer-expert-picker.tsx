@@ -122,11 +122,21 @@ function ExpertMenu({ current, experts, teams = [], loading, error, onRetry, que
 function usePickerDismiss(open: boolean, close: () => void, rootRef: React.RefObject<HTMLDivElement | null>) {
   useEffect(() => {
     if (!open) return
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.isComposing) return
+      if (document.querySelector('[aria-modal="true"]') !== null) return
+      event.preventDefault()
+      close()
+    }
     const outside = (event: PointerEvent) => {
       if (event.target instanceof Node && !rootRef.current?.contains(event.target)) close()
     }
+    document.addEventListener('keydown', onKey)
     document.addEventListener('pointerdown', outside)
-    return () => document.removeEventListener('pointerdown', outside)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.removeEventListener('pointerdown', outside)
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
 }

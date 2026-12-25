@@ -715,7 +715,7 @@ export function NewExpertWizardPage({
         <p className="workspace-note" role="status">
           {createdId !== null
             ? `专家已保存到本地目录：${createdId}。自建专家是目录条目，不授予运行时权限；内置目录仍由构建脚本固定为只读设计目录（未授权生产使用）。`
-            : '可在这里走完七步并预览专家草稿；提交会把自建专家写入本地专家目录（/.sage/experts）。内置目录由构建脚本固定为只读设计目录（未授权生产使用）。'}
+            : '可在这里走完七步并预览专家草稿；提交会把自建专家写入本地专家目录。内置目录由构建脚本固定为只读设计目录（未授权生产使用）。'}
         </p>
         <div className="sg-profile-layout">
           <div className="sg-card">

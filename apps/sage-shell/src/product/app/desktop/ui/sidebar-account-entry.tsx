@@ -175,12 +175,22 @@ export function AccountEntry({
     const first = menu.current?.querySelector<HTMLElement>('button:not([disabled]), select:not([disabled]), input:not([disabled])')
     if (first !== undefined && first !== null) first.focus()
     else menu.current?.focus()
-    const outside = (event: Event) => {
-      if (event.target instanceof Node && !root.current?.contains(event.target)) { setOpen(false); setAppearanceOpen(false) }
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.isComposing) return
+      if (document.querySelector('[aria-modal="true"]') !== null) return
+      event.preventDefault()
+      setOpen(false)
+      setAppearanceOpen(false)
+      if (menu.current?.contains(document.activeElement)) opener.current?.focus()
     }
+    const outside = (event: Event) => {
+      if (event.target instanceof Node && event.target.isConnected && !root.current?.contains(event.target)) { setOpen(false); setAppearanceOpen(false) }
+    }
+    document.addEventListener('keydown', onKey)
     document.addEventListener('pointerdown', outside)
     document.addEventListener('click', outside)
     return () => {
+      document.removeEventListener('keydown', onKey)
       document.removeEventListener('pointerdown', outside)
       document.removeEventListener('click', outside)
     }
@@ -196,7 +206,7 @@ export function AccountEntry({
       if (usageDialog.current?.contains(document.activeElement)) opener.current?.focus()
     }
     const outside = (event: Event) => {
-      if (event.target instanceof Node && !root.current?.contains(event.target)) { setUsageOpen(false); setUsageNote('') }
+      if (event.target instanceof Node && event.target.isConnected && !root.current?.contains(event.target)) { setUsageOpen(false); setUsageNote('') }
     }
     document.addEventListener('keydown', onKey)
     document.addEventListener('pointerdown', outside)
@@ -402,7 +412,7 @@ export function AccountEntry({
         ? <p className="account-menu-status" role="status">会话自动续期失败，请重新登录。</p>
         : null}
       <button type="button" role="menuitem" className="sg-menu-item" aria-label="实时用量与上下文"
-        onClick={() => { setOpen(false); setAppearanceOpen(false); setUsageOpen(true) }}><Icon name="chart" size={18} />实时用量与上下文</button>
+        onClick={(event) => { event.stopPropagation(); setOpen(false); setAppearanceOpen(false); setUsageOpen(true) }}><Icon name="chart" size={18} />实时用量与上下文</button>
       {account.read.kind === 'read' && account.read.state.auth === 'signed-out' && <button type="button" role="menuitem" className="sg-menu-item" aria-label="登录"
         disabled={account.busy} onClick={() => { void account.onAction('login') }}><Icon name="user" size={18} />登录</button>}
       {account.read.kind === 'read' && account.read.state.auth === 'signed-in' && <button type="button" role="menuitem" className="sg-menu-item" data-danger="true" aria-label="退出登录"
