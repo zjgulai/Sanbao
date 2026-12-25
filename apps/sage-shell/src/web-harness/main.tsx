@@ -16,6 +16,7 @@ import { M5_EXCEL_DIFF_REVIEW_FIXTURE } from './harness-scenario-presets-m5.js'
 import { scheduleM5ScenarioAutoDrive } from './harness-m5-autodrive.js'
 import { scheduleM61ScenarioAutoDrive } from './harness-m61-autodrive.js'
 import { renderM61HarnessSurface } from './harness-m61-surfaces.js'
+import { renderU3HarnessSurface } from './harness-u3-surfaces.js'
 import { HARNESS_STYLES_CSS } from './harness-styles.js'
 import { installHarnessTransport } from './harness-transport.js'
 import {
@@ -274,15 +275,17 @@ function HarnessShell(): ReactNode {
         </div>
       )
     }
-    return renderM61HarnessSurface(
-      urlState.scenario,
+    const desktopNode = (
       <DesktopPage
         key={desktopKey}
         initialPage={urlState.page}
         onPageChange={handleDesktopPageChange}
         {...h1PageProps}
-      />,
+      />
     )
+    const u3Surface = renderU3HarnessSurface(urlState.scenario, desktopNode, (page) => applyPatch({ page }))
+    if (u3Surface !== null) return u3Surface
+    return renderM61HarnessSurface(urlState.scenario, desktopNode)
   }
 
   if (urlState.embedded) {

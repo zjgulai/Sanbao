@@ -76,8 +76,47 @@ export const SAGE_V2_DS1_CSS: string = `
 .sage-desktop .sage-store-content-audit { gap: 10px; }
 .sage-desktop .sage-store-appeal-steps { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; font-size: var(--sage-fs-body-sm); color: var(--sage-ink); }
 .sage-desktop .wf-signup-cta { white-space: nowrap; }
+.sage-desktop .u3-breadcrumb { display: flex; align-items: center; gap: 6px; font-size: var(--sage-fs-sm); color: var(--sage-muted); }
+.sage-desktop .u3-kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.sage-desktop .u3-kpi-grid.is-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.sage-desktop .u3-kpi-tile { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-surface); }
+.sage-desktop .u3-kpi-tile span { font-size: var(--sage-fs-xs); color: var(--sage-muted); }
+.sage-desktop .u3-kpi-tile strong { font-size: var(--sage-fs-section); font-weight: 600; color: var(--sage-ink); font-variant-numeric: tabular-nums; }
+.sage-desktop .u3-filter-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.sage-desktop .u3-ledger-table td { vertical-align: top; }
+.sage-desktop .u3-ledger-sub { font-size: var(--sage-fs-xs); color: var(--sage-muted); line-height: 1.45; }
+.sage-desktop .u3-status-pill { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: var(--sage-fs-xs); font-weight: 600; background: var(--sage-raised); color: var(--sage-muted); white-space: nowrap; }
+.sage-desktop .u3-status-pill[data-tone="success"] { background: var(--sage-success-soft); color: var(--sage-success); }
+.sage-desktop .u3-status-pill[data-tone="warning"] { background: var(--sage-warning-soft); color: var(--sage-warning); }
+.sage-desktop .u3-status-pill[data-tone="danger"] { background: var(--sage-danger-soft); color: var(--sage-danger); }
+.sage-desktop .u3-closure-card { display: flex; flex-direction: column; gap: 10px; }
+.sage-desktop .u3-tone-strip { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 8px; font-size: var(--sage-fs-body-sm); line-height: 1.45; flex-wrap: wrap; }
+.sage-desktop .u3-tone-strip[data-tone="success"] { background: var(--sage-success-soft); color: var(--sage-success); }
+.sage-desktop .u3-tone-strip[data-tone="warning"] { background: var(--sage-warning-soft); color: var(--sage-warning); }
+.sage-desktop .u3-tone-strip[data-tone="danger"] { background: var(--sage-danger-soft); color: var(--sage-danger); }
+.sage-desktop .u3-kv-list { display: flex; flex-direction: column; border-top: 1px solid var(--sage-divider-hairline); }
+.sage-desktop .u3-kv-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--sage-divider-hairline); font-size: var(--sage-fs-body-sm); }
+.sage-desktop .u3-kv-row > span:first-child { color: var(--sage-muted); flex-shrink: 0; }
+.sage-desktop .u3-chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.sage-desktop .u3-file-chip { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 6px; background: var(--sage-raised); color: var(--sage-ink); font-size: var(--sage-fs-xs); }
+.sage-desktop .u3-unit-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border-top: 1px solid var(--sage-divider-hairline); }
+.sage-desktop .u3-unit-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--sage-divider-hairline); font-size: var(--sage-fs-body-sm); }
+.sage-desktop .u3-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 8px; border-top: 1px solid var(--sage-divider-hairline); flex-wrap: wrap; }
+.sage-desktop .u3-modal-scrim { position: fixed; inset: 0; z-index: 66; display: flex; align-items: center; justify-content: center; padding: 16px; background: color-mix(in oklab, var(--sage-canvas) 65%, transparent); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.sage-desktop .u3-appeal-modal { padding: 20px; gap: 10px; }
+.sage-desktop .u3-appeal-locked { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-left: 2px solid var(--sage-border); background: var(--sage-raised); border-radius: 6px; }
+.sage-desktop .u3-attach-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border-top: 1px solid var(--sage-divider-hairline); }
+.sage-desktop .u3-attach-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--sage-divider-hairline); font-size: var(--sage-fs-sm); }
+.sage-desktop .u3-textarea-field { display: flex; flex-direction: column; gap: 6px; font-size: var(--sage-fs-body-sm); color: var(--sage-ink); }
+.sage-desktop .u3-textarea { width: 100%; min-width: 0; padding: 8px 10px; border: 1px solid var(--sage-border); border-radius: 8px; background: var(--sage-surface); color: var(--sage-ink); font-size: var(--sage-fs-body-sm); resize: vertical; }
+.sage-desktop .u3-verdict-tabs { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+.sage-desktop .u3-verdict-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.sage-desktop .u3-verdict-grid[data-mode="approved"], .sage-desktop .u3-verdict-grid[data-mode="rejected"] { grid-template-columns: 1fr; }
+.sage-desktop .u3-verdict-card { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-surface); }
+.sage-desktop .u3-specimen-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 @media (max-width: 860px) {
   .sage-desktop .ds1-compare-grid { grid-template-columns: 1fr; }
   .sage-desktop .ds1-skeleton-grid { grid-template-columns: 1fr; }
+  .sage-desktop .u3-kpi-grid, .sage-desktop .u3-kpi-grid.is-3, .sage-desktop .u3-verdict-grid, .sage-desktop .u3-specimen-grid { grid-template-columns: 1fr; }
 }
 `

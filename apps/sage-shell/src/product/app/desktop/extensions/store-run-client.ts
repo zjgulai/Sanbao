@@ -680,6 +680,49 @@ export function confirmStoreReviewReplacement(
   )
 }
 
+export function retryStoreRun(runId: string): Promise<StoreCall<StoreRunView>> {
+  return action({ action: 'store-retry', runId }, parseRun)
+}
+
+export async function uploadAppealSupplementFiles(
+  files: readonly StoreUploadableImageBlob[],
+): Promise<StoreCall<{ readonly files: readonly StoreUploadedFileReceipt[]; readonly fileIds: readonly string[] }>> {
+  if (files.length < 1 || files.length > 5) return { state: 'refused', code: 'INPUT_INVALID' }
+  const uploaded: StoreUploadedFileReceipt[] = []
+  for (const file of files) {
+    if (file.size <= 0 || file.size > STORE_IMAGE_MAX_BYTES) return { state: 'refused', code: 'INPUT_INVALID' }
+    const bytes = new Uint8Array(await file.arrayBuffer())
+    const res = await action(
+      { action: 'store-upload-file', filename: file.name, base64Data: encodeBytesBase64(bytes), purpose: 'appeal' },
+      parseUploadedReceipt,
+    )
+    if (res.state !== 'read') return res
+    uploaded.push(res.data)
+  }
+  return { state: 'read', data: { files: uploaded, fileIds: uploaded.map((f) => f.id) } }
+}
+
+export function submitAppealSupplement(input: {
+  readonly runId: string
+  readonly appealNumber?: string
+  readonly note: string
+  readonly fileIds?: readonly string[]
+}): Promise<StoreCall<StoreRunView>> {
+  const note = input.note.trim()
+  const fileIds = (input.fileIds ?? []).map((id) => id.trim()).filter(Boolean)
+  if (note === '' && fileIds.length === 0) return Promise.resolve({ state: 'refused', code: 'INPUT_INVALID' })
+  return action(
+    {
+      action: 'store-appeal-supplement',
+      runId: input.runId,
+      ...(input.appealNumber ? { appealNumber: input.appealNumber } : {}),
+      note,
+      ...(fileIds.length > 0 ? { fileIds } : {}),
+    },
+    parseRun,
+  )
+}
+
 export function readStoreDeliverables(): Promise<StoreCall<readonly StoreLibraryRun[]>> {
   return read(`${ROUTE}?resource=store-runs`, parseLibrary)
 }

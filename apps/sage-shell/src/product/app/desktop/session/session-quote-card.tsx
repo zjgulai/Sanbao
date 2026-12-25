@@ -3,6 +3,19 @@ import { useState, type ReactNode } from 'react'
 import type { DesktopUsage } from '../client/client.js'
 import type { BillingQuoteBlockContext } from '../../../../domain/billing-account-state.js'
 import { Icon } from '../ui/icons.js'
+import {
+  SessionQuoteExpiredCard,
+  SessionTopupResumeCard,
+  type SessionQuoteExpiredProps,
+  type SessionTopupResumeProps,
+} from './session-quote-closure-states.js'
+
+export {
+  SessionQuoteExpiredCard,
+  SessionTopupResumeCard,
+  type SessionQuoteExpiredProps,
+  type SessionTopupResumeProps,
+}
 
 /**
  * app_a05 / app_a05b: in-session workflow quote & insufficient-balance card.
@@ -86,6 +99,8 @@ export interface SessionQuoteCardProps {
   readonly onSwitchPersonal?: () => void
   readonly onNotifyAdmin?: () => void
   readonly onOpenWebsiteCredits?: () => void
+  readonly expiredContext?: SessionQuoteExpiredProps | null
+  readonly topupResumeContext?: SessionTopupResumeProps | null
 }
 
 export function buildQuoteAdminReminder(quoteBlockContext: BillingQuoteBlockContext): string {
@@ -122,9 +137,17 @@ export function SessionQuoteCard({
   onSwitchPersonal,
   onNotifyAdmin,
   onOpenWebsiteCredits,
+  expiredContext,
+  topupResumeContext,
 }: SessionQuoteCardProps): ReactNode {
   const [detailsOpen, setDetailsOpen] = useState(false)
   const [notifyNotice, setNotifyNotice] = useState<string | null>(null)
+  if (expiredContext !== undefined && expiredContext !== null) {
+    return <SessionQuoteExpiredCard {...expiredContext} />
+  }
+  if (topupResumeContext !== undefined && topupResumeContext !== null) {
+    return <SessionTopupResumeCard {...topupResumeContext} />
+  }
   if (quoteBlockContext !== undefined && quoteBlockContext !== null) {
     const r = quoteBlockContext.reason
     const isCap = r === 'member_shared_cap_reached'

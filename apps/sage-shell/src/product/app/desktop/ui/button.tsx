@@ -18,13 +18,17 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   readonly icon?: DesktopIconName
   /** Disables the control and marks the pending action for assistive tech. */
   readonly busy?: boolean
+  /** Optional busy copy; falls back to children if omitted so callers keep custom labels. */
+  readonly busyLabel?: string
 }
 
-export function Button({ variant = 'primary', icon, busy = false, className, type = 'button', disabled, children, ...rest }: ButtonProps): ReactNode {
-  return <button type={type} className={`${VARIANT_CLASS[variant]}${className === undefined ? '' : ` ${className}`}`}
-    disabled={disabled === true || busy} aria-busy={busy || undefined} {...rest}>
+export function Button({ variant = 'primary', icon, busy = false, busyLabel, className, type = 'button', disabled, children, ...rest }: ButtonProps): ReactNode {
+  const locked = disabled === true || busy
+  const lockedCls = locked ? ' ds1-solid-disabled' : ''
+  return <button type={type} className={`${VARIANT_CLASS[variant]}${lockedCls}${className === undefined ? '' : ` ${className}`}`}
+    disabled={locked} aria-disabled={locked || undefined} aria-busy={busy || undefined} {...rest}>
     {icon === undefined ? null : <Icon name={icon} size={16} />}
-    {children}
+    {busy && busyLabel !== undefined ? busyLabel : children}
   </button>
 }
 

@@ -187,7 +187,7 @@ export function buildDesktopStateEnvelope(options: {
     })(),
     sessionClarifications: { state: 'read', pending: [], deferred: [], receipts: [], code: null },
     toolResults: scenario.toolResults,
-    ...(urlState.scenario === '25b-usage-context-popover' || urlState.scenario === 'a13-context-warning-75' || urlState.scenario === '25-updater-ready-account'
+    ...(urlState.scenario === '25b-usage-context-popover' || urlState.scenario === 'a13-context-warning-75' || urlState.scenario === 'a13b-usage-ledger-refunds' || urlState.scenario === '25-updater-ready-account'
       ? {
           runMonitor: {
             state: 'read',

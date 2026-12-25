@@ -11,7 +11,9 @@ import {
   type DesktopReadoutDomainStores,
   type DesktopUsage,
   type DesktopUsageTokens,
+  type UsageLedgerSnapshotDTO,
 } from '../client/client.js'
+import { UsageLedgerRefundsPage, useUsageLedgerSubView } from './usage-ledger-refunds-page.js'
 import { EXPERT_REGISTRY } from '../../../expert-registry.generated.js'
 import { EXPERT_PRESET_BUNDLES } from '../../../experts/expert-skill-bundles.js'
 import type { Page } from '../desktop-home-content.js'
@@ -262,20 +264,14 @@ function expertLabelForPreset(presetId: string): string {
   return match === undefined ? presetId : `${match.alias} · ${match.title}`
 }
 
-export function UsageBillingPage({ usage, tokens, localTokenLimits, routeMetrics, agentPresetMetrics, domainStores, contextUsage, onRefreshState, settings, billingAccounts, cloudBilling, cloudSyncEnabled = true, onRelogin }: {
+export function UsageBillingPage({ usage, tokens, localTokenLimits, routeMetrics, agentPresetMetrics, domainStores, contextUsage, onRefreshState, settings, billingAccounts, cloudBilling, cloudSyncEnabled = true, onRelogin, initialSubView = 'overview', usageLedger }: {
   readonly usage: DesktopUsage | undefined
   readonly tokens?: DesktopUsageTokens
   readonly localTokenLimits?: DesktopLocalTokenLimits
   readonly routeMetrics?: DesktopRouteMetrics | null
   readonly agentPresetMetrics?: DesktopAgentPresetMetrics | null
   readonly domainStores?: DesktopReadoutDomainStores | null
-  readonly contextUsage?: {
-    readonly pressureTokens: number | null
-    readonly contextWindow: number | null
-    readonly systemTokens?: number | null
-    readonly toolsTokens?: number | null
-    readonly messageTokens?: number | null
-  } | null
+  readonly contextUsage?: { readonly pressureTokens: number | null; readonly contextWindow: number | null; readonly systemTokens?: number | null; readonly toolsTokens?: number | null; readonly messageTokens?: number | null } | null
   readonly onRefreshState?: () => void
   readonly navigate?: (page: Page) => void
   readonly settings?: SettingsController
@@ -283,8 +279,15 @@ export function UsageBillingPage({ usage, tokens, localTokenLimits, routeMetrics
   readonly cloudBilling?: DesktopCloudBillingSnapshot | null
   readonly cloudSyncEnabled?: boolean
   readonly onRelogin?: () => void
+  readonly initialSubView?: 'overview' | 'ledger'
+  readonly usageLedger?: UsageLedgerSnapshotDTO | null
 }): ReactNode {
   const copy = useDesktopCopy()
+  const ledger = useUsageLedgerSubView({
+    initialSubView,
+    cloudSyncEnabled,
+    ...(usageLedger === undefined ? {} : { usageLedger }),
+  })
   const [topupOpen, setTopupOpen] = useState(false)
   const [liveProjection, setLiveProjection] = useState<BillingAccountProjection | null>(null)
   const [cachedBilling, setCachedBilling] = useState<DesktopCloudBillingSnapshot | null>(() => cloudBilling ?? null)
@@ -497,6 +500,18 @@ export function UsageBillingPage({ usage, tokens, localTokenLimits, routeMetrics
   const hasCtxBreakdown = sysTok !== null || toolTok !== null || msgTok !== null
   const ctxSum = (sysTok ?? 0) + (toolTok ?? 0) + (msgTok ?? 0)
 
+  if (ledger.subView === 'ledger') {
+    return (
+      <UsageLedgerRefundsPage
+        snapshot={ledger.snapshot}
+        loading={ledger.loading}
+        unavailableNote={ledger.error}
+        onBack={() => ledger.setSubView('overview')}
+        onRefresh={() => { void ledger.refresh() }}
+      />
+    )
+  }
+
   return <section
     className="welcome-content partition-page usage-page"
     aria-label={copy.settings.usageTitle}
@@ -506,16 +521,21 @@ export function UsageBillingPage({ usage, tokens, localTokenLimits, routeMetrics
       title={copy.settings.usageTitle}
       subtitle={copy.settings.usageSubtitle}
       secondaryActions={
-        <button
-          type="button"
-          className={`primary-button${syncOffline ? ' ds1-solid-disabled' : ''}`}
-          aria-label="前往官网加购额度"
-          disabled={syncOffline}
-          title={syncOffline ? '余额同步恢复后可加购 credits' : undefined}
-          onClick={() => setTopupOpen(true)}
-        >
-          加购 credits
-        </button>
+        <div className="sg-row-actions">
+          <button type="button" className="text-button" data-testid="a13-open-ledger" onClick={() => ledger.setSubView('ledger')}>
+            查看用量详情 →
+          </button>
+          <button
+            type="button"
+            className={`primary-button${syncOffline ? ' ds1-solid-disabled' : ''}`}
+            aria-label="前往官网加购额度"
+            disabled={syncOffline}
+            title={syncOffline ? '余额同步恢复后可加购 credits' : undefined}
+            onClick={() => setTopupOpen(true)}
+          >
+            加购 credits
+          </button>
+        </div>
       }
     />
     {rateLimitNotice !== null ? (
@@ -544,6 +564,7 @@ export function UsageBillingPage({ usage, tokens, localTokenLimits, routeMetrics
         defaultOpen={effectiveProjection.initialModal === 'switcher'}
         disabled={syncOffline || switchingBusy}
         onRequestSwitch={(targetId) => { setSwitchError(null); setPendingSwitchId(targetId) }}
+        onOpenLedger={() => ledger.setSubView('ledger')}
       />
     ) : null}
     {statusBlocksKpi ? (
@@ -566,6 +587,7 @@ export function UsageBillingPage({ usage, tokens, localTokenLimits, routeMetrics
             rateLimited={rateLimitNotice !== null}
             syncOffline={syncOffline}
             fallbackSyncedAt={effectiveProjection?.lastSyncedAt}
+            onOpenLedger={() => ledger.setSubView('ledger')}
           />
         : usage !== undefined && usage.state === 'read'
           ? <section className="usage-kpi-card" aria-label="本期额度">
@@ -632,38 +654,18 @@ export function UsageBillingPage({ usage, tokens, localTokenLimits, routeMetrics
       </section>
     )}
 
-    {routeRows.length > 0
-      ? <section className="usage-section-card" aria-label="各模型消耗明细">
-        <div className="usage-section-head">
-          <h2>各模型消耗明细</h2>
-          <span className="usage-kpi-sub">{`${String(routeRows.length)} 个模型`}</span>
-        </div>
+    {([
+      routeRows.length > 0 ? { aria: '各模型消耗明细', title: '各模型消耗明细', countLabel: `${String(routeRows.length)} 个模型`, col: '模型', rows: routeRows.map((r) => ({ key: r.route, name: r.route, ...r })) } : null,
+      presetRows.length > 0 ? { aria: '各专家消耗明细', title: '各专家调用与消耗明细', countLabel: `${String(presetRows.length)} 个专家预设`, col: '专家岗位', rows: presetRows.map((r) => ({ key: r.agentPreset, name: expertLabelForPreset(r.agentPreset), ...r })) } : null,
+    ].filter((s): s is NonNullable<typeof s> => s !== null)).map((tbl) => (
+      <section key={tbl.aria} className="usage-section-card" aria-label={tbl.aria}>
+        <div className="usage-section-head"><h2>{tbl.title}</h2><span className="usage-kpi-sub">{tbl.countLabel}</span></div>
         <table className="usage-table">
-          <thead>
-            <tr>
-              <th scope="col">模型</th>
-              <th scope="col" className="is-num">轮次</th>
-              <th scope="col" className="is-num">输入</th>
-              <th scope="col" className="is-num">输出</th>
-              <th scope="col" className="is-num">缓存读</th>
-              <th scope="col" className="is-num">缓存写</th>
-              <th scope="col" className="is-num">失败</th>
-            </tr>
-          </thead>
-          <tbody>
-            {routeRows.map((row) => <tr key={row.route}>
-              <td>{row.route}</td>
-              <td className="is-num">{String(row.turns)}</td>
-              <td className="is-num">{formatCompactCount(row.inputTokens)}</td>
-              <td className="is-num">{formatCompactCount(row.outputTokens)}</td>
-              <td className="is-num">{formatCompactCount(row.cacheReadTokens)}</td>
-              <td className="is-num">{formatCompactCount(row.cacheWriteTokens)}</td>
-              <td className="is-num">{String(row.failedTurns)}</td>
-            </tr>)}
-          </tbody>
+          <thead><tr><th scope="col">{tbl.col}</th><th scope="col" className="is-num">轮次</th><th scope="col" className="is-num">输入</th><th scope="col" className="is-num">输出</th><th scope="col" className="is-num">缓存读</th><th scope="col" className="is-num">缓存写</th><th scope="col" className="is-num">失败</th></tr></thead>
+          <tbody>{tbl.rows.map((row) => <tr key={row.key}><td>{row.name}</td><td className="is-num">{String(row.turns)}</td><td className="is-num">{formatCompactCount(row.inputTokens)}</td><td className="is-num">{formatCompactCount(row.outputTokens)}</td><td className="is-num">{formatCompactCount(row.cacheReadTokens)}</td><td className="is-num">{formatCompactCount(row.cacheWriteTokens)}</td><td className="is-num">{String(row.failedTurns)}</td></tr>)}</tbody>
         </table>
       </section>
-      : null}
+    ))}
 
     {hasCtxBreakdown && ctxSum > 0
       ? <section className="usage-section-card" aria-label="上下文组成明细">
@@ -681,39 +683,6 @@ export function UsageBillingPage({ usage, tokens, localTokenLimits, routeMetrics
           toolTok === null ? null : `工具 ${formatCompactCount(toolTok)}`,
           msgTok === null ? null : `消息 ${formatCompactCount(msgTok)}`,
         ].filter((v): v is string => v !== null).join(' · ')}</p>
-      </section>
-      : null}
-
-    {presetRows.length > 0
-      ? <section className="usage-section-card" aria-label="各专家消耗明细">
-        <div className="usage-section-head">
-          <h2>各专家调用与消耗明细</h2>
-          <span className="usage-kpi-sub">{`${String(presetRows.length)} 个专家预设`}</span>
-        </div>
-        <table className="usage-table">
-          <thead>
-            <tr>
-              <th scope="col">专家岗位</th>
-              <th scope="col" className="is-num">轮次</th>
-              <th scope="col" className="is-num">输入</th>
-              <th scope="col" className="is-num">输出</th>
-              <th scope="col" className="is-num">缓存读</th>
-              <th scope="col" className="is-num">缓存写</th>
-              <th scope="col" className="is-num">失败</th>
-            </tr>
-          </thead>
-          <tbody>
-            {presetRows.map((row) => <tr key={row.agentPreset}>
-              <td>{expertLabelForPreset(row.agentPreset)}</td>
-              <td className="is-num">{String(row.turns)}</td>
-              <td className="is-num">{formatCompactCount(row.inputTokens)}</td>
-              <td className="is-num">{formatCompactCount(row.outputTokens)}</td>
-              <td className="is-num">{formatCompactCount(row.cacheReadTokens)}</td>
-              <td className="is-num">{formatCompactCount(row.cacheWriteTokens)}</td>
-              <td className="is-num">{String(row.failedTurns)}</td>
-            </tr>)}
-          </tbody>
-        </table>
       </section>
       : null}
 
