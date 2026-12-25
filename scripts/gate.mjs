@@ -1251,7 +1251,10 @@ function runNodeTestFiles(relPaths, failureLabel, timeoutMs = 120000) {
 }
 
 function commandFailure(label, result) {
-  const output = `${result.stdout ?? ''}\n${result.stderr ?? ''}`.trim().split('\n').slice(-8).join(' / ')
+  const combined = `${result.stdout ?? ''}\n${result.stderr ?? ''}`.trim()
+  const output = process.env.CI
+    ? combined.slice(-16_000)
+    : combined.split('\n').slice(-8).join(' / ')
   const code = result.code === null ? '未给出退出码' : `退出码 ${result.code}`
   const note = result.note === undefined ? '' : `；${result.note}`
   return `${label} 失败（${code}${note}）${output === '' ? '' : `：${output}`}`

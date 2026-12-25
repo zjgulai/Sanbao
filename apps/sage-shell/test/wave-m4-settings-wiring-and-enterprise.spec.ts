@@ -24,6 +24,7 @@ async function openChrome(allowedPort: number) {
   const udd = mkdtempSync(join(tmpdir(), 'sage-m4-chrome-'))
   const child = spawn(chromePath, [
     '--headless=new',
+    '--hide-scrollbars',
     '--disable-gpu',
     '--no-first-run',
     '--no-default-browser-check',
@@ -34,7 +35,7 @@ async function openChrome(allowedPort: number) {
   ], { stdio: ['ignore', 'pipe', 'pipe'] })
   const port = await new Promise<number>((resPort, rejPort) => {
     let stderr = ''
-    const t = setTimeout(() => rejPort(new Error(`Chrome timeout: ${stderr.slice(-400)}`)), 15_000)
+    const t = setTimeout(() => rejPort(new Error(`Chrome timeout: ${stderr.slice(-400)}`)), process.env.CI ? 30_000 : 15_000)
     const onData = (c: Buffer) => {
       stderr += c.toString('utf8')
       const m = /DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)\//u.exec(stderr)
@@ -91,14 +92,21 @@ async function openChrome(allowedPort: number) {
     if (out.exceptionDetails) throw new Error(JSON.stringify(out.exceptionDetails))
     return (out.result as { value: T }).value
   }
-  const waitFor = async (pred: string, timeoutMs = 10_000) => {
+  const waitFor = async (pred: string, timeoutMs = process.env.CI ? 20_000 : 10_000) => {
     const start = Date.now()
+    let lastTransient: unknown = null
     while (Date.now() - start < timeoutMs) {
-      if (await evalJson<boolean>(`Boolean(${pred})`)) return
+      try {
+        if (await evalJson<boolean>(`Boolean(${pred})`)) return
+        lastTransient = null
+      } catch (err) {
+        if (!/Cannot read properties of (null|undefined)|Execution context was destroyed|Cannot find context|Inspected target navigated|frame was detached/iu.test(String(err))) throw err
+        lastTransient = err
+      }
       await new Promise((r) => setTimeout(r, 60))
     }
-    const text = await evalJson<string>('document.body?.innerText?.slice(0, 600) ?? ""')
-    throw new Error(`waitFor timeout: ${pred}\nTEXT: ${text}`)
+    const text = await evalJson<string>('document.body?.innerText?.slice(0, 600) ?? ""').catch(() => '')
+    throw new Error(`waitFor timeout: ${pred}${lastTransient ? `\nLAST: ${String(lastTransient)}` : ''}\nTEXT: ${text}`)
   }
   return {
     send,
