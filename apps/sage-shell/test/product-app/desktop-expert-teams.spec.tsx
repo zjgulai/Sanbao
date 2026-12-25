@@ -273,7 +273,7 @@ describe('new expert wizard (frames 32-38)', () => {
     const note = section(container, '新建专家向导')?.querySelector('[role="status"]')?.textContent ?? ''
     expect(note).toContain('走完七步')
     expect(note).toContain('写入本地专家目录')
-    expect(note).toContain('/.sage/experts')
+    expect(note).not.toContain('/.sage/')
     // 同一事实不再重复：底部那条旧说明已删除。
     expect(section(container, '新建专家向导')?.textContent).not.toContain('落盘路径不存在')
   })

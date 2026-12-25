@@ -425,7 +425,7 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 36px; }
 .sg-profile-layout h2 { margin: 0 0 16px; font-size: var(--sage-fs-page); line-height: 1.4; font-weight: 600; color: var(--sage-ink); }
 .sg-profile-layout p { margin: 0; font-size: var(--sage-fs-body); line-height: 24px; color: var(--sage-muted); }
 .sg-profile-list { list-style: none; padding: 0; margin: 20px 0; display: grid; gap: 20px; }
-.sg-profile-list li { display: flex; gap: 16px; }
+.sg-profile-list li { display: flex; gap: 16px; } .sg-profile-list li > .text-button { align-self: center; flex-shrink: 0; white-space: nowrap; }
 .sg-profile-list li > span { font-size: var(--sage-fs-xs); color: var(--sage-brand); background: var(--sage-bubble); border-radius: 10px; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-weight: 600; }
 .sg-profile-list strong { display: block; font-size: var(--sage-fs-body); font-weight: 500; color: var(--sage-ink); margin: 4px 0 8px; }
 .sg-profile-list p { font-size: var(--sage-fs-body-sm); line-height: 22px; }

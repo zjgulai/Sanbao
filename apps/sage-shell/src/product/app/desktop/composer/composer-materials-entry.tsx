@@ -127,11 +127,22 @@ export function ComposerMaterialsEntry({ open, onOpenChange, notice, workspaceRo
   useEffect(() => {
     if (!open) return
     menu.current?.querySelector<HTMLElement>('[role="menuitem"]:not(:disabled)')?.focus()
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.isComposing) return
+      if (document.querySelector('[aria-modal="true"]') !== null) return
+      event.preventDefault()
+      onOpenChange(false)
+      resetSubmenu()
+    }
     const outside = (event: PointerEvent) => {
       if (event.target instanceof Node && !root.current?.contains(event.target)) { onOpenChange(false); resetSubmenu() }
     }
+    document.addEventListener('keydown', onKey)
     document.addEventListener('pointerdown', outside)
-    return () => document.removeEventListener('pointerdown', outside)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.removeEventListener('pointerdown', outside)
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
   const keys = (event: KeyboardEvent) => {
