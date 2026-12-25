@@ -38,6 +38,7 @@ import {
 import { createStoreFilesAndDeliverablesRuntime } from './store-files-and-deliverables.js'
 import { ownerIdentityFromVault } from './owner-envelope.js'
 import { purgeCommerceSessionResidue } from './session-residue.js'
+import { readCloudUsageLedger } from './usage-ledger-projection.js'
 import type { PurgeReason, PurgeSessionResidueResult } from '../security/session-purge.js'
 
 function projectRunReadOutcome(outcome: { readonly state: 'read'; readonly data: unknown } | { readonly state: 'refused'; readonly code: string; readonly retryAfterSeconds?: number | null }) {
@@ -327,6 +328,8 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
           result = await readStore(store, billingStore, request)
         } else if (request.resource === 'account') {
           result = await client.account()
+        } else if (request.resource === 'usage-ledger') {
+          result = await readCloudUsageLedger((req) => readAccountBoundCommerce(client, store, billingStore, req))
         } else {
           result = await readAccountBoundCommerce(client, store, billingStore, request)
         }

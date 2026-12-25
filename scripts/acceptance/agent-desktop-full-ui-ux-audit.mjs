@@ -11,7 +11,7 @@
  *   - Spawns Electron directly with `--force-renderer-accessibility --use-mock-keychain
  *     --remote-debugging-port=0`.
  *   - Locks the exact integer-backed `WINDOW_ID` owned by the spawned Electron `PID` via
- *     `agent-desktop list-windows --session <SID>` (NEVER passes `--app Sage`).
+ *     `agent-desktop list-windows --session <SID>` (NEVER targets app by name).
  *   - Uses `agent-desktop` CLI (`focus-window --headed`, `snapshot --include-bounds
  *     --force-electron-a11y`, `find`, `click`, `press`, `set-value`, `resize-window`,
  *     `screenshot`) for ALL UI interactions, window focusing, physical resizing, and AX proofs.
@@ -19,13 +19,17 @@
  *     box-in-box cross-verification, immediately closed in `finally`.
  *
  * Modes:
- *   --smoke           Fast Phase A subset check (spawn, WINDOW_ID lock, AX snapshot, focus,
- *                     nav clicks, overlay Esc, composer popover, theme/x-large, 3 physical
- *                     breakpoints 1440->1024->800, screenshot, 10 invariants, clean teardown).
- *   (default)         Full audit: Matrix A (>=45 static), Matrix B (>=22 dynamic Chat-UI),
- *                     Matrix C (10 themes + x-large + 3 physical breakpoints).
- *   --out <path>      JSON report path (default: /private/tmp/sage-appui-u0/agent-desktop-full-audit-report.json).
- *   --shell-root <p>  Optional override for apps/sage-shell directory.
+ *   --smoke               Fast Phase A subset check (spawn, WINDOW_ID lock, AX snapshot, focus,
+ *                         nav clicks, overlay Esc, composer popover, theme/x-large, 3 physical
+ *                         breakpoints 1440->1024->800, screenshot, 10 invariants, clean teardown).
+ *   --packaged-app <path> Audit a notarized packaged `Sage.app` binary directly (fresh SAGE_ROOT,
+ *                         no materialize / no SAGE_TRIAL_MODE, walks S001 -> local-byok -> S002
+ *                         -> static shell, A13b, dynamic chat popovers/send, 10 themes + x-large,
+ *                         and physical 1440/1024/800 breakpoints).
+ *   (default)             Full unpackaged audit: Matrix A (>=45 static), Matrix B (>=22 dynamic
+ *                         Chat-UI), Matrix C (10 themes + x-large + 3 physical breakpoints).
+ *   --out <path>          JSON report path (default: /private/tmp/sage-appui-u0/agent-desktop-full-audit-report.json).
+ *   --shell-root <p>      Optional override for apps/sage-shell directory.
  */
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
@@ -65,27 +69,29 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 function parseCliArgs(argv) {
   let smoke = false
+  let packagedApp = null
   let reportPath = DEFAULT_REPORT_PATH
   let shotsDirOverride = null
   let shellRootOverride = process.env.SAGE_SHELL_ROOT ?? null
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]
     if (arg === '--smoke') smoke = true
+    else if (arg === '--packaged-app' && argv[i + 1]) { packagedApp = resolve(argv[i + 1]); i += 1 }
     else if (arg === '--out' && argv[i + 1]) { reportPath = argv[i + 1]; i += 1 }
     else if (arg === '--shots-dir' && argv[i + 1]) { shotsDirOverride = argv[i + 1]; i += 1 }
     else if (arg === '--shell-root' && argv[i + 1]) { shellRootOverride = argv[i + 1]; i += 1 }
     else if (arg === '--help' || arg === '-h') {
-      process.stdout.write('Usage: node scripts/acceptance/agent-desktop-full-ui-ux-audit.mjs [--smoke] [--out <report.json>] [--shots-dir <dir>] [--shell-root <dir>]\n')
+      process.stdout.write('Usage: node scripts/acceptance/agent-desktop-full-ui-ux-audit.mjs [--smoke] [--packaged-app <path/to/Sage.app>] [--out <report.json>] [--shots-dir <dir>] [--shell-root <dir>]\n')
       process.exit(0)
     }
   }
-  return { smoke, reportPath, shotsDirOverride, shellRootOverride }
+  return { smoke, packagedApp, reportPath, shotsDirOverride, shellRootOverride }
 }
 
 /** Dynamically discover repo root & built apps/sage-shell (supporting git share worktrees).
  *  Always prefers THIS worktree's built shellRoot; only borrows the Electron binary from the
  *  main worktree if electron/dist was not unpacked in a pnpm worktree install. */
-function resolveShellContext(shellRootOverride) {
+function resolveShellContext(shellRootOverride, { requireElectron = true } = {}) {
   const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
   const candidates = []
   if (shellRootOverride) candidates.push(resolve(shellRootOverride))
@@ -113,15 +119,15 @@ function resolveShellContext(shellRootOverride) {
       electronBin = bin
     }
   }
-  if (shellRoot === null || electronBin === null) {
+  if (requireElectron && (shellRoot === null || electronBin === null)) {
     throw new Error(`Unable to locate built apps/sage-shell (shellRoot=${String(shellRoot)}) and Electron binary (electronBin=${String(electronBin)}) in: ${candidates.join(', ')}`)
   }
   return {
     repoRoot,
     shellRoot,
     electronBin,
-    mainEntry: join(shellRoot, 'lib', 'main', 'index.js'),
-    materializeScript: join(shellRoot, 'scripts', 'materialize.mjs'),
+    mainEntry: shellRoot ? join(shellRoot, 'lib', 'main', 'index.js') : null,
+    materializeScript: shellRoot ? join(shellRoot, 'scripts', 'materialize.mjs') : null,
   }
 }
 
@@ -1103,6 +1109,235 @@ async function seedIsolatedSageRoot({ shellRoot, electronBin, materializeScript,
   return { seededAt: FIXED_ISO, mockOrigin, trialOwnerKey }
 }
 
+/**
+ * Seed ONLY non-profile local stores for a packaged release `Sage.app` run:
+ * - NO `materialize.mjs`, NO `profile-current.json`, NO `trial-root.json`, NO `settings.v1`
+ *   (so packaged release installs its own bundled `sage-profile-template` and boots cleanly
+ *   into S001 -> local-byok -> S002).
+ * - Seeds `preferences/display.prefs`, `knowledge/*`, `inbox/*`, `memory/*`, `experts/*`,
+ *   `automation/*`, and `commerce/billing-account-state.v1.json` with BOTH `legacy-unowned`
+ *   and `sha256Hex('urn:sage:local-byok|identity:local-byok-operator')`.
+ */
+async function seedPackagedSageRoot({ shellRoot, sageRoot, workspaceDir }) {
+  mkdirSync(workspaceDir, { recursive: true, mode: 0o700 })
+  writeFileSync(join(workspaceDir, 'DE-Listing-Copy.md'), '# 德国站新品五点卖点草稿\n\n- 静音低震设计，适配日常家用场景\n- 符合欧盟 CE 基础电气安全规范\n', { mode: 0o600 })
+  writeFileSync(join(workspaceDir, 'VOC-Reviews-Summary.csv'), 'asin,rating,topic,count\nB0DEMO001,2,续航偏短,34\nB0DEMO001,3,说明书缺德语图示,19\n', { mode: 0o600 })
+  writeFileSync(join(workspaceDir, 'DE-Q4-Profit-Sheet.csv'), 'sku,price_eur,vat_pct,margin_pct\nSKU-DE-01,39.90,19,21.4\n', { mode: 0o600 })
+
+  if (shellRoot !== null) {
+    const prefsModule = join(shellRoot, 'lib', 'main', 'settings', 'preferences.js')
+    if (existsSync(prefsModule)) {
+      const { createPreferences } = await import(pathToFileURL(prefsModule).href)
+      const prefsStore = createPreferences({
+        file: join(sageRoot, 'preferences', 'display.prefs'),
+        now: () => FIXED_ISO,
+        randomKey: () => randomBytes(32),
+      })
+      prefsStore.save({
+        theme: 'light',
+        language: 'zh',
+        density: 'follow',
+        fontStyle: 'sans',
+        contentWidth: 'standard',
+        terminalTheme: 'follow',
+        fileIcons: 'product',
+        iconAppearance: 'system',
+        style: 'fashion-editorial',
+      }, false)
+    }
+
+    const autoModule = join(shellRoot, 'lib', 'main', 'domain', 'automation-store.js')
+    if (existsSync(autoModule)) {
+      const { createAutomationStore } = await import(pathToFileURL(autoModule).href)
+      const autoStore = createAutomationStore({
+        definitionsFile: join(sageRoot, 'automation', 'definitions.v1'),
+        runsFile: join(sageRoot, 'automation', 'runs.v1'),
+        now: () => FIXED_ISO,
+        nextId: () => `auto-${randomBytes(4).toString('hex')}`,
+        randomKey: () => randomBytes(32),
+        sageRoot,
+        homeDir: homedir(),
+      })
+      autoStore.commit({
+        definitions: [{
+          definitionId: 'auto-def-de-voc',
+          name: '德站月度评论与退货巡检',
+          schedule: { kind: 'monthly', day: 1, time: '09:00' },
+          playbookRef: null,
+          contentKind: 'workflow_ref',
+          workflow: {
+            workflowSlug: 'user-sentiment-analysis',
+            inputs: { mode: 'quarterly', sourceRef: 'DE-Storefront', deliverableKind: 'report' },
+            threshold: { metric: 'negative_ratio_pct', atLeast: 18 },
+          },
+          enabled: true,
+          nextRunAt: '2027-01-01T09:00:00.000Z',
+          executor: { workspaceRoot: workspaceDir, expertRef: 'amazon-ops', matterRef: null },
+        }],
+        runs: [
+          { runId: 'run-a-01', definitionId: 'auto-def-de-voc', startedAt: '2026-12-01T09:00:00.000Z', endedAt: '2026-12-01T09:02:10.000Z', outcome: 'succeeded', reason: 'delivered-no-threshold' },
+        ],
+      })
+    }
+  }
+
+  const localByokOwnerKey = sha256Hex('urn:sage:local-byok|identity:local-byok-operator')
+  const personalAcctId = '11111111-1111-4111-8111-111111111101'
+  const enterpriseAcctId = '22222222-2222-4222-8222-222222222202'
+  const billingDocPayload = {
+    schemaVersion: 'sage.commerce.billing-account-state.v1',
+    updatedAt: FIXED_ISO,
+    accounts: [
+      {
+        accountId: personalAcctId,
+        name: '个人账户',
+        displayName: '李明',
+        kind: 'personal',
+        role: 'owner',
+        planLabel: '专业版',
+        availableCredits: 5012,
+        cycleQuotaCredits: 6192,
+        status: 'active',
+        disabledReason: null,
+      },
+      {
+        accountId: enterpriseAcctId,
+        name: '星海跨境企业池',
+        displayName: '星海跨境企业池',
+        kind: 'enterprise',
+        role: 'admin',
+        planLabel: '企业共享池',
+        availableCredits: 18400,
+        cycleQuotaCredits: 25000,
+        status: 'active',
+        disabledReason: null,
+      },
+    ],
+    activeBillingAccountId: personalAcctId,
+    initialAccountConfirmed: true,
+    fallbackNotice: null,
+    lastSyncedAt: FIXED_ISO,
+    cachedBillingByAccountId: {
+      [personalAcctId]: {
+        account: { id: personalAcctId, displayName: '李明' },
+        credits: {
+          available: '5012',
+          reserved: '0',
+          consumed: '1180',
+          expired: '0',
+          frozen: '0',
+          refunded: '120',
+          batches: [{ id: 'batch-202612', source: 'subscription', expiresAt: '2027-01-31T00:00:00.000Z', balances: { available: '5012' } }],
+          refundsAvailable: false,
+        },
+        capabilities: { subscription: true, invoices: false, paymentMethods: false, refunds: false },
+        subscriptions: [{
+          id: 'sub-pro-01',
+          planCode: 'pro_monthly',
+          billingCycle: 'monthly',
+          status: 'active',
+          periodStart: '2026-12-01T00:00:00.000Z',
+          periodEnd: '2027-01-01T00:00:00.000Z',
+          nextCreditGrantAt: '2027-01-01T00:00:00.000Z',
+          prepaidThrough: '2027-01-01T00:00:00.000Z',
+          autoRenew: true,
+          cancellationState: 'none',
+          canCancel: true,
+          renewalSetup: null,
+          renewal: null,
+          capabilities: { cancel: true, upgrade: true, paymentMethod: false, manualPayment: false },
+        }],
+        syncedAt: FIXED_ISO,
+        lastSyncedAt: FIXED_ISO,
+      },
+    },
+  }
+  writeJson0600(join(sageRoot, 'commerce', 'billing-account-state.v1.json'), {
+    schemaVersion: 'sage.commerce.owner-envelope.v1',
+    envelopeVersion: 1,
+    updatedAt: FIXED_ISO,
+    owners: {
+      [localByokOwnerKey]: { schemaVersion: 'sage.commerce.billing-account-state.v1', ownerKey: localByokOwnerKey, payload: billingDocPayload },
+      'legacy-unowned': { schemaVersion: 'sage.commerce.billing-account-state.v1', ownerKey: 'legacy-unowned', payload: billingDocPayload },
+    },
+  })
+
+  writeJson0600(join(sageRoot, 'knowledge', 'bases', 'index.json'), {
+    schemaVersion: 'sage.knowledge.bases.v1',
+    bases: [
+      { baseId: 'kb-personal-de', name: '我的德站选品草稿库', kind: 'local', scope: 'user', workspaceRefs: [], documentCount: 8, updatedAt: FIXED_ISO, ownershipScope: 'personal' },
+      { baseId: 'kb-org-ops', name: '运营部审核话术库', kind: 'local', scope: 'workspace', workspaceRefs: [], documentCount: 22, updatedAt: FIXED_ISO, ownershipScope: 'org' },
+      { baseId: 'kb-domain-eu', name: '欧盟站合规准则库', kind: 'local', scope: 'workspace', workspaceRefs: [], documentCount: 14, updatedAt: FIXED_ISO, ownershipScope: 'business_domain' },
+      { baseId: 'kb-scenario-q4', name: '旺季推广定价场景库', kind: 'local', scope: 'workspace', workspaceRefs: [], documentCount: 11, updatedAt: FIXED_ISO, ownershipScope: 'business_scenario' },
+      { baseId: 'kb-company-fin', name: '全公司财务结算底线', kind: 'local', scope: 'workspace', workspaceRefs: [], documentCount: 5, updatedAt: FIXED_ISO, ownershipScope: 'company' },
+      { baseId: 'kb-sage-official', name: 'Sage 跨境运营官方法规包', kind: 'local', scope: 'workspace', workspaceRefs: [], documentCount: 46, updatedAt: FIXED_ISO, ownershipScope: 'sage_pack' },
+    ],
+  })
+  writeJson0600(join(sageRoot, 'knowledge', 'graph-entities.json'), {
+    schemaVersion: 'sage.graph.entities.v1',
+    entries: [
+      { entityId: 'ENT-DE000001', type: '市场', title: '德国站小家电市场', summary: '高客单价注重欧盟 CE/WEEE 合规', status: 'active', facts: [{ text: 'VAT 标准税率 19%', source: '欧盟站合规准则库', at: FIXED_ISO, status: 'active' }], createdAt: FIXED_ISO, updatedAt: FIXED_ISO },
+      { entityId: 'ENT-DE000002', type: '法规', title: 'CE 与 WEEE 注册要求', summary: '带电产品上架前必须登记 WEEE 编号', status: 'active', facts: [{ text: '缺失 WEEE 将导致德国站下架', source: 'Sage 官方法规包', at: FIXED_ISO, status: 'active' }], createdAt: FIXED_ISO, updatedAt: FIXED_ISO },
+    ],
+  })
+  writeJson0600(join(sageRoot, 'knowledge', 'graph-edges.json'), {
+    schemaVersion: 'sage.graph.edges.v1',
+    entries: [
+      { edgeId: 'EDG-DE000001', fromId: 'ENT-DE000001', toId: 'ENT-DE000002', kind: '要求', createdAt: FIXED_ISO },
+    ],
+  })
+  writeJson0600(join(sageRoot, 'knowledge', 'expert-bindings.json'), {
+    schemaVersion: 'sage.knowledge.expert-bindings.v1',
+    entries: [{ expertId: 'AGT-001', baseId: 'kb-domain-eu', role: 'primary', boundAt: FIXED_ISO }],
+  })
+  writeJson0600(join(sageRoot, 'inbox', 'channels.json'), {
+    schemaVersion: 'sage.inbox.channels.v1',
+    entries: [{
+      channelId: 'INB-FEISHU01', type: 'feishu', source: 'file', name: '飞书运营告警群',
+      chatId: null, dropDirectory: null, credentialsRef: null,
+      wakePolicy: { mode: 'poll', intervalSec: 300 }, deliveryMode: 'notify', status: 'connected',
+      lastPollAt: FIXED_ISO, lastError: null, createdAt: FIXED_ISO, updatedAt: FIXED_ISO,
+    }],
+  })
+  writeJson0600(join(sageRoot, 'inbox', 'messages.json'), {
+    schemaVersion: 'sage.inbox.messages.v1',
+    entries: [{
+      messageId: 'MSG-DE000001', channelId: 'INB-FEISHU01', channelType: 'feishu', externalId: 'feishu-evt-9001',
+      senderName: '陈静（德国站运营）', text: '德国站新品主图和五点文案已上传，请今天下午前确认合规复核并定稿。',
+      receivedAt: FIXED_ISO, readAt: null, matterRef: null, assignee: '李明', delegatedFrom: '王磊',
+      handoverNote: '重点核对 CE 标注与功效措辞', linkedDraftId: null, createdAt: FIXED_ISO,
+    }],
+  })
+  writeJson0600(join(sageRoot, 'memory', 'items.json'), {
+    schemaVersion: 'sage.memory.items.v1',
+    entries: [
+      { memoryId: 'MEM-DE000001', category: 'about-me', content: '所有欧洲站利润测算默认按 EUR 结算并预留 19% VAT。', source: { kind: 'manual', refId: 'manual-1', label: '德国站复盘' }, status: 'active', createdAt: FIXED_ISO, updatedAt: FIXED_ISO },
+    ],
+  })
+  writeJson0600(join(sageRoot, 'memory', 'settings.json'), {
+    schemaVersion: 'sage.memory.settings.v1',
+    autoMemory: true, distillModel: 'sage-standard', recallEnabled: true, promptOnNewMemory: true,
+  })
+  writeJson0600(join(sageRoot, 'experts', 'custom-experts.json'), {
+    schemaVersion: 'sage.experts.custom.v1',
+    entries: [{
+      expertId: 'USR-DE000001', name: '德站定价精算顾问', role: '德国站利润与税费测算专家',
+      duty: '负责德国站新品 FBA 费率、VAT 税负与广告盈亏平衡点核算',
+      style: '结论先行，给出口径说明与风险边界', skills: ['profit-calc'], tools: ['working_directory'],
+      knowledge: '欧盟站合规准则库', group: '欧洲运营组', createdAt: FIXED_ISO, updatedAt: FIXED_ISO,
+    }],
+  })
+  writeJson0600(join(sageRoot, 'experts', 'teams.json'), {
+    schemaVersion: 'sage.experts.teams.v1',
+    entries: [{
+      teamId: 'TEAM-DE00001', name: '德国站新品上市攻坚小组', memberRefs: ['USR-DE000001'],
+      createdAt: FIXED_ISO, updatedAt: FIXED_ISO,
+    }],
+  })
+
+  return { seededAt: FIXED_ISO, localByokOwnerKey }
+}
+
 // ============================================================================
 // 3. Strict `agent-desktop 1.4.1` CLI Wrapper (session + window-id locked)
 // ============================================================================
@@ -1600,6 +1835,72 @@ async function spawnSageElectron({ electronBin, mainEntry, shellRoot, sageRoot, 
   return { child, pid: child.pid, pgid: child.pid, cdpPort, getLogs: () => ({ stdoutTail, stderrTail }) }
 }
 
+/** Spawn a packaged release `Sage.app/Contents/MacOS/Sage` directly (NO mainEntry argv[1], NO SAGE_TRIAL_MODE). */
+async function spawnPackagedSageElectron({ packagedAppPath, sageRoot, mockOrigin, forceAccessibility = true }) {
+  const binaryPath = join(packagedAppPath, 'Contents', 'MacOS', 'Sage')
+  if (!existsSync(binaryPath)) {
+    throw new Error(`Packaged Sage binary not found at: ${binaryPath}`)
+  }
+  const env = {
+    PATH: process.env.PATH ?? '/usr/bin:/bin:/usr/sbin:/sbin',
+    HOME: process.env.HOME ?? homedir(),
+    TMPDIR: process.env.TMPDIR ?? tmpdir(),
+    LANG: process.env.LANG ?? 'zh_CN.UTF-8',
+    USER: process.env.USER ?? 'sage-audit',
+    SHELL: process.env.SHELL ?? '/bin/zsh',
+    SAGE_ROOT: sageRoot,
+    SAGE_CLOUD_COMMERCE_BASE_URL: mockOrigin,
+    SAGE_CLOUD_COMMERCE_WEBSITE_URL: mockOrigin,
+  }
+  const launchArgs = [
+    ...(forceAccessibility ? ['--force-renderer-accessibility'] : []),
+    '--use-mock-keychain',
+    '--remote-debugging-port=0',
+  ]
+  const child = spawn(
+    binaryPath,
+    launchArgs,
+    {
+      cwd: dirname(packagedAppPath),
+      env,
+      detached: true,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    },
+  )
+
+  let cdpPort = null
+  let hostReady = false
+  let stdoutTail = ''
+  let stderrTail = ''
+  const appendTail = (prev, chunk) => (prev + chunk).slice(-8000)
+
+  child.stdout.setEncoding('utf8')
+  child.stderr.setEncoding('utf8')
+  child.stdout.on('data', (chunk) => {
+    stdoutTail = appendTail(stdoutTail, chunk)
+    if (chunk.includes('host ready, dsh')) hostReady = true
+  })
+  child.stderr.on('data', (chunk) => {
+    stderrTail = appendTail(stderrTail, chunk)
+    const m = /DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)\//u.exec(chunk)
+    if (m) cdpPort = Number(m[1])
+  })
+
+  const deadline = Date.now() + 90_000
+  while (Date.now() < deadline) {
+    if (child.exitCode !== null) {
+      throw new Error(`Packaged Sage.app exited prematurely (code=${String(child.exitCode)}):\nSTDOUT:${stdoutTail.slice(-800)}\nSTDERR:${stderrTail.slice(-1200)}`)
+    }
+    if (cdpPort !== null && hostReady) break
+    await sleep(250)
+  }
+  if (cdpPort === null || !hostReady) {
+    await killProcessGroup(child.pid)
+    throw new Error(`Packaged Sage.app did not become ready (cdpPort=${String(cdpPort)} hostReady=${String(hostReady)}) within 90s.\nSTDOUT:${stdoutTail.slice(-800)}\nSTDERR:${stderrTail.slice(-1200)}`)
+  }
+  return { child, pid: child.pid, pgid: child.pid, cdpPort, binaryPath, getLogs: () => ({ stdoutTail, stderrTail }) }
+}
+
 function isPidAlive(pid) {
   try { process.kill(pid, 0); return true } catch { return false }
 }
@@ -1644,15 +1945,32 @@ const DOM_AUDIT_SNIPPET = `
     return r.width > 0.5 && r.height > 0.5
   }
 
-  // (4) Traffic-light (0..76 x 0..38) overlap check
+  // (4) Traffic-light (0..76 x 0..38) overlap check (intersected with clipping scroll ancestors)
   const trafficLightOverlaps = []
+  const clipOverflows = new Set(['auto', 'scroll', 'hidden', 'clip'])
   for (const el of document.querySelectorAll('button, a, input, select, textarea, [role="button"], [role="tab"]')) {
     if (!isVisible(el)) continue
     const r = el.getBoundingClientRect()
-    if (r.left < 76 && r.top < 38 && r.right > 4 && r.bottom > 4) {
+    let visLeft = r.left
+    let visTop = r.top
+    let visRight = r.right
+    let visBottom = r.bottom
+    let anc = el.parentElement
+    while (anc !== null && anc !== document.documentElement) {
+      const acs = getComputedStyle(anc)
+      if (clipOverflows.has(acs.overflow) || clipOverflows.has(acs.overflowX) || clipOverflows.has(acs.overflowY)) {
+        const ar = anc.getBoundingClientRect()
+        visLeft = Math.max(visLeft, ar.left)
+        visTop = Math.max(visTop, ar.top)
+        visRight = Math.min(visRight, ar.right)
+        visBottom = Math.min(visBottom, ar.bottom)
+      }
+      anc = anc.parentElement
+    }
+    if (visRight > visLeft + 0.5 && visBottom > visTop + 0.5 && visLeft < 76 && visTop < 38 && visRight > 4 && visBottom > 4) {
       trafficLightOverlaps.push({
         label: (el.getAttribute('aria-label') || el.textContent || '').trim().slice(0, 48),
-        rect: { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) },
+        rect: { x: Math.round(visLeft), y: Math.round(visTop), w: Math.round(visRight - visLeft), h: Math.round(visBottom - visTop) },
       })
     }
   }
@@ -2071,14 +2389,14 @@ async function waitShellReady(cdp, timeoutMs = 40_000) {
 // ============================================================================
 
 async function main() {
-  const { smoke, reportPath, shotsDirOverride, shellRootOverride } = parseCliArgs(process.argv.slice(2))
+  const { smoke, packagedApp, reportPath, shotsDirOverride, shellRootOverride } = parseCliArgs(process.argv.slice(2))
   const startedAt = new Date().toISOString()
   const outDir = dirname(reportPath)
   const shotsDir = shotsDirOverride ? resolve(shotsDirOverride) : join(outDir, 'screenshots')
   mkdirSync(shotsDir, { recursive: true })
 
-  const ctx = resolveShellContext(shellRootOverride)
-  const harnessDistDir = existsSync(join(ctx.shellRoot, 'dist', 'web-harness', 'index.html'))
+  const ctx = resolveShellContext(shellRootOverride, { requireElectron: packagedApp === null })
+  const harnessDistDir = ctx.shellRoot && existsSync(join(ctx.shellRoot, 'dist', 'web-harness', 'index.html'))
     ? join(ctx.shellRoot, 'dist', 'web-harness')
     : null
   const sageRoot = realpathSync(mkdtempSync(join(tmpdir(), 'sage-u35-root-')))
@@ -2149,46 +2467,372 @@ async function main() {
     const { port: mockPort, origin: mockOrigin } = await mockServer.start()
     process.stdout.write(`[boot] loopback mock server listening on ${mockOrigin}\n`)
 
-    // 2. Materialize & seed temp SAGE_ROOT
-    await seedIsolatedSageRoot({
-      shellRoot: ctx.shellRoot,
-      electronBin: ctx.electronBin,
-      materializeScript: ctx.materializeScript,
-      sageRoot,
-      workspaceDir,
-      mockOrigin,
-    })
-    process.stdout.write(`[boot] materialized & seeded isolated SAGE_ROOT=${sageRoot}\n`)
+    // 2. Prepare isolated temp SAGE_ROOT & spawn Electron
+    //    Packaged release uses two-phase bootstrap:
+    //      Phase 1: boot on 100% empty SAGE_ROOT so ADR-0543 seals root-owner.json & installs bundled profile.
+    //      Phase 2: cleanly stop, seed non-profile stores (never overwriting root-owner.json / profile-current.json),
+    //               then relaunch with --force-renderer-accessibility for the audit.
+    let sessionId = null
+    if (packagedApp !== null) {
+      process.stdout.write(`[boot] Phase 1 packaged bootstrap on empty SAGE_ROOT=${sageRoot}\n`)
+      electronProc = await spawnPackagedSageElectron({
+        packagedAppPath: packagedApp,
+        sageRoot,
+        mockOrigin,
+        forceAccessibility: false,
+      })
+      process.stdout.write(`[boot] Phase 1 Packaged Sage.app PID=${electronProc.pid} host ready; stopping cleanly to seal root\n`)
+      const p1Stop = await killProcessGroup(electronProc.pgid)
+      electronProc = null
+      if (!p1Stop.clean) {
+        throw new Error('Phase 1 packaged bootstrap process group failed to stop cleanly')
+      }
+      const ownerPath = join(sageRoot, 'root-owner.json')
+      if (!existsSync(ownerPath)) {
+        throw new Error(`Phase 1 packaged bootstrap did not seal root-owner.json at ${ownerPath}`)
+      }
+      process.stdout.write(`[boot] Phase 1 sealed root-owner.json verified; seeding non-profile stores for Phase 2\n`)
+      await seedPackagedSageRoot({
+        shellRoot: ctx.shellRoot,
+        sageRoot,
+        workspaceDir,
+      })
+      sessionId = ad.startSession()
+      process.stdout.write(`[boot] agent-desktop session=${sessionId}\n`)
+      electronProc = await spawnPackagedSageElectron({
+        packagedAppPath: packagedApp,
+        sageRoot,
+        mockOrigin,
+        forceAccessibility: true,
+      })
+      process.stdout.write(`[boot] Phase 2 Packaged Sage.app PID=${electronProc.pid} CDP=127.0.0.1:${electronProc.cdpPort} bin=${electronProc.binaryPath}\n`)
+    } else {
+      await seedIsolatedSageRoot({
+        shellRoot: ctx.shellRoot,
+        electronBin: ctx.electronBin,
+        materializeScript: ctx.materializeScript,
+        sageRoot,
+        workspaceDir,
+        mockOrigin,
+      })
+      process.stdout.write(`[boot] materialized & seeded isolated SAGE_ROOT=${sageRoot}\n`)
+      sessionId = ad.startSession()
+      process.stdout.write(`[boot] agent-desktop session=${sessionId}\n`)
+      electronProc = await spawnSageElectron({
+        electronBin: ctx.electronBin,
+        mainEntry: ctx.mainEntry,
+        shellRoot: ctx.shellRoot,
+        sageRoot,
+        workspaceDir,
+        mockOrigin,
+      })
+      process.stdout.write(`[boot] Electron PID=${electronProc.pid} CDP=127.0.0.1:${electronProc.cdpPort}\n`)
+    }
 
-    // 3. Start isolated agent-desktop session
-    const sessionId = ad.startSession()
-    process.stdout.write(`[boot] agent-desktop session=${sessionId}\n`)
-
-    // 4. Spawn real built Electron main process
-    electronProc = await spawnSageElectron({
-      electronBin: ctx.electronBin,
-      mainEntry: ctx.mainEntry,
-      shellRoot: ctx.shellRoot,
-      sageRoot,
-      workspaceDir,
-      mockOrigin,
-    })
-    process.stdout.write(`[boot] Electron PID=${electronProc.pid} CDP=127.0.0.1:${electronProc.cdpPort}\n`)
-
-    // 5. Lock exact WINDOW_ID owned by spawned Electron PID (NEVER --app Sage)
+    // 5. Lock exact WINDOW_ID owned by spawned Electron PID (never target by app name)
     const { windowId, window: lockedWin } = await ad.lockWindowForPid(electronProc.pid)
     process.stdout.write(`[boot] locked WINDOW_ID=${windowId} (pid=${lockedWin.pid}, bounds=${lockedWin.bounds.width}x${lockedWin.bounds.height})\n`)
 
-    // 6. Connect read-only CDP client & wait for shell ready
+    // 6. Connect read-only CDP client
     cdp = await connectReadOnlyCdp(electronProc.cdpPort)
-    await waitShellReady(cdp)
+    if (packagedApp === null) {
+      await waitShellReady(cdp)
+    }
 
     // Focus window once & standardize initial geometry 1440x900
     ad.focusWindow()
     ad.resizeWindow(1440, 900)
     await sleep(500)
 
-    if (smoke) {
+    if (packagedApp !== null) {
+      // ====================================================================
+      // PACKAGED RELEASE `Sage.app` AUDIT MODE (`--packaged-app <path>`)
+      // ====================================================================
+      const waitEvalTrue = async (expr, label, timeoutMs = 30_000) => {
+        const deadline = Date.now() + timeoutMs
+        while (Date.now() < deadline) {
+          const ok = await cdp.readEval(expr).catch(() => false)
+          if (ok === true) return true
+          await sleep(250)
+        }
+        throw new Error(`Timed out waiting for packaged-app condition: ${label}`)
+      }
+
+      const auditPackagedSurface = async (id, label, navAction, opts = {}) => {
+        const mark = cdp.errorCounts()
+        let actionInfo = { ok: true }
+        if (typeof navAction === 'function') {
+          actionInfo = (await navAction()) ?? { ok: true }
+        }
+        const res = await evaluateStateInvariants({
+          id,
+          label,
+          matrix: opts.matrix ?? 'Matrix-A',
+          ad,
+          cdp,
+          errorMark: mark,
+          expectOverlayEsc: opts.expectOverlayEsc === true,
+          expectCtaNames: opts.expectCtaNames ?? null,
+          captureShotPath: opts.shot ? join(shotsDir, opts.shot) : null,
+          extraCheck: async (probe) => {
+            if (actionInfo && actionInfo.ok === false) return { ok: false, reason: actionInfo.reason ?? 'nav failed' }
+            if (typeof opts.extraCheck === 'function') return await opts.extraCheck(probe)
+            return { ok: true }
+          },
+        })
+        recordResult(res)
+        return res
+      }
+
+      // S001 (01 登录) -> verify dynamic Sage v<version> footer -> click button.login-local-byok
+      await waitEvalTrue(`return document.querySelector('[data-sage-screen="S001"]') !== null`, 'S001 login screen')
+      await auditPackagedSurface('S001', '01 登录页 (packaged release)', null, {
+        shot: 'packaged-s001-login.png',
+        extraCheck: async () => {
+          const info = await cdp.readEval(`
+            const footer = document.querySelector('.first-run-version')?.textContent?.trim() ?? ''
+            const metaVer = document.querySelector('meta[name="sage-app-version"]')?.getAttribute('content')?.trim() ?? ''
+            const hasLocalByok = document.querySelector('button.login-local-byok') !== null
+            return { footer, metaVer, hasLocalByok }
+          `)
+          const versionOk = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/u.test(info.metaVer)
+            && info.footer.startsWith(`Sage v${info.metaVer}`)
+          return { ok: versionOk && info.hasLocalByok, reason: JSON.stringify(info) }
+        },
+      })
+
+      const localByokClick = await clickByAxName(ad, ['使用本机密钥直连', '本机密钥模式', '本机密钥直连', 'Continue with Own Model Key'], { settleMs: 600 })
+      if (!localByokClick.ok) throw new Error(`Failed to click button.login-local-byok via agent-desktop: ${localByokClick.reason}`)
+      await waitEvalTrue(`return document.querySelector('[data-sage-screen="S001"]') === null`, 'S001 dismissed after local-byok')
+
+      // S002 (02 首次引导) -> walk 下一步 -> 下一步 -> 跳过 via agent-desktop
+      await waitEvalTrue(
+        `return document.querySelector('[data-sage-screen="S002"]') !== null || document.querySelector('[aria-label="新任务"]') !== null`,
+        'S002 onboarding or main shell',
+      )
+      await sleep(350)
+      const hasOnboarding = await cdp.readEval(`return document.querySelector('[data-sage-screen="S002"]') !== null`).catch(() => false)
+      if (hasOnboarding) {
+        await auditPackagedSurface('S002', '02 首次引导 (packaged release)', null, {
+          shot: 'packaged-s002-onboarding.png',
+        })
+        const step1 = await clickByAxName(ad, ['下一步'], { settleMs: 450 })
+        if (!step1.ok) throw new Error(`S002 step 1 下一步 failed: ${step1.reason}`)
+        await waitEvalTrue(`return (document.querySelector('.onboarding-progress')?.textContent ?? '').includes('第 2 步')`, 'S002 step 2')
+        const step2 = await clickByAxName(ad, ['下一步'], { settleMs: 450 })
+        if (!step2.ok) throw new Error(`S002 step 2 下一步 failed: ${step2.reason}`)
+        await waitEvalTrue(`return (document.querySelector('.onboarding-progress')?.textContent ?? '').includes('第 3 步')`, 'S002 step 3')
+        const step3 = await clickByAxName(ad, ['跳过'], { settleMs: 550 })
+        if (!step3.ok) throw new Error(`S002 step 3 跳过 failed: ${step3.reason}`)
+        await waitEvalTrue(`return document.querySelector('[data-sage-screen="S002"]') === null`, 'S002 completed')
+      }
+      await waitShellReady(cdp)
+
+      // (a) Static shell surfaces
+      await auditPackagedSurface('03', '新建任务首页', async () => clickByAxName(ad, '新任务', { settleMs: 450 }), {
+        expectCtaNames: ['新任务', '全部模板'],
+        shot: 'packaged-03-home.png',
+      })
+      await auditPackagedSurface('04', '新任务模板库弹窗', async () => clickByAxName(ad, '全部模板', { settleMs: 450 }), { expectOverlayEsc: true })
+      await auditPackagedSurface('26', '全局搜索 (⌘K)', async () => {
+        ad.focusWindow()
+        ad.press('cmd+k', { headed: true })
+        await sleep(500)
+        return { ok: true }
+      }, { expectOverlayEsc: true })
+      await auditPackagedSurface('25', '侧栏账号菜单浮层 (role="menu")', async () => clickByAxName(ad, ['账号与设置'], { settleMs: 450 }), {
+        expectOverlayEsc: true,
+        extraCheck: async () => {
+          const hasMenu = await cdp.readEval(`return document.querySelector('#sage-account-menu[role="menu"]') !== null`).catch(() => false)
+          return { ok: hasMenu, reason: `accountMenuRoleMenu=${String(hasMenu)}` }
+        },
+      })
+      await auditPackagedSurface('25b', '侧栏实时用量浮层', async () => {
+        const openedMenu = await clickByAxName(ad, ['账号与设置'], { settleMs: 350 })
+        if (!openedMenu.ok) return openedMenu
+        return await clickByAxName(ad, ['实时用量与上下文'], { settleMs: 450 })
+      }, { expectOverlayEsc: true })
+
+      await auditPackagedSurface('A01', '工作流总览', async () => clickByAxName(ad, '工作流', { settleMs: 550 }))
+      await auditPackagedSurface('15', '进行中总览', async () => clickByAxName(ad, '进行中', { settleMs: 550 }))
+      await auditPackagedSurface('48', '收件（待我决定）', async () => clickByAxName(ad, '收件', { settleMs: 550 }))
+      await auditPackagedSurface('54', '成果总览', async () => clickByAxName(ad, '成果', { settleMs: 550 }))
+      await auditPackagedSurface('27', '专家目录（53 岗位专家）', async () => clickByAxName(ad, '专家', { settleMs: 550 }), {
+        shot: 'packaged-27-experts.png',
+        extraCheck: async () => {
+          const cnt = await cdp.readEval(`return document.querySelectorAll('img').length`).catch(() => 0)
+          return { ok: cnt >= 40, reason: `expertAvatars=${cnt}` }
+        },
+      })
+      await auditPackagedSurface('39', '知识中心 6 层总览', async () => clickByAxName(ad, '知识中心', { settleMs: 550 }))
+      await auditPackagedSurface('41', '知识图谱', async () => clickByAxName(ad, '知识图谱', { settleMs: 500 }))
+      await auditPackagedSurface('42', '知识中心 › 授权范围', async () => clickByAxName(ad, '授权范围', { settleMs: 500 }))
+      await auditPackagedSurface('A14', '扩展管理 › 扩展包', async () => clickByAxName(ad, '扩展', { settleMs: 550 }))
+      await auditPackagedSurface('A17', '扩展管理 › 连接器', async () => clickByAxName(ad, '连接器', { settleMs: 450 }))
+      await auditPackagedSurface('A15', '扩展管理 › 技能', async () => clickByAxName(ad, '技能', { settleMs: 450 }))
+      await auditPackagedSurface('A20', '扩展管理 › 市场', async () => clickByAxName(ad, '市场', { settleMs: 450 }))
+      await auditPackagedSurface('57', '自动化规则总览', async () => clickByAxName(ad, '自动化', { settleMs: 550 }))
+
+      // Settings 68 / 70 / 73 / 78 / A13 + (b) A13b ledger/refunds sub-view
+      const pkgSettingsOpened = await openSettingsViaShortcut(ad, cdp)
+      if (!pkgSettingsOpened) throw new Error('Packaged app failed to open Settings via Cmd+, or account menu')
+      for (const pane of [
+        { code: '68', label: '外观与语言', navAria: '设置项 外观与语言' },
+        { code: '70', label: '模型', navAria: '设置项 模型' },
+        { code: '73', label: '帮助与诊断', navAria: '设置项 帮助与诊断' },
+        { code: '78', label: '关于 Sage', navAria: '设置项 关于 Sage' },
+        { code: 'A13', label: '用量与账单', navAria: '设置项 用量与账单' },
+      ]) {
+        await auditPackagedSurface(pane.code, `设置 › ${pane.label}`, async () => clickByAxName(ad, [pane.navAria, pane.label], { settleMs: 450 }))
+      }
+
+      // (b) A13b ledger/refunds sub-view (via A13 button or 25b popover -> 4 filter chips + breadcrumb back)
+      await auditPackagedSurface('A13b', '用量明细与退款记录 (A13b 筛选 + 面包屑返回)', async () => {
+        let clicked = await clickByAxName(ad, ['查看用量详情 →', '查看用量详情'], { settleMs: 500 })
+        if (!clicked.ok) {
+          const openedMenu = await clickByAxName(ad, ['账号与设置'], { settleMs: 350 })
+          if (openedMenu.ok) {
+            await clickByAxName(ad, ['实时用量与上下文'], { settleMs: 400 })
+            clicked = await clickByAxName(ad, ['查看用量详情', '查看用量详情 →'], { settleMs: 500 })
+          }
+        }
+        return clicked
+      }, {
+        shot: 'packaged-a13b-ledger.png',
+        extraCheck: async () => {
+          const info = await cdp.readEval(`
+            const root = document.querySelector('[data-u3-screen="a13b"]')
+            const chips = root ? [...root.querySelectorAll('[aria-label="流水筛选"] button.sg-choice-chip')].map(b => (b.textContent || '').trim()) : []
+            const hasBreadcrumb = root?.querySelector('nav.u3-breadcrumb button') !== null
+            return { mounted: root !== null, chipCount: chips.length, chips, hasBreadcrumb }
+          `)
+          if (!info.mounted || info.chipCount !== 4 || !info.hasBreadcrumb) {
+            return { ok: false, reason: JSON.stringify(info) }
+          }
+          // Verify breadcrumb back returns cleanly to A13
+          const backClick = await clickByAxName(ad, ['用量与账单'], { pickLast: true, settleMs: 450 })
+          const backDone = await cdp.readEval(`return document.querySelector('[data-u3-screen="a13b"]') === null`).catch(() => false)
+          return { ok: backClick.ok && backDone, reason: JSON.stringify({ ...info, breadcrumbBack: backDone }) }
+        },
+      })
+
+      // (c) Dynamic Chat-UI session cards on 03
+      await clickByAxName(ad, '新任务', { settleMs: 650 })
+      await waitEvalTrue(`return document.querySelector('textarea[aria-label="任务输入"]') !== null`, '03 composer textarea')
+      await auditPackagedSurface('B-slash-menu', 'Composer `/` 斜杠命令菜单', async () => typeIntoComposer(ad, cdp, '/'), {
+        matrix: 'Matrix-B',
+        expectOverlayEsc: true,
+        extraCheck: async () => {
+          const info = await cdp.readEval(`
+            const items = [...document.querySelectorAll('.composer-slash-menu [role="option"], .composer-slash-menu button')]
+            const minH = items.reduce((m, el) => Math.min(m, el.getBoundingClientRect().height), Infinity)
+            return { count: items.length, minH: Number.isFinite(minH) ? Math.round(minH) : 0 }
+          `)
+          return { ok: info.count >= 10 && info.minH >= 36, reason: `slashItems=${info.count} minH=${info.minH}` }
+        },
+      })
+      await typeIntoComposer(ad, cdp, '')
+      await auditPackagedSurface('B-at-mention', 'Composer `@` 专家提及浮层', async () => clickByAxName(ad, ['专家'], { pickLast: true, settleMs: 450 }), {
+        matrix: 'Matrix-B',
+        expectOverlayEsc: true,
+      })
+      await auditPackagedSurface('B-materials-picker', 'Composer `[资料]` 知识库选择器', async () => clickByAxName(ad, ['资料'], { settleMs: 450 }), {
+        matrix: 'Matrix-B',
+        expectOverlayEsc: true,
+      })
+      await auditPackagedSurface('B-advanced-popover', 'Composer `[高级设置]` 浮层', async () => clickByAxName(ad, ['高级设置：模型与上下文读数'], { settleMs: 450 }), {
+        matrix: 'Matrix-B',
+        expectOverlayEsc: true,
+      })
+      await auditPackagedSurface('B-live-send', '真实任务发送进入会话页且零内部标签泄漏', async () => {
+        const typed = await typeIntoComposer(ad, cdp, '请帮我复核德国站便携静音加湿器 DE-01 的定价毛利与合规风险')
+        if (!typed.ok) return { ok: false, reason: `composer value mismatch: ${typed.value}` }
+        const sendBtn = await clickByAxName(ad, ['发送任务', '发送', '开始任务'], { settleMs: 800 })
+        if (!sendBtn.ok) return { ok: false, reason: sendBtn.reason ?? 'send failed' }
+        await waitEvalTrue(
+          `return document.querySelector('.session-page') !== null || document.querySelector('.sg-kickoff-card') !== null`,
+          '.sg-kickoff-card or .session-page mounted',
+          15_000,
+        )
+        const hasKickoff = await cdp.readEval(`return document.querySelector('.sg-kickoff-card') !== null`).catch(() => false)
+        if (hasKickoff) {
+          const confirmBtn = await clickByAxName(ad, ['开始执行', '确认并开始', '确认开始'], { settleMs: 1200 })
+          if (!confirmBtn.ok) return { ok: false, reason: `kickoff confirm failed: ${confirmBtn.reason ?? 'not found'}` }
+        }
+        await waitEvalTrue(`return document.querySelector('.session-page') !== null`, '.session-page mounted', 15_000)
+        return { ok: true }
+      }, {
+        matrix: 'Matrix-B',
+        shot: 'packaged-b-live-send-session.png',
+        extraCheck: async () => {
+          const info = await cdp.readEval(`
+            const hasSessionPage = document.querySelector('.session-page') !== null
+            const text = document.body?.innerText ?? ''
+            return { hasSessionPage, hasSageTag: /<sage_[a-z0-9_-]+>/iu.test(text), textLen: text.trim().length }
+          `)
+          return { ok: info.hasSessionPage && !info.hasSageTag, reason: JSON.stringify(info) }
+        },
+      })
+
+      // (d) Theme switching: all 5 styles x light/dark (10 states) + x-large
+      const openedForTheme = await openSettingsViaShortcut(ad, cdp)
+      if (!openedForTheme) throw new Error('Packaged app failed to re-open Settings for theme matrix')
+      await clickByAxName(ad, ['设置项 外观与语言', '外观与语言'], { settleMs: 450 })
+      const styleLabels = {
+        sage: '标准 · 稳重',
+        'sharp-electric': '新锐 · 电光',
+        'fashion-editorial': '时尚 · 编辑',
+        'comfortable-legible': '舒适 · 易读',
+        'minimal-focus': '极简 · 专注',
+      }
+      for (const style of FIVE_STYLES) {
+        for (const mode of TWO_MODES) {
+          await auditPackagedSurface(`C-theme-${style}-${mode}`, `主题 ${style} (${mode})`, async () => {
+            await clickByAxName(ad, [styleLabels[style]], { settleMs: 250 })
+            await clickByAxName(ad, [mode === 'dark' ? '深色' : '浅色', mode === 'dark' ? '深色模式' : '浅色模式'], { settleMs: 350 })
+            return { ok: true }
+          }, {
+            matrix: 'Matrix-C',
+            shot: style === 'fashion-editorial' && mode === 'dark' ? 'packaged-68-settings-dark.png' : null,
+            extraCheck: async ({ dom }) => ({
+              ok: mode !== 'dark' || (dom.darkInvertedBorderCount ?? 0) === 0,
+              reason: `darkInvertedBorderCount=${String(dom.darkInvertedBorderCount ?? 0)}`,
+            }),
+          })
+        }
+      }
+      await auditPackagedSurface('C-text-scale-x-large', '动态字号 x-large (min-height >= 36px)', async () => {
+        await clickByAxName(ad, ['超大', '超大号', 'x-large'], { settleMs: 450 })
+        return { ok: true }
+      }, { matrix: 'Matrix-C', shot: 'packaged-c-x-large.png' })
+      await clickByAxName(ad, ['标准字号', '标准'], { settleMs: 250 })
+      await clickByAxName(ad, ['浅色', '浅色模式'], { settleMs: 250 })
+
+      // (e) Physical breakpoints 1440x900, 1024x900, 800x900 on Settings & Home/Session
+      await clickByAxName(ad, ['设置项 外观与语言', '外观与语言'], { settleMs: 350 })
+      for (const bp of BREAKPOINTS) {
+        await auditPackagedSurface(`C-106-${bp.id}`, `物理缩放 ${bp.id} 设置页 (106)`, async () => {
+          const resized = await resizeAndConfirm(ad, cdp, bp.width, bp.height)
+          return { ok: resized.ok, reason: `requested=${bp.width}x${bp.height} actual=${resized.dims?.vw}x${resized.dims?.vh}` }
+        }, { matrix: 'Matrix-C', shot: bp.width === 800 ? 'packaged-106-narrow-800.png' : null })
+      }
+      await resizeAndConfirm(ad, cdp, 1440, 900)
+      await clickByAxName(ad, '新任务', { settleMs: 500 })
+      for (const bp of BREAKPOINTS) {
+        await auditPackagedSurface(`C-104-${bp.id}`, `物理缩放 ${bp.id} 首页与会话窄轨 (104)`, async () => {
+          const resized = await resizeAndConfirm(ad, cdp, bp.width, bp.height)
+          return { ok: resized.ok, reason: `requested=${bp.width}x${bp.height} actual=${resized.dims?.vw}x${resized.dims?.vh}` }
+        }, {
+          matrix: 'Matrix-C',
+          extraCheck: async ({ axNodes, dom }) => {
+            if (bp.width !== 800) return { ok: true }
+            const hasChineseNavAx = axNodes.some((n) => ['新任务', '工作流', '进行中', '专家', '知识中心'].includes(String(n.name ?? '').trim()))
+            return { ok: hasChineseNavAx, reason: `narrow800 sidebarWidth=${dom.sidebarWidth} chineseNavAx=${hasChineseNavAx}` }
+          },
+        })
+      }
+      await resizeAndConfirm(ad, cdp, 1440, 900)
+    } else if (smoke) {
       // ====================================================================
       // PHASE A --smoke MODE: Fast End-to-End Proof of Every Core Primitive
       // ====================================================================
@@ -2551,6 +3195,7 @@ async function main() {
         await clickByAxName(ad, ['浅色', '浅色模式'], { settleMs: 250 })
 
         // Physical breakpoints on Settings (106)
+        await clickByAxName(ad, ['设置项 外观与语言', '外观与语言'], { settleMs: 350 })
         for (const bp of BREAKPOINTS) {
           await auditSurface(`C-106-${bp.id}`, `物理缩放 ${bp.id} 设置页 (106)`, async () => {
             const resized = await resizeAndConfirm(ad, cdp, bp.width, bp.height)
@@ -2822,7 +3467,8 @@ async function main() {
     const failedCount = results.length - passedCount
     const report = {
       schema: 'sage.agent-desktop-full-ui-ux-audit.v1',
-      mode: smoke ? 'smoke' : 'full',
+      mode: packagedApp !== null ? 'packaged-app' : (smoke ? 'smoke' : 'full'),
+      ...(packagedApp !== null ? { packagedApp } : {}),
       startedAt,
       finishedAt: new Date().toISOString(),
       shellRoot: ctx.shellRoot,

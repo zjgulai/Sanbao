@@ -14,7 +14,7 @@ function call(query = '', method = 'GET', body?: unknown, configured = true) {
 }
 describe('cloud commerce sealed route', () => {
   it('requires the identity gate', () => { expect(shouldGateIdentity('/.sage/cloud-commerce')).toBe(true) })
-  it.each(['account', 'billing', 'billing-accounts', 'subscriptions', 'store-workflows', 'orders', 'usage', 'store-runs'])('dispatches %s without a caller-selected URL', async resource => {
+  it.each(['account', 'billing', 'billing-accounts', 'subscriptions', 'store-workflows', 'usage-ledger', 'orders', 'usage', 'store-runs'])('dispatches %s without a caller-selected URL', async resource => {
     read.mockClear()
     expect((await call(`?resource=${resource}`)).status).toBe(200)
     expect(read).toHaveBeenCalledWith({ resource, ...(['orders', 'usage'].includes(resource) ? { offset: 0 } : {}) })

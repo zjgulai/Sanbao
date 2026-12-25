@@ -6,6 +6,8 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { buildUsageLedgerCsv, parseUsageLedgerSnapshot } from '../src/product/app/desktop/client/commerce-closure-parsers.js'
+import { readCloudUsageLedger } from '../src/main/commerce/usage-ledger-projection.js'
+import { SAGE_DESKTOP_SIDEBAR_CSS } from '../src/product/app/desktop/styles-sidebar.js'
 import {
   StoreAppealVerdictDualCard,
   StoreInterruptedRetryCard,
@@ -322,5 +324,98 @@ describe('Wave U3 (ADR-0715): Commercial closure, 7 live screens, and 155-screen
     const stylesOverhaulLines = readFileSync(resolve(SHELL_ROOT, 'src/product/app/desktop/styles-overhaul.ts'), 'utf8').split('\n').length
     expect(stylesOverhaulLines).toBeGreaterThan(450)
     expect(stylesOverhaulLines).toBeLessThan(800)
+  })
+
+  it('A13b usage-ledger main projection & sidebar attention responsive CSS guards', async () => {
+    const refused = await readCloudUsageLedger(async () => ({ state: 'refused', code: 'cloud-signed-out' }))
+    expect(refused).toEqual({ state: 'refused', code: 'cloud-signed-out' })
+
+    const outcome = await readCloudUsageLedger(async (req) => {
+      if (req.resource === 'billing') {
+        return {
+          state: 'read',
+          data: {
+            account: { id: 'acct-1', displayName: '李明' },
+            accountContext: {
+              accountId: 'acct-1',
+              kind: 'enterprise',
+              rawKind: 'enterprise',
+              tenantId: 't-1',
+              tenantName: '星海跨境企业池',
+              role: 'admin',
+              rawRole: 'admin',
+            },
+            credits: {
+              available: '5012',
+              reserved: '40',
+              consumed: '1180',
+              expired: '0',
+              frozen: '0',
+              refunded: '120',
+              batches: [],
+              refundsAvailable: false,
+            },
+            capabilities: { subscription: true, invoices: false, paymentMethods: false, refunds: false },
+            subscriptions: [{
+              id: 'sub-1',
+              planCode: 'enterprise_pool',
+              billingCycle: 'monthly',
+              status: 'active',
+              periodStart: '2026-12-01T00:00:00.000Z',
+              periodEnd: '2027-01-01T00:00:00.000Z',
+              nextCreditGrantAt: null,
+              prepaidThrough: null,
+              autoRenew: true,
+              cancellationState: 'none',
+              canCancel: true,
+              renewalSetup: null,
+              renewal: null,
+              capabilities: { cancel: true, upgrade: true, paymentMethod: false, manualPayment: false },
+            }],
+            syncedAt: '2026-12-25T11:30:00.000Z',
+          },
+        }
+      }
+      return {
+        state: 'read',
+        data: {
+          accountId: 'acct-1',
+          offset: 0,
+          nextOffset: null,
+          total: 6,
+          items: [
+            { id: 'u1', kind: 'grant', quantity: '5000', batchId: 'b1', source: 'subscription', orderId: 'o1', reservationId: null, seatId: null, occurredAt: '2026-12-01T00:00:00.000Z' },
+            { id: 'u2', kind: 'settle', quantity: '60', batchId: 'b1', source: 'subscription', orderId: null, reservationId: 'res-1', seatId: null, occurredAt: '2026-12-20T09:00:00.000Z' },
+            { id: 'u3', kind: 'reserve', quantity: '40', batchId: 'b1', source: 'subscription', orderId: null, reservationId: 'res-2', seatId: null, occurredAt: '2026-12-21T10:00:00.000Z' },
+            { id: 'u4', kind: 'refund', quantity: '30', batchId: 'b1', source: 'purchased', orderId: null, reservationId: 'res-3', seatId: null, occurredAt: '2026-12-22T11:00:00.000Z' },
+            { id: 'u5', kind: 'release', quantity: '10', batchId: 'b1', source: 'subscription', orderId: null, reservationId: 'res-4', seatId: null, occurredAt: '2026-12-23T12:00:00.000Z' },
+            { id: 'u6', kind: 'unknown', quantity: '5', batchId: 'b1', source: 'unknown', orderId: null, reservationId: null, seatId: null, occurredAt: '2026-12-24T13:00:00.000Z' },
+          ],
+        },
+      }
+    })
+    expect(outcome.state).toBe('read')
+    if (outcome.state !== 'read') return
+    expect(outcome.data.summary).toEqual({
+      periodLabel: '2026-12-01 至 2027-01-01',
+      accountLabel: '星海跨境企业池',
+      spentCredits: 1180,
+      reservedCredits: 40,
+      refundedCredits: 120,
+      availableCredits: 5012,
+      syncComplete: true,
+    })
+    expect(outcome.data.entries.map((e) => [e.kind, e.creditsDelta, e.creditsDisplay])).toEqual([
+      ['charge', -60, '-60 credits'],
+      ['reserve', -40, '预留 40 credits'],
+      ['refund', 30, '+30 credits'],
+      ['release', 10, '+10 credits'],
+    ])
+    expect(outcome.data.entries.map((e) => `${e.title} ${e.statusLabel} ${e.creditsDisplay}`).join(' ')).not.toMatch(/\bCredits\b/u)
+    expect(parseUsageLedgerSnapshot(outcome.data)?.entries).toHaveLength(4)
+
+    expect(SAGE_DESKTOP_SIDEBAR_CSS).toContain('.sidebar-attention-header { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 30px;')
+    expect(SAGE_DESKTOP_SIDEBAR_CSS).toContain(':root:is([data-sage-text-scale="large"], [data-sage-text-scale="x-large"], [data-font-scale="x-large"]) .sage-desktop :is(.sidebar-attention-header, .sidebar-tree-workspace, .sidebar-tree-matter, .sidebar-tree-more) { min-height: 36px; }')
+    expect(SAGE_DESKTOP_SIDEBAR_CSS).toContain('@media (max-width: 860px) { .sage-desktop .product-sidebar:not(.mobile-expanded) .sidebar-attention { display: none; } }')
   })
 })

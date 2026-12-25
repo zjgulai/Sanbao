@@ -58,7 +58,7 @@ export const SAGE_DESKTOP_SIDEBAR_CSS: string = `
 .sidebar-ws-ground { display: flex; gap: 16px; margin-top: 12px; }
 .sidebar-ws-ground label { display: flex; align-items: center; gap: 8px; font-size: var(--sage-fs-body-sm); color: var(--sage-ink); }
 .sidebar-attention { margin: 8px 0; padding: 8px; border-radius: 10px; background: var(--sage-bubble); display: flex; flex-direction: column; gap: 4px; }
-.sidebar-attention-header { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 4px; border-radius: 6px; font-size: var(--sage-fs-sm); font-weight: 600; color: var(--sage-ink); }
+.sidebar-attention-header { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 30px; padding: 4px 8px; border-radius: 6px; font-size: var(--sage-fs-sm); font-weight: 600; color: var(--sage-ink); white-space: nowrap; }
 .sidebar-attention-title { display: inline-flex; align-items: center; gap: 8px; }
 .sidebar-attention-list { display: flex; flex-direction: column; gap: 4px; }
 .sidebar-attention-item { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 100%; padding: 4px 8px; border-radius: 6px; text-align: left; }
@@ -70,4 +70,6 @@ export const SAGE_DESKTOP_SIDEBAR_CSS: string = `
 .sidebar-attention-badge[data-attention-kind="clarification"] { color: var(--sage-brand); }
 .sidebar-attention-badge[data-attention-kind="failed"] { color: var(--sage-danger); }
 }
+:root:is([data-sage-text-scale="large"], [data-sage-text-scale="x-large"], [data-font-scale="x-large"]) .sage-desktop :is(.sidebar-attention-header, .sidebar-tree-workspace, .sidebar-tree-matter, .sidebar-tree-more) { min-height: 36px; }
+@media (max-width: 860px) { .sage-desktop .product-sidebar:not(.mobile-expanded) .sidebar-attention { display: none; } }
 `

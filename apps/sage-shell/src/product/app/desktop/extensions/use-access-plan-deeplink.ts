@@ -45,15 +45,19 @@ function consumeWindowLatchedPlanCode(): string | null {
 
 export function useStoreAccessPlanDeepLink({
   shellReady,
+  authLoading = false,
   onFocusMarketWithPlan,
   onSignedOutPendingPlan,
 }: {
   readonly shellReady: boolean
+  readonly authLoading?: boolean
   readonly onFocusMarketWithPlan: (trigger: AccessPlanDeepLinkTrigger) => void
   readonly onSignedOutPendingPlan?: (planCode: string) => void
 }): void {
   const seqRef = useRef(0)
   const shellReadyRef = useRef(shellReady)
+  const authLoadingRef = useRef(authLoading)
+  const notifiedSignedOutCodeRef = useRef<string | null>(null)
   const focusRef = useRef(onFocusMarketWithPlan)
   const signedOutNoticeRef = useRef(onSignedOutPendingPlan)
   const aliveRef = useRef(true)
@@ -62,6 +66,7 @@ export function useStoreAccessPlanDeepLink({
   const drainingRef = useRef(false)
 
   shellReadyRef.current = shellReady
+  authLoadingRef.current = authLoading
   focusRef.current = onFocusMarketWithPlan
   signedOutNoticeRef.current = onSignedOutPendingPlan
 
@@ -97,7 +102,10 @@ export function useStoreAccessPlanDeepLink({
     if (planCode === null) return
     if (!shellReadyRef.current) {
       deferredSignalsRef.current.push(planCode)
-      signedOutNoticeRef.current?.(planCode)
+      if (!authLoadingRef.current) {
+        notifiedSignedOutCodeRef.current = planCode
+        signedOutNoticeRef.current?.(planCode)
+      }
       return
     }
     pendingSignalsRef.current.push(planCode)
@@ -126,8 +134,17 @@ export function useStoreAccessPlanDeepLink({
   }, [enqueueSignal])
 
   useEffect(() => {
+    if (authLoading || shellReady) return
+    const latestDeferred = deferredSignalsRef.current.at(-1) ?? null
+    if (latestDeferred === null || notifiedSignedOutCodeRef.current === latestDeferred) return
+    notifiedSignedOutCodeRef.current = latestDeferred
+    signedOutNoticeRef.current?.(latestDeferred)
+  }, [authLoading, shellReady])
+
+  useEffect(() => {
     if (!shellReady) return
     if (deferredSignalsRef.current.length === 0) return
+    notifiedSignedOutCodeRef.current = null
     const deferred = deferredSignalsRef.current.splice(0, deferredSignalsRef.current.length)
     pendingSignalsRef.current.push(...deferred)
     drainPendingSignals()

@@ -391,7 +391,8 @@ export function DesktopPage({
   const attention = useDesktopAttention(state, accountRead.kind === 'read' && accountRead.state.auth === 'signed-in' && onboardingGate !== 'show')
   const onSelectAttention = useAttentionDeepLink({ openMatter: openMatterFromRoster, activeMatterRef: activeMatterId, onShowTaskSurface: () => { setComposeNew(false); setPage('新任务') } })
   useStoreAccessPlanDeepLink({
-    shellReady: shellGate === 'shell',
+    shellReady: shellGate === 'shell' && (trialEntry || (accountRead.kind === 'read' && accountRead.state.auth === 'signed-in')),
+    authLoading: accountRead.kind === 'loading' && !trialEntry,
     onFocusMarketWithPlan: (trigger) => { setSearchOpen(false); setExtensionsInitialTab('市场'); setAccessPlanTrigger(trigger); setPage('扩展') },
     onSignedOutPendingPlan: (planCode) => { setNotice(`已接收 Store 接入计划引用码 ${planCode}，请先登录 Sage 账号后继续核验与装配。`) },
   })

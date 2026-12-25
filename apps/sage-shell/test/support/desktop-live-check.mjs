@@ -544,7 +544,7 @@ async function captureSettingsGeometry(prefix, spec) {
     if (fieldsetSelector !== null) assert.ok(geometry.fieldset.width > 120, `settings fieldset remains readable at ${width}`)
     assert.equal(geometry.controls.length, expectedControlCount, `settings control count at ${width}`)
     if (expectedValues !== undefined) {
-      assert.ok(geometry.controls.every(control => control.visible && !control.disabled && control.rect.width > 80 && control.rect.left >= -1 && control.rect.right <= width + 1), `settings controls remain usable at ${width}`)
+      assert.ok(geometry.controls.every(control => control.visible && (control.name === 'language' ? control.disabled === true : !control.disabled) && control.rect.width > 80 && control.rect.left >= -1 && control.rect.right <= width + 1), `settings controls remain usable at ${width}`)
       const observedValues = Object.fromEntries(geometry.controls.map(control => [control.name, control.value]))
       // Only the controls the pane renders are comparable; the preference document may keep retired keys.
       const comparedKeys = Object.keys(observedValues).filter((key) => expectedValues[key] !== undefined)
@@ -708,7 +708,7 @@ try {
   if (evidence.reads.bootstrap.body.auth?.status === 'signed-in') {
     // ADR-0429 D1: packaged trialBuild activates trial mode automatically without env vars.
     assert.equal(evidence.reads.service.body.service?.auth?.status, 'signed-in')
-    assert.equal(await evaluate("document.querySelector('.account-row small')?.textContent"), '已登录')
+    assert.ok(['已登录', '本机密钥直连'].includes(await evaluate("document.querySelector('.account-row small')?.textContent")), 'signed-in or local-byok account row must render 已登录 or 本机密钥直连')
     evidence.reads.attemptStatus = await evaluate("fetch('/.sage/session/attempt-status',{method:'POST',headers:{'content-type':'application/json'},body:'{}',cache:'no-store'}).then(async r=>({status:r.status,body:await r.json()}))")
     assert.equal(evidence.reads.attemptStatus.status, 200)
     assert.equal(evidence.reads.attemptStatus.body?.active ?? null, null, 'packaged launch must not hold a stuck active attempt')
@@ -746,7 +746,7 @@ try {
   })`)
   assert.equal(evidence.reads.settings.heading, requestedPreferences.language === 'en' ? 'Appearance & Display' : '外观与显示')
   assert.deepEqual(evidence.reads.settings.selects.map(({ name }) => name).sort(), ['contentWidth', 'fileIcons', 'fontStyle', 'iconAppearance', 'language', 'terminalTheme'])
-  assert.ok(evidence.reads.settings.selects.every(({ disabled }) => !disabled), 'all six advanced controls must be enabled')
+  assert.ok(evidence.reads.settings.selects.every(({ name, disabled }) => name === 'language' ? disabled === true : !disabled), 'five active advanced controls must be enabled and deferred language select disabled')
   // The pane exposes six controls; the preference document may carry retired keys.
   const uiValues = await settingsValues()
   const uiKeys = Object.keys(uiValues).filter((key) => requestedPreferences[key] !== undefined)
@@ -797,6 +797,7 @@ try {
     })()`)
     assert.equal(languageGate.present, true, 'first-save must render #device-preferences-language')
     assert.equal(languageGate.value, 'zh', 'i18n.english-pack is deferred; the language select must lock to zh')
+    assert.equal(languageGate.disabled, true, 'i18n.english-pack deferred must disable #device-preferences-language')
     assert.equal(languageGate.enOptionPresent, true, 'language select must keep the en option visible')
     assert.equal(languageGate.enOptionDisabled, true, 'i18n.english-pack deferred must disable the en option')
     assert.ok(languageGate.optionValues.includes('zh'), 'language select must offer zh')
@@ -815,7 +816,7 @@ try {
       systemDark,
       systemDarkSource: 'renderer matchMedia (prefers-color-scheme: dark) on the fresh root before this phase applied emulation; themeSource is still system',
       expectSystemEffective: true,
-      focus: { selectCount: 6, submit: true },
+      focus: { selectCount: 5, submit: true },
     })
     await evaluate(`(() => {
       window.__sagePreferenceAcceptance = []
@@ -826,6 +827,7 @@ try {
       record()
     })()`)
     for (const [name, value] of Object.entries(savedValues)) {
+      if (name === 'language') continue
       await choosePreference(name, value)
     }
     const savedUiValues = await settingsValues()
@@ -874,7 +876,7 @@ try {
       theme: 'dark',
       systemDark,
       systemDarkSource: 'carried from the pre-save fresh-root capture; the requested theme is now dark, so renderer matchMedia no longer carries the OS fact',
-      focus: { selectCount: 6, submit: true },
+      focus: { selectCount: 5, submit: true },
     })
     evidence.reads.settingsGeometry = firstCapture.rows
     evidence.reads.visual = { schema: 'sage.va.settings-pair.v1', beforeSave: beforeSave.visual, afterSave: firstCapture.visual }
@@ -894,7 +896,7 @@ try {
       theme: 'dark',
       systemDark,
       systemDarkSource: 'carried from the fresh-root first-save capture (native appearance before the requested theme was applied)',
-      focus: { selectCount: 6, submit: true },
+      focus: { selectCount: 5, submit: true },
     })
     evidence.reads.settingsGeometry = restartCapture.rows
     evidence.reads.visual = restartCapture.visual
@@ -949,6 +951,7 @@ try {
   // flow starts from an explicitly emptied composer instead of assuming a fresh window.
   await evaluate(`(() => { const t = document.querySelector('textarea[aria-label="任务输入"]'); const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set; set.call(t, ''); t.dispatchEvent(new Event('input', { bubbles: true })) })()`)
   await click('textarea[aria-label="任务输入"]')
+  await evaluate(`document.querySelector('textarea[aria-label="任务输入"]')?.focus({ preventScroll: true })`)
   await send('Input.insertText', { text: '请保留这份未发送的草稿' })
   await waitFor("document.querySelector('textarea[aria-label=\"任务输入\"]').value === '请保留这份未发送的草稿'")
   const composerReady = await evaluate(`(() => {

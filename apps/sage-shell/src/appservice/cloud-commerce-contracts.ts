@@ -37,6 +37,7 @@ export type CloudCommerceRequest =
   | { readonly resource: 'billing-accounts' }
   | { readonly resource: 'subscriptions' }
   | { readonly resource: 'store-workflows' }
+  | { readonly resource: 'usage-ledger' }
   | { readonly resource: 'orders'; readonly offset: number }
   | { readonly resource: 'usage'; readonly offset: number }
   | { readonly resource: 'order-detail'; readonly orderId: string }
@@ -238,6 +239,7 @@ export function parseCloudCommerceRequest(params: URLSearchParams): CloudCommerc
     || resource === 'billing-accounts'
     || resource === 'subscriptions'
     || resource === 'store-workflows'
+    || resource === 'usage-ledger'
   ) return { resource }
   if (resource === 'store-runs') return { resource }
   if (resource === 'store-access-plan-pending' || resource === 'store-access-plan-receipts') return { resource }
