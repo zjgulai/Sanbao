@@ -152,4 +152,29 @@ describe('personal commerce session service', () => {
     }
   })
 
+  it('falls back to unauthenticated GET /api/store/v1/catalog for store-workflows when signed out or BYOK', async () => {
+    const s = setup()
+    s.vault.signOut()
+    const seen: Array<{ url: string; auth: string | undefined }> = []
+    const service = createCloudCommerceSessionService({
+      ...s.deps,
+      fetchImpl: async (url, init) => {
+        const headers = (init.headers ?? {}) as Record<string, string>
+        seen.push({ url, auth: headers.authorization })
+        return Response.json({
+          items: [{
+            slug: 'data-collect', canonical_slug: 'data-collect', asset_kind: 'workflow',
+            name_zh: '数据采集', name_en: 'Data collect', declared_supply_state: 'preparing', executor_wired: false,
+            pricing: { unit_price_credits: 20, unit_label: '每次', price_placeholder: false, display_text: '20 credits / 次' },
+          }],
+        })
+      },
+    })
+    const res = await (await service.read({ resource: 'store-workflows' })).json()
+    expect(res).toMatchObject({
+      state: 'read',
+      data: { cacheState: 'live', authenticated: false, items: [{ slug: 'data-collect', uiSlug: 'external-data-collection', display_text: '20 credits / 次' }] },
+    })
+    expect(seen).toEqual([{ url: 'https://api.example.test/api/store/v1/catalog?asset_type=workflow', auth: undefined }])
+  })
 })

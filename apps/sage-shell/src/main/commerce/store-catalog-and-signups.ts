@@ -69,6 +69,9 @@ export interface StoreWorkflowCatalogProjectedItem {
   readonly runnable: boolean
   readonly unit_price: number | null
   readonly trial_available?: boolean
+  readonly display_text?: string | null
+  readonly unit_label?: string | null
+  readonly price_placeholder?: boolean
   readonly signup: {
     readonly notify: boolean
     readonly created_at: string
@@ -174,6 +177,9 @@ function parsePersistedCatalog(raw: unknown): PersistedWorkflowCatalogDocument |
       return null
     }
     if (entry.trial_available !== undefined && typeof entry.trial_available !== 'boolean') return null
+    if (entry.display_text !== undefined && entry.display_text !== null && typeof entry.display_text !== 'string') return null
+    if (entry.unit_label !== undefined && entry.unit_label !== null && typeof entry.unit_label !== 'string') return null
+    if (entry.price_placeholder !== undefined && typeof entry.price_placeholder !== 'boolean') return null
     let signup: DesktopStoreWorkflowCatalogWireItem['signup'] = null
     if (entry.signup !== null && entry.signup !== undefined) {
       if (!isRecord(entry.signup) || typeof entry.signup.notify !== 'boolean' || typeof entry.signup.created_at !== 'string') {
@@ -190,6 +196,9 @@ function parsePersistedCatalog(raw: unknown): PersistedWorkflowCatalogDocument |
       runnable: entry.runnable,
       unit_price: entry.unit_price as number | null,
       ...(entry.trial_available === undefined ? {} : { trial_available: entry.trial_available }),
+      ...(entry.display_text === undefined ? {} : { display_text: entry.display_text as string | null }),
+      ...(entry.unit_label === undefined ? {} : { unit_label: entry.unit_label as string | null }),
+      ...(entry.price_placeholder === undefined ? {} : { price_placeholder: entry.price_placeholder }),
       signup,
     })
   }
@@ -235,6 +244,9 @@ function mergeItemsWithSignups(
       runnable: item.runnable,
       unit_price: item.unit_price,
       ...(item.trial_available === undefined ? {} : { trial_available: item.trial_available }),
+      ...(item.display_text === undefined ? {} : { display_text: item.display_text === null ? null : sanitizeSellerOutputText(item.display_text) }),
+      ...(item.unit_label === undefined ? {} : { unit_label: item.unit_label === null ? null : sanitizeSellerOutputText(item.unit_label) }),
+      ...(item.price_placeholder === undefined ? {} : { price_placeholder: item.price_placeholder }),
       signup,
     }
   })

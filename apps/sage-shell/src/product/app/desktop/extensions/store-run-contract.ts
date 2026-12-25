@@ -255,32 +255,41 @@ export interface StoreSignupReceiptView {
 }
 
 export interface StoreDynamicWorkflowEntry {
-  readonly slug: string
-  readonly uiSlug: string
-  readonly status: 'listed' | 'preparing'
-  readonly nameZh: string
-  readonly nameEn: string
-  readonly runnable: boolean
-  readonly unitPrice: number | null
-  readonly trialAvailable?: boolean
+  readonly slug: string; readonly uiSlug: string; readonly status: 'listed' | 'preparing'
+  readonly nameZh: string; readonly nameEn: string; readonly runnable: boolean
+  readonly unitPrice: number | null; readonly trialAvailable?: boolean
+  readonly displayText?: string | null; readonly unitLabel?: string | null; readonly pricePlaceholder?: boolean
   readonly signup: StoreSignupReceiptView | null
 }
 
+const SLUG_UNIT_NOUNS: Readonly<Record<string, string>> = {
+  'content-review': '图', storyboard: '套', 'data-collect': '次', 'viral-remake': '条视频',
+}
+
+export function formatStoreUnitPrice(
+  slug: string,
+  unitPrice: number | null,
+  pricing?: { readonly displayText?: string | null; readonly unitLabel?: string | null; readonly pricePlaceholder?: boolean },
+): string | null {
+  const tag = (label: string): string => (pricing?.pricePlaceholder === true && !label.includes('占位价') ? `${label}（占位价）` : label)
+  if (isNonEmptyString(pricing?.displayText)) return tag(pricing.displayText.trim())
+  if (unitPrice === null) return null
+  const raw = pricing?.unitLabel
+  const noun = isNonEmptyString(raw)
+    ? (raw.includes('视频') ? '条视频' : raw.includes('套') ? '套' : raw.includes('次') ? '次' : raw.includes('张图') || raw.includes('每张') ? '图' : raw.includes('份') ? '份' : raw.replace(/^每/u, '').trim() || '份')
+    : (SLUG_UNIT_NOUNS[canonicalStoreWorkflowSlug(slug)] ?? '份')
+  return tag(`${String(unitPrice)} credits / ${noun}`)
+}
+
 export interface StoreCatalogSnapshotView {
-  readonly cacheState: 'live' | 'stale'
-  readonly authenticated: boolean
-  readonly accountId: string | null
-  readonly productUpdates: boolean | null
-  readonly lastSyncedAt: string | null
-  readonly errorCode: string | null
+  readonly cacheState: 'live' | 'stale'; readonly authenticated: boolean
+  readonly accountId: string | null; readonly productUpdates: boolean | null
+  readonly lastSyncedAt: string | null; readonly errorCode: string | null
   readonly items: readonly StoreDynamicWorkflowEntry[]
 }
 
 export const DELIVERABLE_LABELS: Readonly<Record<StoreDeliverableKind, string>> = {
-  report: '情绪与主题报告',
-  reviews: '评论明细 CSV',
-  topics: '主题编码表 CSV',
-  audit_xlsx: 'Excel 审核汇总表',
+  report: '情绪与主题报告', reviews: '评论明细 CSV', topics: '主题编码表 CSV', audit_xlsx: 'Excel 审核汇总表',
 }
 
 export const EXPERT_HANDOFFS = [
@@ -311,19 +320,24 @@ function parseFunding(input: unknown): StoreQuoteFundingView | null {
   const seat = parseNonNegativeNumber(input.seat)
   const shared = parseNonNegativeNumber(input.shared)
   const cap = isRecord(input.cap) ? input.cap : null
-  const capUsed = cap === null ? null : parseNonNegativeNumber(cap.used)
-  const capLimit = cap === null ? null : parseNonNegativeNumber(cap.limit)
-  const capReached = cap !== null && cap.reached === true
   return {
-    scope,
-    available,
-    seat,
-    shared,
-    capUsed,
-    capLimit,
-    capReached,
+    scope, available, seat, shared,
+    capUsed: cap === null ? null : parseNonNegativeNumber(cap.used),
+    capLimit: cap === null ? null : parseNonNegativeNumber(cap.limit),
+    capReached: cap !== null && cap.reached === true,
     seatless: input.seatless === true,
   }
+}
+
+const pickNum = (v: unknown): number | undefined => (typeof v === 'number' && v >= 0 ? v : undefined)
+const pickBool = (v: unknown): boolean | undefined => (typeof v === 'boolean' ? v : undefined)
+const pickStr = (v: unknown): string | undefined => (isNonEmptyString(v) ? v : undefined)
+const pickSafe = (v: unknown): number | undefined => (isSafeCount(v) ? v : undefined)
+
+function compactObj<T extends Record<string, unknown>>(obj: T): { [K in keyof T]?: Exclude<T[K], undefined> } {
+  const out: Record<string, unknown> = {}
+  for (const [k, v] of Object.entries(obj)) if (v !== undefined) out[k] = v
+  return out as { [K in keyof T]?: Exclude<T[K], undefined> }
 }
 
 export function parseQuote(input: unknown): StoreQuoteView | null {
@@ -333,13 +347,7 @@ export function parseQuote(input: unknown): StoreQuoteView | null {
   if (typeof unitPrice !== 'number' || typeof maxCredits !== 'number' || typeof beta !== 'boolean') return null
   const rawBlocked = input.blocked
   const blocked = rawBlocked === true || (typeof rawBlocked === 'string' && rawBlocked !== '')
-  const rawBlockReason = isNonEmptyString(input.quoteBlockReason)
-    ? input.quoteBlockReason
-    : isNonEmptyString(input.block_reason)
-      ? input.block_reason
-      : typeof rawBlocked === 'string' && rawBlocked !== ''
-        ? rawBlocked
-        : null
+  const rawBlockReason = pickStr(input.quoteBlockReason) ?? pickStr(input.block_reason) ?? (typeof rawBlocked === 'string' && rawBlocked !== '' ? rawBlocked : null)
   const normalizedReason = rawBlockReason === null ? null : normalizeQuoteBlockReason(rawBlockReason)
   const funding = parseFunding(input.funding)
   return {
@@ -350,19 +358,21 @@ export function parseQuote(input: unknown): StoreQuoteView | null {
     maxCredits,
     beta,
     blocked,
-    ...(rawBlockReason !== null ? { blockReason: normalizedReason ?? rawBlockReason } : {}),
     quoteBlockReason: normalizedReason,
-    ...(typeof input.category === 'string' && input.category !== '' ? { category: input.category } : {}),
-    ...(isSafeCount(input.units) ? { units: input.units } : {}),
-    ...(isSafeCount(input.trial_units) ? { trialUnits: input.trial_units } : {}),
-    ...(isSafeCount(input.paid_units) ? { paidUnits: input.paid_units } : {}),
-    ...(typeof input.list_max === 'number' && input.list_max >= 0 ? { listMax: input.list_max } : {}),
-    ...(typeof input.estimated_credits === 'number' && input.estimated_credits >= 0 ? { estimatedCredits: input.estimated_credits } : {}),
-    ...(typeof input.expires_at === 'string' && input.expires_at !== '' ? { expiresAt: input.expires_at } : {}),
-    ...(typeof input.expired === 'boolean' ? { expired: input.expired } : {}),
-    ...(typeof input.needs_confirm === 'boolean' ? { needsConfirm: input.needs_confirm } : {}),
-    ...(typeof input.confirm_url === 'string' && input.confirm_url !== '' ? { confirmUrl: input.confirm_url } : {}),
-    ...(funding !== null ? { funding } : {}),
+    ...compactObj({
+      blockReason: rawBlockReason === null ? undefined : (normalizedReason ?? rawBlockReason),
+      category: pickStr(input.category),
+      units: pickSafe(input.units),
+      trialUnits: pickSafe(input.trial_units),
+      paidUnits: pickSafe(input.paid_units),
+      listMax: pickNum(input.list_max),
+      estimatedCredits: pickNum(input.estimated_credits),
+      expiresAt: pickStr(input.expires_at),
+      expired: pickBool(input.expired),
+      needsConfirm: pickBool(input.needs_confirm),
+      confirmUrl: pickStr(input.confirm_url),
+      funding: funding ?? undefined,
+    }),
   }
 }
 
@@ -492,8 +502,6 @@ export function parseRun(input: unknown): StoreRunView | null {
   const acceptedAt = isNonEmptyString(input.accepted_at) ? input.accepted_at : null
   return {
     runId: input.run_id,
-    ...(isNonEmptyString(input.workflow) ? { workflow: input.workflow } : {}),
-    ...(isNonEmptyString(input.workflow_name_zh) ? { workflowNameZh: input.workflow_name_zh } : {}),
     state,
     sampleSize,
     sampleTier,
@@ -503,33 +511,37 @@ export function parseRun(input: unknown): StoreRunView | null {
     appealDeadline: typeof input.appeal_deadline === 'string' ? input.appeal_deadline : null,
     deliverables,
     progress,
-    ...(isSafeCount(input.units) ? { units: input.units } : {}),
-    ...(isSafeCount(input.trial_units) ? { trialUnits: input.trial_units } : {}),
-    ...(typeof input.unit_price === 'number' && input.unit_price >= 0 ? { unitPrice: input.unit_price } : {}),
-    ...(isSafeCount(input.reserved) ? { reserved: input.reserved } : {}),
-    ...(isSafeCount(input.max_credits) ? { maxCredits: input.max_credits } : {}),
-    ...(isSafeCount(input.list_charge) ? { listCharge: input.list_charge } : {}),
-    ...(isSafeCount(input.refunded) ? { refunded: input.refunded } : {}),
-    ...(isSafeCount(input.released_credits) ? { releasedCredits: input.released_credits } : {}),
-    ...(isSafeCount(input.billable_units) ? { billableUnits: input.billable_units } : {}),
-    ...(isSafeCount(input.free_units) ? { freeUnits: input.free_units } : {}),
-    ...(isSafeCount(input.delivered_units) ? { deliveredUnits: input.delivered_units } : {}),
-    ...(typeof input.cancel_requested === 'boolean' ? { cancelRequested: input.cancel_requested } : {}),
     acceptedAt,
-    ...(typeof input.can_cancel === 'boolean' ? { canCancel: input.can_cancel } : {}),
-    ...(typeof input.can_accept === 'boolean' ? { canAccept: input.can_accept } : {}),
-    ...(typeof input.can_appeal === 'boolean' ? { canAppeal: input.can_appeal } : {}),
     unitRowsSummary,
-    ...(unitRows === undefined ? {} : { unitRows }),
-    ...(summaryCsv === null ? {} : { summaryCsv }),
-    ...(workspaceFiles === undefined ? {} : { workspaceFiles }),
     appeal,
     appealStatus,
-    ...(isNonEmptyString(input.interrupted_at) ? { interruptedAt: input.interrupted_at } : {}),
-    ...(isSafeCount(input.interrupted_unit_index) ? { interruptedUnitIndex: input.interrupted_unit_index } : {}),
-    ...(isNonEmptyString(input.interrupted_filename) ? { interruptedFilename: input.interrupted_filename } : {}),
-    ...(isSafeCount(input.cached_input_count) ? { cachedInputCount: input.cached_input_count } : {}),
-    ...(typeof input.partial_delivery === 'boolean' ? { partialDelivery: input.partial_delivery } : {}),
+    ...compactObj({
+      workflow: pickStr(input.workflow),
+      workflowNameZh: pickStr(input.workflow_name_zh),
+      units: pickSafe(input.units),
+      trialUnits: pickSafe(input.trial_units),
+      unitPrice: pickNum(input.unit_price),
+      reserved: pickSafe(input.reserved),
+      maxCredits: pickSafe(input.max_credits),
+      listCharge: pickSafe(input.list_charge),
+      refunded: pickSafe(input.refunded),
+      releasedCredits: pickSafe(input.released_credits),
+      billableUnits: pickSafe(input.billable_units),
+      freeUnits: pickSafe(input.free_units),
+      deliveredUnits: pickSafe(input.delivered_units),
+      cancelRequested: pickBool(input.cancel_requested),
+      canCancel: pickBool(input.can_cancel),
+      canAccept: pickBool(input.can_accept),
+      canAppeal: pickBool(input.can_appeal),
+      unitRows,
+      summaryCsv: summaryCsv ?? undefined,
+      workspaceFiles,
+      interruptedAt: pickStr(input.interrupted_at),
+      interruptedUnitIndex: pickSafe(input.interrupted_unit_index),
+      interruptedFilename: pickStr(input.interrupted_filename),
+      cachedInputCount: pickSafe(input.cached_input_count),
+      partialDelivery: pickBool(input.partial_delivery),
+    }),
   }
 }
 
@@ -732,39 +744,31 @@ export function parseStoreWorkflowsSnapshot(input: unknown): StoreCatalogSnapsho
     const uiSlug = isNonEmptyString(raw.uiSlug) ? raw.uiSlug : desktopUiWorkflowSlug(slug)
     const nameZh = isNonEmptyString(raw.name_zh) ? raw.name_zh : uiSlug
     const nameEn = isNonEmptyString(raw.name_en) ? raw.name_en : uiSlug
-    const unitPrice = typeof raw.unit_price === 'number' && Number.isFinite(raw.unit_price) && raw.unit_price >= 0
-      ? raw.unit_price
-      : null
+    const pricing = isRecord(raw.pricing) ? raw.pricing : null
+    const rawPrice = pricing?.unit_price_credits ?? raw.unit_price
+    const unitPrice = typeof rawPrice === 'number' && Number.isFinite(rawPrice) && rawPrice >= 0 ? rawPrice : null
+    const rawDisplay = pricing?.display_text ?? raw.display_text
+    const rawUnitLabel = pricing?.unit_label ?? raw.unit_label
+    const rawPlaceholder = pricing?.price_placeholder ?? raw.price_placeholder
     const signup = raw.signup !== null && raw.signup !== undefined
       ? parseStoreSignupReceipt(raw.signup, slug)
       : null
     items.push({
-      slug,
-      uiSlug,
-      status,
-      nameZh,
-      nameEn,
-      runnable: raw.runnable === true,
-      unitPrice,
-      ...(typeof raw.trial_available === 'boolean' ? { trialAvailable: raw.trial_available } : {}),
-      signup,
+      slug, uiSlug, status, nameZh, nameEn, runnable: raw.runnable === true, unitPrice, signup,
+      ...compactObj({
+        trialAvailable: pickBool(raw.trial_available),
+        displayText: pickStr(rawDisplay),
+        unitLabel: pickStr(rawUnitLabel),
+        pricePlaceholder: pickBool(rawPlaceholder),
+      }),
     })
   }
   return {
-    cacheState,
-    authenticated: input.authenticated === true,
-    accountId: isNonEmptyString(input.accountId)
-      ? input.accountId
-      : isNonEmptyString(input.account_id)
-        ? input.account_id
-        : null,
-    productUpdates: typeof input.productUpdates === 'boolean'
-      ? input.productUpdates
-      : typeof input.product_updates === 'boolean'
-        ? input.product_updates
-        : null,
-    lastSyncedAt: isNonEmptyString(input.lastSyncedAt) ? input.lastSyncedAt : null,
-    errorCode: isNonEmptyString(input.errorCode) ? input.errorCode : null,
+    cacheState, authenticated: input.authenticated === true,
+    accountId: pickStr(input.accountId) ?? pickStr(input.account_id) ?? null,
+    productUpdates: pickBool(input.productUpdates) ?? pickBool(input.product_updates) ?? null,
+    lastSyncedAt: pickStr(input.lastSyncedAt) ?? null,
+    errorCode: pickStr(input.errorCode) ?? null,
     items,
   }
 }

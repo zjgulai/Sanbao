@@ -9,6 +9,8 @@ import {
 import { Button } from '../ui/button.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 
+export type UsageLedgerRefreshResult = { readonly ok: boolean; readonly error?: string | null }
+
 export function useUsageLedgerSubView(options: {
   readonly initialSubView: 'overview' | 'ledger'
   readonly cloudSyncEnabled: boolean
@@ -18,7 +20,9 @@ export function useUsageLedgerSubView(options: {
     options.initialSubView === 'ledger' || consumePendingUsageLedgerOpen() ? 'ledger' : 'overview'
   ))
   const [liveLedger, setLiveLedger] = useState<UsageLedgerSnapshotDTO | null>(() => options.usageLedger ?? null)
+  const [nextOffset, setNextOffset] = useState<number | null>(null)
   const [ledgerLoading, setLedgerLoading] = useState(false)
+  const [loadingMore, setLoadingMore] = useState(false)
   const [ledgerError, setLedgerError] = useState<string | null>(null)
   useEffect(() => {
     if (options.usageLedger != null) setLiveLedger(options.usageLedger)
@@ -29,22 +33,51 @@ export function useUsageLedgerSubView(options: {
     window.addEventListener('sage:open-usage-ledger', onOpenLedger)
     return () => { window.removeEventListener('sage:open-usage-ledger', onOpenLedger) }
   }, [])
-  const refresh = useCallback(async (signal?: AbortSignal) => {
+  const refresh = useCallback(async (signal?: AbortSignal): Promise<UsageLedgerRefreshResult> => {
     setLedgerLoading(true)
     setLedgerError(null)
-    const outcome = await fetchDesktopUsageLedger(signal)
-    if (signal?.aborted) return
+    const outcome = await fetchDesktopUsageLedger(signal, 0)
+    if (signal?.aborted) return { ok: false, error: null }
     setLedgerLoading(false)
-    if (outcome.kind === 'read') setLiveLedger(outcome.snapshot)
-    else if (outcome.kind === 'unavailable') setLedgerError(explainRefusal('用量明细暂时未能同步', outcome.code))
+    if (outcome.kind === 'read') {
+      setLiveLedger(outcome.snapshot)
+      setNextOffset(outcome.snapshot.nextOffset ?? null)
+      return { ok: true, error: null }
+    }
+    if (outcome.kind === 'empty') { setNextOffset(null); return { ok: true, error: null } }
+    const msg = explainRefusal('用量明细暂时未能同步', outcome.code)
+    setLedgerError(msg)
+    return { ok: false, error: msg }
   }, [])
+  const loadMore = useCallback(async (): Promise<UsageLedgerRefreshResult> => {
+    if (loadingMore || nextOffset === null) return { ok: false, error: null }
+    setLoadingMore(true)
+    const outcome = await fetchDesktopUsageLedger(undefined, nextOffset)
+    setLoadingMore(false)
+    if (outcome.kind !== 'read') {
+      const msg = outcome.kind === 'unavailable' ? explainRefusal('加载更多流水失败', outcome.code) : '没有更多流水了。'
+      setLedgerError(msg)
+      return { ok: false, error: msg }
+    }
+    const snap = outcome.snapshot
+    setNextOffset(snap.nextOffset ?? null)
+    setLiveLedger((prev) => {
+      if (prev === null) return snap
+      const seen = new Set(prev.entries.map((e) => e.entryId))
+      const entries = [...prev.entries, ...snap.entries.filter((e) => !seen.has(e.entryId))]
+      const sum = entries.reduce((acc, e) => (e.kind === 'refund' && e.creditsDelta !== null ? acc + e.creditsDelta : acc), 0)
+      const base = snap.summary.refundedCredits ?? prev.summary.refundedCredits
+      return { ...snap, entries, summary: { ...snap.summary, refundedCredits: base === null && sum === 0 ? null : Math.max(base ?? 0, sum) } }
+    })
+    return { ok: true, error: null }
+  }, [loadingMore, nextOffset])
   useEffect(() => {
     if (subView !== 'ledger' || !options.cloudSyncEnabled || options.usageLedger != null) return
     const controller = new AbortController()
     void refresh(controller.signal)
     return () => { controller.abort() }
   }, [subView, options.cloudSyncEnabled, options.usageLedger, refresh])
-  return { subView, setSubView, snapshot: liveLedger ?? options.usageLedger ?? null, loading: ledgerLoading, error: ledgerError, refresh }
+  return { subView, setSubView, snapshot: liveLedger ?? options.usageLedger ?? null, loading: ledgerLoading, loadingMore, nextOffset, error: ledgerError, refresh, loadMore }
 }
 
 export type UsageLedgerFilterId = 'all' | 'charge' | 'reserve' | 'refund_release'
@@ -92,31 +125,54 @@ function formatSummaryCredits(value: number | null, prefix = ''): string {
 export interface UsageLedgerRefundsPageProps {
   readonly snapshot: UsageLedgerSnapshotDTO | null
   readonly loading?: boolean
+  readonly loadingMore?: boolean
+  readonly hasMore?: boolean
   readonly unavailableNote?: string | null
   readonly onBack: () => void
-  readonly onRefresh?: () => void
+  readonly onRefresh?: () => Promise<UsageLedgerRefreshResult> | void
+  readonly onLoadMore?: () => Promise<UsageLedgerRefreshResult> | void
   readonly onExportCsv?: (csv: string, count: number) => void
 }
 
 export function UsageLedgerRefundsPage({
   snapshot,
   loading = false,
+  loadingMore = false,
+  hasMore,
   unavailableNote = null,
   onBack,
   onRefresh,
+  onLoadMore,
   onExportCsv,
 }: UsageLedgerRefundsPageProps): ReactNode {
   const [filter, setFilter] = useState<UsageLedgerFilterId>('all')
   const [exportNote, setExportNote] = useState<string | null>(null)
   const [exportBusy, setExportBusy] = useState(false)
+  const [refreshBusy, setRefreshBusy] = useState(false)
 
   const summary = snapshot?.summary ?? null
   const syncReady = !loading && summary !== null && summary.syncComplete
+  const showLoadMore = !loading && (hasMore ?? (summary !== null && !summary.syncComplete))
   const allEntries = snapshot?.entries ?? []
   const filteredEntries = useMemo(
     () => allEntries.filter((entry) => matchesFilter(entry, filter)),
     [allEntries, filter],
   )
+  const runRefresh = async (): Promise<void> => {
+    if (onRefresh === undefined || refreshBusy) return
+    setRefreshBusy(true)
+    setExportNote(null)
+    try {
+      const outcome = await onRefresh()
+      if (outcome !== undefined && !outcome.ok) {
+        setExportNote(outcome.error ?? '用量明细刷新失败，请稍后重试。')
+        return
+      }
+      setExportNote('已刷新用量明细。')
+    } finally {
+      setRefreshBusy(false)
+    }
+  }
 
   const handleExportCsv = (): void => {
     if (exportBusy || filteredEntries.length === 0) return
@@ -169,10 +225,9 @@ export function UsageLedgerRefundsPage({
           {onRefresh !== undefined ? (
             <Button
               variant="ghost"
-              onClick={() => {
-                onRefresh()
-                setExportNote(`已刷新用量明细（共 ${String(filteredEntries.length)} 条记录）。`)
-              }}
+              busy={refreshBusy}
+              busyLabel="刷新中…"
+              onClick={() => { void runRefresh() }}
             >
               刷新明细
             </Button>
@@ -197,7 +252,7 @@ export function UsageLedgerRefundsPage({
           <span className="ds1-banner-copy">{unavailableNote}</span>
           {onRefresh !== undefined ? (
             <div className="ds1-banner-actions">
-              <button type="button" className="text-button" onClick={onRefresh}>重试</button>
+              <button type="button" className="text-button" onClick={() => { void runRefresh() }}>重试</button>
             </div>
           ) : null}
         </div>
@@ -278,6 +333,12 @@ export function UsageLedgerRefundsPage({
               ))}
             </tbody>
           </table>
+          {showLoadMore ? (
+            <div className="sg-row-actions" style={{ justifyContent: 'space-between', marginTop: '10px' }}>
+              <span className="page-note">流水较多，当前仅加载前部分记录。</span>
+              <Button variant="secondary" busy={loadingMore} busyLabel="加载中…" data-testid="a13b-load-more" disabled={onLoadMore === undefined} onClick={() => { void onLoadMore?.() }}>加载更多流水</Button>
+            </div>
+          ) : null}
         </section>
       )}
     </section>

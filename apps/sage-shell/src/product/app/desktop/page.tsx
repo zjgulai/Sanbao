@@ -354,6 +354,14 @@ export function DesktopPage({
     if (next === '协作' || next === '知识中心') refreshNow()
     if (next === '新任务' && accountRead.kind === 'read' && accountRead.state.auth === 'signed-in') refreshCatalog()
   }
+  const navigateRef = useRef(navigate)
+  navigateRef.current = navigate
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined
+    const onOpenLedger = (): void => { navigateRef.current('用量与账单') }
+    window.addEventListener('sage:open-usage-ledger', onOpenLedger)
+    return () => { window.removeEventListener('sage:open-usage-ledger', onOpenLedger) }
+  }, [])
   const openMatterFromRoster = (matterRef: string): void => {
     const cas = state.kind === 'read' ? state.activeContext?.contextGeneration ?? null : null
     if (cas === null) { setNotice('事项上下文尚未就绪，暂不能打开该事项。'); return }

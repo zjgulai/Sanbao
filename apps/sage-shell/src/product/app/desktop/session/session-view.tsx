@@ -12,7 +12,8 @@ import { SessionHeaderState } from './session-header-actions.js'
 import { deriveWorkflowProgressSteps, SessionWorkflowProgressRail } from './session-workflow-progress-rail.js'
 import { TerminalSection, JobsSection, SideChatsSection, SessionArchiveSection, MaterialsSection, OrchestrationSection } from './session-rail-sections.js'
 import { SessionActionDock } from './session-action-dock.js'
-import { SessionQuoteCard, buildQuoteAdminReminder, copyAdminReminderText } from './session-quote-card.js'
+import { SessionQuoteCard, buildQuoteAdminReminder, copyAdminReminderText, resolveQuoteClosureContexts } from './session-quote-card.js'
+import type { StoreQuoteFormInput, StoreQuoteView, StoreRunView } from '../extensions/store-run-contract.js'
 import type { BillingQuoteBlockContext } from '../../../../domain/billing-account-state.js'
 import { MAX_VISIBLE_TURNS, SessionMainColumn } from './session-main-column.js'
 import { assembleConversation, type FailureAction } from './session-assembly.js'
@@ -159,6 +160,16 @@ export interface DesktopSessionViewProps {
   readonly contextWarningPercent?: 75 | 90
   readonly contextUsageRatio?: number | null
   readonly billingQuoteBlock?: BillingQuoteBlockContext | null
+  readonly activeQuote?: StoreQuoteView | null
+  readonly activeQuoteInput?: StoreQuoteFormInput | null
+  readonly activeQuoteAccountId?: string | null
+  readonly activeBillingAccountId?: string | null
+  readonly activeBillingAccountLabel?: string
+  readonly availableCredits?: number | null
+  readonly cachedInputFilenames?: readonly string[]
+  readonly onQuoteUpdated?: (quote: StoreQuoteView) => void
+  readonly onRunStarted?: (run: StoreRunView) => void
+  readonly onRefreshBilling?: () => void | Promise<void>
   readonly onSwitchPersonalAccount?: () => void
   readonly onNotifyAdmin?: () => void
   readonly onOpenWebsiteCredits?: () => void
@@ -180,7 +191,7 @@ export function DesktopSessionView({
   runs = null, anchors = null, selectedInputs = [], onReadRuns, onMoreRuns, onReadRunDetail, onReadAnchors, onLocateAnchor,
   onSelectInput, onClearInput, onObserve, observeBusy, observeNote, onOpenExternal, onSuggest, onBusinessAction, onApplyContentReview, onRetryTurn, onConfigureModels, onOpenOrchestration, onStopExecution, initialWorkflowIntakeTitle = null, usage, onOpenBilling,
   readoutKnowledge, onOpenConnectors, companionInitialUrl,
-  dockInComposer = false, localTokenWarning = null, suggestions, promptSuggestionsEnabled, openRailOrchestrationTick = 0, currentDraft, headerZone0, contextWarningPercent = 75, contextUsageRatio = null, billingQuoteBlock = null, onSwitchPersonalAccount, onNotifyAdmin, onOpenWebsiteCredits, foldReplyProcess = true, memoryHints, newMemoryReceipt = null,
+  dockInComposer = false, localTokenWarning = null, suggestions, promptSuggestionsEnabled, openRailOrchestrationTick = 0, currentDraft, headerZone0, contextWarningPercent = 75, contextUsageRatio = null, billingQuoteBlock = null, activeQuote = null, activeQuoteInput = null, activeQuoteAccountId = null, activeBillingAccountId = null, activeBillingAccountLabel, availableCredits = null, cachedInputFilenames, onQuoteUpdated, onRunStarted, onRefreshBilling, onSwitchPersonalAccount, onNotifyAdmin, onOpenWebsiteCredits, foldReplyProcess = true, memoryHints, newMemoryReceipt = null,
 }: DesktopSessionViewProps): ReactNode {
   const hasDesktopRailContent = (artifacts?.state === 'read' && artifacts.cards.length > 0)
     || (attachments?.state === 'read' && attachments.items.length > 0)
@@ -558,27 +569,46 @@ export function DesktopSessionView({
           : null}
       </div>
     ) : null}
-    {billingQuoteBlock !== null ? (
-      <div className="ds1-quote-banner">
-        <SessionQuoteCard
-          title={billingQuoteBlock.workflowTitle}
-          deliverableSummary={billingQuoteBlock.workflowTitle}
-          basisSummary="企业账户报价校验"
-          quoteBlockContext={billingQuoteBlock}
-          onNotifyAdmin={() => {
-            if (onNotifyAdmin !== undefined) {
-              onNotifyAdmin()
-              return
-            }
-            const summary = buildQuoteAdminReminder(billingQuoteBlock)
-            void copyAdminReminderText(summary).then(setReplyNote)
-          }}
-          {...(onOpenBilling === undefined ? {} : { onOpenBilling })}
-          {...(onSwitchPersonalAccount === undefined ? {} : { onSwitchPersonal: onSwitchPersonalAccount })}
-          {...(onOpenWebsiteCredits === undefined ? {} : { onOpenWebsiteCredits })}
-        />
-      </div>
-    ) : null}
+    {(() => {
+      const closure = resolveQuoteClosureContexts({
+        quote: activeQuote,
+        quoteInput: activeQuoteInput,
+        quoteAccountId: activeQuoteAccountId,
+        activeBillingAccountId,
+        ...(activeBillingAccountLabel !== undefined ? { activeBillingAccountLabel } : {}),
+        availableCredits,
+        ...(usage !== undefined ? { usage } : {}),
+        ...(cachedInputFilenames !== undefined ? { cachedFiles: cachedInputFilenames } : {}),
+        ...(onQuoteUpdated !== undefined ? { onQuoteUpdated } : {}),
+        ...(onRunStarted !== undefined ? { onRunStarted } : {}),
+        ...(onRefreshBilling !== undefined ? { onRefreshBilling } : {}),
+        ...(onSwitchPersonalAccount !== undefined ? { onSwitchAccount: onSwitchPersonalAccount } : {}),
+      })
+      if (billingQuoteBlock === null && closure.expiredContext === null && closure.topupResumeContext === null) return null
+      return (
+        <div className="ds1-quote-banner">
+          <SessionQuoteCard
+            title={billingQuoteBlock?.workflowTitle ?? activeQuote?.workflow ?? '工作流报价'}
+            deliverableSummary={billingQuoteBlock?.workflowTitle ?? activeQuote?.summary ?? ''}
+            basisSummary="计费账户报价校验"
+            quoteBlockContext={billingQuoteBlock}
+            expiredContext={closure.expiredContext}
+            topupResumeContext={closure.topupResumeContext}
+            onNotifyAdmin={() => {
+              if (onNotifyAdmin !== undefined) {
+                onNotifyAdmin()
+                return
+              }
+              if (billingQuoteBlock === null) return
+              void copyAdminReminderText(buildQuoteAdminReminder(billingQuoteBlock)).then(setReplyNote)
+            }}
+            {...(onOpenBilling === undefined ? {} : { onOpenBilling })}
+            {...(onSwitchPersonalAccount === undefined ? {} : { onSwitchPersonal: onSwitchPersonalAccount })}
+            {...(onOpenWebsiteCredits === undefined ? {} : { onOpenWebsiteCredits })}
+          />
+        </div>
+      )
+    })()}
     {previewActive ? <div ref={previewToolbar} className="session-preview-toolbar">
       <ArtifactPreviewControls artifacts={artifacts} onArtifactClose={onArtifactClose} onArtifactFullscreen={onArtifactFullscreen} onArtifactWindow={onArtifactWindow} />
     </div> : null}

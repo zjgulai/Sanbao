@@ -34,6 +34,63 @@ export interface UsageLedgerSnapshotDTO {
   readonly summary: UsageLedgerSummaryDTO
   readonly entries: readonly UsageLedgerEntryDTO[]
   readonly syncedAt: string | null
+  readonly nextOffset?: number | null
+}
+
+export const APPEAL_IMAGE_MAX_BYTES = 5 * 1024 * 1024
+export const APPEAL_IMAGE_MAX_FILES = 5
+
+export function formatAppealFileSize(bytes: number): string {
+  const kb = Math.max(1, Math.round(bytes / 1024))
+  return kb >= 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${kb} KB`
+}
+
+const MIME_BY_EXT: readonly [string, 'image/png' | 'image/jpeg' | 'image/webp'][] = [
+  ['.png', 'image/png'], ['.jpg', 'image/jpeg'], ['.jpeg', 'image/jpeg'], ['.webp', 'image/webp'],
+]
+const matchBytes = (b: Uint8Array, off: number, seq: readonly number[]) => b.byteLength >= off + seq.length && seq.every((v, i) => b[off + i] === v)
+
+export function validateAppealImageFile(
+  filename: string,
+  size: number,
+  h: Uint8Array,
+): { readonly ok: true; readonly mimeType: 'image/png' | 'image/jpeg' | 'image/webp' } | { readonly ok: false; readonly message: string } {
+  const lower = filename.trim().toLowerCase()
+  const ext = MIME_BY_EXT.find(([s]) => lower.endsWith(s))?.[1]
+  if (!ext) return { ok: false, message: `「${filename}」仅支持 PNG / JPG / WEBP 图片。` }
+  if (size <= 0) return { ok: false, message: `「${filename}」是空文件。` }
+  if (size > APPEAL_IMAGE_MAX_BYTES) return { ok: false, message: `「${filename}」超过 5 MB 单文件上限。` }
+  const magic = matchBytes(h, 0, [137, 80, 78, 71, 13, 10, 26, 10]) ? 'image/png'
+    : matchBytes(h, 0, [255, 216, 255]) ? 'image/jpeg'
+      : matchBytes(h, 0, [82, 73, 70, 70]) && matchBytes(h, 8, [87, 69, 66, 80]) ? 'image/webp' : null
+  return magic === ext ? { ok: true, mimeType: magic } : { ok: false, message: `「${filename}」文件头与扩展名不一致。` }
+}
+
+const pickStr = (a: unknown, b?: unknown) => isNonEmptyString(a) ? a : isNonEmptyString(b) ? b : undefined
+
+/** Parses a terminal Sage-2.0 `appeal_dict` (or parsed `StoreAppealView`) into DS3-A10c verdict details. */
+export function parseAppealVerdict(input: unknown): AppealVerdictDetailDTO | null {
+  if (!isRecord(input) || input.state !== 'decided' || !isNonEmptyString(input.number)) return null
+  const r = input.refund_credits ?? input.refundCredits
+  const refund = typeof r === 'number' && Number.isFinite(r) && r >= 0 ? r : 0
+  const ok = input.status === 'appeal_approved' || refund > 0 || (isRecord(input.decisions) && Object.values(input.decisions).includes('upheld'))
+  const units = Array.isArray(input.units) ? input.units.filter((u): u is string => typeof u === 'string' && u.trim() !== '') : []
+  const item = typeof input.item === 'string' ? input.item.trim() : ''
+  const reason = (pickStr(input.decision_reason, input.decisionReason) ?? '').trim()
+  const reviewerLabel = pickStr(input.reviewer_label, input.reviewerLabel)
+  const suggestionText = pickStr(input.remediation_note, input.remediationNote)
+  return {
+    outcome: ok ? 'appeal_approved' : 'appeal_rejected',
+    referenceNo: input.number,
+    decidedAt: pickStr(input.decided_at, input.decidedAt) ?? '—',
+    headline: ok ? (refund > 0 ? `退费已到账：原路退回 ${refund} credits` : '申诉成立，已完成复核确认') : '维持原判（本次申诉已完结，不予退费）',
+    creditsLabel: ok ? `+${refund} credits` : '不予退费',
+    targetSubject: [item, units.length ? `条目 ${units.join('、')}` : ''].filter(Boolean).join(' · ') || '本次申诉条目',
+    basisLabel: ok ? '运营复核理由' : '维持原判依据',
+    basisText: reason || (ok ? '复核确认申诉成立。' : '经核查原结论符合规则标准。'),
+    ...(suggestionText ? { suggestionText } : {}),
+    ...(reviewerLabel ? { reviewerLabel } : {}),
+  }
 }
 
 export interface AppealSupplementAttachmentDTO {
@@ -70,27 +127,12 @@ const LEDGER_KINDS = new Set<UsageLedgerEntryKind>(['charge', 'refund', 'release
 
 function parseLedgerEntry(raw: unknown): UsageLedgerEntryDTO | null {
   if (!isRecord(raw)) return null
-  const entryId = isNonEmptyString(raw.entryId) ? raw.entryId : isNonEmptyString(raw.id) ? raw.id : null
-  const referenceNo = isNonEmptyString(raw.referenceNo) ? raw.referenceNo : null
-  const occurredAt = isNonEmptyString(raw.occurredAt) ? raw.occurredAt : null
-  const title = isNonEmptyString(raw.title) ? raw.title : null
-  const detail = typeof raw.detail === 'string' ? raw.detail : ''
-  const kind = typeof raw.kind === 'string' && LEDGER_KINDS.has(raw.kind as UsageLedgerEntryKind)
-    ? (raw.kind as UsageLedgerEntryKind)
-    : null
-  const statusLabel = isNonEmptyString(raw.statusLabel) ? raw.statusLabel : null
-  const creditsDisplay = isNonEmptyString(raw.creditsDisplay) ? raw.creditsDisplay : null
+  const entryId = pickStr(raw.entryId, raw.id)
+  const [referenceNo, occurredAt, title, statusLabel, creditsDisplay] = [raw.referenceNo, raw.occurredAt, raw.title, raw.statusLabel, raw.creditsDisplay].map((v) => pickStr(v))
+  const kind = typeof raw.kind === 'string' && LEDGER_KINDS.has(raw.kind as UsageLedgerEntryKind) ? (raw.kind as UsageLedgerEntryKind) : null
   if (!entryId || !referenceNo || !occurredAt || !title || !kind || !statusLabel || !creditsDisplay) return null
   return {
-    entryId,
-    referenceNo,
-    occurredAt,
-    title,
-    detail,
-    kind,
-    statusLabel,
-    creditsDelta: parseOptionalNumber(raw.creditsDelta),
-    creditsDisplay,
+    entryId, referenceNo, occurredAt, title, detail: typeof raw.detail === 'string' ? raw.detail : '', kind, statusLabel, creditsDelta: parseOptionalNumber(raw.creditsDelta), creditsDisplay,
     ...(isNonEmptyString(raw.leadExpert) ? { leadExpert: raw.leadExpert } : {}),
     ...(isNonEmptyString(raw.runId) ? { runId: raw.runId } : {}),
   }
@@ -106,6 +148,7 @@ export function parseUsageLedgerSnapshot(input: unknown): UsageLedgerSnapshotDTO
     const parsed = parseLedgerEntry(row)
     if (parsed !== null) entries.push(parsed)
   }
+  const nextOffset = parseOptionalNumber(input.nextOffset)
   return {
     summary: {
       periodLabel,
@@ -118,6 +161,7 @@ export function parseUsageLedgerSnapshot(input: unknown): UsageLedgerSnapshotDTO
     },
     entries,
     syncedAt: isNonEmptyString(input.syncedAt) ? input.syncedAt : null,
+    ...(nextOffset !== null ? { nextOffset } : { nextOffset: null }),
   }
 }
 
@@ -126,10 +170,13 @@ export type DesktopUsageLedgerFetchResult =
   | { readonly kind: 'empty' }
   | { readonly kind: 'unavailable'; readonly code: string }
 
-export async function fetchDesktopUsageLedger(signal?: AbortSignal): Promise<DesktopUsageLedgerFetchResult> {
+export async function fetchDesktopUsageLedger(signal?: AbortSignal, offset?: number): Promise<DesktopUsageLedgerFetchResult> {
   if (typeof fetch !== 'function') return { kind: 'empty' }
   try {
-    const response = await fetch(`${CLOUD_COMMERCE_ROUTE}?resource=usage-ledger`, {
+    const query = offset !== undefined && Number.isSafeInteger(offset) && offset > 0
+      ? `?resource=usage-ledger&offset=${String(offset)}`
+      : '?resource=usage-ledger'
+    const response = await fetch(`${CLOUD_COMMERCE_ROUTE}${query}`, {
       method: 'GET',
       cache: 'no-store',
       signal: signal ?? AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS),

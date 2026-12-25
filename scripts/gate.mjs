@@ -1281,7 +1281,7 @@ function runSageShellQuality() {
   // segment ~60 s (2026-11-18). A 600 s cap leaves 2.2x headroom, which a loaded machine consumes —
   // the step is then killed and reported as a failure that names no assertion. The caps below keep
   // a genuine hang bounded while covering a 3-4x slowdown.
-  for (const [step, budget] of [['test', 300000], ['test:electron', 1200000]]) {
+  for (const [step, budget] of [['test', process.env.CI ? 900_000 : 300_000], ['test:electron', 1200000]]) {
     const result = runScript(shellRoot, `pnpm run ${step}`, budget)
     if (result.code !== 0) violations.push(commandFailure(`apps/sage-shell ${step}`, result))
   }

@@ -698,6 +698,7 @@ export interface StoreSentimentSessionCardDTO {
   readonly charged?: number
   readonly appealDeadline?: string | null
   readonly initialSafeReplaced?: boolean
+  readonly appeal?: unknown
 }
 
 export function parseStoreSentimentSessionCard(input: unknown): StoreSentimentSessionCardDTO | null {
@@ -733,6 +734,7 @@ export function parseStoreSentimentSessionCard(input: unknown): StoreSentimentSe
     unitPrice: typeof input.unitPrice === 'number' && Number.isFinite(input.unitPrice) ? input.unitPrice : 200,
     maxCredits: typeof input.maxCredits === 'number' && Number.isFinite(input.maxCredits) ? input.maxCredits : 200,
     ...(typeof input.runId === 'string' && input.runId !== '' ? { runId: input.runId } : {}),
+    ...(input.appeal !== undefined ? { appeal: input.appeal } : {}),
     runState,
     sampleSize,
     sampleTier,

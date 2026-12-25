@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import { readCloudUsageLedger } from '../src/main/commerce/usage-ledger-projection.js'
 import {
   SERVER_REFUSAL_HTTP,
   createCloudCommerceClient,
@@ -456,5 +457,66 @@ describe('BC-19 cloud commerce client (BR-21 main-owned transport)', () => {
       code: 'cloud-rate-limited',
       retryAfterSeconds: 12,
     })
+  })
+
+  it('Wave V1 A13b: accepts not_offered renewal_setup, appeal_refund items, paginates up to 10 pages, and separates release/unfreeze', async () => {
+    const subOk = await make(async () => json({
+      state: 'read', source: 'django-commerce', currency: 'CNY',
+      items: [{ ...SUB, renewal_setup: { status: 'not_offered', separate_authorization_required: true } }],
+    })).client.subscriptions()
+    expect(subOk).toMatchObject({ state: 'read', data: [{ renewalSetup: { status: 'not_offered', separateAuthorizationRequired: true } }] })
+
+    const usageOk = await make(async () => json(usagePage({
+      items: [{ ...USAGE_ITEM, kind: 'appeal_refund', reason: 'appeal_refund', source_key: 'store-appeal:A123', run_id: 'R123456789', appeal_number: 'A123' }],
+    }))).client.usage(0)
+    expect(usageOk).toMatchObject({
+      state: 'read',
+      data: { items: [{ kind: 'appeal_refund', reason: 'appeal_refund', sourceKey: 'store-appeal:A123', runId: 'R123456789', appealNumber: 'A123' }] },
+    })
+
+    const calls: number[] = []
+    const paged = await readCloudUsageLedger(async (req) => {
+      if (req.resource === 'billing') {
+        return {
+          state: 'read',
+          data: {
+            account: { id: 'acct-1', displayName: '林晓' },
+            credits: { available: '500', reserved: '0', consumed: '100', expired: '0', frozen: '0', refunded: '0', batches: [], refundsAvailable: false },
+            capabilities: { subscription: true, invoices: false, paymentMethods: false, refunds: false },
+            subscriptions: [],
+            syncedAt: '2026-12-26T00:00:00Z',
+          },
+        }
+      }
+      calls.push(req.offset)
+      return {
+        state: 'read',
+        data: {
+          accountId: 'acct-1',
+          offset: req.offset,
+          nextOffset: req.offset + 50,
+          total: 600,
+          items: req.offset === 0
+            ? [
+                { id: 'r1', kind: 'grant', quantity: '200', batchId: 'b1', source: 'purchased', orderId: null, reservationId: null, seatId: null, occurredAt: '2026-12-25T10:00:00Z' },
+                { id: 'r2', kind: 'grant', quantity: '50', batchId: 'b2', source: 'purchased', orderId: 'ord-1', reservationId: null, seatId: null, occurredAt: '2026-12-25T10:01:00Z' },
+                { id: 'r3', kind: 'appeal_refund', quantity: '100', batchId: 'b3', source: 'purchased', orderId: null, reservationId: null, seatId: null, occurredAt: '2026-12-25T10:02:00Z', appealNumber: 'A-99' },
+                { id: 'u1', kind: 'unfreeze', quantity: '40', batchId: 'b4', source: 'subscription', orderId: null, reservationId: 'res-1', seatId: null, occurredAt: '2026-12-25T10:03:00Z' },
+              ]
+            : [],
+        },
+      }
+    })
+    expect(calls).toHaveLength(10)
+    expect(paged.state).toBe('read')
+    if (paged.state !== 'read') return
+    expect(paged.data.summary.syncComplete).toBe(false)
+    expect(paged.data.summary.refundedCredits).toBe(300)
+    expect(paged.data.nextOffset).toBe(500)
+    expect(paged.data.entries.map((e) => [e.entryId, e.kind, e.statusLabel, e.creditsDisplay])).toEqual([
+      ['r1', 'refund', '已退回', '+200 credits'],
+      ['r3', 'refund', '已退回', '+100 credits'],
+      ['u1', 'release', '预留解冻', '解冻 40 credits'],
+    ])
   })
 })

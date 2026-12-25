@@ -200,6 +200,7 @@ export interface DesktopStoreWorkflowCatalogWireItem {
   readonly slug: string; readonly uiSlug: string; readonly status: 'listed' | 'preparing'
   readonly name_zh: string; readonly name_en: string; readonly runnable: boolean
   readonly unit_price: number | null; readonly trial_available?: boolean
+  readonly display_text?: string | null; readonly unit_label?: string | null; readonly price_placeholder?: boolean
   readonly signup: { readonly notify: boolean; readonly created_at: string } | null
 }
 
@@ -225,6 +226,14 @@ export type DesktopStoreAction =
     readonly item?: string
     readonly units?: readonly string[]
   }
+  | {
+    readonly action: 'store-appeal-supplement'
+    readonly runId: string
+    readonly note: string
+    readonly fileIds?: readonly string[]
+    readonly appealNumber?: string
+  }
+  | { readonly action: 'store-retry'; readonly runId: string; readonly lang?: 'zh' | 'en' }
   | { readonly action: 'store-draft-export'; readonly draftId: string; readonly format: 'copy' | 'export' }
 
 export interface DesktopStoreClientDeps {
@@ -250,6 +259,7 @@ export interface DesktopStoreAccessPlanCallOptions {
 export interface DesktopStoreClient {
   readonly accounts: () => Promise<DesktopStoreResult<DesktopStoreAccounts>>
   readonly workflows: () => Promise<DesktopStoreResult<DesktopStoreWorkflowCatalog>>
+  readonly publicCatalog: () => Promise<DesktopStoreResult<DesktopStoreWorkflowCatalog>>
   readonly signup: (input: { readonly workflow: string; readonly notify?: boolean }) => Promise<DesktopStoreResult<DesktopStoreSignupWireReceipt>>
   readonly runs: () => Promise<DesktopStoreResult<readonly DesktopStoreRunSummary[]>>
   readonly run: (runId: string) => Promise<DesktopStoreResult<DesktopStoreRunSummary>>
@@ -631,11 +641,21 @@ function parseWorkflowCatalog(value: unknown): DesktopStoreWorkflowCatalog | nul
       if (!isRecord(raw.signup) || typeof raw.signup.notify !== 'boolean' || !text(raw.signup.created_at)) return null
       signup = { notify: raw.signup.notify, created_at: raw.signup.created_at }
     }
+    const pricing = isRecord(raw.pricing) ? raw.pricing : null
+    const rawDisplay = pricing?.display_text ?? raw.display_text
+    const rawUnitLabel = pricing?.unit_label ?? raw.unit_label
+    const rawPlaceholder = pricing?.price_placeholder ?? raw.price_placeholder
+    if (rawDisplay !== undefined && !textOrNull(rawDisplay)) return null
+    if (rawUnitLabel !== undefined && !textOrNull(rawUnitLabel)) return null
+    if (rawPlaceholder !== undefined && typeof rawPlaceholder !== 'boolean') return null
     items.push({
       slug: raw.slug, uiSlug: toDesktopCatalogWorkflowSlug(raw.slug), status: raw.status,
       name_zh: raw.name_zh, name_en: raw.name_en, runnable: raw.runnable,
       unit_price: raw.unit_price as number | null,
       ...(raw.trial_available === undefined ? {} : { trial_available: raw.trial_available }),
+      ...(rawDisplay === undefined ? {} : { display_text: rawDisplay as string | null }),
+      ...(rawUnitLabel === undefined ? {} : { unit_label: rawUnitLabel as string | null }),
+      ...(rawPlaceholder === undefined ? {} : { price_placeholder: rawPlaceholder }),
       signup,
     })
   }
@@ -644,6 +664,37 @@ function parseWorkflowCatalog(value: unknown): DesktopStoreWorkflowCatalog | nul
     product_updates: value.product_updates === undefined ? null : (value.product_updates as boolean | null),
     items,
   }
+}
+
+function parsePublicCatalog(value: unknown): DesktopStoreWorkflowCatalog | null {
+  if (!isRecord(value) || !Array.isArray(value.items)) return null
+  const items: DesktopStoreWorkflowCatalogWireItem[] = []
+  for (const raw of value.items) {
+    if (!isRecord(raw) || raw.asset_kind !== 'workflow') continue
+    const slug = typeof raw.canonical_slug === 'string' && WORKFLOW_SLUG.test(raw.canonical_slug)
+      ? raw.canonical_slug
+      : typeof raw.slug === 'string' && WORKFLOW_SLUG.test(raw.slug) ? raw.slug : null
+    if (slug === null || typeof raw.name_zh !== 'string' || typeof raw.name_en !== 'string') return null
+    const pricing = isRecord(raw.pricing) ? raw.pricing : null
+    const status = raw.declared_supply_state === 'runnable' ? 'listed' : 'preparing'
+    const unitPrice = pricing !== null && nonNegInt(pricing.unit_price_credits) ? pricing.unit_price_credits : null
+    const displayText = pricing !== null && textOrNull(pricing.display_text) ? pricing.display_text : undefined
+    const unitLabel = pricing !== null && textOrNull(pricing.unit_label) ? pricing.unit_label : undefined
+    const pricePlaceholder = pricing !== null && typeof pricing.price_placeholder === 'boolean' ? pricing.price_placeholder : undefined
+    const trialAvailable = pricing !== null && typeof pricing.trial_available === 'boolean' ? pricing.trial_available : undefined
+    items.push({
+      slug, uiSlug: toDesktopCatalogWorkflowSlug(slug), status,
+      name_zh: raw.name_zh, name_en: raw.name_en,
+      runnable: status === 'listed' && raw.executor_wired === true,
+      unit_price: unitPrice,
+      ...(trialAvailable === undefined ? {} : { trial_available: trialAvailable }),
+      ...(displayText === undefined ? {} : { display_text: displayText }),
+      ...(unitLabel === undefined ? {} : { unit_label: unitLabel }),
+      ...(pricePlaceholder === undefined ? {} : { price_placeholder: pricePlaceholder }),
+      signup: null,
+    })
+  }
+  return { authenticated: false, account_id: null, product_updates: null, items }
 }
 
 function parseSignupReceipt(value: unknown): DesktopStoreSignupWireReceipt | null {
@@ -855,6 +906,29 @@ export function createDesktopStoreClient(deps: DesktopStoreClientDeps): DesktopS
   return {
     accounts: () => call('/api/desktop/store/accounts', { method: 'GET' }, parseDesktopStoreAccounts, 'none'),
     workflows: () => call('/api/desktop/store/workflows', { method: 'GET' }, parseWorkflowCatalog, 'optional'),
+    publicCatalog: async () => {
+      const generation = deps.rootGeneration()
+      if (generation === null) return refused('cloud-root-closed')
+      let response: Response
+      let raw: string | 'too-large'
+      try {
+        const signal = deps.signal === undefined ? AbortSignal.timeout(timeoutMs) : AbortSignal.any([deps.signal, AbortSignal.timeout(timeoutMs)])
+        response = await fetchImpl(`${base}/api/store/v1/catalog?asset_type=workflow`, {
+          method: 'GET', redirect: 'manual', credentials: 'omit',
+          headers: { ...negotiationHeaders, accept: 'application/json' }, signal,
+        })
+        raw = await readBoundedCloudBody(response, DESKTOP_STORE_MAX_BODY_BYTES)
+      } catch { return refused('cloud-unreachable') }
+      if (deps.rootGeneration() !== generation) return refused('cloud-generation-stale')
+      if (raw === 'too-large') return refused('cloud-response-too-large')
+      let body: unknown
+      try { body = JSON.parse(raw) } catch {
+        return response.status >= 500 || response.status === 429 ? refused(`store-http-${String(response.status)}`) : refused('cloud-response-invalid')
+      }
+      if (!response.ok) return refused(refusalCode(response.status, body))
+      const data = parsePublicCatalog(body)
+      return data === null ? refused('cloud-response-invalid') : { state: 'read', data }
+    },
     signup: (input) => {
       const canonical = canonicalizeStoreWorkflowSlug(input.workflow)
       if (!WORKFLOW_SLUG.test(canonical)) return Promise.resolve(refused('cloud-request-invalid'))
@@ -1090,6 +1164,27 @@ function actionBinding(action: DesktopStoreAction): { readonly path: string; rea
       path: `/api/desktop/store/runs/${action.runId}/appeal`,
       body: { reason, ...(item === undefined ? {} : { item }), ...(units === undefined ? {} : { units }) },
       parse: (b) => (isRecord(b) ? parseRun(b.run) : null),
+    }
+  }
+  if (action.action === 'store-appeal-supplement') {
+    const note = action.note.trim()
+    if (!RUN_ID.test(action.runId) || note.length > STORE_APPEAL_MAX_REASON_LENGTH || /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/u.test(note)) return null
+    const fileIds = action.fileIds?.map((id) => id.trim())
+    if (fileIds !== undefined && (fileIds.length === 0 || fileIds.length > 5 || fileIds.some((id) => !UUID.test(id)))) return null
+    if (note === '' && fileIds === undefined) return null
+    return {
+      path: `/api/desktop/store/runs/${action.runId}/materials`,
+      body: { note, ...(fileIds === undefined ? {} : { file_ids: fileIds }) },
+      parse: (b) => (isRecord(b) ? parseRun(b.run) : null),
+    }
+  }
+  if (action.action === 'store-retry') {
+    if (!RUN_ID.test(action.runId)) return null
+    if (action.lang !== undefined && action.lang !== 'zh' && action.lang !== 'en') return null
+    return {
+      path: `/api/desktop/store/runs/${action.runId}/retry`,
+      body: action.lang === undefined ? {} : { lang: action.lang },
+      parse: (b) => (isRecord(b) ? parseQuote(b.quote) : null),
     }
   }
   if (!UUID.test(action.draftId)) return null

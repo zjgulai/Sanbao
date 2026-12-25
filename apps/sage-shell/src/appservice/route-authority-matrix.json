@@ -3537,7 +3537,8 @@
         "store-run",
         "store-runs",
         "subscriptions",
-        "usage"
+        "usage",
+        "usage-ledger"
       ],
       "callerBinding": "CB1",
       "activeContext": "personal-session; no matter; server bearer scope authorization",
@@ -3571,9 +3572,11 @@
         "store-access-plan-confirm",
         "store-access-plan-receipt-flush",
         "store-appeal",
+        "store-appeal-supplement",
         "store-draft-export",
         "store-estimate",
         "store-quote",
+        "store-retry",
         "store-start"
       ],
       "callerBinding": "CB1",

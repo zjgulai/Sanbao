@@ -213,6 +213,50 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
     rootGeneration: () => deps.rootEligibility.current()?.generation ?? null,
   })
 
+  const readPublicWorkflowsFallback = async (baseUrl: string, fallbackCode: string): Promise<Response> => {
+    const controller = new AbortController(); pending.add(controller)
+    try {
+      const store = createDesktopStoreClient({
+        baseUrl,
+        isPackaged: deps.isPackaged,
+        ...(deps.desktopVersion === undefined ? {} : { desktopVersion: deps.desktopVersion }),
+        ...(deps.fetchImpl === undefined ? {} : { fetchImpl: deps.fetchImpl }),
+        signal: controller.signal,
+        accessToken: () => null,
+        rootGeneration: () => deps.rootEligibility.current()?.generation ?? null,
+      })
+      const publicOutcome = await store.publicCatalog()
+      if (publicOutcome.state === 'read') {
+        if (catalogStore !== undefined) return Response.json({ state: 'read', data: catalogStore.recordRemoteCatalog(publicOutcome.data) })
+        return Response.json({
+          state: 'read',
+          data: {
+            cacheState: 'live' as const,
+            authenticated: false,
+            accountId: null,
+            productUpdates: null,
+            lastSyncedAt: new Date().toISOString(),
+            items: publicOutcome.data.items.map((item) => ({
+              ...item,
+              name_zh: sanitizeSellerOutputText(item.name_zh),
+              name_en: sanitizeSellerOutputText(item.name_en),
+              ...(item.display_text ? { display_text: sanitizeSellerOutputText(item.display_text) } : {}),
+              ...(item.unit_label ? { unit_label: sanitizeSellerOutputText(item.unit_label) } : {}),
+            })),
+          },
+        })
+      }
+    } catch {
+      // Fall through to cached catalog or honest refusal.
+    } finally {
+      pending.delete(controller)
+    }
+    const cached = catalogStore?.readCachedCatalog(fallbackCode) ?? null
+    return cached !== null
+      ? Response.json({ state: 'read', data: cached })
+      : Response.json({ state: 'refused', code: fallbackCode, cacheState: 'empty-unreachable' })
+  }
+
   return {
     cancelPending() {
       abortPending()
@@ -263,10 +307,7 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
       const material = deps.vault.refreshMaterial()
       if (lease === null || identity === undefined || identitySession?.issuer === 'urn:sage:local-byok' || !material?.accessToken) {
         if (request.resource === 'store-workflows') {
-          const cached = catalogStore?.readCachedCatalog('cloud-signed-out') ?? null
-          return cached !== null
-            ? Response.json({ state: 'read', data: cached })
-            : Response.json({ state: 'refused', code: 'cloud-signed-out', cacheState: 'empty-unreachable' })
+          return readPublicWorkflowsFallback(config.baseUrl, 'cloud-signed-out')
         }
         if (request.resource === 'billing-accounts') {
           const persisted = billingStore?.readProjection({ syncState: 'auth_error', syncErrorKind: 'signed_out' }) ?? null
@@ -280,10 +321,7 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
         if (fresh.state !== 'fresh') {
           const staleCode = fresh.code ?? 'cloud-signed-out'
           if (request.resource === 'store-workflows') {
-            const cached = catalogStore?.readCachedCatalog(staleCode) ?? null
-            return cached !== null
-              ? Response.json({ state: 'read', data: cached })
-              : Response.json({ state: 'refused', code: staleCode, cacheState: 'empty-unreachable' })
+            return readPublicWorkflowsFallback(config.baseUrl, staleCode)
           }
           if (request.resource === 'billing-accounts') {
             const persisted = billingStore?.readProjection({ syncState: 'auth_error', syncErrorKind: 'token_expired' }) ?? null
@@ -329,7 +367,7 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
         } else if (request.resource === 'account') {
           result = await client.account()
         } else if (request.resource === 'usage-ledger') {
-          result = await readCloudUsageLedger((req) => readAccountBoundCommerce(client, store, billingStore, req))
+          result = await readCloudUsageLedger((req) => readAccountBoundCommerce(client, store, billingStore, req), request.offset ?? 0)
         } else {
           result = await readAccountBoundCommerce(client, store, billingStore, request)
         }
@@ -590,6 +628,8 @@ async function readStoreWorkflows(
           ...item,
           name_zh: sanitizeSellerOutputText(item.name_zh),
           name_en: sanitizeSellerOutputText(item.name_en),
+          ...(item.display_text ? { display_text: sanitizeSellerOutputText(item.display_text) } : {}),
+          ...(item.unit_label ? { unit_label: sanitizeSellerOutputText(item.unit_label) } : {}),
           signup: item.signup === null
             ? null
             : {
@@ -784,7 +824,7 @@ async function performCustomOrStoreAction(
       signal,
     ))
   }
-  if (action.action === 'store-cancel' || action.action === 'store-accept' || action.action === 'store-appeal') {
+  if (action.action === 'store-cancel' || action.action === 'store-accept' || action.action === 'store-appeal' || action.action === 'store-appeal-supplement') {
     return projectRunReadOutcome(outcome as { readonly state: 'read'; readonly data: DesktopStoreRunSummary })
   }
   if (action.action === 'store-draft-export' && action.format === 'export') {

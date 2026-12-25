@@ -37,7 +37,7 @@ export type CloudCommerceRequest =
   | { readonly resource: 'billing-accounts' }
   | { readonly resource: 'subscriptions' }
   | { readonly resource: 'store-workflows' }
-  | { readonly resource: 'usage-ledger' }
+  | { readonly resource: 'usage-ledger'; readonly offset?: number }
   | { readonly resource: 'orders'; readonly offset: number }
   | { readonly resource: 'usage'; readonly offset: number }
   | { readonly resource: 'order-detail'; readonly orderId: string }
@@ -99,6 +99,14 @@ export type CloudCommerceAction =
     readonly item?: string
     readonly units?: readonly string[]
   }
+  | {
+    readonly action: 'store-appeal-supplement'
+    readonly runId: string
+    readonly note: string
+    readonly fileIds?: readonly string[]
+    readonly appealNumber?: string
+  }
+  | { readonly action: 'store-retry'; readonly runId: string; readonly lang?: 'zh' | 'en' }
   | { readonly action: 'store-draft-export'; readonly draftId: string; readonly format: 'copy' | 'export' }
   | {
     readonly action: 'store-upload-file'
@@ -222,7 +230,7 @@ function containerRef(value: unknown): CloudCommerceContainerRef | undefined {
 
 export function parseCloudCommerceRequest(params: URLSearchParams): CloudCommerceRequest | undefined {
   const resource = params.get('resource')
-  const allowed = resource === 'orders' || resource === 'usage' ? ['resource', 'offset']
+  const allowed = resource === 'orders' || resource === 'usage' || resource === 'usage-ledger' ? ['resource', 'offset']
     : resource === 'order-detail' ? ['resource', 'orderId']
       : resource === 'store-run' || resource === 'store-drafts' ? ['resource', 'runId']
         : resource === 'connector-impact' || resource === 'knowledge-resource-tree'
@@ -239,8 +247,13 @@ export function parseCloudCommerceRequest(params: URLSearchParams): CloudCommerc
     || resource === 'billing-accounts'
     || resource === 'subscriptions'
     || resource === 'store-workflows'
-    || resource === 'usage-ledger'
   ) return { resource }
+  if (resource === 'usage-ledger') {
+    const raw = params.get('offset')
+    if (raw === null) return { resource }
+    if (!/^(0|[1-9][0-9]{0,8})$/u.test(raw)) return undefined
+    return { resource, offset: Number(raw) }
+  }
   if (resource === 'store-runs') return { resource }
   if (resource === 'store-access-plan-pending' || resource === 'store-access-plan-receipts') return { resource }
   if (resource === 'store-access-plan-preview') {
@@ -508,6 +521,48 @@ export function parseCloudCommerceAction(body: string): CloudCommerceAction | un
       ...(item === undefined ? {} : { item }),
       ...(units === undefined ? {} : { units }),
     }
+  }
+  if (record.action === 'store-appeal-supplement') {
+    if (!keys.every((key) => key === 'action' || key === 'runId' || key === 'note' || key === 'fileIds' || key === 'appealNumber')) {
+      return undefined
+    }
+    if (typeof record.runId !== 'string' || !RUN_ID.test(record.runId)) return undefined
+    if (typeof record.note !== 'string') return undefined
+    const note = record.note.trim()
+    if (note.length > STORE_APPEAL_MAX_REASON_LENGTH || /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/u.test(note)) {
+      return undefined
+    }
+    let appealNumber: string | undefined
+    if (record.appealNumber !== undefined) {
+      if (typeof record.appealNumber !== 'string') return undefined
+      const trimmedAppeal = record.appealNumber.trim()
+      if (trimmedAppeal.length > 32 || /[\u0000-\u001f]/u.test(trimmedAppeal)) return undefined
+      if (trimmedAppeal !== '') appealNumber = trimmedAppeal
+    }
+    let fileIds: string[] | undefined
+    if (record.fileIds !== undefined) {
+      if (!Array.isArray(record.fileIds) || record.fileIds.length === 0 || record.fileIds.length > 5) return undefined
+      const parsedIds: string[] = []
+      for (const rawId of record.fileIds) {
+        if (typeof rawId !== 'string' || !UUID.test(rawId.trim())) return undefined
+        parsedIds.push(rawId.trim())
+      }
+      fileIds = parsedIds
+    }
+    if (note === '' && fileIds === undefined) return undefined
+    return {
+      action: 'store-appeal-supplement',
+      runId: record.runId,
+      note,
+      ...(fileIds === undefined ? {} : { fileIds }),
+      ...(appealNumber === undefined ? {} : { appealNumber }),
+    }
+  }
+  if (record.action === 'store-retry') {
+    if (!keys.every((key) => key === 'action' || key === 'runId' || key === 'lang')) return undefined
+    if (typeof record.runId !== 'string' || !RUN_ID.test(record.runId)) return undefined
+    if (record.lang !== undefined && record.lang !== 'zh' && record.lang !== 'en') return undefined
+    return { action: 'store-retry', runId: record.runId, ...(record.lang === undefined ? {} : { lang: record.lang }) }
   }
   if (record.action === 'store-draft-export') {
     if (keys.length !== 3 || typeof record.draftId !== 'string' || !UUID.test(record.draftId)) return undefined

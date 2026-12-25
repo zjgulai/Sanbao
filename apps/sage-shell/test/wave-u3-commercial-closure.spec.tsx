@@ -5,9 +5,19 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { buildUsageLedgerCsv, parseUsageLedgerSnapshot } from '../src/product/app/desktop/client/commerce-closure-parsers.js'
+import {
+  APPEAL_IMAGE_MAX_BYTES,
+  buildUsageLedgerCsv,
+  parseAppealVerdict,
+  parseUsageLedgerSnapshot,
+  validateAppealImageFile,
+} from '../src/product/app/desktop/client/commerce-closure-parsers.js'
 import { readCloudUsageLedger } from '../src/main/commerce/usage-ledger-projection.js'
 import { SAGE_DESKTOP_SIDEBAR_CSS } from '../src/product/app/desktop/styles-sidebar.js'
+import {
+  retryStoreRun,
+  uploadAppealSupplementFiles,
+} from '../src/product/app/desktop/extensions/store-run-client.js'
 import {
   StoreAppealVerdictDualCard,
   StoreInterruptedRetryCard,
@@ -15,7 +25,8 @@ import {
 } from '../src/product/app/desktop/extensions/store-run-closure-cards.js'
 import { StoreRunPanel } from '../src/product/app/desktop/extensions/store-run-panel.js'
 import { AppealSupplementModal } from '../src/product/app/desktop/session/appeal-supplement-modal.js'
-import { SessionQuoteCard } from '../src/product/app/desktop/session/session-quote-card.js'
+import { SessionQuoteCard, resolveQuoteClosureContexts } from '../src/product/app/desktop/session/session-quote-card.js'
+import { SessionSentimentWorkflowCard } from '../src/product/app/desktop/session/session-sentiment-workflow-card.js'
 import { UsageBillingPage } from '../src/product/app/desktop/settings/usage-billing-page.js'
 import { UsageLedgerRefundsPage } from '../src/product/app/desktop/settings/usage-ledger-refunds-page.js'
 import { Button } from '../src/product/app/desktop/ui/button.js'
@@ -141,7 +152,7 @@ describe('Wave U3 (ADR-0715): Commercial closure, 7 live screens, and 155-screen
     expect(requoteBtn.className).toContain('ds1-solid-disabled')
     expect(requoteBtn.textContent).toBe('提交中…')
     await act(async () => { releaseRequote(); await requotePromise })
-    expect(domExpired.textContent).toContain('已保留 5 张原图')
+    expect(domExpired.textContent).not.toContain('已保留 5 张原图，无需重传')
 
     const onStart = vi.fn()
     const domResume = mountUi(createElement(SessionQuoteCard, {
@@ -409,7 +420,7 @@ describe('Wave U3 (ADR-0715): Commercial closure, 7 live screens, and 155-screen
       ['charge', -60, '-60 credits'],
       ['reserve', -40, '预留 40 credits'],
       ['refund', 30, '+30 credits'],
-      ['release', 10, '+10 credits'],
+      ['release', 10, '解冻 10 credits'],
     ])
     expect(outcome.data.entries.map((e) => `${e.title} ${e.statusLabel} ${e.creditsDisplay}`).join(' ')).not.toMatch(/\bCredits\b/u)
     expect(parseUsageLedgerSnapshot(outcome.data)?.entries).toHaveLength(4)
@@ -417,5 +428,186 @@ describe('Wave U3 (ADR-0715): Commercial closure, 7 live screens, and 155-screen
     expect(SAGE_DESKTOP_SIDEBAR_CSS).toContain('.sidebar-attention-header { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 30px;')
     expect(SAGE_DESKTOP_SIDEBAR_CSS).toContain(':root:is([data-sage-text-scale="large"], [data-sage-text-scale="x-large"], [data-font-scale="x-large"]) .sage-desktop :is(.sidebar-attention-header, .sidebar-tree-workspace, .sidebar-tree-matter, .sidebar-tree-more) { min-height: 36px; }')
     expect(SAGE_DESKTOP_SIDEBAR_CSS).toContain('@media (max-width: 860px) { .sage-desktop .product-sidebar:not(.mobile-expanded) .sidebar-attention { display: none; } }')
+  })
+
+  it('DS2-A10d real wiring: PNG/JPG/WEBP <=5MB magic check, chunked >1800B upload, failure keeps modal open', async () => {
+    const pngHead = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0, 0, 0, 0, 0])
+    expect(validateAppealImageFile('doc.pdf', 1024, pngHead).ok).toBe(false)
+    expect(validateAppealImageFile('big.png', APPEAL_IMAGE_MAX_BYTES + 1, pngHead).ok).toBe(false)
+    expect(validateAppealImageFile('fake.png', 200, new Uint8Array(16)).ok).toBe(false)
+    expect(validateAppealImageFile('ok.png', 2048, pngHead).ok).toBe(true)
+
+    const bigPng = new Uint8Array(3700)
+    bigPng.set(pngHead.subarray(0, 8), 0)
+    const calls: Array<Record<string, unknown>> = []
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>
+      calls.push(body)
+      if (body.action === 'store-upload-chunk') {
+        const isLast = body.chunkIndex === (body.totalChunks as number) - 1
+        return new Response(JSON.stringify({
+          state: 'read',
+          data: isLast
+            ? { staged: false, file: { id: '11111111-1111-4111-8111-111111111111', filename: 'ok.png', size: 3700, content_type: 'image/png', expires_at: '2026-12-27T00:00:00.000Z' } }
+            : { staged: true },
+        }), { status: 200 })
+      }
+      return new Response(JSON.stringify({ state: 'refused', code: 'APPEAL_DECIDED' }), { status: 409 })
+    }))
+
+    const upRes = await uploadAppealSupplementFiles([{
+      name: 'ok.png',
+      size: bigPng.byteLength,
+      arrayBuffer: async () => bigPng.buffer,
+    }])
+    expect(upRes.state).toBe('read')
+    if (upRes.state === 'read') expect(upRes.data.fileIds).toEqual(['11111111-1111-4111-8111-111111111111'])
+    expect(calls).toHaveLength(3)
+    expect(calls.every((c) => c.action === 'store-upload-chunk' && c.purpose === 'appeal')).toBe(true)
+
+    const onRefreshRun = vi.fn()
+    const domPanel = mountUi(createElement(StoreRunPanel, {
+      estimate: { state: 'unavailable' },
+      quote: null,
+      run: {
+        runId: 'R23456789A', state: 'delivered', sampleSize: null, sampleTier: null, failureCode: '', charged: 40, beta: false, appealDeadline: null, deliverables: [],
+        appeal: { number: 'A23456789B', state: 'open', status: 'appealing', units: ['1'], item: '判定偏差', reason: '原主张', createdAt: '2026-12-25', decisions: null, decisionReason: '', decidedAt: null, refundCredits: 0 },
+        appealStatus: 'appealing',
+      },
+      busy: false, message: null, onEstimate: vi.fn(), onQuote: vi.fn(), onStart: vi.fn(), onWidenTo90Days: vi.fn(), onAppeal: vi.fn(), onRefreshRun,
+    }))
+    act(() => { domPanel.querySelector<HTMLButtonElement>('[data-testid="store-appeal-supplement-btn"]')!.click() })
+    const accept = domPanel.querySelector<HTMLInputElement>('input[type="file"]')?.getAttribute('accept') ?? ''
+    expect(accept).not.toContain('.pdf')
+    const noteBox = domPanel.querySelector<HTMLTextAreaElement>('textarea[aria-label="补充说明"]')!
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(noteBox, '保留说明')
+      noteBox.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    const submitBtn = Array.from(domPanel.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')).find((b) => b.textContent?.includes('提交补充材料'))!
+    await act(async () => { submitBtn.click() })
+    expect(domPanel.querySelector('[data-ds2-modal="appeal-supplement"]')).not.toBeNull()
+    expect(domPanel.querySelector('[data-testid="appeal-supplement-error"]')).not.toBeNull()
+    expect(noteBox.value).toBe('保留说明')
+    expect(onRefreshRun).not.toHaveBeenCalled()
+  })
+
+  it('DS3-A07f/A08f/A10c real wiring: parseQuote retry, UNIT_STATES, no failed cancel, dynamic price, decided verdict + ledger event', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/.sage/diagnostics/export') {
+        return new Response(JSON.stringify({ generatedAt: '2026-12-26T00:00:00.000Z', appVersion: '0.3.2', platform: 'darwin', checks: [] }), { status: 200 })
+      }
+      const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>
+      if (body.action === 'store-retry') {
+        return new Response(JSON.stringify({
+          state: 'read',
+          data: { quote_id: 'Q999999999', workflow: 'content-review', summary: '重试报价', unit_price: 25, max_credits: 50, beta: false, blocked: false, expires_at: '2026-12-27T00:00:00.000Z' },
+        }), { status: 200 })
+      }
+      return new Response(JSON.stringify({ state: 'refused', code: 'RUN_FINISHED' }), { status: 409 })
+    }))
+
+    const retryRes = await retryStoreRun('R23456789C')
+    expect(retryRes.state).toBe('read')
+    if (retryRes.state === 'read') expect(retryRes.data.quoteId).toBe('Q999999999')
+
+    const onCancelRun = vi.fn()
+    const onRetryQuote = vi.fn()
+    const domFail = mountUi(createElement(StoreRunPanel, {
+      estimate: { state: 'unavailable' }, quote: null,
+      run: {
+        runId: 'R23456789C', state: 'failed', sampleSize: null, sampleTier: null, failureCode: 'TIMEOUT', charged: 0, maxCredits: 75, unitPrice: 25, beta: false, appealDeadline: null, deliverables: [],
+        interruptedUnitIndex: 2,
+        unitRows: [
+          { position: 1, unitId: '1', filename: 'a.png', state: 'reviewed', reason: '', billable: true, free: false, verdictBadge: 'compliant', counts: { notCompliant: 0, cannotJudge: 0 }, items: [], inputUrl: null, annotationUrl: null },
+          { position: 2, unitId: '2', filename: 'b.png', state: 'no_content', reason: '', billable: false, free: false, verdictBadge: 'cannot_judge', counts: { notCompliant: 0, cannotJudge: 0 }, items: [], inputUrl: null, annotationUrl: null },
+          { position: 3, unitId: '3', filename: 'c.png', state: 'delivered', reason: '', billable: false, free: false, verdictBadge: 'compliant', counts: { notCompliant: 0, cannotJudge: 0 }, items: [], inputUrl: null, annotationUrl: null },
+        ],
+      },
+      busy: false, message: null, onEstimate: vi.fn(), onQuote: vi.fn(), onStart: vi.fn(), onCancelRun, onRetryQuote, onWidenTo90Days: vi.fn(), onAppeal: vi.fn(),
+    }))
+    expect(domFail.textContent).toContain('已完成缓存（2 / 3 张）')
+    expect(domFail.textContent).not.toContain('取消并释放预留')
+    await act(async () => {
+      Array.from(domFail.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.includes('免重传立即重试'))!.click()
+    })
+    expect(onRetryQuote).toHaveBeenCalledTimes(1)
+    expect(onCancelRun).not.toHaveBeenCalled()
+
+    const domPartial = mountUi(createElement(StoreRunPanel, {
+      estimate: { state: 'unavailable' }, quote: null,
+      run: {
+        runId: 'R23456789D', state: 'delivered', sampleSize: null, sampleTier: null, failureCode: '', charged: 25, maxCredits: 50, refunded: 25, unitPrice: 25, beta: false, appealDeadline: null, deliverables: [],
+        unitRows: [
+          { position: 1, unitId: '1', filename: 'ok.png', state: 'reviewed', reason: '', billable: true, free: false, verdictBadge: 'compliant', counts: { notCompliant: 0, cannotJudge: 0 }, items: [], inputUrl: null, annotationUrl: null },
+          { position: 2, unitId: '2', filename: 'bad.png', state: 'no_content', reason: '模糊', billable: false, free: false, verdictBadge: 'cannot_judge', counts: { notCompliant: 0, cannotJudge: 0 }, items: [], inputUrl: null, annotationUrl: null },
+        ],
+        appeal: { number: 'A23456789E', state: 'decided', status: 'appeal_approved', units: ['2'], item: '计费争议', reason: 'ok', createdAt: '2026-12-25', decisions: { '2': 'upheld' }, decisionReason: '核实退费', decidedAt: '2026-12-26', refundCredits: 25 },
+        appealStatus: 'appeal_approved',
+      },
+      busy: false, message: null, onEstimate: vi.fn(), onQuote: vi.fn(), onStart: vi.fn(), onWidenTo90Days: vi.fn(), onAppeal: vi.fn(),
+    }))
+    expect(domPartial.textContent).toContain('实扣 25 credits')
+    expect(domPartial.textContent).toContain('未计费 · 已退回预留 25 credits')
+    expect(domPartial.querySelector('[data-ds3-screen="ds3-a10c"]')).not.toBeNull()
+    expect(domPartial.querySelector('[data-verdict-outcome="appeal_rejected"]')).toBeNull()
+
+    const ledgerEvents: Event[] = []
+    window.addEventListener('sage:open-usage-ledger', (e) => ledgerEvents.push(e))
+    act(() => {
+      Array.from(domPartial.querySelectorAll<HTMLButtonElement>('[data-ds3-screen="ds3-a10c"] button'))
+        .find((b) => b.textContent?.includes('查看退款流水（A13b）'))!.click()
+    })
+    expect(ledgerEvents).toHaveLength(1)
+
+    const rawRejected = { number: 'A23456789F', state: 'decided', units: ['3'], item: '判定偏差', reason: 'x', decisions: { '3': 'rejected' }, decision_reason: '透视误差超限', decided_at: '2026-12-26T00:00:00Z', refund_credits: 0 }
+    expect(parseAppealVerdict(rawRejected)?.outcome).toBe('appeal_rejected')
+    const domSent = mountUi(createElement(SessionSentimentWorkflowCard, {
+      card: { workflowSlug: 'user-sentiment-analysis', title: '用户情绪分析', ownerAlias: '听澜', mode: 'result', productRef: 'SYN1', days: 90, estimatedReviews: 68, suggest90Days: false, betaEligible: false, unitPrice: 200, maxCredits: 200, appeal: rawRejected },
+    }))
+    expect(domSent.querySelector('[data-verdict-outcome="appeal_rejected"]')).not.toBeNull()
+  })
+
+  it('DS3-A05d & DS3-A05e: resolveQuoteClosureContexts requotes with original fileIds and resumes after topup', async () => {
+    const reqs: Array<Record<string, unknown>> = []
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>
+      reqs.push(body)
+      if (body.action === 'store-quote') {
+        return new Response(JSON.stringify({
+          state: 'read',
+          data: { quote_id: 'QNEW123456', workflow: 'content-review', summary: '新报价', unit_price: 25, max_credits: 50, beta: false, blocked: false, expires_at: '2026-12-27T01:00:00.000Z' },
+        }), { status: 200 })
+      }
+      return new Response(JSON.stringify({
+        state: 'read',
+        data: { run_id: 'RNEW123456', state: 'queued', sample_size: null, sample_tier: null, failure_code: '', charged: 0, beta: false, appeal_deadline: null, deliverables: [] },
+      }), { status: 200 })
+    }))
+
+    const onQuoteUpdated = vi.fn()
+    const expired = resolveQuoteClosureContexts({
+      quote: { quoteId: 'QOLD123456', workflow: 'content-review', summary: '旧报价', unitPrice: 25, maxCredits: 50, beta: false, blocked: false, expired: true, expiresAt: '2026-12-25T00:00:00.000Z' },
+      quoteInput: { workflow: 'content-review', category: '家居', fileIds: ['fid-1', 'fid-2'] },
+      cachedFiles: ['a.png', 'b.png'],
+      onQuoteUpdated,
+    })
+    expect(expired.expiredContext).not.toBeNull()
+    await expired.expiredContext!.onRequoteSameAccount?.()
+    expect(reqs[0]).toMatchObject({ action: 'store-quote', fileIds: ['fid-1', 'fid-2'] })
+    expect(onQuoteUpdated).toHaveBeenCalledTimes(1)
+
+    const onRunStarted = vi.fn()
+    const resumed = resolveQuoteClosureContexts({
+      quote: { quoteId: 'QEXPBLK123', workflow: 'content-review', summary: '已充值', unitPrice: 25, maxCredits: 50, beta: false, blocked: true, expired: true, expiresAt: '2026-12-25T00:00:00.000Z', funding: { scope: 'account', available: 10, seat: null, shared: null, capUsed: null, capLimit: null, capReached: false, seatless: false } },
+      quoteInput: { workflow: 'content-review', category: '家居', fileIds: ['fid-1'] },
+      availableCredits: 200,
+      onRunStarted,
+    })
+    expect(resumed.topupResumeContext).not.toBeNull()
+    await resumed.topupResumeContext!.onConfirmAndStart?.()
+    expect(reqs[1]).toMatchObject({ action: 'store-quote', fileIds: ['fid-1'] })
+    expect(reqs[2]).toMatchObject({ action: 'store-start', quoteId: 'QNEW123456' })
+    expect(onRunStarted).toHaveBeenCalledTimes(1)
   })
 })

@@ -250,6 +250,36 @@ test('normalizedSha256 被改成 raw 的哈希必须判红（归一化没做也�
   assert.ok(result.violations.some((v) => v.includes('归一化')))
 })
 
+test('画板出现已退役客户端版本号 0.2.11 / 0.3.0 / 客户端 0.3.1 必须判红', () => {
+  for (const [label, snippet] of [
+    ['0.2.11', '<p>Sage v0.2.11</p>'],
+    ['0.3.0', '<p>Sage v0.3.0</p>'],
+    ['0.3.1', '<p>Sage v0.3.1</p>'],
+  ]) {
+    const fixture = createFixture()
+    const key = `${BASELINE_DIR_REL_PATH}/node_a.html`
+    const html = rawHtml(snippet)
+    fixture.files.set(key, html)
+    fixture.index.screens[0].rawSha256 = sha256(html)
+    fixture.index.screens[0].normalizedSha256 = sha256(normalizeStitchHtml(html))
+    const result = run(fixture)
+    assert.equal(result.passed, false, `${label} 必须判红`)
+    assert.ok(result.violations.some((v) => v.includes('node_a') && v.includes(label)), result.violations.join(' | '))
+    assert.ok(result.violations.every((v) => !v.includes('node_b')), '不应牵连未改动屏')
+  }
+})
+
+test('画板保留内容审核规则库 v0.3.1 不判红（业务规则库版本豁免）', () => {
+  const fixture = createFixture()
+  const key = `${BASELINE_DIR_REL_PATH}/node_a.html`
+  const html = rawHtml('<p>内容审核规则库 v0.3.1（含热词更新）</p>')
+  fixture.files.set(key, html)
+  fixture.index.screens[0].rawSha256 = sha256(html)
+  fixture.index.screens[0].normalizedSha256 = sha256(normalizeStitchHtml(html))
+  const result = run(fixture)
+  assert.equal(result.passed, true, result.violations.join(' | '))
+})
+
 test('门禁能接受真实索引的形状（防止自测 fixture 与真实产物脱节）', () => {
   // 本条的存在理由：初版自测用**理想 fixture**（带 schema、authority 齐全），而真实索引
   // 缺 schema 与 authority.mcpEndpoint，于是门禁在真实仓里判红、自测却全绿——自测测的是

@@ -360,6 +360,30 @@ test('Sage CI 不得进入 legacy package 目录', () => {
   }
 })
 
+test('触发器涵盖 main / fix/** / release/** 与 workflow_dispatch，且 macOS job 在运行前禁用 Spotlight', () => {
+  const doc = parseWorkflowYaml(baseline)
+  assert.ok('workflow_dispatch' in doc.on, '必须保留 workflow_dispatch')
+  assert.deepEqual(doc.on.push?.branches, ['main', 'fix/**', 'release/**'])
+  for (const jobName of ['quick', 'full']) {
+    const steps = doc.jobs[jobName].steps ?? []
+    const spotlightIdx = steps.findIndex((step) => step.name === 'Disable Spotlight indexing')
+    const installIdx = steps.findIndex((step) => step.name === '安装依赖（锁文件安装）')
+    const renderIdx = steps.findIndex((step) => step.name === 'Render Stitch baseline PNGs')
+    const gateIdx = steps.findIndex((step) => step.name === `门禁 ${jobName}`)
+    assert.ok(spotlightIdx >= 0, `${jobName} 缺少 Disable Spotlight indexing 步骤`)
+    assert.ok(spotlightIdx < installIdx, `${jobName} 的 Spotlight 禁用必须排在依赖安装之前`)
+    assert.ok(renderIdx > installIdx && renderIdx < gateIdx, `${jobName} 的 Stitch 基准渲染必须排在门禁之前`)
+    const renderRun = steps[renderIdx].run ?? ''
+    assert.match(renderRun, /stitch-baseline-render\.mjs --out tmp\/stitch-baseline-27 --summary tmp\/stitch-baseline-27\/baseline-render-summary\.json --workers 3/)
+    const runText = steps[spotlightIdx].run ?? ''
+    assert.match(runText, /mdutil -a -i off/)
+    assert.doesNotMatch(runText, /\|\|\s*true/)
+    assert.equal('continue-on-error' in steps[spotlightIdx], false)
+  }
+  const gateScript = readFileSync(join(repoRoot, 'scripts', 'gate.mjs'), 'utf8')
+  assert.match(gateScript, /\['test',\s*process\.env\.CI\s*\?\s*900_000\s*:\s*300_000\]/)
+})
+
 test('基线反向：每个 pipefail 步骤的 run 都必须真的有 pipefail', () => {
   const doc = parseWorkflowYaml(baseline)
   for (const [jobName, job] of Object.entries(doc.jobs)) {

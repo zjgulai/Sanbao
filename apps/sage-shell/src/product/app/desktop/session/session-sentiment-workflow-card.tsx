@@ -1,5 +1,8 @@
 import { useState, type ReactNode } from 'react'
 import type { StoreSentimentSessionCardDTO } from '../../../../domain/evo-contracts.js'
+import { parseAppealVerdict } from '../client/commerce-closure-parsers.js'
+import { StoreAppealVerdictDualCard } from '../extensions/store-run-closure-cards.js'
+import { requestOpenUsageLedger } from '../settings/usage-ledger-refunds-page.js'
 import {
   DELIVERABLE_LABELS,
   EXPERT_HANDOFFS,
@@ -26,9 +29,11 @@ function handoffExpertLabel(item: (typeof EXPERT_HANDOFFS)[number]): string {
 
 export function SessionSentimentWorkflowCard({
   card,
+  appeal,
   onSuggest,
 }: {
   readonly card: StoreSentimentSessionCardDTO
+  readonly appeal?: unknown
   readonly onSuggest?: ((text: string) => void) | undefined
 }): ReactNode {
   const [productRef, setProductRef] = useState(card.productRef || 'SYN0000204')
@@ -84,6 +89,7 @@ export function SessionSentimentWorkflowCard({
     canCopy: safeReplaced,
   }
   const unlocked = copyUnlocked(gatedDraft)
+  const decidedVerdict = parseAppealVerdict(appeal ?? card.appeal)
 
   return (
     <section
@@ -98,24 +104,9 @@ export function SessionSentimentWorkflowCard({
           <span className="sage-tone-badge" data-tone="brand">{`主责：${card.ownerAlias}`}</span>
         </div>
         <div className="sg-segmented" role="tablist" aria-label="情绪分析阶段切换">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={phase === 'quote'}
-            className={`sg-segmented-item${phase === 'quote' ? ' is-selected' : ''}`}
-            onClick={() => setPhase('quote')}
-          >
-            三步确认与报价
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={phase === 'result'}
-            className={`sg-segmented-item${phase === 'result' ? ' is-selected' : ''}`}
-            onClick={() => setPhase('result')}
-          >
-            三件交付与律衡复核
-          </button>
+          {([['quote', '三步确认与报价'], ['result', '三件交付与律衡复核']] as const).map(([id, lbl]) => (
+            <button key={id} type="button" role="tab" aria-selected={phase === id} className={`sg-segmented-item${phase === id ? ' is-selected' : ''}`} onClick={() => setPhase(id)}>{lbl}</button>
+          ))}
         </div>
       </header>
 
@@ -283,38 +274,9 @@ export function SessionSentimentWorkflowCard({
                     : '检测到「零细菌」绝对化表达，需合规专家「律衡」复核通过或替换后方可复制/导出。'}
                 </span>
                 <div className="control-actions">
-                  <button
-                    type="button"
-                    className={unlocked ? 'text-button' : 'ds1-solid-disabled plugin-uninstall-locked'}
-                    disabled={!unlocked}
-                    aria-disabled={!unlocked ? 'true' : undefined}
-                    title={unlocked ? undefined : '律衡复核通过或替换为安全表达前禁止复制'}
-                    onClick={() => setNote('已复制安全修订稿到剪贴板。')}
-                  >
-                    复制稿件
-                  </button>
-                  <button
-                    type="button"
-                    className={unlocked ? 'text-button' : 'ds1-solid-disabled plugin-uninstall-locked'}
-                    disabled={!unlocked}
-                    aria-disabled={!unlocked ? 'true' : undefined}
-                    title={unlocked ? undefined : '律衡复核通过或替换为安全表达前禁止导出'}
-                    onClick={() => setNote('已导出三件标准产物。')}
-                  >
-                    导出交付物
-                  </button>
-                  {!unlocked ? (
-                    <button
-                      type="button"
-                      className="primary-button"
-                      onClick={() => {
-                        setSafeReplaced(true)
-                        setNote('已替换为「316L 食品接触级内胆」，律衡复核解锁。')
-                      }}
-                    >
-                      一键替换为安全表达
-                    </button>
-                  ) : null}
+                  <button type="button" className={unlocked ? 'text-button' : 'ds1-solid-disabled plugin-uninstall-locked'} disabled={!unlocked} aria-disabled={!unlocked || undefined} title={unlocked ? undefined : '律衡复核通过或替换为安全表达前禁止复制'} onClick={() => setNote('已复制安全修订稿到剪贴板。')}>复制稿件</button>
+                  <button type="button" className={unlocked ? 'text-button' : 'ds1-solid-disabled plugin-uninstall-locked'} disabled={!unlocked} aria-disabled={!unlocked || undefined} title={unlocked ? undefined : '律衡复核通过或替换为安全表达前禁止导出'} onClick={() => setNote('已导出三件标准产物。')}>导出交付物</button>
+                  {!unlocked && <button type="button" className="primary-button" onClick={() => { setSafeReplaced(true); setNote('已替换为「316L 食品接触级内胆」，律衡复核解锁。') }}>一键替换为安全表达</button>}
                 </div>
               </div>
             </>
@@ -347,6 +309,13 @@ export function SessionSentimentWorkflowCard({
 
           {canAppeal ? (
             <p className="control-note">交付后 3 天内支持结果异议申诉，2 个工作日内人工复核答复。</p>
+          ) : null}
+          {decidedVerdict !== null ? (
+            <StoreAppealVerdictDualCard
+              appealNumber={decidedVerdict.referenceNo}
+              verdict={decidedVerdict}
+              onOpenRefundLedger={() => requestOpenUsageLedger()}
+            />
           ) : null}
         </div>
       )}

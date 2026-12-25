@@ -505,9 +505,12 @@ export function UsageBillingPage({ usage, tokens, localTokenLimits, routeMetrics
       <UsageLedgerRefundsPage
         snapshot={ledger.snapshot}
         loading={ledger.loading}
+        loadingMore={ledger.loadingMore}
+        hasMore={ledger.nextOffset !== null}
         unavailableNote={ledger.error}
         onBack={() => ledger.setSubView('overview')}
-        onRefresh={() => { void ledger.refresh() }}
+        onRefresh={() => ledger.refresh()}
+        onLoadMore={() => ledger.loadMore()}
       />
     )
   }

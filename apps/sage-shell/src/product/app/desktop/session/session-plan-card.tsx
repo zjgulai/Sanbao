@@ -2,7 +2,8 @@ import { useState, type ReactNode } from 'react'
 
 import type { DesktopUsage } from '../client/client.js'
 import { Icon } from '../ui/icons.js'
-import { SessionQuoteCard, copyAdminReminderText } from './session-quote-card.js'
+import { SessionQuoteCard, copyAdminReminderText, resolveQuoteClosureContexts } from './session-quote-card.js'
+import type { StoreQuoteFormInput, StoreQuoteView, StoreRunView } from '../extensions/store-run-contract.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 import { saveDesktopPlaybook } from '../experts/playbook-actions.js'
 import {
@@ -54,7 +55,7 @@ function isPlanDraftModified(plan: DesktopPlan, steps: readonly EditablePlanStep
   return steps.some((step, idx) => step.sourceStepNo !== plan.steps[idx]?.stepNo || step.title !== plan.steps[idx]?.title)
 }
 
-export function SessionPlanCard({ plans, matterRef, usage, knowledgeBasisSummary, memoryHints, onOpenBilling, onNotifyAdmin, onPlansChanged, onReplan }: {
+export function SessionPlanCard({ plans, matterRef, usage, knowledgeBasisSummary, memoryHints, onOpenBilling, onNotifyAdmin, onPlansChanged, onReplan, activeQuote, activeQuoteInput, activeQuoteAccountId, activeBillingAccountId, activeBillingAccountLabel, availableCredits, cachedInputFilenames, onQuoteUpdated, onRunStarted, onRefreshBilling, onSwitchAccount }: {
   readonly plans?: DesktopPlans | null
   readonly matterRef?: string
   readonly usage?: DesktopUsage
@@ -64,6 +65,17 @@ export function SessionPlanCard({ plans, matterRef, usage, knowledgeBasisSummary
   readonly onNotifyAdmin?: () => void
   readonly onPlansChanged?: () => void
   readonly onReplan?: (prompt: string) => void
+  readonly activeQuote?: StoreQuoteView | null
+  readonly activeQuoteInput?: StoreQuoteFormInput | null
+  readonly activeQuoteAccountId?: string | null
+  readonly activeBillingAccountId?: string | null
+  readonly activeBillingAccountLabel?: string
+  readonly availableCredits?: number | null
+  readonly cachedInputFilenames?: readonly string[]
+  readonly onQuoteUpdated?: (quote: StoreQuoteView) => void
+  readonly onRunStarted?: (run: StoreRunView) => void
+  readonly onRefreshBilling?: () => void | Promise<void>
+  readonly onSwitchAccount?: () => void
 }): ReactNode {
   const [busyKey, setBusyKey] = useState<string | null>(null)
   const [note, setNote] = useState('')
@@ -314,25 +326,44 @@ export function SessionPlanCard({ plans, matterRef, usage, knowledgeBasisSummary
           </div>
         </div>
         {usage !== undefined && plan.state === 'draft' && !dismissedQuoteIds.has(plan.planId)
-          ? <SessionQuoteCard
-            title={plan.title}
-            deliverableSummary={`共 ${String(steps.length)} 个执行步骤，按方案逐项产出可验收成果`}
-            basisSummary={knowledgeBasisSummary ?? '按当前会话已挂载资料与通用规则执行'}
-            steps={steps.map((step) => step.title)}
-            usage={usage}
-            busy={busyKey !== null}
-            onAccept={() => { void acceptPlan(plan.planId) }}
-            onReject={() => setDismissedQuoteIds((prev) => new Set([...prev, plan.planId]))}
-            onNotifyAdmin={() => {
-              if (onNotifyAdmin !== undefined) {
-                onNotifyAdmin()
-                return
-              }
-              const summary = `加购提醒：方案「${plan.title}」需要管理员补充额度后继续执行。`
-              void copyAdminReminderText(summary).then(setNote)
-            }}
-            {...(onOpenBilling === undefined ? {} : { onOpenBilling })}
-          />
+          ? (() => {
+            const closure = resolveQuoteClosureContexts({
+              quote: activeQuote ?? null,
+              quoteInput: activeQuoteInput ?? null,
+              quoteAccountId: activeQuoteAccountId ?? null,
+              activeBillingAccountId: activeBillingAccountId ?? null,
+              ...(activeBillingAccountLabel !== undefined ? { activeBillingAccountLabel } : {}),
+              availableCredits: availableCredits ?? null,
+              usage,
+              cachedFiles: cachedInputFilenames ?? [],
+              ...(onQuoteUpdated !== undefined ? { onQuoteUpdated } : {}),
+              ...(onRunStarted !== undefined ? { onRunStarted } : {}),
+              ...(onRefreshBilling !== undefined ? { onRefreshBilling } : {}),
+              ...(onSwitchAccount !== undefined ? { onSwitchAccount } : {}),
+              onDefer: () => setDismissedQuoteIds((prev) => new Set([...prev, plan.planId])),
+            })
+            return <SessionQuoteCard
+              title={plan.title}
+              deliverableSummary={`共 ${String(steps.length)} 个执行步骤，按方案逐项产出可验收成果`}
+              basisSummary={knowledgeBasisSummary ?? '按当前会话已挂载资料与通用规则执行'}
+              steps={steps.map((step) => step.title)}
+              usage={usage}
+              busy={busyKey !== null}
+              expiredContext={closure.expiredContext}
+              topupResumeContext={closure.topupResumeContext}
+              onAccept={() => { void acceptPlan(plan.planId) }}
+              onReject={() => setDismissedQuoteIds((prev) => new Set([...prev, plan.planId]))}
+              onNotifyAdmin={() => {
+                if (onNotifyAdmin !== undefined) {
+                  onNotifyAdmin()
+                  return
+                }
+                const summary = `加购提醒：方案「${plan.title}」需要管理员补充额度后继续执行。`
+                void copyAdminReminderText(summary).then(setNote)
+              }}
+              {...(onOpenBilling === undefined ? {} : { onOpenBilling })}
+            />
+          })()
           : null}
         <ol className="sage-plan-steps">
           {steps.map((step, idx) => {
@@ -373,55 +404,14 @@ export function SessionPlanCard({ plans, matterRef, usage, knowledgeBasisSummary
                   <span className="sage-tone-badge" data-tone={badge.tone}>{badge.text}</span>
                   {step.readinessNote !== '' ? <span className="control-note">{step.readinessNote}</span> : null}
                   <div className="sage-plan-step-actions">
-                    <button
-                      type="button"
-                      className="text-button"
-                      disabled={busyKey !== null}
-                      aria-label={`微调步骤 ${plan.title} 第 ${String(displayStepNo)} 步`}
-                      onClick={() => { setEditingStepKey(step.key); setEditingStepDraft(step.title) }}>
-                      微调
-                    </button>
-                    <button
-                      type="button"
-                      className="text-button"
-                      disabled={busyKey !== null || idx === 0}
-                      aria-label={`上移步骤 ${plan.title} 第 ${String(displayStepNo)} 步`}
-                      onClick={() => {
-                        if (idx === 0) return
-                        const reordered = [...steps]
-                        const moved = reordered[idx]!
-                        reordered[idx] = reordered[idx - 1]!
-                        reordered[idx - 1] = moved
-                        updatePlanSteps(plan.planId, reordered)
-                      }}>
-                      上移
-                    </button>
-                    <button
-                      type="button"
-                      className="text-button"
-                      disabled={busyKey !== null || idx === steps.length - 1}
-                      aria-label={`下移步骤 ${plan.title} 第 ${String(displayStepNo)} 步`}
-                      onClick={() => {
-                        if (idx === steps.length - 1) return
-                        const reordered = [...steps]
-                        const moved = reordered[idx]!
-                        reordered[idx] = reordered[idx + 1]!
-                        reordered[idx + 1] = moved
-                        updatePlanSteps(plan.planId, reordered)
-                      }}>
-                      下移
-                    </button>
-                    <button
-                      type="button"
-                      className="text-button"
-                      disabled={busyKey !== null || steps.length <= 1}
-                      aria-label={`删除步骤 ${plan.title} 第 ${String(displayStepNo)} 步`}
-                      onClick={() => {
-                        if (steps.length <= 1) return
-                        updatePlanSteps(plan.planId, steps.filter((_, entryIdx) => entryIdx !== idx))
-                      }}>
-                      删除
-                    </button>
+                    {([
+                      ['微调', false, () => { setEditingStepKey(step.key); setEditingStepDraft(step.title) }],
+                      ['上移', idx === 0, () => { const a = [...steps]; [a[idx - 1], a[idx]] = [a[idx]!, a[idx - 1]!]; updatePlanSteps(plan.planId, a) }],
+                      ['下移', idx === steps.length - 1, () => { const a = [...steps]; [a[idx], a[idx + 1]] = [a[idx + 1]!, a[idx]!]; updatePlanSteps(plan.planId, a) }],
+                      ['删除', steps.length <= 1, () => updatePlanSteps(plan.planId, steps.filter((_, j) => j !== idx))],
+                    ] as const).map(([lbl, dis, fn]) => (
+                      <button key={lbl} type="button" className="text-button" disabled={busyKey !== null || dis} aria-label={`${lbl}步骤 ${plan.title} 第 ${displayStepNo} 步`} onClick={fn}>{lbl}</button>
+                    ))}
                     {step.sourceStepNo === null ? null
                       : <button
                         type="button"

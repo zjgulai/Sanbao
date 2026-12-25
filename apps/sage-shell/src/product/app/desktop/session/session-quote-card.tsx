@@ -2,6 +2,9 @@ import { useState, type ReactNode } from 'react'
 
 import type { DesktopUsage } from '../client/client.js'
 import type { BillingQuoteBlockContext } from '../../../../domain/billing-account-state.js'
+import { quoteStoreWorkflow, startStoreRun } from '../extensions/store-run-client.js'
+import type { StoreQuoteFormInput, StoreQuoteView, StoreRunView } from '../extensions/store-run-contract.js'
+import { explainRefusal } from '../ui/reason-copy.js'
 import { Icon } from '../ui/icons.js'
 import {
   SessionQuoteExpiredCard,
@@ -15,6 +18,108 @@ export {
   SessionTopupResumeCard,
   type SessionQuoteExpiredProps,
   type SessionTopupResumeProps,
+}
+
+export interface SessionQuoteClosureInput {
+  readonly quote?: StoreQuoteView | null
+  readonly quoteInput?: StoreQuoteFormInput | null
+  readonly quoteAccountId?: string | null
+  readonly activeBillingAccountId?: string | null
+  readonly activeBillingAccountLabel?: string
+  readonly availableCredits?: number | null
+  readonly usage?: DesktopUsage
+  readonly cachedFiles?: readonly string[]
+  readonly nowMs?: number
+  readonly onQuoteUpdated?: (quote: StoreQuoteView) => void
+  readonly onRunStarted?: (run: StoreRunView) => void
+  readonly onRefreshBilling?: () => void | Promise<void>
+  readonly onSwitchAccount?: () => void
+  readonly onDefer?: () => void
+}
+
+const clockLabel = (iso: string | null | undefined) => {
+  const ms = iso ? Date.parse(iso) : NaN
+  if (!Number.isFinite(ms)) return iso || '刚刚'
+  const d = new Date(ms)
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+}
+const QuoteRows = ({ cls, lCls, rows }: { readonly cls: string; readonly lCls?: string; readonly rows: readonly (readonly [string, ReactNode])[] }) => (
+  <div className={`${cls}s`}>{rows.map(([k, v]) => <div key={k} className={cls}>{lCls ? <span className={lCls}>{k}</span> : <span>{k}</span>}{v}</div>)}</div>
+)
+
+/** DS3-A05d / DS3-A05e: derives live expired/topup-ready closure contexts from real quote + balance state. */
+export function resolveQuoteClosureContexts(i: SessionQuoteClosureInput): {
+  readonly expiredContext: SessionQuoteExpiredProps | null
+  readonly topupResumeContext: SessionTopupResumeProps | null
+} {
+  const q = i.quote ?? null
+  if (!q) return { expiredContext: null, topupResumeContext: null }
+  const now = i.nowMs ?? Date.now()
+  const expMs = q.expiresAt ? Date.parse(q.expiresAt) : NaN
+  const expired = q.expired === true || (Number.isFinite(expMs) && expMs <= now)
+  const acctChanged = i.quoteAccountId != null && i.activeBillingAccountId != null && i.quoteAccountId !== i.activeBillingAccountId
+  const cached = i.cachedFiles ?? []
+  const u = i.usage?.state === 'read' ? i.usage : undefined
+  const avail = i.availableCredits ?? (u ? (u.plan.total > 0 ? u.plan.remaining : u.resources.total > 0 ? u.resources.remaining : null) : null)
+  const atQuote = q.funding?.available ?? null
+  const req = q.maxCredits
+  const acct = i.activeBillingAccountLabel ?? '当前计费账户'
+  const title = q.summary || q.workflow
+  const requote = async () => {
+    const res = await quoteStoreWorkflow({ ...(i.quoteInput ?? {}), workflow: i.quoteInput?.workflow ?? q.workflow })
+    if (res.state !== 'read') return { ok: false as const, message: explainRefusal('重新获取报价未完成', res.code) }
+    i.onQuoteUpdated?.(res.data)
+    return { ok: true as const, quote: res.data, message: `已重新获取报价（最多 ${res.data.maxCredits} credits）。` }
+  }
+  if (q.blocked && (atQuote === null || atQuote < req) && avail !== null && avail >= req && !acctChanged) {
+    return {
+      expiredContext: null,
+      topupResumeContext: {
+        workflowTitle: title,
+        topupDeltaCredits: atQuote !== null ? Math.max(0, avail - atQuote) : 0,
+        availableCredits: avail,
+        requiredCredits: req,
+        remainingMinutes: Number.isFinite(expMs) ? Math.max(0, Math.round((expMs - now) / 60_000)) : 30,
+        accountLabel: acct,
+        estimateDetailLabel: `${req} credits（仅合格交付项扣费）`,
+        cachedFiles: cached,
+        protectionNote: '不合格项不计费并退回预留；交付后 72 小时内可申诉',
+        ...(i.onRefreshBilling ? { onRefreshBalance: i.onRefreshBilling } : {}),
+        ...(i.onSwitchAccount ? { onSwitchAccount: i.onSwitchAccount } : {}),
+        ...(i.onDefer ? { onReject: i.onDefer } : {}),
+        onConfirmAndStart: async () => {
+          let qid = q.quoteId
+          if (expired) {
+            const rq = await requote()
+            if (!rq.ok) return { ok: false, message: rq.message }
+            qid = rq.quote.quoteId
+          }
+          const st = await startStoreRun(qid)
+          if (st.state !== 'read') return { ok: false, message: explainRefusal('启动运行未完成', st.code) }
+          i.onRunStarted?.(st.data)
+          return { ok: true, message: '已确认预留并提交运行。' }
+        },
+      },
+    }
+  }
+  if (expired || acctChanged) {
+    return {
+      expiredContext: {
+        workflowTitle: title,
+        generatedAtLabel: Number.isFinite(expMs) ? clockLabel(new Date(expMs - 18e5).toISOString()) : '原报价',
+        expiredAtLabel: acctChanged ? '计费账户已变更' : clockLabel(q.expiresAt),
+        accountLabel: acct,
+        previousEstimateLabel: `${req} credits`,
+        latestRulesLabel: '按最新规则库重新核价',
+        cachedFiles: cached,
+        onRequoteSameAccount: requote,
+        ...(i.onSwitchAccount ? { onSwitchAccountAndRequote: i.onSwitchAccount } : {}),
+        ...(i.onDefer ? { onDefer: i.onDefer } : {}),
+      },
+      topupResumeContext: null,
+    }
+  }
+  return { expiredContext: null, topupResumeContext: null }
 }
 
 /**
@@ -32,55 +137,16 @@ export interface QuoteBalanceVerdict {
   readonly shortfall: number | null
 }
 
-export function evaluateQuoteBalance(
-  usage?: DesktopUsage,
-  estimatedCredits: number | null = null,
-): QuoteBalanceVerdict {
-  if (usage === undefined || usage.state !== 'read') {
-    return {
-      kind: 'unread',
-      balanceLabel: '当前余额暂未读取（不以 0 充数）',
-      availableNumeric: null,
-      shortfall: null,
-    }
+export function evaluateQuoteBalance(usage?: DesktopUsage, est: number | null = null): QuoteBalanceVerdict {
+  if (!usage || usage.state !== 'read') return { kind: 'unread', balanceLabel: '当前余额暂未读取（不以 0 充数）', availableNumeric: null, shortfall: null }
+  const p = usage.plan.total > 0 ? usage.plan : usage.resources.total > 0 ? usage.resources : null
+  if (!p) return { kind: 'unread', balanceLabel: '当前余额暂未披露（不以 0 充数）', availableNumeric: null, shortfall: null }
+  const balanceLabel = `当前${usage.plan.total > 0 ? '计划' : '资源'}剩余 ${p.remaining} / ${p.total}`
+  const numEst = est !== null && Number.isFinite(est) ? est : null
+  if ((numEst !== null && numEst > p.remaining) || (p.remaining <= 0 && (numEst === null || numEst > 0))) {
+    return { kind: 'insufficient', balanceLabel, availableNumeric: p.remaining, shortfall: numEst !== null && numEst > p.remaining ? numEst - p.remaining : null }
   }
-  const hasPlan = usage.plan.total > 0
-  const hasResources = usage.resources.total > 0
-  if (!hasPlan && !hasResources) {
-    return {
-      kind: 'unread',
-      balanceLabel: '当前余额暂未披露（不以 0 充数）',
-      availableNumeric: null,
-      shortfall: null,
-    }
-  }
-  const availableNumeric = hasPlan ? usage.plan.remaining : usage.resources.remaining
-  const balanceLabel = hasPlan
-    ? `当前计划剩余 ${String(usage.plan.remaining)} / ${String(usage.plan.total)}`
-    : `当前资源剩余 ${String(usage.resources.remaining)} / ${String(usage.resources.total)}`
-
-  if (estimatedCredits !== null && Number.isFinite(estimatedCredits) && estimatedCredits > availableNumeric) {
-    return {
-      kind: 'insufficient',
-      balanceLabel,
-      availableNumeric,
-      shortfall: estimatedCredits - availableNumeric,
-    }
-  }
-  if (availableNumeric <= 0 && (estimatedCredits === null || estimatedCredits > 0)) {
-    return {
-      kind: 'insufficient',
-      balanceLabel,
-      availableNumeric,
-      shortfall: estimatedCredits !== null && estimatedCredits > availableNumeric ? estimatedCredits - availableNumeric : null,
-    }
-  }
-  return {
-    kind: 'sufficient',
-    balanceLabel,
-    availableNumeric,
-    shortfall: null,
-  }
+  return { kind: 'sufficient', balanceLabel, availableNumeric: p.remaining, shortfall: null }
 }
 
 export interface SessionQuoteCardProps {
@@ -179,30 +245,14 @@ export function SessionQuoteCard({
         </div>
         <p className="control-note" role="status">{headingText}</p>
         <p className="control-note">{bodyText}</p>
-        <div className="ds1-quote-meta">
-          <div className="ds1-quote-row">
-            <span>当前计费账户</span>
-            <strong>{quoteBlockContext.billingAccountName ?? '众妙之门 · 企业'}</strong>
-          </div>
-          <div className="ds1-quote-row">
-            <span>本人角色</span>
-            <span>{quoteBlockContext.roleLabel ?? (isCap || isMemberLow ? '成员' : isNoSeat ? '计费管理员（无席位）' : '计费管理员')}</span>
-          </div>
-          <div className="ds1-quote-row">
-            <span>扣费来源</span>
-            <span>{quoteBlockContext.billingSource ?? (isCap || isMemberLow ? '优先席位 credits，超出用企业共享 credits' : '从企业共享 credits 扣')}</span>
-          </div>
-          <div className="ds1-quote-row">
-            <span>工作流与本次预计</span>
-            <span>{`${quoteBlockContext.workflowTitle} · 需 ${String(quoteBlockContext.requiredCredits)} credits`}</span>
-          </div>
-          {quoteBlockContext.sharedCapUsed !== undefined && quoteBlockContext.sharedCapTotal !== undefined
-            ? <div className="ds1-quote-row">
-              <span>本周期企业共享上限</span>
-              <span>{`已用 ${String(quoteBlockContext.sharedCapUsed)} / ${String(quoteBlockContext.sharedCapTotal)}`}</span>
-            </div>
-            : null}
-        </div>
+        <div className="ds1-quote-meta">{([
+          ['当前计费账户', <strong>{quoteBlockContext.billingAccountName ?? '众妙之门 · 企业'}</strong>],
+          ['本人角色', <span>{quoteBlockContext.roleLabel ?? (isCap || isMemberLow ? '成员' : isNoSeat ? '计费管理员（无席位）' : '计费管理员')}</span>],
+          ['扣费来源', <span>{quoteBlockContext.billingSource ?? (isCap || isMemberLow ? '优先席位 credits，超出用企业共享 credits' : '从企业共享 credits 扣')}</span>],
+          ['工作流与本次预计', <span>{`${quoteBlockContext.workflowTitle} · 需 ${quoteBlockContext.requiredCredits} credits`}</span>],
+          ...(quoteBlockContext.sharedCapUsed !== undefined && quoteBlockContext.sharedCapTotal !== undefined
+            ? [['本周期企业共享上限', <span>{`已用 ${quoteBlockContext.sharedCapUsed} / ${quoteBlockContext.sharedCapTotal}`}</span>] as const] : []),
+        ] as const).map(([k, v]) => <div key={k} className="ds1-quote-row"><span>{k}</span>{v}</div>)}</div>
         <div className="ds1-quote-actions">
           {isCap || isMemberLow ? (
             <>
@@ -245,28 +295,12 @@ export function SessionQuoteCard({
         <p className="control-note" role="status">
           余额不足，暂无法开始执行{balance.shortfall !== null ? `（还差 ${String(balance.shortfall)}）` : ''}。
         </p>
-        <div className="sage-quote-rows">
-          <div className="sage-quote-row">
-            <span className="sage-quote-label">工作流</span>
-            <span>{title}</span>
-          </div>
-          {estimatedCredits !== null
-            ? <div className="sage-quote-row">
-              <span className="sage-quote-label">预计消耗</span>
-              <span>{`${String(estimatedCredits)} 额度`}</span>
-            </div>
-            : null}
-          <div className="sage-quote-row">
-            <span className="sage-quote-label">当前余额</span>
-            <span>{balance.balanceLabel}</span>
-          </div>
-          {balance.shortfall !== null
-            ? <div className="sage-quote-row">
-              <span className="sage-quote-label">还差</span>
-              <span>{String(balance.shortfall)}</span>
-            </div>
-            : null}
-        </div>
+        <QuoteRows cls="sage-quote-row" lCls="sage-quote-label" rows={[
+          ['工作流', <span>{title}</span>],
+          ...(estimatedCredits !== null ? [['预计消耗', <span>{`${estimatedCredits} 额度`}</span>] as const] : []),
+          ['当前余额', <span>{balance.balanceLabel}</span>],
+          ...(balance.shortfall !== null ? [['还差', <span>{String(balance.shortfall)}</span>] as const] : []),
+        ]} />
         <p className="control-note">补充额度后回到会话点击继续即可运行。</p>
         <div className="control-actions">
           {onReject !== undefined
@@ -296,26 +330,12 @@ export function SessionQuoteCard({
         <strong><Icon name="clock" size={14} /> 需要你确认 · 工作流报价</strong>
         <span className="sage-tone-badge" data-tone="brand">{`报价有效 ${String(validMinutes)} 分钟`}</span>
       </div>
-      <div className="sage-quote-rows">
-        <div className="sage-quote-row">
-          <span className="sage-quote-label">交付物</span>
-          <span>{deliverableSummary}</span>
-        </div>
-        <div className="sage-quote-row">
-          <span className="sage-quote-label">本次依据</span>
-          <span>{basisSummary}</span>
-        </div>
-        <div className="sage-quote-row">
-          <span className="sage-quote-label">余额状态</span>
-          <span>{balance.balanceLabel}</span>
-        </div>
-        {estimatedCredits !== null
-          ? <div className="sage-quote-row">
-            <span className="sage-quote-label">预计消耗</span>
-            <span>{`${String(estimatedCredits)} 额度`}</span>
-          </div>
-          : null}
-      </div>
+      <QuoteRows cls="sage-quote-row" lCls="sage-quote-label" rows={[
+        ['交付物', <span>{deliverableSummary}</span>],
+        ['本次依据', <span>{basisSummary}</span>],
+        ['余额状态', <span>{balance.balanceLabel}</span>],
+        ...(estimatedCredits !== null ? [['预计消耗', <span>{`${estimatedCredits} 额度`}</span>] as const] : []),
+      ]} />
       {detailsOpen
         ? <div className="sage-quote-details" aria-label="报价详情">
           <p className="control-note">确认仅签收范围，实际执行后可按交付结果验收或申诉。</p>

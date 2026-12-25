@@ -17,16 +17,28 @@ import {
   type StoreRunView,
 } from './store-run-contract.js'
 import {
+  formatAppealFileSize,
+  parseAppealVerdict,
+} from '../client/commerce-closure-parsers.js'
+import {
   AppealSupplementModal,
   StoreAppealDialog,
   StoreAppealTimelineCard,
+  StoreAppealVerdictDualCard,
   StoreCancelSettlementCard,
   StoreContentReviewAuditCard,
   StoreInterruptedRetryCard,
   StorePartialDeliveryCard,
 } from './store-run-lifecycle-cards.js'
-import { retryStoreRun, submitAppealSupplement } from './store-run-client.js'
+import {
+  exportLocalDiagnosticsBundle,
+  retryStoreRun,
+  submitAppealSupplement,
+  uploadAppealSupplementFiles,
+} from './store-run-client.js'
+import type { StoreQuoteView } from './store-run-contract.js'
 import { requestOpenUsageLedger } from '../settings/usage-ledger-refunds-page.js'
+import { explainRefusal } from '../ui/reason-copy.js'
 import {
   StoreRunQuoteSteps,
   type StoreRunPanelProps,
@@ -35,8 +47,27 @@ import {
 
 export type { StoreRunPanelProps, StoreRunnableWorkflowOption }
 
-/** A07b / A08 / A09 / A10b: run progress, cancel, accept, deliverables, and appeal timeline. */
-function RunResult(props: StoreRunPanelProps & { readonly run: StoreRunView }): ReactNode {
+export interface StoreRunPanelClosureProps {
+  readonly onRetryQuote?: (quote: StoreQuoteView) => void
+  readonly onRefreshRun?: (runId: string) => void | Promise<void>
+  readonly onResetToQuote?: () => void
+}
+
+function downloadUrl(url: string, filename: string): void {
+  if (typeof document === 'undefined') return
+  const a = document.createElement('a')
+  a.href = url; a.download = filename; a.click()
+}
+function downloadQualified(run: StoreRunView, onXlsx?: (id: string) => void) {
+  if (run.summaryCsv?.zh) { downloadUrl(run.summaryCsv.zh, `audit-summary-${run.runId}.csv`); return { ok: true, message: '已开始下载云端汇总表。' } }
+  const signed = run.deliverables.filter((d) => d.url)
+  if (signed.length) { signed.forEach((d) => downloadUrl(d.url!, d.filename)); return { ok: true, message: `已开始下载 ${signed.length} 份报告。` } }
+  if (onXlsx) { onXlsx(run.runId); return { ok: true } }
+  return { ok: false, message: '暂无可用下载链接。' }
+}
+
+/** A07b / A08 / A09 / A10b / A10c: run progress, cancel, accept, deliverables, and appeal timeline. */
+function RunResult(props: StoreRunPanelProps & StoreRunPanelClosureProps & { readonly run: StoreRunView }): ReactNode {
   const {
     run,
     busy,
@@ -61,6 +92,9 @@ function RunResult(props: StoreRunPanelProps & { readonly run: StoreRunView }): 
     occurrenceReplacements,
     onApplyOccurrenceReplacement,
     onConfirmOccurrenceReplacement,
+    onRetryQuote,
+    onRefreshRun,
+    onResetToQuote,
   } = props
 
   const [appealDialogOpen, setAppealDialogOpen] = useState(false)
@@ -94,6 +128,15 @@ function RunResult(props: StoreRunPanelProps & { readonly run: StoreRunView }): 
         : run.state === 'cancelled'
           ? '已取消'
           : '进行中'
+
+  const unitRows = run.unitRows ?? []
+  const unitPrice = run.unitPrice ?? 0
+  const isPartialDelivery = run.state === 'delivered' && unitRows.length > 0 && (run.partialDelivery === true || unitRows.some((u) => !u.billable && !u.free))
+  const reservedCredits = run.maxCredits ?? ((run.reserved ?? 0) > 0 ? run.reserved! : run.charged + (run.refunded ?? 0))
+  const refundedCredits = run.refunded ?? run.releasedCredits ?? Math.max(0, reservedCredits - run.charged)
+  const decidedVerdict = run.appeal?.state === 'decided' ? parseAppealVerdict(run.appeal) : null
+  const downloadRun = () => downloadQualified(run, onExportAuditXlsx)
+  const openAppeal = (id: string) => { onAppeal(id); if (onSubmitAppeal) setAppealDialogOpen(true) }
 
   return (
     <section
@@ -145,50 +188,59 @@ function RunResult(props: StoreRunPanelProps & { readonly run: StoreRunView }): 
 
       {run.state === 'cancelled' ? <StoreCancelSettlementCard run={run} /> : null}
 
-      {run.state === 'failed' && !insufficient && run.interruptedUnitIndex != null ? (
+      {run.state === 'failed' && !insufficient && run.interruptedUnitIndex != null && (
         <StoreInterruptedRetryCard
           runId={run.runId}
           interruptedTime={run.interruptedAt ?? '刚刚'}
           interruptedUnitPosition={run.interruptedUnitIndex}
-          totalUnits={run.units ?? run.progress?.total ?? 5}
+          totalUnits={run.units ?? run.progress?.total ?? unitRows.length}
           interruptedFilename={run.interruptedFilename ?? '待审素材'}
-          reservedCredits={run.reserved ?? run.maxCredits ?? 0}
+          reservedCredits={reservedCredits}
           accountName="当前计费账户"
-          cachedUnits={(run.unitRows ?? []).filter((u) => u.state === 'delivered').map((u) => ({
-            position: u.position,
-            filename: u.filename,
-            statusLabel: '已生成草稿',
-          }))}
-          cachedInputCount={run.cachedInputCount ?? run.units ?? 5}
+          cachedUnits={unitRows.filter((u) => u.state === 'reviewed' || u.state === 'no_content').map((u) => ({ position: u.position, filename: u.filename, statusLabel: u.state === 'no_content' ? '无可审内容' : '已审核' }))}
+          cachedInputCount={run.cachedInputCount ?? run.units ?? unitRows.length}
           busy={busy}
-          onCancelAndRelease={(id) => { onCancelRun?.(id) }}
-          onRetryFromCheckpoint={async (id) => { await retryStoreRun(id) }}
+          allowCancel={false}
+          onExportDiagnosticLog={async (id) => {
+            const res = await exportLocalDiagnosticsBundle()
+            if (res.state !== 'read') return { ok: false, message: explainRefusal('导出诊断日志未完成', res.code) }
+            if (typeof Blob !== 'undefined' && typeof URL.createObjectURL === 'function') {
+              const href = URL.createObjectURL(new Blob([JSON.stringify(res.data, null, 2)], { type: 'application/json' }))
+              downloadUrl(href, `sage-diagnostics-${id}.json`)
+              URL.revokeObjectURL?.(href)
+            }
+            return { ok: true, message: '已导出本地脱敏诊断日志。' }
+          }}
+          onRetryFromCheckpoint={async (id) => {
+            const res = await retryStoreRun(id)
+            if (res.state !== 'read') return { ok: false, message: explainRefusal('免重传重试报价未完成', res.code) }
+            onRetryQuote?.(res.data)
+            return { ok: true, message: '已生成免重传重试报价。' }
+          }}
         />
-      ) : null}
+      )}
 
-      {run.state === 'delivered' && run.partialDelivery === true && run.unitRows !== undefined && run.unitRows.length > 0 ? (
+      {isPartialDelivery && (
         <StorePartialDeliveryCard
           runId={run.runId}
           workflowTitle={run.workflowNameZh ?? workflowTitle ?? '工业级内容审核'}
           appealDeadlineLabel={run.appealDeadline ? `交付后 72 小时内（${run.appealDeadline} 前）可申诉` : '交付后 72 小时内可申诉'}
-          reservedCredits={run.reserved ?? run.maxCredits ?? run.charged + (run.refunded ?? 0)}
+          reservedCredits={reservedCredits}
           chargedCredits={run.charged}
-          refundedCredits={run.refunded ?? run.releasedCredits ?? 0}
-          units={run.unitRows.map((u) => ({
-            position: u.position,
-            filename: u.filename,
-            summary: u.reason || (u.billable ? '合格交付' : '未合格未计费'),
+          refundedCredits={refundedCredits}
+          {...(run.unitPrice !== undefined ? { unitPriceCredits: run.unitPrice } : {})}
+          units={unitRows.map((u) => ({
+            position: u.position, filename: u.filename,
+            summary: u.reason || (u.free ? '免费试用' : u.billable ? '合格交付' : '未合格未计费'),
             qualified: u.billable,
-            chargedCredits: u.billable ? (run.unitPrice ?? 10) : 0,
-            refundedCredits: u.billable ? 0 : (run.unitPrice ?? 10),
+            chargedCredits: u.billable && !u.free ? unitPrice : 0,
+            refundedCredits: !u.billable && !u.free ? unitPrice : 0,
           }))}
           busy={busy}
-          onAppeal={(id) => {
-            onAppeal(id)
-            if (onSubmitAppeal !== undefined) setAppealDialogOpen(true)
-          }}
+          onAppeal={openAppeal}
+          onDownloadQualifiedReport={downloadRun}
         />
-      ) : null}
+      )}
 
       {notice === null ? null : (
         <div className="sage-store-result__sample" data-tone={notice.tone} role="status">
@@ -286,16 +338,7 @@ function RunResult(props: StoreRunPanelProps & { readonly run: StoreRunView }): 
               ? `交付后 72 小时内在结果页申诉（截止 ${run.appealDeadline}），2 个工作日内答复。`
               : '交付后 3 天内在结果页申诉，2 个工作日内答复。'}
           </p>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => {
-              onAppeal(run.runId)
-              if (onSubmitAppeal !== undefined) setAppealDialogOpen(true)
-            }}
-          >
-            去申诉
-          </button>
+          <button type="button" disabled={busy} onClick={() => openAppeal(run.runId)}>去申诉</button>
         </div>
       ) : null}
 
@@ -318,24 +361,38 @@ function RunResult(props: StoreRunPanelProps & { readonly run: StoreRunView }): 
         />
       ) : null}
 
-      {supplementModalOpen && hasAppeal ? (
+      {decidedVerdict && run.appeal && (
+        <StoreAppealVerdictDualCard
+          appealNumber={run.appeal.number}
+          verdict={decidedVerdict}
+          onOpenRefundLedger={requestOpenUsageLedger}
+          onDownloadRevisedReport={downloadRun}
+          {...(onResetToQuote ? { onUploadNewImageRerun: onResetToQuote } : {})}
+        />
+      )}
+
+      {supplementModalOpen && hasAppeal && (
         <AppealSupplementModal
           appealNumber={run.appeal?.number ?? 'AP-PENDING'}
           deadlineLabel={run.appeal?.supplementDeadlineLabel ?? '运营复核中'}
           originalClaim={run.appeal?.reason || '已提交申诉主张'}
           busy={busy}
+          onAttachFile={async (file) => {
+            const up = await uploadAppealSupplementFiles([file])
+            if (up.state !== 'read') throw new Error(explainRefusal('上传补充图片未完成', up.code))
+            const f = up.data.files[0]
+            return f ? { fileId: f.id, filename: f.filename, sizeLabel: formatAppealFileSize(f.size), note: '已上传', ready: true } : null
+          }}
           onSubmit={async ({ appealNumber, note, attachments }) => {
-            await submitAppealSupplement({
-              runId: run.runId,
-              appealNumber,
-              note,
-              fileIds: attachments.map((a) => a.fileId),
-            })
+            const res = await submitAppealSupplement({ runId: run.runId, appealNumber, note, fileIds: attachments.map((a) => a.fileId) })
+            if (res.state !== 'read') return { ok: false, error: explainRefusal('补充材料提交未完成', res.code) }
             setSupplementModalOpen(false)
+            await onRefreshRun?.(run.runId)
+            return { ok: true }
           }}
           onCancel={() => setSupplementModalOpen(false)}
         />
-      ) : null}
+      )}
 
       {message === null ? null : <p className="sage-store-quote__message" role="status">{message}</p>}
 
@@ -368,28 +425,12 @@ function RunResult(props: StoreRunPanelProps & { readonly run: StoreRunView }): 
                       <span className="sage-store-handoff__state" data-state={draft.state}>
                         {draft.title} · {draft.state === 'reviewed_ready' && unlocked ? '已通过律衡复核' : draft.state === 'lvh_reviewing' ? '律衡复核中' : '待律衡复核'}
                       </span>
-                      <button
-                        type="button"
-                        className={unlocked ? 'text-button' : 'ds1-solid-disabled plugin-uninstall-locked'}
-                        style={unlocked ? undefined : { opacity: 1 }}
-                        disabled={busy || !unlocked}
-                        title={unlocked ? undefined : DRAFT_LOCKED_TOOLTIP}
-                        aria-label={`复制草稿 ${draft.title}`}
-                        onClick={() => { onCopyDraft?.(draft.draftId) }}
-                      >
-                        复制
-                      </button>
-                      <button
-                        type="button"
-                        className={unlocked ? 'text-button' : 'ds1-solid-disabled plugin-uninstall-locked'}
-                        style={unlocked ? undefined : { opacity: 1 }}
-                        disabled={busy || !unlocked}
-                        title={unlocked ? undefined : DRAFT_LOCKED_TOOLTIP}
-                        aria-label={`导出文件 ${draft.title}`}
-                        onClick={() => { onExportDraft?.(draft.draftId, draft.title) }}
-                      >
-                        导出文件
-                      </button>
+                      {([
+                        ['复制', '复制草稿', () => onCopyDraft?.(draft.draftId)],
+                        ['导出文件', '导出文件', () => onExportDraft?.(draft.draftId, draft.title)],
+                      ] as const).map(([lbl, aria, fn]) => (
+                        <button key={lbl} type="button" className={unlocked ? 'text-button' : 'ds1-solid-disabled plugin-uninstall-locked'} style={unlocked ? undefined : { opacity: 1 }} disabled={busy || !unlocked} title={unlocked ? undefined : DRAFT_LOCKED_TOOLTIP} aria-label={`${aria} ${draft.title}`} onClick={fn}>{lbl}</button>
+                      ))}
                       {!unlocked && onReplaceSafeDraft !== undefined
                         ? <button type="button" className="text-button" disabled={busy}
                           onClick={() => { onReplaceSafeDraft(draft.draftId) }}>一键替换为安全表达</button>
@@ -406,7 +447,7 @@ function RunResult(props: StoreRunPanelProps & { readonly run: StoreRunView }): 
   )
 }
 
-export function StoreRunPanel(props: StoreRunPanelProps): ReactNode {
+export function StoreRunPanel(props: StoreRunPanelProps & StoreRunPanelClosureProps): ReactNode {
   return props.run === null
     ? <StoreRunQuoteSteps {...props} />
     : <RunResult {...props} run={props.run} />

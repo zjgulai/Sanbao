@@ -28658,6 +28658,46 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0718",
+      "title": "ADR-0718 · Wave V1-Desktop 商业闭环 7 屏真后端直连、Stitch `v0.3.4` 基线重封与 macOS CI 全绿",
+      "status": "accepted（2026-12-26）",
+      "date": "2026-12-26",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "在 106 唯一路径 / 119 method×path 守恒前提下于 /.sage/cloud-commerce operations 注册 usage-ledger、store-appeal-supplement 与 store-retry，维持 4 处 rootEligibility.admit 与 4 处 sameLease 守卫；完成 A13b 账单投影 6 项修复与 A01 目录单价/占位价/preparing 徽标对齐。",
+          "constraints": [
+            "路由分母必须保持 106/119，零新增路径或记录",
+            "冻结文件零字节改动，client-readout-parsers.ts 零改动"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "清除 DS2-A10d、DS3-A07f、DS3-A08f、DS3-A10c、DS3-A05d 与 DS3-A05e 全部假成功广播与硬编码字段，接入 1800B 分片申诉上传、parseQuote 重试、UNIT_STATES 过滤、真实签名下载、申诉终局卡片及 sage:open-usage-ledger 跳转与过期重报/充值续跑。",
+          "constraints": [
+            "desktop-bundle.js <= 3,365,000 B",
+            "失败运行禁止调用 /cancel；弹窗提交失败不得关闭或吞错"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "原子更新 7 份 Stitch v0.3.4 基线 HTML 与摘要索引并在 stitch-baseline-integrity.mjs 增加陈旧客户端版本防回退断言；更新 .github/workflows/gate.yml 触发与无 || true 的 Spotlight 关闭步骤，CI test 超时放宽至 900_000 ms，并仅删除 main 祖先的远端陈旧分支。",
+          "constraints": [
+            ".github/workflows/gate.yml 禁止 || true、|| exit 0、; true 与 continue-on-error",
+            "origin/feat/store-workflows 非 main 祖先，必须保留"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "通过 scripts/acceptance/u3-seven-screens-live-backend-e2e.mjs（临时 PG16 :55433 + 只读 archive 真实 Django 后端）验证 7 屏零 mock 真后端往返，在 fix/v1-closure-v034 上完成单一原子提交并通过本地 gate:strict、Audit-R2 与远端 GitHub Actions 双任务。",
+          "constraints": [
+            "../Sage-2.0 与 ../Sage-Native-soul 保持只读，测试结束必须停止 PG16 :55433 并清理临时目录",
+            "本波不合入 main、不强推、不打印密钥"
+          ]
+        }
+      ]
     }
   ]
 }

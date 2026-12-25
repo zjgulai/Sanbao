@@ -497,4 +497,61 @@ describe('desktop store main transport', () => {
     })
     expect(seen[1]?.url).toBe('https://sagegogo.com/api/desktop/store/access-plans/AP-20261221-ABCD12/artifacts/voc-sentiment-cluster')
   })
+
+  it('supports store-appeal-supplement, store-retry (201 quote), and unauthenticated publicCatalog', async () => {
+    const seen: Array<{ url: string; headers: Record<string, string>; body: unknown }> = []
+    const fileUuid = '22222222-2222-4222-8222-000000000077'
+    const client = createDesktopStoreClient({
+      baseUrl: 'https://sagegogo.com',
+      accessToken: () => 'tok-1',
+      billingAccountId: () => ACCOUNT,
+      rootGeneration: () => 1,
+      fetchImpl: async (url, init) => {
+        const headers = (init.headers ?? {}) as Record<string, string>
+        seen.push({ url, headers, body: init.body ? JSON.parse(String(init.body)) : undefined })
+        if (url.endsWith('/materials')) {
+          return Response.json({
+            run: {
+              run_id: RUN, workflow: 'content-review', workflow_name_zh: '内容审核', state: 'delivered',
+              sample_size: null, sample_tier: null, failure_code: '', charged: 10, beta: false,
+              appeal_deadline: null, finished_at: null, deliverables: [],
+            },
+          })
+        }
+        if (url.endsWith('/retry')) {
+          return Response.json({
+            quote: { quote_id: 'RTY123', workflow: 'content-review', summary: '重试报价', unit_price: 10, max_credits: 20, beta: false, blocked: false },
+          }, { status: 201 })
+        }
+        return Response.json({
+          items: [{
+            slug: 'storyboard', canonical_slug: 'storyboard', asset_kind: 'workflow',
+            name_zh: '分镜视频', name_en: 'Storyboard', declared_supply_state: 'preparing', executor_wired: false,
+            pricing: { unit_price_credits: 300, unit_label: '每套', price_placeholder: true, display_text: '300 credits / 套（占位价）', trial_available: false },
+          }],
+        })
+      },
+    })
+
+    const sup = await client.act({ action: 'store-appeal-supplement', runId: RUN, note: '补充截图说明', fileIds: [fileUuid] })
+    expect(sup.state).toBe('read')
+    expect(seen[0]?.url).toBe(`https://sagegogo.com/api/desktop/store/runs/${RUN}/materials`)
+    expect(seen[0]?.body).toEqual({ note: '补充截图说明', file_ids: [fileUuid] })
+
+    const retried = await client.act({ action: 'store-retry', runId: RUN, lang: 'zh' })
+    expect(retried).toMatchObject({ state: 'read', data: { quote_id: 'RTY123', unit_price: 10, max_credits: 20 } })
+    expect(seen[1]?.url).toBe(`https://sagegogo.com/api/desktop/store/runs/${RUN}/retry`)
+
+    const pub = await client.publicCatalog()
+    expect(pub).toMatchObject({
+      state: 'read',
+      data: {
+        authenticated: false,
+        items: [{ slug: 'storyboard', uiSlug: 'product-storyboard', status: 'preparing', unit_price: 300, display_text: '300 credits / 套（占位价）', price_placeholder: true }],
+      },
+    })
+    expect(seen[2]?.url).toBe('https://sagegogo.com/api/store/v1/catalog?asset_type=workflow')
+    expect(seen[2]?.headers.authorization).toBeUndefined()
+    expect(seen[2]?.headers['x-billing-account']).toBeUndefined()
+  })
 })

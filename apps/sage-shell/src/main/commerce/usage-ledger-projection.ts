@@ -1,6 +1,8 @@
-/** Wave U3.5: Pure projection helper for `GET /.sage/cloud-commerce?resource=usage-ledger`. */
+/** Wave U3.5 + Wave V1-Desktop (ADR-0718): Pure projection helper for `GET /.sage/cloud-commerce?resource=usage-ledger`. */
 import { sanitizeSellerOutputText } from '../domain/seller-output-guard.js'
 import type { CloudBilling, CloudUsageItem, CloudUsagePage } from './cloud-commerce-client.js'
+
+const MAX_USAGE_PAGES = 10
 
 export type UsageLedgerProjectedKind = 'charge' | 'refund' | 'release' | 'reserve' | 'trial'
 
@@ -14,6 +16,7 @@ export interface ProjectedUsageLedgerEntry {
   readonly statusLabel: string
   readonly creditsDelta: number | null
   readonly creditsDisplay: string
+  readonly runId?: string
 }
 
 export interface ProjectedUsageLedgerSnapshot {
@@ -27,6 +30,7 @@ export interface ProjectedUsageLedgerSnapshot {
     readonly syncComplete: boolean
   }
   readonly entries: readonly ProjectedUsageLedgerEntry[]
+  readonly nextOffset: number | null
   readonly syncedAt: string
 }
 
@@ -43,17 +47,28 @@ function toFiniteNumber(raw: string | null | undefined): number | null {
   return Number.isFinite(num) ? num : null
 }
 
+function isAppealRefundGrant(item: CloudUsageItem): boolean {
+  if (item.kind !== 'grant') return false
+  return item.reason === 'appeal_refund'
+    || (typeof item.sourceKey === 'string' && item.sourceKey.startsWith('store-appeal:'))
+    || (item.source === 'purchased' && item.orderId === null)
+}
+
 function projectUsageItem(item: CloudUsageItem): ProjectedUsageLedgerEntry | null {
-  if (item.kind === 'grant' || item.kind === 'unknown') return null
+  const appealGrant = isAppealRefundGrant(item)
+  if ((item.kind === 'grant' && !appealGrant) || item.kind === 'unknown') return null
   const qty = toFiniteNumber(item.quantity)
   const qtyAbs = qty === null ? null : Math.abs(qty)
   const qtyText = qtyAbs === null ? '—' : qtyAbs.toLocaleString('en-US')
   const occurredAt = item.occurredAt.slice(0, 16).replace('T', ' ') || item.occurredAt
-  const referenceNo = sanitizeSellerOutputText(item.reservationId ?? item.orderId ?? item.batchId ?? item.id) || item.id
+  const referenceNo = sanitizeSellerOutputText(
+    item.appealNumber ?? item.runId ?? item.sourceKey ?? item.reservationId ?? item.orderId ?? item.batchId ?? item.id,
+  ) || item.id
   const detail = item.source === 'subscription' ? '订阅周期额度' : item.source === 'purchased' ? '加购额度包' : ''
+  const runMeta = typeof item.runId === 'string' && item.runId !== '' ? { runId: item.runId } : {}
   if (item.kind === 'settle') {
     return {
-      entryId: item.id, referenceNo, occurredAt, detail,
+      entryId: item.id, referenceNo, occurredAt, detail, ...runMeta,
       kind: 'charge', statusLabel: '已结算', title: '工作流任务额度结算',
       creditsDelta: qtyAbs === null ? null : -qtyAbs,
       creditsDisplay: qtyAbs === null ? '—' : `-${qtyText} credits`,
@@ -61,38 +76,61 @@ function projectUsageItem(item: CloudUsageItem): ProjectedUsageLedgerEntry | nul
   }
   if (item.kind === 'reserve' || item.kind === 'freeze') {
     return {
-      entryId: item.id, referenceNo, occurredAt, detail,
+      entryId: item.id, referenceNo, occurredAt, detail, ...runMeta,
       kind: 'reserve', statusLabel: '预留中', title: '运行中额度预留',
       creditsDelta: qtyAbs === null ? null : -qtyAbs,
       creditsDisplay: qtyAbs === null ? '—' : `预留 ${qtyText} credits`,
     }
   }
-  if (item.kind === 'refund') {
+  if (item.kind === 'refund' || item.kind === 'appeal_refund' || appealGrant) {
     return {
-      entryId: item.id, referenceNo, occurredAt, detail,
-      kind: 'refund', statusLabel: '已退费', title: '额度退回',
+      entryId: item.id, referenceNo, occurredAt, detail, ...runMeta,
+      kind: 'refund', statusLabel: '已退回',
+      title: item.kind === 'appeal_refund' || appealGrant ? '申诉退款退回' : '额度退回',
       creditsDelta: qtyAbs,
       creditsDisplay: qtyAbs === null ? '—' : `+${qtyText} credits`,
     }
   }
   return {
-    entryId: item.id, referenceNo, occurredAt, detail,
-    kind: 'release', statusLabel: '已释回', title: '预留额度释回',
+    entryId: item.id, referenceNo, occurredAt, detail, ...runMeta,
+    kind: 'release', statusLabel: '预留解冻', title: '预留额度解冻',
     creditsDelta: qtyAbs,
-    creditsDisplay: qtyAbs === null ? '—' : `+${qtyText} credits`,
+    creditsDisplay: qtyAbs === null ? '—' : `解冻 ${qtyText} credits`,
   }
 }
 
 export async function readCloudUsageLedger(
   readAccountBound: AccountBoundLedgerReader,
+  startOffset = 0,
 ): Promise<{ readonly state: 'read'; readonly data: ProjectedUsageLedgerSnapshot } | { readonly state: 'refused'; readonly code: string; readonly retryAfterSeconds?: number | null }> {
   const billingOutcome = await readAccountBound({ resource: 'billing' })
   if (billingOutcome.state !== 'read') return billingOutcome
-  const usageOutcome = await readAccountBound({ resource: 'usage', offset: 0 })
-  if (usageOutcome.state !== 'read') return usageOutcome
+
+  const entries: ProjectedUsageLedgerEntry[] = []
+  let appealRefundTotal = 0
+  let offset = startOffset
+  let nextOffset: number | null = null
+  for (let pageIndex = 0; pageIndex < MAX_USAGE_PAGES; pageIndex += 1) {
+    const usageOutcome = await readAccountBound({ resource: 'usage', offset })
+    if (usageOutcome.state !== 'read') return usageOutcome
+    const usage = usageOutcome.data as CloudUsagePage
+    for (const item of usage.items) {
+      const projected = projectUsageItem(item)
+      if (projected === null) continue
+      entries.push(projected)
+      if (projected.kind === 'refund' && projected.creditsDelta !== null) {
+        appealRefundTotal += projected.creditsDelta
+      }
+    }
+    if (usage.nextOffset === null || usage.nextOffset <= offset) {
+      nextOffset = null
+      break
+    }
+    nextOffset = usage.nextOffset
+    offset = usage.nextOffset
+  }
 
   const billing = billingOutcome.data as CloudBilling
-  const usage = usageOutcome.data as CloudUsagePage
   const activeSub = billing.subscriptions.find((sub) => sub.status === 'active') ?? billing.subscriptions[0]
   const periodLabel = activeSub?.periodStart && activeSub?.periodEnd
     ? `${activeSub.periodStart.slice(0, 10)} 至 ${activeSub.periodEnd.slice(0, 10)}`
@@ -100,11 +138,10 @@ export async function readCloudUsageLedger(
   const accountLabel = sanitizeSellerOutputText(
     billing.accountContext?.tenantName || billing.account.displayName || '当前计费账户',
   )
-  const entries: ProjectedUsageLedgerEntry[] = []
-  for (const item of usage.items) {
-    const projected = projectUsageItem(item)
-    if (projected !== null) entries.push(projected)
-  }
+  const billingRefunded = toFiniteNumber(billing.credits.refunded)
+  const refundedCredits = billingRefunded === null && appealRefundTotal === 0
+    ? null
+    : Math.max(billingRefunded ?? 0, appealRefundTotal)
   const syncedAt = (billing.syncedAt ?? billing.lastSyncedAt ?? new Date().toISOString()).slice(0, 16).replace('T', ' ')
 
   return {
@@ -115,11 +152,12 @@ export async function readCloudUsageLedger(
         accountLabel,
         spentCredits: toFiniteNumber(billing.credits.consumed),
         reservedCredits: toFiniteNumber(billing.credits.reserved),
-        refundedCredits: toFiniteNumber(billing.credits.refunded),
+        refundedCredits,
         availableCredits: toFiniteNumber(billing.credits.available),
-        syncComplete: true,
+        syncComplete: nextOffset === null,
       },
       entries,
+      nextOffset,
       syncedAt,
     },
   }

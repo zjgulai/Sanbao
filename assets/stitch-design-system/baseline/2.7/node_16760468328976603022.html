@@ -771,7 +771,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
           <header class="flex items-start justify-between gap-md pb-md border-b border-border-tertiary">
             <div class="flex flex-col gap-xs">
               <h1 class="font-headline text-display-lg text-ink" data-design-text-token="display-lg">关于 Sage 与版本更新</h1>
-              <p class="font-body text-body-sm text-muted" data-design-text-token="body-sm">查看当前桌面端构建版本、公证签名信息、更新通道与 v0.3.1 版本更新说明</p>
+              <p class="font-body text-body-sm text-muted" data-design-text-token="body-sm">查看当前桌面端构建版本、公证签名信息、更新通道与 v0.3.4 版本更新说明</p>
             </div>
             <button id="btn-check-update" type="button" class="shrink-0 px-lg py-xs rounded-control bg-primary hover:bg-primary-hover text-on-primary font-body text-body-sm transition-colors" data-design-text-token="body-sm">检查更新</button>
           </header>
@@ -784,10 +784,10 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
               </div>
               <div class="flex flex-col gap-xs min-w-0">
                 <div class="flex items-center gap-sm">
-                  <span class="font-headline text-headline-section text-ink tabular-nums" data-design-text-token="headline-section">Sage v0.3.1</span>
+                  <span class="font-headline text-headline-section text-ink tabular-nums" data-design-text-token="headline-section">Sage v0.3.4</span>
                   <span class="px-sm py-xs rounded-pill bg-surface border border-success/40 text-success font-badge text-badge-xs" data-design-text-token="badge-xs">已是最新版本</span>
                 </div>
-                <span class="font-mono text-mono-code text-faint tabular-nums truncate" data-design-text-token="mono-code">Sage v0.3.1（macOS Apple Silicon arm64 · Apple 公证 Developer ID: KUCMBTLGS8）</span>
+                <span class="font-mono text-mono-code text-faint tabular-nums truncate" data-design-text-token="mono-code">Sage v0.3.4（macOS Apple Silicon arm64 · Apple 公证 Developer ID: KUCMBTLGS8）</span>
               </div>
             </div>
             <button id="btn-copy-version" type="button" class="shrink-0 px-md py-xs rounded-control bg-surface border border-border hover:bg-raised text-ink font-body text-body-sm transition-colors" data-design-text-token="body-sm">复制版本信息</button>
@@ -814,9 +814,9 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             </div>
           </section>
 
-          <!-- v0.3.1 Changelog -->
+          <!-- v0.3.4 Changelog -->
           <section class="bg-surface border border-border rounded-card p-xl flex flex-col gap-md">
-            <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">v0.3.1 版本更新说明</h2>
+            <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">v0.3.4 版本更新说明</h2>
             <ul class="flex flex-col gap-sm">
               <li class="flex items-start gap-sm">
                 <span class="w-1.5 h-1.5 rounded-pill bg-primary mt-2 shrink-0"></span>
@@ -856,7 +856,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 
       if (checkBtn) {
         checkBtn.addEventListener('click', function () {
-          checkBtn.textContent = '当前已是 v0.3.1 最新版';
+          checkBtn.textContent = '当前已是 v0.3.4 最新版';
           setTimeout(function () { checkBtn.textContent = '检查更新'; }, 2200);
         });
       }

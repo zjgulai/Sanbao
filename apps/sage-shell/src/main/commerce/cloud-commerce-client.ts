@@ -135,7 +135,7 @@ export interface CloudSubscription {
   readonly autoRenew: boolean
   readonly cancellationState: string
   readonly canCancel: boolean
-  readonly renewalSetup: { readonly status: 'failed'; readonly separateAuthorizationRequired: true } | null
+  readonly renewalSetup: { readonly status: 'failed' | 'not_offered'; readonly separateAuthorizationRequired: true } | null
   /** Opaque: the contract names the field but not its shape. */
   readonly renewal: Readonly<Record<string, unknown>> | null
   readonly capabilities: { readonly cancel: boolean; readonly upgrade: boolean; readonly paymentMethod: boolean; readonly manualPayment: boolean }
@@ -154,7 +154,7 @@ export interface CloudBilling {
   readonly lastSyncedAt?: string
 }
 
-export type CloudUsageKind = 'grant' | 'reserve' | 'settle' | 'release' | 'freeze' | 'unfreeze' | 'refund' | 'unknown'
+export type CloudUsageKind = 'grant' | 'reserve' | 'settle' | 'release' | 'freeze' | 'unfreeze' | 'refund' | 'appeal_refund' | 'unknown'
 
 export interface CloudUsageItem {
   readonly id: string
@@ -166,6 +166,10 @@ export interface CloudUsageItem {
   readonly reservationId: string | null
   readonly seatId: string | null
   readonly occurredAt: string
+  readonly reason?: string | null
+  readonly sourceKey?: string | null
+  readonly runId?: string | null
+  readonly appealNumber?: string | null
 }
 
 export interface CloudUsagePage {
@@ -501,8 +505,10 @@ function parseSubscription(value: unknown): CloudSubscription | null {
   let renewalSetup: CloudSubscription['renewalSetup'] = null
   if (value.renewal_setup !== null) {
     const setup = value.renewal_setup
-    if (!hasKeys(setup, ['status', 'separate_authorization_required']) || setup.status !== 'failed' || setup.separate_authorization_required !== true) return null
-    renewalSetup = { status: 'failed', separateAuthorizationRequired: true }
+    if (!hasKeys(setup, ['status', 'separate_authorization_required'])
+      || (setup.status !== 'failed' && setup.status !== 'not_offered')
+      || setup.separate_authorization_required !== true) return null
+    renewalSetup = { status: setup.status, separateAuthorizationRequired: true }
   }
   if (value.renewal !== null && !isRecord(value.renewal)) return null
   const caps = value.capabilities
@@ -585,7 +591,7 @@ function parseBilling(body: unknown): CloudBilling | null {
   }
 }
 
-const USAGE_KINDS = ['grant', 'reserve', 'settle', 'release', 'freeze', 'unfreeze', 'refund', 'unknown'] as const
+const USAGE_KINDS = ['grant', 'reserve', 'settle', 'release', 'freeze', 'unfreeze', 'refund', 'appeal_refund', 'unknown'] as const
 
 function parseUsage(offset: number) {
   return (body: unknown): CloudUsagePage | null => {
@@ -599,10 +605,18 @@ function parseUsage(offset: number) {
       if (!str(raw.id) || !oneOf(raw.kind, USAGE_KINDS) || !str(raw.batch_id) || !iso(raw.occurred_at)) return null
       if (!oneOf(raw.source, ['subscription', 'purchased', 'unknown'] as const)) return null
       if (!strOrNull(raw.order_id) || !strOrNull(raw.reservation_id) || !strOrNull(raw.seat_id)) return null
+      if (raw.reason !== undefined && !strOrNull(raw.reason)) return null
+      if (raw.source_key !== undefined && !strOrNull(raw.source_key)) return null
+      if (raw.run_id !== undefined && !strOrNull(raw.run_id)) return null
+      if (raw.appeal_number !== undefined && !strOrNull(raw.appeal_number)) return null
       if (raw.kind === 'unknown' ? raw.quantity !== null : !creditText(raw.quantity)) return null
       items.push({
         id: raw.id, kind: raw.kind, quantity: raw.quantity as string | null, batchId: raw.batch_id, source: raw.source,
         orderId: raw.order_id, reservationId: raw.reservation_id, seatId: raw.seat_id, occurredAt: raw.occurred_at,
+        ...(raw.reason === undefined ? {} : { reason: raw.reason as string | null }),
+        ...(raw.source_key === undefined ? {} : { sourceKey: raw.source_key as string | null }),
+        ...(raw.run_id === undefined ? {} : { runId: raw.run_id as string | null }),
+        ...(raw.appeal_number === undefined ? {} : { appealNumber: raw.appeal_number as string | null }),
       })
     }
     return { accountId: env.account_id, items, offset, nextOffset: env.next_offset as number | null, total: env.total }

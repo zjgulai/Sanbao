@@ -30,6 +30,8 @@ describe('cloud commerce sealed route', () => {
   it('accepts bounded pagination, canonical UUID and store run ids', async () => {
     await call('?resource=orders&offset=999999999')
     expect(read).toHaveBeenLastCalledWith({ resource: 'orders', offset: 999999999 })
+    await call('?resource=usage-ledger&offset=50')
+    expect(read).toHaveBeenLastCalledWith({ resource: 'usage-ledger', offset: 50 })
     await call('?resource=order-detail&orderId=12345678-1234-1234-1234-123456789abc')
     expect(read).toHaveBeenLastCalledWith({ resource: 'order-detail', orderId: '12345678-1234-1234-1234-123456789abc' })
     await call('?resource=store-run&runId=R123456789')
@@ -37,7 +39,7 @@ describe('cloud commerce sealed route', () => {
     await call('?resource=store-drafts&runId=R123456789')
     expect(read).toHaveBeenLastCalledWith({ resource: 'store-drafts', runId: 'R123456789' })
   })
-  it.each(['', '?resource=nope', '?resource=account&url=https://evil.test', '?resource=orders&offset=-1', '?resource=orders&offset=1000000000', '?resource=usage&offset=1.5', '?resource=usage&offset=1e2', '?resource=usage&offset=', '?resource=account&offset=0', '?resource=account&resource=account', '?resource=orders&offset=1&offset=2', '?resource=order-detail', '?resource=order-detail&orderId=../../x', '?resource=order-detail&orderId=12345678-1234-1234-1234-123456789ABC', '?resource=store-run', '?resource=store-run&runId=../../x', '?resource=store-run&runId=r123456789', '?resource=store-drafts&runId=R1', '?resource=store-runs&offset=0', '?resource=connector-impact', '?resource=connector-impact&connectionId=../../x', '?resource=knowledge-resource-tree', '?resource=knowledge-resource-tree&connectionId=12345678-1234-1234-1234-123456789abc&extra=1'])('rejects malformed query %s before provider', async query => {
+  it.each(['', '?resource=nope', '?resource=account&url=https://evil.test', '?resource=orders&offset=-1', '?resource=orders&offset=1000000000', '?resource=usage&offset=1.5', '?resource=usage&offset=1e2', '?resource=usage&offset=', '?resource=usage-ledger&offset=-1', '?resource=account&offset=0', '?resource=account&resource=account', '?resource=orders&offset=1&offset=2', '?resource=order-detail', '?resource=order-detail&orderId=../../x', '?resource=order-detail&orderId=12345678-1234-1234-1234-123456789ABC', '?resource=store-run', '?resource=store-run&runId=../../x', '?resource=store-run&runId=r123456789', '?resource=store-drafts&runId=R1', '?resource=store-runs&offset=0', '?resource=connector-impact', '?resource=connector-impact&connectionId=../../x', '?resource=knowledge-resource-tree', '?resource=knowledge-resource-tree&connectionId=12345678-1234-1234-1234-123456789abc&extra=1'])('rejects malformed query %s before provider', async query => {
     read.mockClear()
     expect((await call(query)).status).toBe(400)
     expect(read).not.toHaveBeenCalled()
@@ -63,6 +65,9 @@ describe('cloud commerce sealed route', () => {
       { action: 'store-cancel', runId: 'R123456789' },
       { action: 'store-accept', runId: 'R123456789' },
       { action: 'store-appeal', runId: 'R123456789', reason: '样本与报告不一致', item: '结果偏差', units: ['1'] },
+      { action: 'store-appeal-supplement', runId: 'R123456789', note: '补充截图', fileIds: ['12345678-1234-1234-1234-123456789abc'], appealNumber: 'A123456789' },
+      { action: 'store-retry', runId: 'R123456789' },
+      { action: 'store-retry', runId: 'R123456789', lang: 'en' },
       { action: 'store-draft-export', draftId: '12345678-1234-1234-1234-123456789abc', format: 'copy' },
       { action: 'store-upload-file', filename: 'item-1.png', base64Data: 'iVBORw0KGgo=', purpose: 'input' },
       { action: 'store-upload-chunk', transferId: 'up-1001', filename: 'item-1.png', chunkIndex: 0, totalChunks: 2, base64Chunk: 'iVBORw0KGgo=', purpose: 'input' },
@@ -105,6 +110,11 @@ describe('cloud commerce sealed route', () => {
       { action: 'store-appeal', runId: 'R123456789', reason: '' },
       { action: 'store-appeal', runId: 'R123456789', reason: '字'.repeat(1001) },
       { action: 'store-appeal', runId: 'R123456789', reason: '原因', item: '字'.repeat(21) },
+      { action: 'store-appeal-supplement', runId: 'R123456789', note: '' },
+      { action: 'store-appeal-supplement', runId: 'R123456789', note: 'x', fileIds: ['not-a-uuid'] },
+      { action: 'store-appeal-supplement', runId: 'R123456789', note: 'x', fileIds: Array.from({ length: 6 }, () => '12345678-1234-1234-1234-123456789abc') },
+      { action: 'store-retry', runId: 'bad' },
+      { action: 'store-retry', runId: 'R123456789', lang: 'fr' },
       { action: 'store-draft-export', draftId: '../../x', format: 'copy' },
       { action: 'store-draft-export', draftId: '12345678-1234-1234-1234-123456789abc', format: 'delete' },
       { action: 'store-upload-files', filePaths: [] },

@@ -1,10 +1,17 @@
 /** Wave U3 (ADR-0715): DS2-A10d Appeal Supplement Modal (480px, 14px radius, 65% oklab frosted scrim). */
 import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
-import type { AppealSupplementAttachmentDTO } from '../client/commerce-closure-parsers.js'
+import {
+  APPEAL_IMAGE_MAX_FILES,
+  validateAppealImageFile,
+  type AppealSupplementAttachmentDTO,
+} from '../client/commerce-closure-parsers.js'
 import { Button } from '../ui/button.js'
 import { isImeComposing } from '../ui/keyboard-guards.js'
 
-const MAX_SUPPLEMENT_ATTACHMENTS = 5
+export interface AppealSupplementSubmitResult {
+  readonly ok: boolean
+  readonly error?: string
+}
 
 export interface AppealSupplementModalProps {
   readonly appealNumber: string
@@ -18,7 +25,7 @@ export interface AppealSupplementModalProps {
     readonly appealNumber: string
     readonly note: string
     readonly attachments: readonly AppealSupplementAttachmentDTO[]
-  }) => void | Promise<void>
+  }) => void | AppealSupplementSubmitResult | Promise<void | AppealSupplementSubmitResult>
   readonly onCancel: () => void
 }
 
@@ -36,12 +43,14 @@ export function AppealSupplementModal({
   const [attachments, setAttachments] = useState<readonly AppealSupplementAttachmentDTO[]>(initialAttachments)
   const [note, setNote] = useState(initialNote)
   const [submitting, setSubmitting] = useState(false)
-  const [statusNote, setStatusNote] = useState<string | null>(null)
+  const [uploading, setUploading] = useState(false)
+  const [noteState, setNoteState] = useState<{ readonly err?: boolean; readonly text: string } | null>(null)
+  const showMsg = (text: string, err = false) => setNoteState({ err, text })
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const cancelRef = useRef(onCancel)
   cancelRef.current = onCancel
-  const lockedRef = useRef(busy || submitting)
-  lockedRef.current = busy || submitting
+  const lockedRef = useRef(busy || submitting || uploading)
+  lockedRef.current = busy || submitting || uploading
 
   useEffect(() => {
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
@@ -58,58 +67,44 @@ export function AppealSupplementModal({
     }
   }, [])
 
-  const locked = busy || submitting
+  const locked = busy || submitting || uploading
   const canSubmit = !locked && (note.trim() !== '' || attachments.length > 0)
 
   const handleFileChange = async (event: ChangeEvent<HTMLInputElement>): Promise<void> => {
     const file = event.target.files?.[0]
     event.target.value = ''
-    if (!file || attachments.length >= MAX_SUPPLEMENT_ATTACHMENTS) return
-    if (onAttachFile !== undefined) {
-      const uploaded = await onAttachFile(file)
-      if (uploaded !== null) {
-        setAttachments((prev) => [...prev, uploaded])
-        setStatusNote(`已添加补充附件「${uploaded.filename}」。`)
-      }
-      return
-    }
-    const kb = Math.max(1, Math.round(file.size / 1024))
-    setAttachments((prev) => [
-      ...prev,
-      {
-        fileId: `att-sup-${String(Date.now())}`,
-        filename: file.name,
-        sizeLabel: kb >= 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${String(kb)} KB`,
-        note: '待提交补充举证',
-        ready: true,
-      },
-    ])
-    setStatusNote(`已添加补充附件「${file.name}」。`)
-  }
-
-  const handlePickFile = (): void => {
-    if (locked || attachments.length >= MAX_SUPPLEMENT_ATTACHMENTS) return
-    if (fileInputRef.current !== null) {
-      fileInputRef.current.click()
-      setStatusNote('可选择补充证明文件（PDF / PNG / JPG，最多 5 份）。')
-    }
-  }
-
-  const handleRemove = (fileId: string): void => {
-    if (locked) return
-    setAttachments((prev) => prev.filter((item) => item.fileId !== fileId))
-    setStatusNote('已移除 1 份待提交附件。')
-  }
-
-  const handleSubmit = async (): Promise<void> => {
-    if (!canSubmit) return
-    setSubmitting(true)
+    if (!file || attachments.length >= APPEAL_IMAGE_MAX_FILES) return
+    setNoteState(null)
+    const head = await (file.slice ? file.slice(0, 16) : file).arrayBuffer()
+    const check = validateAppealImageFile(file.name, file.size, new Uint8Array(head).subarray(0, 16))
+    if (!check.ok) { showMsg(check.message, true); return }
+    if (!onAttachFile) { showMsg('未接入附件上传通道。', true); return }
+    setUploading(true)
     try {
-      await onSubmit({ appealNumber, note: note.trim(), attachments })
-      setStatusNote(`已向申诉单 ${appealNumber} 提交补充材料（共 ${String(attachments.length)} 份附件）。`)
-    } finally {
-      setSubmitting(false)
-    }
+      const up = await onAttachFile(file)
+      if (!up) showMsg(`「${file.name}」上传未完成，请重试。`, true)
+      else { setAttachments((p) => [...p, up]); showMsg(`已上传「${up.filename}」。`) }
+    } catch (e) { showMsg(e instanceof Error && e.message ? e.message : `「${file.name}」上传失败。`, true) }
+    finally { setUploading(false) }
+  }
+  const handlePickFile = () => {
+    if (locked || attachments.length >= APPEAL_IMAGE_MAX_FILES || !fileInputRef.current) return
+    fileInputRef.current.click()
+    showMsg('仅支持 PNG / JPG / WEBP（≤5 MB，最多 5 份）。')
+  }
+  const handleRemove = (fileId: string) => {
+    if (locked) return
+    setAttachments((p) => p.filter((i) => i.fileId !== fileId))
+    showMsg('已移除 1 份附件。')
+  }
+  const handleSubmit = async () => {
+    if (!canSubmit) return
+    setSubmitting(true); setNoteState(null)
+    try {
+      const res = await onSubmit({ appealNumber, note: note.trim(), attachments })
+      if (res && res.ok === false) showMsg(res.error ?? '补充材料提交失败。', true)
+    } catch (e) { showMsg(e instanceof Error && e.message ? e.message : '补充材料提交失败。', true) }
+    finally { setSubmitting(false) }
   }
 
   return (
@@ -137,19 +132,21 @@ export function AppealSupplementModal({
         </div>
 
         <div className="u3-kv-row">
-          <strong className="ds1-num">{`新增补充附件（${String(attachments.length)} / ${String(MAX_SUPPLEMENT_ATTACHMENTS)}）`}</strong>
+          <strong className="ds1-num">{`新增补充图片（${String(attachments.length)} / ${String(APPEAL_IMAGE_MAX_FILES)}）`}</strong>
           <Button
             variant="ghost"
-            disabled={locked || attachments.length >= MAX_SUPPLEMENT_ATTACHMENTS}
+            busy={uploading}
+            busyLabel="上传中…"
+            disabled={locked || attachments.length >= APPEAL_IMAGE_MAX_FILES}
             onClick={handlePickFile}
           >
-            + 添加补充文件
+            + 添加补充图片
           </Button>
           <input
             ref={fileInputRef}
             type="file"
-            accept=".pdf,.png,.jpg,.jpeg,.webp"
-            aria-label="选择补充申诉附件"
+            accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp"
+            aria-label="选择补充申诉图片"
             style={{ display: 'none' }}
             onChange={(event) => { void handleFileChange(event) }}
           />
@@ -193,7 +190,7 @@ export function AppealSupplementModal({
           />
         </label>
 
-        {statusNote !== null ? <p className="control-note" role="status">{statusNote}</p> : null}
+        {noteState && <p className="control-note" role={noteState.err ? 'alert' : 'status'} data-testid={noteState.err ? 'appeal-supplement-error' : undefined}>{noteState.text}</p>}
 
         <div className="u3-card-foot">
           <span className="control-note">不额外扣除 credits</span>

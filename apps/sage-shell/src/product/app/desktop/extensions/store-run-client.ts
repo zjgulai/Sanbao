@@ -10,6 +10,11 @@ import {
   parseBillingAccountProjection,
   type BillingAccountProjection,
 } from '../../../../domain/billing-account-state.js'
+import {
+  APPEAL_IMAGE_MAX_BYTES,
+  APPEAL_IMAGE_MAX_FILES,
+  validateAppealImageFile,
+} from '../client/commerce-closure-parsers.js'
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../../contracts.js'
 import {
   STORE_IMAGE_MAX_BATCH,
@@ -105,26 +110,14 @@ function isRelativeUrlEnvError(error: unknown): boolean {
   return error instanceof TypeError && /Failed to parse URL|Invalid URL/iu.test(error.message)
 }
 
-async function read<T>(path: string, parse: (input: unknown) => T | null): Promise<StoreCall<T>> {
+async function callStore<T>(
+  path: string,
+  payload: Readonly<Record<string, unknown>> | undefined,
+  parse: (input: unknown) => T | null,
+): Promise<StoreCall<T>> {
   try {
-    const response = await fetch(path, { cache: 'no-store', signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS) })
-    const body: unknown = await response.json().catch(() => undefined)
-    const code = refusalCode(body)
-    if (code !== null) return { state: 'refused', code }
-    if (!response.ok || !isRecord(body) || body.state !== 'read') return { state: 'refused', code: 'cloud-response-invalid' }
-    const data = parse(body.data)
-    return data === null ? { state: 'refused', code: 'cloud-response-invalid' } : { state: 'read', data }
-  } catch {
-    return { state: 'refused', code: 'cloud-unreachable' }
-  }
-}
-
-async function action<T>(payload: Readonly<Record<string, unknown>>, parse: (input: unknown) => T | null): Promise<StoreCall<T>> {
-  try {
-    const response = await fetch(ROUTE, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(payload),
+    const response = await fetch(path, {
+      ...(payload === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) }),
       cache: 'no-store',
       signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS),
     })
@@ -138,6 +131,26 @@ async function action<T>(payload: Readonly<Record<string, unknown>>, parse: (inp
     return { state: 'refused', code: 'cloud-unreachable' }
   }
 }
+const read = <T>(path: string, parse: (input: unknown) => T | null) => callStore(path, undefined, parse)
+const action = <T>(payload: Readonly<Record<string, unknown>>, parse: (input: unknown) => T | null) => callStore(ROUTE, payload, parse)
+
+function mapWorkspaceFiles(raw: unknown, runId: string, sizeKey: 'size' | 'bytes'): StoreWorkspaceMaterializedFileView[] {
+  if (!Array.isArray(raw)) return []
+  const out: StoreWorkspaceMaterializedFileView[] = []
+  for (const wf of raw) {
+    if (!isRecord(wf) || !isNonEmptyString(wf.filename) || !isNonEmptyString(wf.relativePath ?? wf.relative_path)) continue
+    const size = wf[sizeKey]
+    out.push({
+      artifactId: isNonEmptyString(wf.artifactId ?? wf.artifact_id) ? String(wf.artifactId ?? wf.artifact_id) : `store-${runId}-${wf.filename}`,
+      kind: isNonEmptyString(wf.kind) ? wf.kind : 'report',
+      filename: wf.filename,
+      relativePath: String(wf.relativePath ?? wf.relative_path),
+      size: isSafeCount(size) ? size : 0,
+      sha256: isNonEmptyString(wf.sha256) ? wf.sha256 : '',
+    })
+  }
+  return out
+}
 
 function parseLibrary(input: unknown): readonly StoreLibraryRun[] | null {
   if (!Array.isArray(input)) return null
@@ -145,38 +158,23 @@ function parseLibrary(input: unknown): readonly StoreLibraryRun[] | null {
   for (const entry of input) {
     if (!isRecord(entry)) return null
     if (entry.state !== 'delivered') continue
-    if (typeof entry.run_id !== 'string') return null
-    if (typeof entry.workflow_name_zh !== 'string') return null
+    if (typeof entry.run_id !== 'string' || typeof entry.workflow_name_zh !== 'string') return null
     if (entry.finished_at !== null && typeof entry.finished_at !== 'string') return null
     if (!Array.isArray(entry.deliverables)) return null
     const deliverables: StoreLibraryRun['deliverables'][number][] = []
     for (const raw of entry.deliverables) {
-      if (!isRecord(raw) || (raw.kind !== 'report' && raw.kind !== 'reviews' && raw.kind !== 'topics' && raw.kind !== 'audit_xlsx')) return null
-      if (typeof raw.filename !== 'string' || typeof raw.size !== 'number') return null
-      if (raw.url !== null && typeof raw.url !== 'string') return null
-      deliverables.push({ kind: raw.kind, filename: raw.filename, size: raw.size, url: raw.url })
+      if (!isRecord(raw) || !['report', 'reviews', 'topics', 'audit_xlsx'].includes(String(raw.kind))) return null
+      if (typeof raw.filename !== 'string' || typeof raw.size !== 'number' || (raw.url !== null && typeof raw.url !== 'string')) return null
+      deliverables.push({ kind: raw.kind as StoreDeliverableKind, filename: raw.filename, size: raw.size, url: raw.url })
     }
-    const workspaceFiles: StoreWorkspaceMaterializedFileView[] = []
-    if (Array.isArray(entry.workspace_files)) {
-      for (const wf of entry.workspace_files) {
-        if (!isRecord(wf) || !isNonEmptyString(wf.filename) || !isNonEmptyString(wf.relative_path)) continue
-        workspaceFiles.push({
-          artifactId: isNonEmptyString(wf.artifact_id) ? wf.artifact_id : `store-${entry.run_id}-${wf.filename}`,
-          kind: isNonEmptyString(wf.kind) ? wf.kind : 'report',
-          filename: wf.filename,
-          relativePath: wf.relative_path,
-          size: isSafeCount(wf.size) ? wf.size : 0,
-          sha256: isNonEmptyString(wf.sha256) ? wf.sha256 : '',
-        })
-      }
-    }
+    const workspaceFiles = mapWorkspaceFiles(entry.workspace_files, entry.run_id, 'size')
     runs.push({
       runId: entry.run_id,
       ...(isNonEmptyString(entry.workflow) ? { workflow: entry.workflow } : {}),
       workflowName: entry.workflow_name_zh,
       finishedAt: entry.finished_at,
       deliverables,
-      ...(workspaceFiles.length > 0 ? { workspaceFiles } : {}),
+      ...(workspaceFiles.length ? { workspaceFiles } : {}),
     })
   }
   return runs
@@ -194,42 +192,20 @@ function parseDraftExport(input: unknown): StoreDraftExportView | null {
 }
 
 export async function readStoreWorkflows(): Promise<StoreWorkflowsCall> {
+  const unwired = (code: string): StoreWorkflowsCall => ({ state: 'refused', code, cacheState: 'unwired-env' })
+  const fail = (code: string): StoreWorkflowsCall => ({ state: 'refused', code, cacheState: 'empty-unreachable' })
   try {
-    const response = await fetch(`${ROUTE}?resource=store-workflows`, {
-      cache: 'no-store',
-      signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS),
-    })
-    const body: unknown = await response.json().catch(() => undefined)
-    if (isRecord(body) && body.state === 'unavailable') {
-      return { state: 'refused', code: 'cloud-env-unwired', cacheState: 'unwired-env' }
-    }
+    const res = await fetch(`${ROUTE}?resource=store-workflows`, { cache: 'no-store', signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS) })
+    const body: unknown = await res.json().catch(() => undefined)
+    if (isRecord(body) && body.state === 'unavailable') return unwired('cloud-env-unwired')
     const code = refusalCode(body)
-    if (code !== null) {
-      if (code === 'cloud-not-configured' || code === 'cloud-signed-out') {
-        return { state: 'refused', code, cacheState: 'unwired-env' }
-      }
-      return { state: 'refused', code, cacheState: 'empty-unreachable' }
-    }
-    if (!response.ok || !isRecord(body) || body.state !== 'read') {
-      return {
-        state: 'refused',
-        code: response.status === 404 ? 'cloud-env-unwired' : 'cloud-response-invalid',
-        cacheState: response.status === 404 ? 'unwired-env' : 'empty-unreachable',
-      }
-    }
-    if (body.data === null) {
-      return { state: 'refused', code: 'cloud-env-unwired', cacheState: 'unwired-env' }
-    }
+    if (code) return code === 'cloud-not-configured' || code === 'cloud-signed-out' ? unwired(code) : fail(code)
+    if (!res.ok || !isRecord(body) || body.state !== 'read') return res.status === 404 ? unwired('cloud-env-unwired') : fail('cloud-response-invalid')
+    if (body.data === null) return unwired('cloud-env-unwired')
     const parsed = parseStoreWorkflowsSnapshot(body.data)
-    if (parsed === null) {
-      return { state: 'refused', code: 'cloud-response-invalid', cacheState: 'empty-unreachable' }
-    }
-    return { state: 'read', data: parsed }
-  } catch (error) {
-    if (isRelativeUrlEnvError(error)) {
-      return { state: 'refused', code: 'cloud-env-unwired', cacheState: 'unwired-env' }
-    }
-    return { state: 'refused', code: 'cloud-unreachable', cacheState: 'empty-unreachable' }
+    return parsed ? { state: 'read', data: parsed } : fail('cloud-response-invalid')
+  } catch (err) {
+    return isRelativeUrlEnvError(err) ? unwired('cloud-env-unwired') : fail('cloud-unreachable')
   }
 }
 
@@ -246,33 +222,22 @@ export function estimateStoreSentiment(productRef: string, days: 30 | 90): Promi
 }
 
 export function quoteStoreWorkflow(input: StoreQuoteFormInput): Promise<StoreCall<StoreQuoteView>> {
-  const workflow = canonicalStoreWorkflowSlug(input.workflow ?? 'user-sentiment-analysis')
-  const payload: Record<string, unknown> = { action: 'store-quote', workflow }
-  if (isNonEmptyString(input.productRef?.trim())) payload.productRef = input.productRef!.trim()
+  const payload: Record<string, unknown> = { action: 'store-quote', workflow: canonicalStoreWorkflowSlug(input.workflow ?? 'user-sentiment-analysis') }
+  for (const k of ['productRef', 'category', 'query', 'platform', 'categoryScope'] as const) {
+    const v = input[k]?.trim()
+    if (v) payload[k] = v
+  }
   if (input.days === 30 || input.days === 90) payload.days = input.days
-  if (isNonEmptyString(input.category?.trim())) payload.category = input.category!.trim()
-  if (input.fileIds !== undefined) {
-    const cleanFiles = input.fileIds.map((id) => id.trim()).filter((id) => id !== '')
-    if (cleanFiles.length > 0) payload.fileIds = cleanFiles
-  }
-  if (typeof input.imageCount === 'number' && Number.isSafeInteger(input.imageCount) && input.imageCount > 0) {
-    payload.imageCount = input.imageCount
-  }
-  if (typeof input.estimatedReviews === 'number' && Number.isSafeInteger(input.estimatedReviews) && input.estimatedReviews >= 0) {
-    payload.estimatedReviews = input.estimatedReviews
-  }
-  if (input.diagnosisInput !== undefined) payload.diagnosisInput = input.diagnosisInput
   if (input.lang === 'zh' || input.lang === 'en') payload.lang = input.lang
-  if (typeof input.maxRecords === 'number' && Number.isSafeInteger(input.maxRecords) && input.maxRecords > 0) {
-    payload.maxRecords = input.maxRecords
+  if (input.diagnosisInput !== undefined) payload.diagnosisInput = input.diagnosisInput
+  for (const [k, arr] of [['fileIds', input.fileIds], ['competitorRefs', input.competitorRefs]] as const) {
+    const clean = arr?.map((x) => x.trim()).filter(Boolean)
+    if (clean?.length) payload[k] = clean
   }
-  if (isNonEmptyString(input.query?.trim())) payload.query = input.query!.trim()
-  if (isNonEmptyString(input.platform?.trim())) payload.platform = input.platform!.trim()
-  if (isNonEmptyString(input.categoryScope?.trim())) payload.categoryScope = input.categoryScope!.trim()
-  if (input.competitorRefs !== undefined) {
-    const refs = input.competitorRefs.map((ref) => ref.trim()).filter((ref) => ref !== '')
-    if (refs.length > 0) payload.competitorRefs = refs
+  for (const k of ['imageCount', 'maxRecords'] as const) {
+    if (isSafeCount(input[k]) && input[k]! > 0) payload[k] = input[k]
   }
+  if (isSafeCount(input.estimatedReviews)) payload.estimatedReviews = input.estimatedReviews
   return action(payload, parseQuote)
 }
 
@@ -364,76 +329,56 @@ function parseUploadedReceipt(input: unknown): StoreUploadedFileReceipt | null {
   return { id: f.id, filename: f.filename, size: f.size, contentType: f.content_type, expiresAt: f.expires_at }
 }
 
-export async function uploadStoreImageFiles(
-  files: readonly StoreUploadableImageBlob[],
-): Promise<StoreCall<{ readonly files: readonly StoreUploadedFileReceipt[]; readonly fileIds: readonly string[] }>> {
-  if (files.length < 1 || files.length > STORE_IMAGE_MAX_BATCH) {
-    return { state: 'refused', code: 'INPUT_INVALID' }
+async function stageChunks(prefix: string, filename: string, bytes: Uint8Array, purpose: 'input' | 'appeal' | 'voc_dataset' | 'sample', parseLast: (d: unknown) => unknown): Promise<StoreCall<{ readonly transferId: string; readonly last: unknown }>> {
+  const transferId = `${prefix}-${Date.now()}-${++clientTransferSeq}`
+  const totalChunks = Math.ceil(bytes.byteLength / CHUNK_RAW_BYTES)
+  let last: unknown = null
+  for (let i = 0; i < totalChunks; i += 1) {
+    const base64Chunk = encodeBytesBase64(bytes.subarray(i * CHUNK_RAW_BYTES, Math.min(bytes.byteLength, (i + 1) * CHUNK_RAW_BYTES)))
+    const isLast = i === totalChunks - 1
+    const res = await action({ action: 'store-upload-chunk', transferId, filename, chunkIndex: i, totalChunks, base64Chunk, purpose }, isLast ? parseLast : (d) => (isRecord(d) && (purpose === 'sample' || d.staged === true) ? d : null))
+    if (res.state !== 'read') return res
+    last = res.data
   }
-  const buffers: Array<{ readonly name: string; readonly bytes: Uint8Array }> = []
-  for (const file of files) {
-    if (file.size <= 0 || file.size > STORE_IMAGE_MAX_BYTES) {
-      return { state: 'refused', code: 'INPUT_INVALID' }
-    }
-    const bytes = new Uint8Array(await file.arrayBuffer())
-    const check = validateSelectedImageHeader(file.name, bytes.byteLength, bytes.subarray(0, 16))
-    if (!check.ok) return { state: 'refused', code: 'INPUT_INVALID' }
-    buffers.push({ name: file.name, bytes })
-  }
+  return { state: 'read', data: { transferId, last } }
+}
 
+async function uploadSingleChunkedFile(prefix: string, filename: string, bytes: Uint8Array, purpose: 'input' | 'appeal' | 'voc_dataset'): Promise<StoreCall<StoreUploadedFileReceipt>> {
+  if (bytes.byteLength <= CHUNK_RAW_BYTES) {
+    return action({ action: 'store-upload-file', filename, base64Data: encodeBytesBase64(bytes), purpose }, parseUploadedReceipt)
+  }
+  const done = await stageChunks(prefix, filename, bytes, purpose, parseUploadedReceipt)
+  if (done.state !== 'read') return done
+  return done.data.last === null ? { state: 'refused', code: 'cloud-response-invalid' } : { state: 'read', data: done.data.last as StoreUploadedFileReceipt }
+}
+
+async function uploadValidatedImageBatch(
+  files: readonly StoreUploadableImageBlob[],
+  prefix: 'up' | 'apl',
+  purpose: 'input' | 'appeal',
+  maxCount: number,
+  maxBytes: number,
+  checkHeader: (name: string, size: number, head: Uint8Array) => { readonly ok: boolean },
+): Promise<StoreCall<{ readonly files: readonly StoreUploadedFileReceipt[]; readonly fileIds: readonly string[] }>> {
+  if (files.length < 1 || files.length > maxCount) return { state: 'refused', code: 'INPUT_INVALID' }
+  const buffers: Array<{ readonly name: string; readonly bytes: Uint8Array }> = []
+  for (const f of files) {
+    if (f.size <= 0 || f.size > maxBytes) return { state: 'refused', code: 'INPUT_INVALID' }
+    const bytes = new Uint8Array(await f.arrayBuffer())
+    if (!checkHeader(f.name, bytes.byteLength, bytes.subarray(0, 16)).ok) return { state: 'refused', code: 'INPUT_INVALID' }
+    buffers.push({ name: f.name, bytes })
+  }
   const uploaded: StoreUploadedFileReceipt[] = []
   for (const item of buffers) {
-    if (item.bytes.byteLength <= CHUNK_RAW_BYTES) {
-      const single = await action(
-        { action: 'store-upload-file', filename: item.name, base64Data: encodeBytesBase64(item.bytes), purpose: 'input' },
-        parseUploadedReceipt,
-      )
-      if (single.state !== 'read') return single
-      uploaded.push(single.data)
-      continue
-    }
-    const transferId = `up-${String(Date.now())}-${String(++clientTransferSeq)}`
-    const totalChunks = Math.ceil(item.bytes.byteLength / CHUNK_RAW_BYTES)
-    let finalFile: StoreUploadedFileReceipt | null = null
-    for (let idx = 0; idx < totalChunks; idx += 1) {
-      const slice = item.bytes.subarray(idx * CHUNK_RAW_BYTES, Math.min(item.bytes.byteLength, (idx + 1) * CHUNK_RAW_BYTES))
-      const isLast = idx === totalChunks - 1
-      if (!isLast) {
-        const staged = await action(
-          {
-            action: 'store-upload-chunk',
-            transferId,
-            filename: item.name,
-            chunkIndex: idx,
-            totalChunks,
-            base64Chunk: encodeBytesBase64(slice),
-            purpose: 'input',
-          },
-          (d) => (isRecord(d) && d.staged === true ? d : null),
-        )
-        if (staged.state !== 'read') return staged
-      } else {
-        const done = await action(
-          {
-            action: 'store-upload-chunk',
-            transferId,
-            filename: item.name,
-            chunkIndex: idx,
-            totalChunks,
-            base64Chunk: encodeBytesBase64(slice),
-            purpose: 'input',
-          },
-          parseUploadedReceipt,
-        )
-        if (done.state !== 'read') return done
-        finalFile = done.data
-      }
-    }
-    if (finalFile === null) return { state: 'refused', code: 'cloud-response-invalid' }
-    uploaded.push(finalFile)
+    const res = await uploadSingleChunkedFile(prefix, item.name, item.bytes, purpose)
+    if (res.state !== 'read') return res
+    uploaded.push(res.data)
   }
   return { state: 'read', data: { files: uploaded, fileIds: uploaded.map((f) => f.id) } }
 }
+
+export const uploadStoreImageFiles = (files: readonly StoreUploadableImageBlob[]) =>
+  uploadValidatedImageBatch(files, 'up', 'input', STORE_IMAGE_MAX_BATCH, STORE_IMAGE_MAX_BYTES, validateSelectedImageHeader)
 
 export function uploadStoreLocalFilePaths(
   filePaths: readonly string[],
@@ -488,50 +433,7 @@ export async function uploadStoreVocDatasetFile(
     return { state: 'refused', code: 'INPUT_INVALID' }
   }
   const bytes = new Uint8Array(await file.arrayBuffer())
-  if (bytes.byteLength <= CHUNK_RAW_BYTES) {
-    return action(
-      { action: 'store-upload-file', filename: file.name, base64Data: encodeBytesBase64(bytes), purpose: 'voc_dataset' },
-      parseUploadedReceipt,
-    )
-  }
-  const transferId = `voc-${String(Date.now())}-${String(++clientTransferSeq)}`
-  const totalChunks = Math.ceil(bytes.byteLength / CHUNK_RAW_BYTES)
-  let finalFile: StoreUploadedFileReceipt | null = null
-  for (let idx = 0; idx < totalChunks; idx += 1) {
-    const slice = bytes.subarray(idx * CHUNK_RAW_BYTES, Math.min(bytes.byteLength, (idx + 1) * CHUNK_RAW_BYTES))
-    const isLast = idx === totalChunks - 1
-    if (!isLast) {
-      const staged = await action(
-        {
-          action: 'store-upload-chunk',
-          transferId,
-          filename: file.name,
-          chunkIndex: idx,
-          totalChunks,
-          base64Chunk: encodeBytesBase64(slice),
-          purpose: 'voc_dataset',
-        },
-        (d) => (isRecord(d) && d.staged === true ? d : null),
-      )
-      if (staged.state !== 'read') return staged
-    } else {
-      const done = await action(
-        {
-          action: 'store-upload-chunk',
-          transferId,
-          filename: file.name,
-          chunkIndex: idx,
-          totalChunks,
-          base64Chunk: encodeBytesBase64(slice),
-          purpose: 'voc_dataset',
-        },
-        parseUploadedReceipt,
-      )
-      if (done.state !== 'read') return done
-      finalFile = done.data
-    }
-  }
-  return finalFile === null ? { state: 'refused', code: 'cloud-response-invalid' } : { state: 'read', data: finalFile }
+  return uploadSingleChunkedFile('voc', file.name, bytes, 'voc_dataset')
 }
 
 export async function parseLocalSentimentReviewSample(
@@ -564,59 +466,21 @@ export async function parseLocalSentimentReviewSample(
     }
   }
   if (bytes.byteLength <= CHUNK_RAW_BYTES) {
-    return action(
-      {
-        action: 'store-parse-review-sample',
-        filename: file.name,
-        days,
-        base64Data: encodeBytesBase64(bytes),
-      },
-      parseSample,
-    )
+    return action({ action: 'store-parse-review-sample', filename: file.name, days, base64Data: encodeBytesBase64(bytes) }, parseSample)
   }
-  const transferId = `smp-${String(Date.now())}-${String(++clientTransferSeq)}`
-  const totalChunks = Math.ceil(bytes.byteLength / CHUNK_RAW_BYTES)
-  for (let idx = 0; idx < totalChunks; idx += 1) {
-    const slice = bytes.subarray(idx * CHUNK_RAW_BYTES, Math.min(bytes.byteLength, (idx + 1) * CHUNK_RAW_BYTES))
-    const staged = await action(
-      {
-        action: 'store-upload-chunk',
-        transferId,
-        filename: file.name,
-        chunkIndex: idx,
-        totalChunks,
-        base64Chunk: encodeBytesBase64(slice),
-        purpose: 'sample',
-      },
-      (d) => (isRecord(d) ? d : null),
-    )
-    if (staged.state !== 'read') return staged
-  }
-  return action(
-    { action: 'store-parse-review-sample', filename: file.name, days, transferId },
-    parseSample,
-  )
+  const staged = await stageChunks('smp', file.name, bytes, 'sample', (d) => (isRecord(d) ? d : null))
+  if (staged.state !== 'read') return staged
+  return action({ action: 'store-parse-review-sample', filename: file.name, days, transferId: staged.data.transferId }, parseSample)
 }
 
 export function materializeStoreRunDeliverables(
   runId: string,
 ): Promise<StoreCall<{ readonly runId: string; readonly files: readonly StoreWorkspaceMaterializedFileView[] }>> {
-  return action({ action: 'store-materialize-deliverables', runId }, (d) => {
-    if (!isRecord(d) || !isNonEmptyString(d.runId) || !Array.isArray(d.files)) return null
-    const files: StoreWorkspaceMaterializedFileView[] = []
-    for (const f of d.files) {
-      if (!isRecord(f) || !isNonEmptyString(f.filename) || !isNonEmptyString(f.relativePath)) continue
-      files.push({
-        artifactId: isNonEmptyString(f.artifactId) ? f.artifactId : `store-${d.runId}-${f.filename}`,
-        kind: isNonEmptyString(f.kind) ? f.kind : 'report',
-        filename: f.filename,
-        relativePath: f.relativePath,
-        size: isSafeCount(f.bytes) ? f.bytes : 0,
-        sha256: isNonEmptyString(f.sha256) ? f.sha256 : '',
-      })
-    }
-    return { runId: d.runId, files }
-  })
+  return action({ action: 'store-materialize-deliverables', runId }, (d) => (
+    !isRecord(d) || !isNonEmptyString(d.runId) || !Array.isArray(d.files)
+      ? null
+      : { runId: d.runId, files: mapWorkspaceFiles(d.files, d.runId, 'bytes') }
+  ))
 }
 
 export function exportStoreAuditXlsx(
@@ -680,27 +544,33 @@ export function confirmStoreReviewReplacement(
   )
 }
 
-export function retryStoreRun(runId: string): Promise<StoreCall<StoreRunView>> {
-  return action({ action: 'store-retry', runId }, parseRun)
+export function retryStoreRun(runId: string, lang?: 'zh' | 'en'): Promise<StoreCall<StoreQuoteView>> {
+  return action({ action: 'store-retry', runId, ...(lang !== undefined ? { lang } : {}) }, parseQuote)
 }
 
-export async function uploadAppealSupplementFiles(
-  files: readonly StoreUploadableImageBlob[],
-): Promise<StoreCall<{ readonly files: readonly StoreUploadedFileReceipt[]; readonly fileIds: readonly string[] }>> {
-  if (files.length < 1 || files.length > 5) return { state: 'refused', code: 'INPUT_INVALID' }
-  const uploaded: StoreUploadedFileReceipt[] = []
-  for (const file of files) {
-    if (file.size <= 0 || file.size > STORE_IMAGE_MAX_BYTES) return { state: 'refused', code: 'INPUT_INVALID' }
-    const bytes = new Uint8Array(await file.arrayBuffer())
-    const res = await action(
-      { action: 'store-upload-file', filename: file.name, base64Data: encodeBytesBase64(bytes), purpose: 'appeal' },
-      parseUploadedReceipt,
-    )
-    if (res.state !== 'read') return res
-    uploaded.push(res.data)
+export async function exportLocalDiagnosticsBundle(): Promise<StoreCall<Record<string, unknown>>> {
+  try {
+    const response = await fetch('/.sage/diagnostics/export', {
+      method: 'GET',
+      cache: 'no-store',
+      signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS),
+    })
+    const body: unknown = await response.json().catch(() => undefined)
+    if (!response.ok || !isRecord(body)) {
+      const code = isRecord(body) && isNonEmptyString(body.code) ? body.code : 'diagnostics-unavailable'
+      return { state: 'refused', code }
+    }
+    if (!isNonEmptyString(body.generatedAt) || !Array.isArray(body.checks)) {
+      return { state: 'refused', code: isNonEmptyString(body.code) ? body.code : 'diagnostics-export-unreadable' }
+    }
+    return { state: 'read', data: body }
+  } catch {
+    return { state: 'refused', code: 'diagnostics-export-request-failed' }
   }
-  return { state: 'read', data: { files: uploaded, fileIds: uploaded.map((f) => f.id) } }
 }
+
+export const uploadAppealSupplementFiles = (files: readonly StoreUploadableImageBlob[]) =>
+  uploadValidatedImageBatch(files, 'apl', 'appeal', APPEAL_IMAGE_MAX_FILES, APPEAL_IMAGE_MAX_BYTES, validateAppealImageFile)
 
 export function submitAppealSupplement(input: {
   readonly runId: string
@@ -753,21 +623,14 @@ export async function openStoreWebsite(
   section?: StoreWebsiteSection,
 ): Promise<{ readonly state: 'opened' } | { readonly state: 'refused'; readonly code: string }> {
   try {
-    const response = await fetch(ROUTE, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(section === undefined ? { action: 'open-website' } : { action: 'open-website', section }),
-      cache: 'no-store',
-      signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS),
+    const res = await fetch(ROUTE, {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action: 'open-website', ...(section === undefined ? {} : { section }) }),
+      cache: 'no-store', signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS),
     })
-    const body: unknown = await response.json().catch(() => undefined)
+    const body: unknown = await res.json().catch(() => undefined)
     const code = refusalCode(body)
-    if (code !== null) return { state: 'refused', code }
-    if (!response.ok || !isRecord(body) || body.state !== 'opened') {
-      return { state: 'refused', code: 'cloud-website-open-failed' }
-    }
-    return { state: 'opened' }
-  } catch {
-    return { state: 'refused', code: 'cloud-unreachable' }
-  }
+    if (code) return { state: 'refused', code }
+    return res.ok && isRecord(body) && body.state === 'opened' ? { state: 'opened' } : { state: 'refused', code: 'cloud-website-open-failed' }
+  } catch { return { state: 'refused', code: 'cloud-unreachable' } }
 }

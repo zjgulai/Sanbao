@@ -67,6 +67,30 @@ const FORBIDDEN_PATTERNS = Object.freeze([
   { name: 'home shorthand', re: /(^|[\s"'`(=])~\//u },
 ])
 
+/** 已退役的桌面端版本号；仅允许保留 `规则库 v0.3.1` 业务规则库标注。 */
+const STALE_CLIENT_VERSION_PATTERNS = Object.freeze([
+  { label: '0.2.11', re: /0\.2\.11/gu },
+  { label: '0.3.0', re: /0\.3\.0/gu },
+])
+const RULE_LIBRARY_031_PREFIX_RE = /规则库\s*v$/u
+
+function findStaleClientVersions(raw) {
+  const hits = []
+  for (const { label, re } of STALE_CLIENT_VERSION_PATTERNS) {
+    re.lastIndex = 0
+    if (re.test(raw)) hits.push(label)
+  }
+  const v031Re = /0\.3\.1/gu
+  for (const match of raw.matchAll(v031Re)) {
+    const prefix = raw.slice(Math.max(0, match.index - 16), match.index)
+    if (!RULE_LIBRARY_031_PREFIX_RE.test(prefix)) {
+      hits.push('0.3.1')
+      break
+    }
+  }
+  return hits
+}
+
 function sha256(value) {
   return createHash('sha256').update(value).digest('hex')
 }
@@ -180,6 +204,9 @@ export function checkStitchBaselineIntegrity(options) {
       if (normalizeStitchHtml(normalized) !== normalized) {
         violations.push(`屏 ${entry.screenId} 的归一化不幂等——口径实现有问题`)
       }
+    }
+    for (const version of findStaleClientVersions(raw)) {
+      violations.push(`屏 ${entry.screenId} 出现已退役客户端版本号 ${version}（仅允许保留 规则库 v0.3.1）`)
     }
   }
 

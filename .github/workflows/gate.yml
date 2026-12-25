@@ -19,7 +19,7 @@ name: gate
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, 'fix/**', 'release/**']
   workflow_dispatch:
 
 # 同一分支上新的推送取消旧运行：门禁是「当前提交是否合格」的问题，不是审计流水。
@@ -47,6 +47,14 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 60
     steps:
+      - name: Disable Spotlight indexing
+        run: |
+          if command -v mdutil >/dev/null 2>&1; then
+            if ! sudo -n mdutil -a -i off >/dev/null 2>&1; then
+              echo "Spotlight indexing already disabled or immutable"
+            fi
+          fi
+
       - uses: actions/checkout@v7
         with:
           # `changed-packages` 要能解析基线；浅克隆里 `origin/main` 可能不可达（ADR-0102
@@ -102,6 +110,9 @@ jobs:
           pnpm --dir apps/sage-shell install --frozen-lockfile
           pnpm --dir apps/sage-shell/seed install --frozen-lockfile
 
+      - name: Render Stitch baseline PNGs
+        run: node scripts/visual-fidelity/stitch-baseline-render.mjs --out tmp/stitch-baseline-27 --summary tmp/stitch-baseline-27/baseline-render-summary.json --workers 3
+
       - name: 门禁 quick
         run: |
           # `pipefail` 不是装饰：`node … | tee out.json` 的退出码来自 `tee`（永远 0），
@@ -135,6 +146,14 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 60
     steps:
+      - name: Disable Spotlight indexing
+        run: |
+          if command -v mdutil >/dev/null 2>&1; then
+            if ! sudo -n mdutil -a -i off >/dev/null 2>&1; then
+              echo "Spotlight indexing already disabled or immutable"
+            fi
+          fi
+
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
@@ -184,6 +203,9 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm --dir apps/sage-shell install --frozen-lockfile
           pnpm --dir apps/sage-shell/seed install --frozen-lockfile
+
+      - name: Render Stitch baseline PNGs
+        run: node scripts/visual-fidelity/stitch-baseline-render.mjs --out tmp/stitch-baseline-27 --summary tmp/stitch-baseline-27/baseline-render-summary.json --workers 3
 
       - name: 门禁 full
         run: |

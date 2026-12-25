@@ -3,6 +3,28 @@ import { useState, type ReactNode } from 'react'
 import { Button } from '../ui/button.js'
 import { Icon } from '../ui/icons.js'
 
+export type QuoteClosureOpResult = void | { readonly ok: boolean; readonly message?: string }
+type NoteState = { readonly tone: 'status' | 'error'; readonly text: string } | null
+const Kv = ({ rows }: { readonly rows: readonly (readonly [string, ReactNode])[] }) => (
+  <div className="u3-kv-list">{rows.map(([k, v]) => <div key={k} className="u3-kv-row"><span>{k}</span>{v}</div>)}</div>
+)
+const Note = ({ note }: { readonly note: NoteState }) => note && <p className="control-note" role={note.tone === 'error' ? 'alert' : 'status'}>{note.text}</p>
+function useQuoteOp<K extends string>() {
+  const [pending, setPending] = useState<K | null>(null)
+  const [note, setNote] = useState<NoteState>(null)
+  const run = async (k: K, fn?: () => QuoteClosureOpResult | Promise<QuoteClosureOpResult>) => {
+    if (pending || !fn) return
+    setPending(k); setNote(null)
+    try {
+      const r = await fn()
+      if (r && r.ok === false) setNote({ tone: 'error', text: r.message ?? '操作未完成。' })
+      else if (r?.message) setNote({ tone: 'status', text: r.message })
+    } catch (e) { setNote({ tone: 'error', text: e instanceof Error && e.message ? e.message : '操作未完成。' }) }
+    finally { setPending(null) }
+  }
+  return { pending, note, run }
+}
+
 export interface SessionQuoteExpiredProps {
   readonly workflowTitle: string
   readonly leadExpert?: string
@@ -13,8 +35,8 @@ export interface SessionQuoteExpiredProps {
   readonly latestRulesLabel: string
   readonly cachedFiles: readonly string[]
   readonly busy?: boolean
-  readonly onRequoteSameAccount?: () => void | Promise<void>
-  readonly onSwitchAccountAndRequote?: () => void | Promise<void>
+  readonly onRequoteSameAccount?: () => QuoteClosureOpResult | Promise<QuoteClosureOpResult>
+  readonly onSwitchAccountAndRequote?: () => QuoteClosureOpResult | Promise<QuoteClosureOpResult>
   readonly onDefer?: () => void
 }
 
@@ -32,31 +54,8 @@ export function SessionQuoteExpiredCard({
   onSwitchAccountAndRequote,
   onDefer,
 }: SessionQuoteExpiredProps): ReactNode {
-  const [submittingAction, setSubmittingAction] = useState<'same' | 'switch' | null>(null)
-  const [statusNote, setStatusNote] = useState<string | null>(null)
-  const locked = busy || submittingAction !== null
-
-  const handleSameAccount = async (): Promise<void> => {
-    if (locked) return
-    setSubmittingAction('same')
-    try {
-      await onRequoteSameAccount?.()
-      setStatusNote(`已按原账户重新获取 30 分钟有效报价（已保留 ${String(cachedFiles.length)} 张原图，无需重传）。`)
-    } finally {
-      setSubmittingAction(null)
-    }
-  }
-
-  const handleSwitchAccount = async (): Promise<void> => {
-    if (locked) return
-    setSubmittingAction('switch')
-    try {
-      await onSwitchAccountAndRequote?.()
-      setStatusNote('已打开计费账户切换并准备按最新规则重算报价。')
-    } finally {
-      setSubmittingAction(null)
-    }
-  }
+  const op = useQuoteOp<'same' | 'switch'>()
+  const locked = busy || op.pending !== null
 
   return (
     <section
@@ -80,63 +79,25 @@ export function SessionQuoteExpiredCard({
         原报价预留额度已自动解除，实际扣费需按最新规则库版本与当前计费主体重新核价。
       </p>
 
-      <div className="u3-kv-list">
-        <div className="u3-kv-row">
-          <span>当前计费账户</span>
-          <strong className="ds1-num">{accountLabel}</strong>
-        </div>
-        <div className="u3-kv-row">
-          <span>原估算消耗</span>
-          <span className="ds1-num">{previousEstimateLabel}</span>
-        </div>
-        <div className="u3-kv-row">
-          <span>最新规则依据</span>
-          <span>{latestRulesLabel}</span>
-        </div>
-        <div className="u3-kv-row">
-          <span>输入素材状态</span>
-          <span className="ds1-num">{`${String(cachedFiles.length)} 张原图已保留在会话缓存，无需重新上传`}</span>
-        </div>
-      </div>
+      <Kv rows={[
+        ['当前计费账户', <strong className="ds1-num">{accountLabel}</strong>],
+        ['原估算消耗', <span className="ds1-num">{previousEstimateLabel}</span>],
+        ['最新规则依据', <span>{latestRulesLabel}</span>],
+        ['输入素材状态', <span className="ds1-num">{`${cachedFiles.length} 张原图已保留在会话缓存，无需重新上传`}</span>],
+      ]} />
 
-      {cachedFiles.length > 0 ? (
-        <div className="u3-chip-row" aria-label="已保留会话缓存文件">
-          {cachedFiles.map((file) => (
-            <span key={file} className="u3-file-chip">{file}</span>
-          ))}
-        </div>
-      ) : null}
+      {cachedFiles.length > 0 && <div className="u3-chip-row" aria-label="已保留会话缓存文件">{cachedFiles.map((f) => <span key={f} className="u3-file-chip">{f}</span>)}</div>}
 
       <div className="u3-card-foot">
         <span className="control-note">点击右侧按钮将即时刷新 30 分钟新报价</span>
         <div className="ds1-quote-actions">
-          {onDefer !== undefined ? (
-            <Button variant="ghost" disabled={locked} onClick={() => { onDefer(); setStatusNote('已暂缓本任务，原图缓存保留。') }}>
-              暂缓任务
-            </Button>
-          ) : null}
-          <Button
-            variant="secondary"
-            busy={submittingAction === 'switch'}
-            busyLabel="提交中…"
-            disabled={locked}
-            onClick={() => { void handleSwitchAccount() }}
-          >
-            切换计费账户后重算
-          </Button>
-          <Button
-            variant="primary"
-            busy={submittingAction === 'same'}
-            busyLabel="提交中…"
-            disabled={locked}
-            onClick={() => { void handleSameAccount() }}
-          >
-            按原账户重新获取报价
-          </Button>
+          {onDefer && <Button variant="ghost" disabled={locked} onClick={onDefer}>暂缓任务</Button>}
+          <Button variant="secondary" busy={op.pending === 'switch'} busyLabel="提交中…" disabled={locked || !onSwitchAccountAndRequote} onClick={() => { void op.run('switch', onSwitchAccountAndRequote) }}>切换计费账户后重算</Button>
+          <Button variant="primary" busy={op.pending === 'same'} busyLabel="提交中…" disabled={locked || !onRequoteSameAccount} onClick={() => { void op.run('same', onRequoteSameAccount) }}>按原账户重新获取报价</Button>
         </div>
       </div>
 
-      {statusNote !== null ? <p className="control-note" role="status">{statusNote}</p> : null}
+      <Note note={op.note} />
     </section>
   )
 }
@@ -153,10 +114,10 @@ export interface SessionTopupResumeProps {
   readonly cachedFiles: readonly string[]
   readonly protectionNote: string
   readonly busy?: boolean
-  readonly onRefreshBalance?: () => void | Promise<void>
+  readonly onRefreshBalance?: () => QuoteClosureOpResult | Promise<QuoteClosureOpResult>
   readonly onSwitchAccount?: () => void
   readonly onReject?: () => void
-  readonly onConfirmAndStart?: () => void | Promise<void>
+  readonly onConfirmAndStart?: () => QuoteClosureOpResult | Promise<QuoteClosureOpResult>
 }
 
 export function SessionTopupResumeCard({
@@ -176,32 +137,8 @@ export function SessionTopupResumeCard({
   onReject,
   onConfirmAndStart,
 }: SessionTopupResumeProps): ReactNode {
-  const [refreshing, setRefreshing] = useState(false)
-  const [starting, setStarting] = useState(false)
-  const [statusNote, setStatusNote] = useState<string | null>(null)
-  const locked = busy || refreshing || starting
-
-  const handleRefresh = async (): Promise<void> => {
-    if (locked) return
-    setRefreshing(true)
-    try {
-      await onRefreshBalance?.()
-      setStatusNote(`已刷新余额：当前可用 ${availableCredits.toLocaleString('en-US')} credits。`)
-    } finally {
-      setRefreshing(false)
-    }
-  }
-
-  const handleStart = async (): Promise<void> => {
-    if (locked) return
-    setStarting(true)
-    try {
-      await onConfirmAndStart?.()
-      setStatusNote(`已确认预留 ${String(requiredCredits)} credits，正在从保留的 ${String(cachedFiles.length)} 张原图启动运行。`)
-    } finally {
-      setStarting(false)
-    }
-  }
+  const op = useQuoteOp<'ref' | 'start'>()
+  const locked = busy || op.pending !== null
 
   return (
     <section
@@ -215,15 +152,7 @@ export function SessionTopupResumeCard({
         <span className="ds1-num">
           {`余额已更新：加购到账 +${topupDeltaCredits.toLocaleString('en-US')} credits，当前可用 ${availableCredits.toLocaleString('en-US')} credits（已满足本次 ${String(requiredCredits)} credits 预留）`}
         </span>
-        <Button
-          variant="ghost"
-          busy={refreshing}
-          busyLabel="提交中…"
-          disabled={locked}
-          onClick={() => { void handleRefresh() }}
-        >
-          刷新余额
-        </Button>
+        <Button variant="ghost" busy={op.pending === 'ref'} busyLabel="提交中…" disabled={locked || !onRefreshBalance} onClick={() => { void op.run('ref', onRefreshBalance) }}>刷新余额</Button>
       </div>
 
       <div className="sage-chat-card-head">
@@ -235,62 +164,22 @@ export function SessionTopupResumeCard({
         检测到你的 credits 已补足，待审图片也已保留在会话中。确认后将立即继续执行。
       </p>
 
-      <div className="u3-kv-list">
-        <div className="u3-kv-row">
-          <span>当前计费账户</span>
-          <span className="sg-row-actions">
-            <strong className="ds1-num">{accountLabel}</strong>
-            {onSwitchAccount !== undefined ? (
-              <button
-                type="button"
-                className="text-button"
-                disabled={locked}
-                onClick={() => { onSwitchAccount(); setStatusNote('已切换至企业池账户选项。') }}
-              >
-                切换企业池
-              </button>
-            ) : null}
-          </span>
-        </div>
-        <div className="u3-kv-row">
-          <span>预计消耗</span>
-          <span className="ds1-num">{estimateDetailLabel}</span>
-        </div>
-        <div className="u3-kv-row">
-          <span>已保留素材</span>
-          <span className="ds1-num">
-            {cachedFiles.length > 0
-              ? `${cachedFiles[0]} 等 ${String(cachedFiles.length)} 张原图（免重传）`
-              : '已保留原图素材（免重传）'}
-          </span>
-        </div>
-        <div className="u3-kv-row">
-          <span>交付与保障</span>
-          <span>{protectionNote}</span>
-        </div>
-      </div>
+      <Kv rows={[
+        ['当前计费账户', <span className="sg-row-actions"><strong className="ds1-num">{accountLabel}</strong>{onSwitchAccount && <button type="button" className="text-button" disabled={locked} onClick={onSwitchAccount}>切换企业池</button>}</span>],
+        ['预计消耗', <span className="ds1-num">{estimateDetailLabel}</span>],
+        ['已保留素材', <span className="ds1-num">{cachedFiles.length ? `${cachedFiles[0]} 等 ${cachedFiles.length} 张原图（免重传）` : '已保留原图素材（免重传）'}</span>],
+        ['交付与保障', <span>{protectionNote}</span>],
+      ]} />
 
       <div className="u3-card-foot">
         <span className="control-note">点击右侧按钮立即从报价确认阶段恢复运行</span>
         <div className="ds1-quote-actions">
-          {onReject !== undefined ? (
-            <Button variant="ghost" disabled={locked} onClick={() => { onReject(); setStatusNote('已暂不启动本次审核。') }}>
-              不用了
-            </Button>
-          ) : null}
-          <Button
-            variant="primary"
-            busy={starting}
-            busyLabel="提交中…"
-            disabled={locked}
-            onClick={() => { void handleStart() }}
-          >
-            确认并开始运行
-          </Button>
+          {onReject && <Button variant="ghost" disabled={locked} onClick={onReject}>不用了</Button>}
+          <Button variant="primary" busy={op.pending === 'start'} busyLabel="提交中…" disabled={locked || !onConfirmAndStart} onClick={() => { void op.run('start', onConfirmAndStart) }}>确认并开始运行</Button>
         </div>
       </div>
 
-      {statusNote !== null ? <p className="control-note" role="status">{statusNote}</p> : null}
+      <Note note={op.note} />
     </section>
   )
 }
