@@ -677,13 +677,7 @@ export function NewExpertWizardPage({
       : `已自动保存本地草稿 · 断点可恢复${formatSavedTime(lastSavedAt)}`
 
   return <div className="sage-modal-frosted-backdrop" onClick={() => onBack?.()}>
-    <section
-      role="dialog"
-      aria-modal="true"
-      aria-label="新建专家向导"
-      className="sage-wizard-modal"
-      onClick={(e) => e.stopPropagation()}
-    >
+    <section role="dialog" aria-modal="true" aria-label="新建专家向导" className="sage-wizard-modal" data-step={String(index + 1)} onClick={(e) => e.stopPropagation()}>
       <div className="sage-wizard-modal-head">
         <PageHeader
           title="新建专家"
@@ -737,33 +731,36 @@ export function NewExpertWizardPage({
               onJumpToSandbox={() => goToStep(5)}
             />
           </div>
-          <section className="sg-card" aria-label="专家草稿预览">
-            <span className="sg-badge">实时预览</span>
-            <p className="sg-help">1. 岗位 SOP 职责</p>
-            <h2>{!nonEmpty(draft.name.trim()) ? '未命名专家' : draft.name}</h2>
-            <p>{!nonEmpty(draft.role.trim()) ? '岗位名称待填写' : draft.role}</p>
-            <div style={BOUNDARY_BLOCK_STYLE}>
-              <p>{!nonEmpty(draft.duty.trim()) ? '职责描述待填写。' : draft.duty}</p>
-            </div>
-            <div style={BOUNDARY_BLOCK_STYLE}>
-              <h2>2. 岗位默认知识库（支持按角色沉淀）</h2>
-              <p>{!nonEmpty(draft.knowledge.trim()) ? '未填写' : draft.knowledge}</p>
-              <p className="sg-help">支持按角色沉淀：仅作为该岗位默认知识范围，不混入其他角色目录。</p>
-            </div>
-            <div style={BOUNDARY_BLOCK_STYLE}>
-              <h2>3. 声明取用的扩展能力（已声明 ≠ 已加载）</h2>
-              <div className="sg-traits" aria-label="预览技能">
-                {draft.skills.length === 0
-                  ? <span className="sg-tag">未选择技能</span>
-                  : draft.skills.map(skill => <span key={skill} className="sg-tag">{skill}</span>)}
+          <details className="sage-wizard-preview-details" open={last}>
+            <summary>实时预览：{!nonEmpty(draft.name.trim()) ? '未命名专家' : draft.name}</summary>
+            <section className="sg-card" aria-label="专家草稿预览">
+              <span className="sg-badge">实时预览</span>
+              <p className="sg-help">1. 岗位 SOP 职责</p>
+              <h2>{!nonEmpty(draft.name.trim()) ? '未命名专家' : draft.name}</h2>
+              <p>{!nonEmpty(draft.role.trim()) ? '岗位名称待填写' : draft.role}</p>
+              <div style={BOUNDARY_BLOCK_STYLE}>
+                <p>{!nonEmpty(draft.duty.trim()) ? '职责描述待填写。' : draft.duty}</p>
               </div>
-              <div className="sg-traits" aria-label="预览工具">
-                {draft.tools.length === 0
-                  ? <span className="sg-tag">未选择工具</span>
-                  : draft.tools.map(tool => <span key={tool} className="sg-tag">{tool}</span>)}
+              <div style={BOUNDARY_BLOCK_STYLE}>
+                <h2>2. 岗位默认知识库（支持按角色沉淀）</h2>
+                <p>{!nonEmpty(draft.knowledge.trim()) ? '未填写' : draft.knowledge}</p>
+                <p className="sg-help">支持按角色沉淀：仅作为该岗位默认知识范围，不混入其他角色目录。</p>
               </div>
-            </div>
-          </section>
+              <div style={BOUNDARY_BLOCK_STYLE}>
+                <h2>3. 声明取用的扩展能力（已声明 ≠ 已加载）</h2>
+                <div className="sg-traits" aria-label="预览技能">
+                  {draft.skills.length === 0
+                    ? <span className="sg-tag">未选择技能</span>
+                    : draft.skills.map(skill => <span key={skill} className="sg-tag">{skill}</span>)}
+                </div>
+                <div className="sg-traits" aria-label="预览工具">
+                  {draft.tools.length === 0
+                    ? <span className="sg-tag">未选择工具</span>
+                    : draft.tools.map(tool => <span key={tool} className="sg-tag">{tool}</span>)}
+                </div>
+              </div>
+            </section>
+          </details>
         </div>
       </div>
       <footer className="sage-wizard-modal-foot">

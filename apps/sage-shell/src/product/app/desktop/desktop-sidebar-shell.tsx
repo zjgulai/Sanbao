@@ -377,13 +377,13 @@ export function Sidebar({ page, hasActiveMatter, navigate, account, preferences,
     <div className="sidebar-top">
       {/* Reserve source titlebar geometry; native window controls remain main-owned. */}
       <span className="window-dots" aria-hidden="true" />
+      <div className="sg-brand-row">
+        <SageBrandLogo width={78} height={24} />
+      </div>
       <button className="icon-button" aria-label={collapsed ? '展开侧栏' : '收起侧栏'} title={collapsed ? '展开侧栏' : '收起侧栏'} aria-expanded={!collapsed}
         aria-controls="desktop-sidebar-content" onClick={() => setCollapsed(value => !value)}><Icon name="panel" /></button>
     </div>
     <nav id="desktop-sidebar-content" className="sidebar-content" aria-label="主导航" hidden={collapsed}>
-      <div className="sg-brand-row">
-        <SageBrandLogo width={92} height={40} />
-      </div>
       <div className="sidebar-primary">
         <button className={`sidebar-row new-task ${activeNavPage === '新任务' ? 'active' : ''}`} aria-label="新任务" title="新任务" aria-current={activeNavPage === '新任务' ? 'page' : undefined} onClick={() => navigate('新任务')}><Icon name="compose" />新任务<kbd className="sidebar-kbd">⌘N</kbd></button>
         <SidebarAttention summary={attention} onSelectItem={(item) => { if (onSelectAttention !== undefined) onSelectAttention(item); else onOpenMatter?.(item.matterRef) }} />
