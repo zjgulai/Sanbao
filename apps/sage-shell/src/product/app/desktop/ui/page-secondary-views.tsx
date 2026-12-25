@@ -183,48 +183,50 @@ export function renderSecondaryDesktopPage(ctx: SecondaryDesktopPageContext): Re
         messages: session.messages,
       }
 
+  const renderExperts = (): ReactNode => <ExpertsPage
+    {...(expertRoster === undefined ? {} : { expertRoster })}
+    agentPresetMetrics={agentPresetMetrics}
+    {...(readoutKnowledge === undefined ? {} : { readoutKnowledge })}
+    {...(state.kind === 'read' && state.matterList !== undefined ? { matterList: state.matterList } : {})}
+    {...(state.kind === 'read' && state.matterList?.state === 'read' && state.activeContext?.contextGeneration !== undefined
+      ? { onOpenMatter: (matterRef: string) => openMatterFromRoster(matterRef) }
+      : {})}
+    onKnowledgeChanged={refreshNow}
+    onOpenConnectorSetup={() => { setExtensionsInitialTab('连接器'); setPage('扩展') }}
+    onOpenTeams={() => navigate('专家团队')}
+    onOpenNetwork={() => navigate('专家协作网络')}
+    onCreateExpert={() => navigate('新建专家')}
+    onAskAssistant={() => { setComposeNew(true); setPage('新任务') }}
+    initialExpertId={initialExpertId}
+    onConsumedInitialExpert={() => setInitialExpertId(null)}
+    onStartChat={(expert, promptText, _presetId, boundBaseIds) => {
+      setActiveExpert(expert)
+      changeDraft(draft.trim() === '' ? promptText : `${draft}\n${promptText}`)
+      syncExpertSessionSelections({ hasSession: session !== undefined, expert, promptText, ...(boundBaseIds === undefined ? {} : { boundBaseIds }), setPendingKbIds, refreshNow, setNotice })
+      setNotice(`已选择专家「${expert.alias}（${expert.title}）」，交办目标已填入草稿，确认后可发送。`)
+      setComposeNew(true)
+      setPage('新任务')
+    }}
+    onStartDeliverableWorkflow={(expert, wf) => {
+      setActiveExpert(expert)
+      const fullBlock = `${buildExpertAssignmentPrompt(expert)}\n\n【标准三步计划：${wf.planTitle}】\n${wf.planSteps.join('\n')}\n\n【交付物模板：${wf.deliverableName}】\n${wf.deliverableTemplate}`
+      changeDraft(draft.trim() === '' ? fullBlock : `${draft}\n\n${fullBlock}`)
+      const bundle = EXPERT_PRESET_BUNDLES[expert.id]
+      if (session !== undefined && bundle !== undefined && bundle.coreSkills.length > 0) {
+        void import('../session/session-family.js').then(({ selectDesktopInput }) => selectDesktopInput({ kind: 'skill', ref: bundle.coreSkills[0]! }))
+      }
+      if (session !== undefined) {
+        void createDesktopPlan({ matterRef: session.context.matterRef, title: wf.planTitle, steps: [...wf.planSteps] }).then(() => refreshNow())
+      }
+      setNotice(`已选择专家「${expert.alias}」的三步交付计划与标准产物模板「${wf.deliverableName}」；发送后按需执行。`)
+      setComposeNew(false)
+      setPage('新任务')
+    }}
+  />
+
   switch (page) {
     case '专家':
-      return <ExpertsPage
-        {...(expertRoster === undefined ? {} : { expertRoster })}
-        agentPresetMetrics={agentPresetMetrics}
-        {...(readoutKnowledge === undefined ? {} : { readoutKnowledge })}
-        {...(state.kind === 'read' && state.matterList !== undefined ? { matterList: state.matterList } : {})}
-        {...(state.kind === 'read' && state.matterList?.state === 'read' && state.activeContext?.contextGeneration !== undefined
-          ? { onOpenMatter: (matterRef: string) => openMatterFromRoster(matterRef) }
-          : {})}
-        onKnowledgeChanged={refreshNow}
-        onOpenConnectorSetup={() => { setExtensionsInitialTab('连接器'); setPage('扩展') }}
-        onOpenTeams={() => navigate('专家团队')}
-        onOpenNetwork={() => navigate('专家协作网络')}
-        onCreateExpert={() => navigate('新建专家')}
-        onAskAssistant={() => { setComposeNew(true); setPage('新任务') }}
-        initialExpertId={initialExpertId}
-        onConsumedInitialExpert={() => setInitialExpertId(null)}
-        onStartChat={(expert, promptText, _presetId, boundBaseIds) => {
-          setActiveExpert(expert)
-          changeDraft(draft.trim() === '' ? promptText : `${draft}\n${promptText}`)
-          syncExpertSessionSelections({ hasSession: session !== undefined, expert, promptText, ...(boundBaseIds === undefined ? {} : { boundBaseIds }), setPendingKbIds, refreshNow, setNotice })
-          setNotice(`已选择专家「${expert.alias}（${expert.title}）」，交办目标已填入草稿，确认后可发送。`)
-          setComposeNew(true)
-          setPage('新任务')
-        }}
-        onStartDeliverableWorkflow={(expert, wf) => {
-          setActiveExpert(expert)
-          const fullBlock = `${buildExpertAssignmentPrompt(expert)}\n\n【标准三步计划：${wf.planTitle}】\n${wf.planSteps.join('\n')}\n\n【交付物模板：${wf.deliverableName}】\n${wf.deliverableTemplate}`
-          changeDraft(draft.trim() === '' ? fullBlock : `${draft}\n\n${fullBlock}`)
-          const bundle = EXPERT_PRESET_BUNDLES[expert.id]
-          if (session !== undefined && bundle !== undefined && bundle.coreSkills.length > 0) {
-            void import('../session/session-family.js').then(({ selectDesktopInput }) => selectDesktopInput({ kind: 'skill', ref: bundle.coreSkills[0]! }))
-          }
-          if (session !== undefined) {
-            void createDesktopPlan({ matterRef: session.context.matterRef, title: wf.planTitle, steps: [...wf.planSteps] }).then(() => refreshNow())
-          }
-          setNotice(`已选择专家「${expert.alias}」的三步交付计划与标准产物模板「${wf.deliverableName}」；发送后按需执行。`)
-          setComposeNew(false)
-          setPage('新任务')
-        }}
-      />
+      return renderExperts()
     case '工作流':
       // T-W4-02-WIRE: the Store catalogue now reaches the main-owned personal-cloud transport;
       // a missing connection is rendered by the section's own honest StatePanel, not by a
@@ -377,10 +379,10 @@ export function renderSecondaryDesktopPage(ctx: SecondaryDesktopPageContext): Re
     case '专家协作网络':
       return <ExpertNetworkPage onBack={() => navigate('专家')} onOpenExpert={(expert) => { setInitialExpertId(expert.id); setPage('专家') }} />
     case '新建专家':
-      return <NewExpertWizardPage
+      return <>{renderExperts()}<NewExpertWizardPage
         onBack={() => navigate('专家')}
         {...(readoutKnowledge === undefined ? {} : { readoutKnowledge })}
-      />
+      /></>
     case '编排视图':
       return <OrchestrationPage
         navigate={navigate}

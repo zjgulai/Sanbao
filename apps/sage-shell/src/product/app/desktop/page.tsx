@@ -7,6 +7,8 @@ export { ExtensionsPage, SearchPage } from './knowledge/monitor-and-search-pages
 import type { ExtensionTab } from './knowledge/monitor-and-search-pages.js'
 import { ReadStatus, Sidebar, sidebarMatterGroups, workspaceSummaryOf, type DesktopAccountState } from './desktop-sidebar-shell.js'
 import { useDesktopAttention } from './ui/sidebar-attention.js'
+import { PageHeaderZone0Context } from './ui/page-header.js'
+import { hasActiveUpdaterState, ToplineUpdaterPill } from './ui/topline-updater-pill.js'
 import { DesktopShellOverlays, Zone0ToplineControls } from './ui/desktop-shell-overlays.js'
 import { useDesktopAccountAndLock } from './ui/use-desktop-account-and-lock.js'
 import { useAttentionDeepLink } from './session/use-attention-deeplink.js'
@@ -448,6 +450,16 @@ export function DesktopPage({
   }
   const readOnlyOffline = !online || staleOffline
   const sessionActiveView = taskSurface && session !== undefined && !composing
+  const isMacElectron = typeof navigator !== 'undefined'
+    && /Electron/i.test(navigator.userAgent)
+    && /Mac/i.test(navigator.platform || navigator.userAgent)
+  const isZone0PrimaryPage = !sessionActiveView && (
+    page === '工作流' || page === '进行中' || page === '全部任务'
+    || page === '收件' || page === '成果' || page === '专家'
+    || page === '知识中心' || page === '扩展' || page === '自动化'
+  )
+  const activeUpdater = state.kind === 'read' ? state.readoutDiagnostics?.updater : undefined
+  const showHomeUpdaterFloat = taskSurface && !sessionActiveView && hasActiveUpdaterState(activeUpdater)
   const settingsReadSnap = settingsController.snapshot().read
   const contextWarningPercent: 75 | 90 = settingsReadSnap.kind === 'read'
     ? (settingsReadSnap.value.usage.contextWarningPercent ?? 75)
@@ -486,15 +498,16 @@ export function DesktopPage({
         ...(state.kind === 'read' && state.cloudBilling !== undefined ? { cloudBilling: state.cloudBilling } : {}),
         onRefreshState: refreshNow,
       }
-  return <DesktopLocaleProvider locale={locale}><div className="sage-desktop product-window" data-desktop-read={state.kind} data-network-online={online ? 'true' : 'false'} data-stale-offline={staleOffline ? 'true' : undefined} data-content-width={prefVals?.contentWidth ?? 'standard'} data-font-style={prefVals?.fontStyle ?? 'sans'} data-terminal-theme={prefVals?.terminalTheme ?? 'follow'} data-icon-appearance={prefVals?.iconAppearance ?? 'system'} data-file-icons={prefVals?.fileIcons ?? 'product'} data-sage-language={prefVals?.language ?? 'zh'}>
+  return <DesktopLocaleProvider locale={locale}><div className="sage-desktop product-window" data-desktop-read={state.kind} data-network-online={online ? 'true' : 'false'} data-stale-offline={staleOffline ? 'true' : undefined} data-macos-traffic-lights={isMacElectron ? 'true' : undefined} data-content-width={prefVals?.contentWidth ?? 'standard'} data-font-style={prefVals?.fontStyle ?? 'sans'} data-terminal-theme={prefVals?.terminalTheme ?? 'follow'} data-icon-appearance={prefVals?.iconAppearance ?? 'system'} data-file-icons={prefVals?.fileIcons ?? 'product'} data-sage-language={prefVals?.language ?? 'zh'}>
     <Sidebar page={page} navigate={navigate} account={{ read: accountRead, busy: accountBusy, onAction: actOnAccount, onRefresh: refreshAccount }} preferences={preferencesController} searchTrigger={searchTrigger} {...(boundWorkspace.bound ? { workspaceId: boundWorkspace.workspaceId } : {})} {...(boundWorkspaceTitle === undefined ? {} : { workspaceTitle: boundWorkspaceTitle })} monitor={sidebarMonitor} {...(state.kind === 'read' && state.readoutDiagnostics !== undefined ? { diagnostics: state.readoutDiagnostics } : {})} onOpenUsage={() => navigate('用量与账单')} onOpenSettingsPane={(pane) => { setSettingsInitialPane(pane); setPage('账号与设置') }} {...(state.kind === 'read' && state.matterList?.state === 'read' ? { inboxCount: state.matterList.counts.action, inProgressCount: state.matterList.counts.inProgress } : {})} attention={attention} onSelectAttention={onSelectAttention} {...(sidebarGroups === undefined ? {} : { matterGroups: sidebarGroups })} {...(sidebarOpenMatter === undefined ? {} : { onOpenMatter: sidebarOpenMatter })} onOpenWorkspace={(workspaceId) => { setSelectedWorkspaceId(workspaceId); setSearchOpen(false); setPage('工作区') }}
       onWorkspaceMutate={async (request) => { const outcome = await mutateDesktopWorkspace(request); if (outcome.state === 'settled') refreshNow(); return outcome }}
       onNewInWorkspace={(_wsKey, label) => { setComposeNew(true); setNotice(`已定位工作区「${label}」，输入目标后即可开始。`); setPage('新任务') }}
       onMatterAction={createSidebarMatterAction(refreshNow)} onMatterBatch={createSidebarMatterBatch(refreshNow)} />
     <main className="product-surface" aria-label="Sage 桌面">
       <div className="home-page">
-        {/* Frame 61 / Wave M2: single 42px Zone 0 bar; embedded inline inside session-header when in a session. */}
-        {sessionActiveView ? null : <div className="shell-topline" data-zone0-status="true">{zone0Controls}</div>}
+        {showHomeUpdaterFloat
+          ? <div className="home-updater-float"><ToplineUpdaterPill updater={activeUpdater} onOpenAbout={() => { setSettingsInitialPane('about'); setPage('账号与设置') }} /></div>
+          : null}
         {composerSurface ? <ReadStatus state={state} retry={retry} busy={busy} /> : null}
         {!composerSurface && notice !== ''
           ? <div className="sg-global-notice" role="status" aria-live="polite">
@@ -612,7 +625,7 @@ export function DesktopPage({
                 })
               }}
               {...archive} />)
-          : renderSecondaryDesktopPage({
+          : <PageHeaderZone0Context.Provider value={isZone0PrimaryPage ? zone0Controls : null}>{renderSecondaryDesktopPage({
             page,
             state,
             session,
@@ -657,7 +670,7 @@ export function DesktopPage({
             ...(session === undefined ? {} : {
               onRevokeApprovalGrant: (grantId: string) => runSessionControl(() => revokeDesktopApprovalGrant(session.context.matterRef, grantId)),
             }),
-          })}
+          })}</PageHeaderZone0Context.Provider>}
         {composerSurface ? <SessionComposerSlot draft={draft} changeDraft={changeDraft} notice={notice} setNotice={setNotice} navigate={navigate}
           busy={busy} uncertain={uncertain} hasSession={session !== undefined && !composing}
           {...(session === undefined ? {} : { canSubmit: session.canSubmit, submitBlocked: session.submitBlocked ?? null })}

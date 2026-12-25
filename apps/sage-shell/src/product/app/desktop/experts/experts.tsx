@@ -314,6 +314,7 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
         subtitle={copy.experts.directorySubtitle}
         subtitleId="expert-catalogue-note"
         className="experts-header"
+        showZone0={true}
         secondaryActions={<div className="experts-header-actions" ref={createRootRef}>
           <label className="experts-search sg-input-wrap">
             <span className="sg-sr-only">搜索专家</span>
