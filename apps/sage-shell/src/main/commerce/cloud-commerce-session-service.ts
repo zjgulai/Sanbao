@@ -56,6 +56,7 @@ function projectRunReadOutcome(outcome: { readonly state: 'read'; readonly data:
 export const cloudRefusal = (code: string): Response => Response.json({ state: 'refused', code })
 
 const WEBSITE_SECTION_PATHS: Readonly<Record<CloudCommerceWebsiteSection, string>> = {
+  'account-activate': '/pages/auth.html?return=%2Fstore%2F',
   'billing-credits': '/pages/billing.html#credits',
   'enterprise-console': '/pages/enterprise.html',
   'enterprise-members': '/pages/profile.html#organization',
@@ -209,6 +210,7 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
     ...(deps.fetchImpl === undefined ? {} : { fetchImpl: deps.fetchImpl }),
     signal,
     accessToken: () => sameLease(lease) ? deps.vault.refreshMaterial()?.accessToken ?? null : null,
+    idToken: () => sameLease(lease) ? deps.vault.refreshMaterial()?.idToken ?? null : null,
     billingAccountId: () => billingStore?.activeAccountId() ?? null,
     rootGeneration: () => deps.rootEligibility.current()?.generation ?? null,
   })
@@ -349,7 +351,7 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
           if (outcome.state !== 'read') return Response.json(outcome)
           result = outcome.data
         } else if (request.resource === 'billing-accounts') {
-          result = await readBillingAccounts(store, billingStore, catalogStore)
+          result = await readBillingAccounts(store, billingStore, catalogStore, client)
         } else if (request.resource === 'store-workflows') {
           result = await readStoreWorkflows(store, billingStore, catalogStore)
         } else if (request.resource === 'store-runs') {
@@ -545,6 +547,7 @@ async function readBillingAccounts(
   store: DesktopStoreClient,
   billingStore: BillingAccountPersistenceStore | undefined,
   catalogStore: StoreWorkflowCatalogStore | undefined,
+  client?: CloudCommerceClient,
 ) {
   const outcome = await store.accounts()
   if (outcome.state === 'read') {
@@ -562,6 +565,18 @@ async function readBillingAccounts(
       await catalogStore.flushPendingSignups((entry) => store.signup(entry)).catch(() => 0)
     }
     return { state: 'read' as const, data: projection }
+  }
+  if (outcome.code === 'desktop-account-not-linked') {
+    if (client !== undefined) {
+      const linked = await client.account()
+      if (linked.state === 'read') return readBillingAccounts(store, billingStore, catalogStore)
+    }
+    const unlinked = billingStore?.readProjection({
+      includeEmpty: true,
+      syncState: 'auth_error',
+      syncErrorKind: 'website_unlinked',
+    }) ?? null
+    return unlinked !== null ? { state: 'read' as const, data: unlinked } : outcome
   }
   if (isDesktopSessionAuthRefusal(outcome.code)) return outcome
   if (isUpgradeRequiredRefusal(outcome.code)) {

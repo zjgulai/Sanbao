@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "productName": "Sage",
   "bundleId": "com.lute.sage",
-  "version": "0.3.4",
+  "version": "0.3.5",
   "build": "1",
   "arch": "arm64",
   "distribution": "release",
@@ -18,8 +18,8 @@
   },
   "dmg": {
     "format": "UDZO",
-    "volumeName": "Sage 0.3.4",
-    "fileName": "Sage-0.3.4-arm64.dmg"
+    "volumeName": "Sage 0.3.5",
+    "fileName": "Sage-0.3.5-arm64.dmg"
   },
   "notarization": {
     "keychainProfile": "sage-notary"

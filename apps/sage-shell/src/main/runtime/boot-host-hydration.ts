@@ -12,7 +12,7 @@ import { createMainAuthorityVault } from '../authority/token-vault-persistence.j
 import { createMainSealedCredentialWiring } from '../authority/sealed-credential-store.js'
 import { registerSavedEmbeddingFallback } from '../knowledge/embedding-client.js'
 import { resolveSavedEmbeddingRuntimeConfig, setActiveEmbeddingContext } from '../knowledge/embedding-config-store.js'
-import { reconcileOrganizationPolicyGrants } from '../authority/organization-policy-reconcile.js'
+import { ensureCloudDefaultOrganizationPolicy, reconcileOrganizationPolicyGrants } from '../authority/organization-policy-reconcile.js'
 import type { TrialScope } from '../authority/trial-mode.js'
 import type { BridgeCaller } from './bridge-answer.js'
 import type { SagePaths } from '../../profile/paths.js'
@@ -71,6 +71,12 @@ export function prepareBootAuthorityAndCredentials(input: {
     cipher: input.cipher,
     randomBase64Url: () => randomBytes(32).toString('base64url'),
   })
+  if (hydratedFromDisk && input.trialScope.mode !== 'active') {
+    const s = vault.identitySession()
+    if (s !== null && s.issuer !== 'urn:sage:local-byok' && s.issuer !== 'urn:sage:trial') {
+      ensureCloudDefaultOrganizationPolicy(input.paths.organizationPolicyFile)
+    }
+  }
   const { sealedStore, credentialResolver, hydrateHostOnBoot } = createMainSealedCredentialWiring({
     sageRoot: input.paths.root,
     harnessHome: input.paths.harnessHome,

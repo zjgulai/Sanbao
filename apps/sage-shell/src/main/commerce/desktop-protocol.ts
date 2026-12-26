@@ -9,8 +9,10 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { isRecord } from '../../base/record.js'
 
 export const CURRENT_SAGE_CONTRACT_EPOCH = '1.4' as const
+export const OIDC_ID_TOKEN_HEADER = 'X-Sage-Oidc-Id-Token' as const
 const MINIMUM_DESKTOP_VERSION: readonly [number, number, number] = [0, 2, 11]
 const FALLBACK_DESKTOP_VERSION = MINIMUM_DESKTOP_VERSION.join('.')
 
@@ -80,4 +82,21 @@ export function protocolNegotiationHeaders(desktopVersion?: string | null): Reco
     'X-Sage-Desktop-Version': resolveSageDesktopVersion(desktopVersion),
     'X-Sage-Contract-Epoch': CURRENT_SAGE_CONTRACT_EPOCH,
   }
+}
+
+export function classifyDesktopHttpRefusalCode(
+  status: number,
+  body: unknown,
+  opts?: { readonly allowBareCode?: boolean },
+): string {
+  if (isRecord(body)) {
+    if (isRecord(body.error) && typeof body.error.code === 'string' && body.error.code !== '') return body.error.code
+    if ((opts?.allowBareCode === true || body.state === 'refused') && typeof body.code === 'string' && body.code !== '') {
+      return body.code
+    }
+  }
+  if (status >= 500 || status === 429) return `store-http-${String(status)}`
+  if (status === 401) return 'desktop-bearer-required'
+  if (status === 426) return 'UPGRADE_REQUIRED'
+  return 'cloud-response-invalid'
 }

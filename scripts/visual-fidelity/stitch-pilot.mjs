@@ -17,6 +17,7 @@ import { homedir, tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
+import { resolveSageBrowserExecutable } from '../lib/browser-executable.mjs'
 import { nodeCommand } from '../lib/real-node.mjs'
 import {
   BASELINE_RENDER_SUMMARY_REL_PATH,
@@ -27,7 +28,7 @@ import {
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const shellRoot = join(repoRoot, 'apps', 'sage-shell')
-const chromeBin = process.env.CHROME_BIN ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+const chromeBin = resolveSageBrowserExecutable() ?? '/Applications/ego lite.app/Contents/MacOS/ego lite'
 const electronBin = join(shellRoot, 'node_modules', 'electron', 'dist', 'Electron.app', 'Contents', 'MacOS', 'Electron')
 const probePath = join(repoRoot, 'scripts', 'visual-fidelity', 'stitch-pilot-probe.mjs')
 const comparePath = join(repoRoot, 'scripts', 'visual-fidelity', 'compare.mjs')

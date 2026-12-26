@@ -1,17 +1,10 @@
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../../contracts.js'
 import { isRecord } from '../../../../base/record.js'
 import { identityRefusal } from '../client/client-request.js'
+import { SESSION_TRANSPORT_REFUSALS as TRANSPORT_REFUSALS } from './transport-refusals.js'
 
 const PLAN_MODE_PATH = '/.sage/session/plan-mode'
 const UNRECOGNISED = 'plan-mode-result-unrecognised'
-
-const TRANSPORT_REFUSALS: Readonly<Record<number, string>> = {
-  400: 'invalid-session-request',
-  403: 'caller-denied',
-  405: 'method-not-allowed',
-  413: 'request-too-large',
-  415: 'content-type-rejected',
-}
 
 export type DesktopPlanModeOutcome =
   | {

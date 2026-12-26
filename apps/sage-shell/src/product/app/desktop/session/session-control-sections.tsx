@@ -10,6 +10,7 @@ import { toolEffect } from '../../../../domain/tool-authorization.js'
 import { KeyboardApprovalDock, type DryRunFinancialDiffItem } from './keyboard-approval-dock.js'
 import { extractApprovalDiffLines } from './session-action-dock-helpers.js'
 import { KnowledgeCoverageSection, type KnowledgeCoverageView } from './KnowledgeCoverageSection.js'
+import { CLARIFICATION_REFUSAL } from './transport-refusals.js'
 
 function formatDelayMs(ms: number): string {
   return ms % 1000 === 0 ? `${ms / 1000}s` : `${(ms / 1000).toFixed(1)}s`
@@ -264,12 +265,6 @@ export function ApprovalsSection({ approvals, onAnswer, onWithdraw, onRevokeGran
     {warning !== null ? <p className="control-note" role="status" data-approval-warning={warning}>{approvalWarningCopy(approvals.pending.length > 0)}</p> : null}
     {note !== '' ? <p className="approval-note" role="status">{note}</p> : null}
   </section>
-}
-
-const CLARIFICATION_REFUSAL: Readonly<Record<string, string>> = {
-  'clarification-paused': '会话已暂停：停止可能已中止该提问——回答不会送达；继续会话后再回答。',
-  'clarification-not-pending': '该提问已不在等待中（可能已中止或已被处理）：未提交，不给重试。',
-  'clarification-answer-invalid': '回答不完整或不在候选项内：每个问题至少选一项或填自定义（两者同权）。',
 }
 
 const CLARIFICATION_RECEIPT_LABEL: Readonly<Record<'accepted' | 'effective' | 'aborted' | 'unknown', string>> = {

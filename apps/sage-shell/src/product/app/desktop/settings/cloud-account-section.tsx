@@ -61,9 +61,39 @@ export function CloudAccountSection({ auth, busy }: {
     })()
     return () => { controller.abort() }
   }, [auth, busy, canRead, revision])
+  const isUnlinked = canRead && read?.state === 'refused' && read.code === 'desktop-account-not-linked'
+  useEffect(() => {
+    if (!isUnlinked || typeof window === 'undefined' || typeof document === 'undefined') return
+    let active: AbortController | null = null
+    const recheck = () => {
+      if (active !== null && !active.signal.aborted) return
+      const controller = new AbortController()
+      active = controller
+      void (async () => {
+        let result: AccountRead
+        try {
+          const response = await fetch(`${ROUTE}?resource=account`, { signal: controller.signal })
+          result = parseRead(await response.json(), response.ok)
+        } catch { result = refused('cloud-unreachable') }
+        if (!controller.signal.aborted) {
+          setRead(result)
+          if (result.state === 'read') setNotice(null)
+        }
+        if (active === controller) active = null
+      })()
+    }
+    const onVisibility = () => { if (!document.hidden) recheck() }
+    window.addEventListener('focus', recheck)
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      window.removeEventListener('focus', recheck)
+      document.removeEventListener('visibilitychange', onVisibility)
+      active?.abort()
+    }
+  }, [isUnlinked])
   useEffect(() => () => { openRequest.current?.abort() }, [auth, busy])
 
-  const openWebsite = async () => {
+  const openWebsite = async (section?: 'account-activate') => {
     if (openRequest.current !== null && !openRequest.current.signal.aborted) return
     const controller = new AbortController()
     openRequest.current = controller
@@ -72,7 +102,8 @@ export function CloudAccountSection({ auth, busy }: {
     try {
       const response = await fetch(ROUTE, {
         method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ action: 'open-website' }), signal: controller.signal,
+        body: JSON.stringify(section === undefined ? { action: 'open-website' } : { action: 'open-website', section }),
+        signal: controller.signal,
       })
       const body: unknown = await response.json()
       if (controller.signal.aborted) return
@@ -97,6 +128,9 @@ export function CloudAccountSection({ auth, busy }: {
             : <div className="settings-profile-identity"><span><strong>{visible.data.displayName}</strong><small>{visible.data.email}</small></span></div>}
     </div>
     <div className="settings-profile-row">
+      {visible?.state === 'refused' && visible.code === 'desktop-account-not-linked'
+        ? <button type="button" className="primary-button" data-action="activate-website-account" disabled={busy || opening} onClick={() => { void openWebsite('account-activate') }}>打开官网完成首次账号激活 ↗</button>
+        : null}
       <button type="button" className="text-button" disabled={busy || opening} onClick={() => { void openWebsite() }}>打开网站</button>
       <button type="button" className="text-button" disabled={!canRead || read === null} onClick={() => { setRead(null); setRevision(value => value + 1) }}>重新读取</button>
     </div>

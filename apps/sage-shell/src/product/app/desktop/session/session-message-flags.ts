@@ -1,5 +1,6 @@
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../../contracts.js'
 import { isRecord } from '../../../../base/record.js'
+import { SESSION_TRANSPORT_REFUSALS as TRANSPORT_REFUSALS } from './transport-refusals.js'
 
 /** A2-5 (Figma 回复菜单「标为重要」): the renderer half of `/.sage/session/message-flags`.
  *  The target is typed — a user row's durable requestId or the assistant reply's turn number —
@@ -7,14 +8,6 @@ import { isRecord } from '../../../../base/record.js'
 
 const SESSION_MESSAGE_FLAGS_PATH = '/.sage/session/message-flags'
 const UNRECOGNISED = 'session-message-flags-result-unrecognised'
-
-const TRANSPORT_REFUSALS: Readonly<Record<number, string>> = {
-  400: 'invalid-session-request',
-  403: 'caller-denied',
-  405: 'method-not-allowed',
-  413: 'request-too-large',
-  415: 'content-type-rejected',
-}
 
 export type DesktopMessageFlagKind = 'user-message' | 'assistant-reply'
 

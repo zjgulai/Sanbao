@@ -9,6 +9,7 @@ import { explainRefusal } from '../ui/reason-copy.js'
 import { approvalWarningCopy, formatApprovalSummary, grantScopeLabel } from './session-copy.js'
 import { KeyboardApprovalDock, type DryRunFinancialDiffItem } from './keyboard-approval-dock.js'
 import { describeControlRefusal, type SessionControlResult } from './session-controls.js'
+import { CLARIFICATION_REFUSAL } from './transport-refusals.js'
 import {
   ApprovalQueueTabs,
   CommandApprovalPreview,
@@ -36,12 +37,6 @@ import type {
  * Escape is swallowed inside the dock so the active decision is never dismissed accidentally,
  * while the user's draft in the composer stays preserved underneath.
  */
-
-const CLARIFICATION_REFUSAL: Readonly<Record<string, string>> = {
-  'clarification-paused': '会话已暂停：停止可能已中止该提问——回答不会送达；继续会话后再回答。',
-  'clarification-not-pending': '该提问已不在等待中（可能已中止或已被处理）：未提交，不给重试。',
-  'clarification-answer-invalid': '回答不完整或不在候选项内：每个问题至少选一项或填自定义（两者同权）。',
-}
 
 export interface SessionActionDockProps {
   readonly quota?: ActionDockQuotaInfo | null

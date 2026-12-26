@@ -22,10 +22,12 @@ import { availableParallelism } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
+import { resolveSageBrowserExecutable } from '../lib/browser-executable.mjs'
+
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const manifestPath = join(repoRoot, 'docs', 'specs', 'stitch-27-viewport-manifest.json')
 const htmlRoot = join(repoRoot, 'assets', 'stitch-design-system', 'baseline', '2.7')
-const chromeBin = process.env.CHROME_BIN ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+const chromeBin = resolveSageBrowserExecutable() ?? '/Applications/ego lite.app/Contents/MacOS/ego lite'
 const SUMMARY_SCHEMA = 'sage.stitch-t09-baseline-render.v1'
 
 function arg(name, fallback) {
@@ -196,7 +198,7 @@ async function main() {
     manifest: 'docs/specs/stitch-27-viewport-manifest.json',
     htmlRoot: 'assets/stitch-design-system/baseline/2.7',
     outDir: outDir.startsWith(repoRoot + '/') ? outDir.slice(repoRoot.length + 1) : outDir,
-    renderer: { engine: 'Google Chrome (headless=new)', virtualTimeBudgetMs: budget },
+    renderer: { engine: 'Ego Lite / Chromium (headless=new)', virtualTimeBudgetMs: budget },
     counts: { expected: entries.length, rendered: results.filter((r) => r.error === undefined).length, reused: results.filter((r) => r.reused === true).length, failed },
     screens: results,
   }

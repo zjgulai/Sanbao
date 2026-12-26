@@ -90,7 +90,7 @@ export function resolveOidcConfigForLaunch(input: {
 }
 
 export const DEFAULT_OIDC_SCOPES =
-  'openid profile offline_access urn:logto:scope:organizations desktop.commerce.read desktop.store'
+  'openid profile email phone offline_access urn:logto:scope:organizations desktop.commerce.read desktop.store'
 
 export function resolveOidcConfig(env: Record<string, string | undefined>): OidcConfigResult {
   const missing: string[] = []

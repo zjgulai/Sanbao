@@ -1,12 +1,12 @@
 {
   "schema": "sage.stitch-t09-baseline-render.v1",
   "kind": "stitch-sageos-2.7-baseline-render",
-  "createdAt": "2026-12-25T18:17:49.651Z",
+  "createdAt": "2026-12-26T14:05:57.020Z",
   "manifest": "docs/specs/stitch-27-viewport-manifest.json",
   "htmlRoot": "assets/stitch-design-system/baseline/2.7",
   "outDir": "tmp/stitch-baseline-27",
   "renderer": {
-    "engine": "Google Chrome (headless=new)",
+    "engine": "Ego Lite / Chromium (headless=new)",
     "virtualTimeBudgetMs": 8000
   },
   "counts": {
@@ -38,18 +38,18 @@
       "screenId": "node_10260211817254257464",
       "width": 1440,
       "height": 900,
-      "sourceSha256": "e6ce057af5117de6ec9956164100fd6878098d88d4d62a128b51514d58486e2c",
-      "pngBytes": 165081,
-      "sha256": "941287852611a2a51345ba8dbca6dbb1c0b9fc0c0c6cc75c8a66d265609301ab",
+      "sourceSha256": "f72c501bb9eccb2f051ddc625a8dfc56c96af9a8088d585b3ddb2db91f93e785",
+      "pngBytes": 165109,
+      "sha256": "db5f8cf8e382b35855156edd0240a8215fa5114c354129e6536865411d508728",
       "reused": false
     },
     {
       "screenId": "node_10394297870910960979",
       "width": 1440,
       "height": 900,
-      "sourceSha256": "6075c45974127a6652ba0078bd796d490e55778e0d5f6d222fc2dc003a8f79dd",
-      "pngBytes": 132033,
-      "sha256": "8849c72510c42f0ab2748044cd560c310b7401a782193db6bca9044fb9528532",
+      "sourceSha256": "ef54040c1f849fabe0f3e3ee72783929313b288fd032d690ffd1d4321b78dda5",
+      "pngBytes": 132030,
+      "sha256": "6902d6f60bd31149919fe0629c834e97a7d0c4eef9038dcca8ee6bb86eb1b57b",
       "reused": false
     },
     {
@@ -641,9 +641,9 @@
       "screenId": "node_16760468328976603022",
       "width": 1440,
       "height": 900,
-      "sourceSha256": "3f35469fd9f682eeb2a7172961a830d232beb846db1813d2b7097c8c6119f4db",
-      "pngBytes": 147547,
-      "sha256": "c8d82bcce2ae6f2630e7e6348609807d3cf462ae609b641825d7ee6e39335d58",
+      "sourceSha256": "766f1e503b3ab13c503eadd636327fba84348129e5ee8127b479ba174518102e",
+      "pngBytes": 146634,
+      "sha256": "d8b36799b7d8cdd66b27088175ff6280f57567eb3f223181287960bbc7861eb8",
       "reused": false
     },
     {
@@ -965,9 +965,9 @@
       "screenId": "node_3123305812205811806",
       "width": 1440,
       "height": 900,
-      "sourceSha256": "9589eb61ceb2283a70c0ba4367f78e9a06ca00106b44eed35a40541801dad22f",
-      "pngBytes": 78742,
-      "sha256": "c55359b8acd3b19ae2801ac04b36c31402f2dbdb6d56ab186c91c962192650a7",
+      "sourceSha256": "7dd82beed56a9010a99c544928065dc31885db8808400e75cd99f17909bc5494",
+      "pngBytes": 78768,
+      "sha256": "67e0ff4dbfa008bbf902413b888d52adf6dc163a8f60294a5092276b406bc24d",
       "reused": false
     },
     {
@@ -1181,18 +1181,18 @@
       "screenId": "node_5737321475447876505",
       "width": 1440,
       "height": 900,
-      "sourceSha256": "4725cc7d74761b33775723ea63e44611eb8839625831aca599fe63d8d9f45634",
-      "pngBytes": 83834,
-      "sha256": "862adedd8380116f61b649424126378dbc4c2691af6e87d89466ad4df7445442",
+      "sourceSha256": "3ba61617864fcf00db9eb8e17e76002ebfa95927473b1f3bf9f3fb2e0bb8eb8a",
+      "pngBytes": 83829,
+      "sha256": "7b667fc5c18bee53baeb33870a52497e92bef2baab8592ce1243540e9531f867",
       "reused": false
     },
     {
       "screenId": "node_5934828520312074784",
       "width": 1440,
       "height": 900,
-      "sourceSha256": "01b542be72fa9c3bb12ccb2f2a72440212bbb7c5b551fc8fc5e5ead4606324c4",
-      "pngBytes": 138954,
-      "sha256": "cc6f3230943270cb57b0250ed3810482f44c3eecba302da2d7de156c1e70fe58",
+      "sourceSha256": "9034ee7bc53d7d2afe5d3dd718ca4aeaf009eb4908bfdf59340c5d4adabbd4b2",
+      "pngBytes": 138974,
+      "sha256": "e2e4e3ea7ede8472a6c94279fa7986577e0d3dc00eeb640087a968fa4fbdd5d3",
       "reused": false
     },
     {
@@ -1262,9 +1262,9 @@
       "screenId": "node_6413448376676810961",
       "width": 1440,
       "height": 900,
-      "sourceSha256": "c838084e065e1487ca9de8938844ba0b0264cc46dd5f98777ac66f5f553702cf",
-      "pngBytes": 44990,
-      "sha256": "63c3cfffa19469aa82a034e7230e41318975d3eb82dc30b2c2bc06cba0c40760",
+      "sourceSha256": "daadcd2e048e1841819921e2d76ec36da52b536e226f033e26a050562d828927",
+      "pngBytes": 45031,
+      "sha256": "7f1d2728bee2dd71a4abd1264cdec2c93d4a1d9ce9c991ae49b613753913f17d",
       "reused": false
     },
     {

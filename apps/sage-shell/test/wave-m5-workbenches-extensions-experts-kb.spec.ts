@@ -1,27 +1,24 @@
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { strToU8, zipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
 
+import { resolveSageBrowserExecutable, waitForBrowserPageTargetWsUrl } from '../../../scripts/lib/browser-executable.mjs'
 import { createExcelDiffEngine, deterministicCellDeltaText } from '../src/main/files/excel-diff-engine.js'
 
 const SHELL_ROOT = fileURLToPath(new URL('..', import.meta.url))
 const REPO_ROOT = join(SHELL_ROOT, '..', '..')
-const CHROME_CANDIDATES = [
-  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  '/Applications/Chromium.app/Contents/MacOS/Chromium',
-]
 
 const FORBIDDEN_JARGON_RE = /(?:FTS5|RRF|BM25|Repo Wiki|techDetail|occurrenceRefs|newPackageRevisionId|言觅|\/mcp\/)/u
 
 const FROZEN_SHA256: ReadonlyArray<readonly [string, string]> = [
   ['docs/specs/2026-11-26-billing-accounts-asset-admission.json', 'aeb7428a1dbc9390919f0edb6479c59e013612e93948d266d7d6a6e0e96dcb01'],
   ['docs/specs/2026-11-26-billing-accounts-desktop-surface-map.json', '8ae9ab7087cf052d93be5233a1b849ade2b89a913f26e909ac8e543e370f744c'],
-  ['packaging-sage/product.json', 'fe026b4b4c578093ffb8d7dfc3e959981420a7be2b6dbc9e4dd4098742e55042'],
+  ['packaging-sage/product.json', '3965d2f16b8f076086c7639bdc80e10259d6ac73f139407915e9ebf26986df4f'],
   ['apps/sage-shell/DESIGN.md', 'a0d63f87f82936b24c94933d0f41c7322e63eef520bff79a271b37bfa21ef518'],
 ]
 
@@ -36,8 +33,8 @@ function buildWorkbook(sheetXml: string, shared: readonly string[]): Buffer {
 }
 
 async function openChrome(allowedPort: number) {
-  const chromePath = CHROME_CANDIDATES.find((p) => existsSync(p))
-  if (chromePath === undefined) throw new Error('Headless Chrome not found')
+  const chromePath = resolveSageBrowserExecutable()
+  if (chromePath === null) throw new Error('Headless browser binary not found (set SAGE_BROWSER_BIN or install Ego Lite / Playwright Chromium)')
   const udd = mkdtempSync(join(tmpdir(), 'sage-m5-chrome-'))
   const child = spawn(chromePath, [
     '--headless=new',
@@ -60,10 +57,15 @@ async function openChrome(allowedPort: number) {
     child.stderr.on('data', onData)
     child.once('exit', (code) => { clearTimeout(t); rejPort(new Error(`Chrome exit ${String(code)}`)) })
   })
-  const targets = await (await fetch(`http://127.0.0.1:${String(port)}/json/list`)).json() as Array<{ type?: string; webSocketDebuggerUrl?: string }>
-  const page = targets.find((t) => t.type === 'page' && t.webSocketDebuggerUrl)
-  if (!page?.webSocketDebuggerUrl) throw new Error('No Chrome page target')
-  const ws = new WebSocket(page.webSocketDebuggerUrl)
+  let pageWsUrl: string
+  try {
+    pageWsUrl = await waitForBrowserPageTargetWsUrl(port)
+  } catch (err) {
+    child.kill('SIGKILL')
+    rmSync(udd, { recursive: true, force: true })
+    throw err
+  }
+  const ws = new WebSocket(pageWsUrl)
   await new Promise<void>((res, rej) => {
     ws.addEventListener('open', () => res(), { once: true })
     ws.addEventListener('error', (e) => rej(new Error(String(e))), { once: true })

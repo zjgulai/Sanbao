@@ -26,7 +26,7 @@ import { sessionCoreIdentityFacts } from './session/session-core-identity.js'
 import { assembleSessionCoreAuthorizationRequest } from './authority/authorization-assembly.js'
 import { ACTION_AUTHORITY_TABLE } from './authority/action-authority-table.js'
 import { loadOrganizationPolicy } from './authority/organization-policy.js'
-import { ensureLocalByokOrganizationPolicy } from './authority/organization-policy-reconcile.js'
+import { ensureCloudDefaultOrganizationPolicy, ensureLocalByokOrganizationPolicy } from './authority/organization-policy-reconcile.js'
 import { trialSessionFacts } from './authority/trial-mode.js'
 import type { ActiveMatterContextStatus, CollaborationWriteRequest, ExpertDirectoryWriteRequest, KnowledgeBaseCreateRequest, MemoryWriteRequest, BillingWriteRequest, GraphWriteRequest, ReviewWriteRequest } from '../appservice/contracts.js'
 import { projectionReadScope } from './authority/projection-read-scope.js'
@@ -1158,6 +1158,18 @@ function purgeLogoutResidue(options: SageAppServiceOptions): PurgeSessionResidue
 
 export function createSageAppServiceProviders(options: SageAppServiceOptions): ServiceProviders {
   const { viewState, vault, adapter } = options
+  if (options.hydratedFromDisk === true && options.trialActive !== true) {
+    const hydratedSession = vault.identitySession()
+    const policyTarget = options.authority?.policyPath ?? options.sagePaths?.root
+    if (
+      hydratedSession !== null
+      && hydratedSession.issuer !== 'urn:sage:local-byok'
+      && hydratedSession.issuer !== 'urn:sage:trial'
+      && policyTarget !== undefined
+    ) {
+      ensureCloudDefaultOrganizationPolicy(policyTarget)
+    }
+  }
   const sessionCoreAssembly = createSessionCoreProtectedEffectPorts(options)
   return createUnavailableFirstService(viewState, {
     authSnapshot: () => vault.status() === 'pending'
@@ -1571,7 +1583,22 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
         purgeLogoutResidue(options)
       }
       const outcome = await adapter.startLogin(vault)
-      if (outcome.ok) options.onSessionStarted?.()
+      if (outcome.ok) {
+        const policyTarget = options.authority?.policyPath ?? options.sagePaths?.root
+        if (policyTarget !== undefined) {
+          const policyOutcome = ensureCloudDefaultOrganizationPolicy(policyTarget)
+          if (policyOutcome.state === 'refused') {
+            vault.signOut()
+            return serviceJson({
+              code: 'policy-provisioning-failed',
+              stage: 'login',
+              retryable: false,
+              correlation: randomUUID(),
+            }, 200)
+          }
+        }
+        options.onSessionStarted?.()
+      }
       return serviceJson(
         outcome.ok
           ? { auth: 'signed-in', displayName: outcome.displayName }

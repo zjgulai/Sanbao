@@ -11,6 +11,7 @@ import {
   FORBIDDEN_TERMS,
   matchD0405Rules,
 } from '../../../scripts/gates/gate-ui-terminology.mjs'
+import { resolveSageBrowserExecutable, waitForBrowserPageTargetWsUrl } from '../../../scripts/lib/browser-executable.mjs'
 import { resolveEffectiveDensity } from '../src/appservice/contracts.js'
 import { STITCH_V2_APP_SCREENS } from '../src/web-harness/stitch-v2-screens.js'
 import {
@@ -24,10 +25,6 @@ import {
 
 const SHELL_ROOT = fileURLToPath(new URL('..', import.meta.url))
 const REPO_ROOT = join(SHELL_ROOT, '..', '..')
-const CHROME_CANDIDATES = [
-  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  '/Applications/Chromium.app/Contents/MacOS/Chromium',
-]
 
 const COLOR_MODES = ['light', 'dark'] as const
 const MATRIX_VIEWPORTS = [
@@ -169,9 +166,9 @@ interface CdpSession {
 }
 
 async function openChrome(allowedPort: number): Promise<CdpSession> {
-  const chromePath = CHROME_CANDIDATES.find((candidate) => existsSync(candidate))
-  if (chromePath === undefined) {
-    throw new Error(`Headless Chrome not found in: ${CHROME_CANDIDATES.join(', ')}`)
+  const chromePath = resolveSageBrowserExecutable()
+  if (chromePath === null) {
+    throw new Error('Headless browser binary not found (set SAGE_BROWSER_BIN or install Ego Lite / Playwright Chromium)')
   }
   const udd = mkdtempSync(join(tmpdir(), 'sage-m6-chrome-'))
   const child = spawn(
@@ -208,18 +205,16 @@ async function openChrome(allowedPort: number): Promise<CdpSession> {
     })
   })
 
-  const targets = (await (await fetch(`http://127.0.0.1:${String(port)}/json/list`)).json()) as Array<{
-    type?: string
-    webSocketDebuggerUrl?: string
-  }>
-  const pageTarget = targets.find((t) => t.type === 'page' && typeof t.webSocketDebuggerUrl === 'string')
-  if (pageTarget?.webSocketDebuggerUrl === undefined) {
+  let pageWsUrl: string
+  try {
+    pageWsUrl = await waitForBrowserPageTargetWsUrl(port)
+  } catch (err) {
     child.kill('SIGKILL')
     rmSync(udd, { recursive: true, force: true })
-    throw new Error('No Chrome page target found')
+    throw err
   }
 
-  const ws = new WebSocket(pageTarget.webSocketDebuggerUrl)
+  const ws = new WebSocket(pageWsUrl)
   await new Promise<void>((res, rej) => {
     ws.addEventListener('open', () => res(), { once: true })
     ws.addEventListener('error', (err) => rej(new Error(String(err))), { once: true })

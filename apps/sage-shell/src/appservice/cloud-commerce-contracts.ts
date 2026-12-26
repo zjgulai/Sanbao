@@ -21,6 +21,7 @@ import {
 } from '../domain/billing-account-state.js'
 
 export const CLOUD_COMMERCE_WEBSITE_SECTIONS = [
+  'account-activate',
   'billing-credits',
   'enterprise-console',
   'enterprise-members',

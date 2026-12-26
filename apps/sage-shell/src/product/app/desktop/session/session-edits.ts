@@ -1,6 +1,7 @@
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../../contracts.js'
 import { isRecord } from '../../../../base/record.js'
 import { identityRefusal } from '../client/client-request.js'
+import { SESSION_TRANSPORT_REFUSALS as TRANSPORT_REFUSALS } from './transport-refusals.js'
 
 function reference(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0 && value.length <= 256
@@ -8,14 +9,6 @@ function reference(value: unknown): value is string {
 
 const SESSION_EDITS_PATH = '/.sage/session/edits'
 const UNRECOGNISED = 'session-edits-result-unrecognised'
-
-const TRANSPORT_REFUSALS: Readonly<Record<number, string>> = {
-  400: 'invalid-session-request',
-  403: 'caller-denied',
-  405: 'method-not-allowed',
-  413: 'request-too-large',
-  415: 'content-type-rejected',
-}
 
 export type DesktopSessionEditSubmission =
   | 'unsent'

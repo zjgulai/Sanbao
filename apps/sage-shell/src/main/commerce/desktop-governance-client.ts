@@ -13,7 +13,7 @@
  */
 import { isRecord } from '../../base/record.js'
 import { readBoundedCloudBody } from './cloud-commerce-client.js'
-import { protocolNegotiationHeaders } from './desktop-protocol.js'
+import { classifyDesktopHttpRefusalCode, protocolNegotiationHeaders } from './desktop-protocol.js'
 
 export const DESKTOP_GOVERNANCE_TIMEOUT_MS = 10_000
 export const DESKTOP_GOVERNANCE_MAX_BODY_BYTES = 256 * 1024
@@ -142,17 +142,6 @@ function parseObject(value: unknown): Record<string, unknown> | null {
   return isRecord(value) ? value : null
 }
 
-function refusalCode(status: number, body: unknown): string {
-  if (isRecord(body)) {
-    if (isRecord(body.error) && typeof body.error.code === 'string' && body.error.code !== '') return body.error.code
-    if (typeof body.code === 'string' && body.code !== '') return body.code
-  }
-  if (status === 401) return 'desktop-bearer-required'
-  if (status === 426) return 'UPGRADE_REQUIRED'
-  if (status >= 500 || status === 429) return `store-http-${String(status)}`
-  return 'cloud-response-invalid'
-}
-
 export function createDesktopGovernanceClient(deps: DesktopGovernanceClientDeps): DesktopGovernanceClient {
   const base = deps.baseUrl.replace(/\/$/u, '')
   const fetchImpl = deps.fetchImpl ?? ((url, init) => fetch(url, init))
@@ -204,7 +193,7 @@ export function createDesktopGovernanceClient(deps: DesktopGovernanceClientDeps)
     } catch {
       return refused('cloud-response-invalid')
     }
-    if (!response.ok) return refused(refusalCode(response.status, body))
+    if (!response.ok) return refused(classifyDesktopHttpRefusalCode(response.status, body, { allowBareCode: true }))
     const data = parse(body)
     return data === null ? refused('cloud-response-invalid') : { state: 'read', data }
   }

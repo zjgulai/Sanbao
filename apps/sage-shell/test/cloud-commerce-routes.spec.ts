@@ -48,6 +48,7 @@ describe('cloud commerce sealed route', () => {
     act.mockClear()
     const bodies = [
       { action: 'open-website' },
+      { action: 'open-website', section: 'account-activate' },
       { action: 'open-website', section: 'billing-credits' },
       { action: 'open-website', section: 'enterprise-console' },
       { action: 'open-website', section: 'enterprise-members' },

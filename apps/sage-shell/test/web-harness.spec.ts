@@ -1,11 +1,12 @@
 import { spawn } from 'node:child_process'
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
+import { resolveSageBrowserExecutable, waitForBrowserPageTargetWsUrl } from '../../../scripts/lib/browser-executable.mjs'
 import { classifyBootstrapState } from '../src/product/app/desktop/client/client-bootstrap.js'
 import { classifyDesktopState } from '../src/product/app/desktop/client/client.js'
 import { classifyExtensionsRead, classifyPluginCatalogRead } from '../src/product/app/desktop/extensions/extensions-controller.js'
@@ -22,10 +23,6 @@ import {
 } from '../src/web-harness/url-state.js'
 
 const SHELL_ROOT = fileURLToPath(new URL('..', import.meta.url))
-const CHROME_CANDIDATES = [
-  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  '/Applications/Chromium.app/Contents/MacOS/Chromium',
-]
 
 function listFilesRecursive(dir: string): string[] {
   const out: string[] = []
@@ -52,9 +49,9 @@ interface CdpSession {
 }
 
 async function openHeadlessChrome(allowedPort: number): Promise<CdpSession> {
-  const chromePath = CHROME_CANDIDATES.find((candidate) => existsSync(candidate))
-  if (chromePath === undefined) {
-    throw new Error(`Headless Chrome binary not found in: ${CHROME_CANDIDATES.join(', ')}`)
+  const chromePath = resolveSageBrowserExecutable()
+  if (chromePath === null) {
+    throw new Error('Headless browser binary not found (set SAGE_BROWSER_BIN or install Ego Lite / Playwright Chromium)')
   }
   const userDataDir = mkdtempSync(join(tmpdir(), 'sage-wh-chrome-'))
   const child = spawn(
@@ -93,16 +90,16 @@ async function openHeadlessChrome(allowedPort: number): Promise<CdpSession> {
     })
   })
 
-  const targetsResp = await fetch(`http://127.0.0.1:${String(port)}/json/list`)
-  const targets = await targetsResp.json() as Array<{ type?: string; webSocketDebuggerUrl?: string }>
-  const pageTarget = targets.find((t) => t.type === 'page' && typeof t.webSocketDebuggerUrl === 'string')
-  if (pageTarget?.webSocketDebuggerUrl === undefined) {
+  let pageWsUrl: string
+  try {
+    pageWsUrl = await waitForBrowserPageTargetWsUrl(port)
+  } catch (err) {
     child.kill('SIGKILL')
     rmSync(userDataDir, { recursive: true, force: true })
-    throw new Error('Failed to locate headless Chrome page target WebSocket URL')
+    throw err
   }
 
-  const ws = new WebSocket(pageTarget.webSocketDebuggerUrl)
+  const ws = new WebSocket(pageWsUrl)
   await new Promise<void>((resolve, reject) => {
     ws.addEventListener('open', () => resolve(), { once: true })
     ws.addEventListener('error', (err) => reject(new Error(`CDP WebSocket error: ${String(err)}`)), { once: true })

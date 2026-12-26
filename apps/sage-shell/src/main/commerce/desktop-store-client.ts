@@ -60,7 +60,7 @@ import {
   type DesktopStoreUploadedFile,
 } from './store-files-and-deliverables.js'
 
-import { protocolNegotiationHeaders } from './desktop-protocol.js'
+import { classifyDesktopHttpRefusalCode, protocolNegotiationHeaders } from './desktop-protocol.js'
 
 export type {
   DesktopStoreReviewItem,
@@ -771,17 +771,6 @@ function parseMatterEnvelope(body: unknown): DesktopStoreMatterEnvelope | null {
   }
 }
 
-function refusalCode(status: number, body: unknown): string {
-  if (isRecord(body)) {
-    if (isRecord(body.error) && typeof body.error.code === 'string' && body.error.code !== '') return body.error.code
-    if (body.state === 'refused' && typeof body.code === 'string' && body.code !== '') return body.code
-  }
-  if (status >= 500 || status === 429) return `store-http-${String(status)}`
-  if (status === 401) return 'desktop-bearer-required'
-  if (status === 426) return 'UPGRADE_REQUIRED'
-  return 'cloud-response-invalid'
-}
-
 export function createDesktopStoreClient(deps: DesktopStoreClientDeps): DesktopStoreClient {
   const rawBase = deps.baseUrl ?? PRODUCTION_CLOUD_COMMERCE_BASE_URL
   const loopbackOrigin = deps.isPackaged === false ? validateLoopbackHttpOrigin(rawBase) : { ok: false as const }
@@ -853,7 +842,7 @@ export function createDesktopStoreClient(deps: DesktopStoreClientDeps): DesktopS
       return refused('cloud-response-invalid')
     }
     if (!response.ok) {
-      const code = refusalCode(response.status, body)
+      const code = classifyDesktopHttpRefusalCode(response.status, body, { allowBareCode: false })
       return retryAfter === null ? refused(code) : refused(code, retryAfter)
     }
     const data = parse(body)
@@ -925,7 +914,7 @@ export function createDesktopStoreClient(deps: DesktopStoreClientDeps): DesktopS
       try { body = JSON.parse(raw) } catch {
         return response.status >= 500 || response.status === 429 ? refused(`store-http-${String(response.status)}`) : refused('cloud-response-invalid')
       }
-      if (!response.ok) return refused(refusalCode(response.status, body))
+      if (!response.ok) return refused(classifyDesktopHttpRefusalCode(response.status, body, { allowBareCode: false }))
       const data = parsePublicCatalog(body)
       return data === null ? refused('cloud-response-invalid') : { state: 'read', data }
     },

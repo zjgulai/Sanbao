@@ -67,14 +67,17 @@ const FORBIDDEN_PATTERNS = Object.freeze([
   { name: 'home shorthand', re: /(^|[\s"'`(=])~\//u },
 ])
 
-/** 已退役的桌面端版本号；仅允许保留 `规则库 v0.3.1` 业务规则库标注。 */
+/** 已退役的桌面端版本号；仅允许保留 `规则库 v0.3.1` 业务规则库标注，以及屏 25 升级菜单中的 `当前 v0.3.4`。 */
 const STALE_CLIENT_VERSION_PATTERNS = Object.freeze([
   { label: '0.2.11', re: /0\.2\.11/gu },
   { label: '0.3.0', re: /0\.3\.0/gu },
+  { label: '0.3.2', re: /0\.3\.2/gu },
+  { label: '0.3.3', re: /0\.3\.3/gu },
 ])
 const RULE_LIBRARY_031_PREFIX_RE = /规则库\s*v$/u
+const ALLOWED_UPGRADE_FROM_034_SCREEN_IDS = new Set(['node_5737321475447876505'])
 
-function findStaleClientVersions(raw) {
+function findStaleClientVersions(raw, screenId) {
   const hits = []
   for (const { label, re } of STALE_CLIENT_VERSION_PATTERNS) {
     re.lastIndex = 0
@@ -87,6 +90,9 @@ function findStaleClientVersions(raw) {
       hits.push('0.3.1')
       break
     }
+  }
+  if (!ALLOWED_UPGRADE_FROM_034_SCREEN_IDS.has(screenId) && /0\.3\.4/u.test(raw)) {
+    hits.push('0.3.4')
   }
   return hits
 }
@@ -205,8 +211,8 @@ export function checkStitchBaselineIntegrity(options) {
         violations.push(`屏 ${entry.screenId} 的归一化不幂等——口径实现有问题`)
       }
     }
-    for (const version of findStaleClientVersions(raw)) {
-      violations.push(`屏 ${entry.screenId} 出现已退役客户端版本号 ${version}（仅允许保留 规则库 v0.3.1）`)
+    for (const version of findStaleClientVersions(raw, entry.screenId)) {
+      violations.push(`屏 ${entry.screenId} 出现已退役客户端版本号 ${version}（仅允许保留 规则库 v0.3.1 与屏 25 升级菜单 v0.3.4）`)
     }
   }
 

@@ -312,7 +312,7 @@ export type StoreExecutionScopePeriod =
 
 export type StoreExecutionScopeWire = {
   readonly schema_version: '1.0'
-  readonly brand: readonly string[]
+  readonly brand: '*' | readonly string[]
   readonly market: '*' | readonly string[]
   readonly channel: '*' | readonly string[]
   readonly product: '*' | readonly string[]
@@ -432,7 +432,11 @@ export function validateStoreExecutionScope(raw: unknown): StoreExecutionScopeWi
   if (!isRecord(raw)) return null
   if (!hasAllowedKeys(raw, STORE_SCOPE_KEYS) || !hasRequiredKeys(raw, STORE_SCOPE_REQUIRED)) return null
   if (raw.schema_version !== '1.0') return null
-  const brand = parseUniqueStringSet(raw.brand, 1, 50, (item) => BRAND_ITEM_RE.test(item))
+  const brand = parseWildcardOrSet(
+    raw.brand,
+    50,
+    (item) => BRAND_ITEM_RE.test(item) && !SECRET_LITERAL_RE.test(item),
+  )
   if (brand === null) return null
   const market = parseWildcardOrSet(
     raw.market,

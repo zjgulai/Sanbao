@@ -3,6 +3,7 @@ import type { DesktopReadoutKnowledge } from '../client/client-readout-parsers.j
 import { selectDesktopInput } from './session-family.js'
 import type { DesktopApprovalGrantScope, DesktopClarificationAnswer } from './session.js'
 import { isRecord } from '../../../../base/record.js'
+import { SESSION_TRANSPORT_REFUSALS as TRANSPORT_REFUSALS } from './transport-refusals.js'
 
 /** ADR-0313: the session-control action posts — thin wrappers over the existing compliant
  *  routes (approval answer/withdraw, clarification answer, pending-input, queue-item). The approval routes are
@@ -23,13 +24,6 @@ export interface SessionControlResult {
   /** The recorded receipt's own state when the route answered one ('accepted' | 'effective' |
    *  'lapsed' | 'unknown'), null otherwise — 'unknown' means recorded-but-unconfirmed. */
   readonly receiptState?: string | null
-}
-
-// Transport refusals keep their named code (the same map the session submit uses) — a 400 from
-// an over-long or empty edit is 'invalid-session-request', not the anonymous transport failure.
-const TRANSPORT_REFUSALS: Readonly<Record<number, string>> = {
-  400: 'invalid-session-request', 403: 'caller-denied', 405: 'method-not-allowed',
-  413: 'request-too-large', 415: 'content-type-rejected',
 }
 
 async function post(path: string, body: Record<string, unknown>): Promise<SessionControlResult> {

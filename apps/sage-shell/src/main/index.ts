@@ -1023,8 +1023,7 @@ async function main(paths: SagePaths, trialScope: TrialScope, startup: ElectronS
   // Hoist all request-invariant provider closures and factory outputs out of protocol.handle()
   // so 2-second polling and UI requests stop allocating ~120 fresh closures per request in Main.
   const invariantProviderOptions: Omit<SageAppServiceOptions, 'viewState' | 'callerBinding'> = {
-    vault,
-    adapter,
+    vault, adapter, hydratedFromDisk,
     trialActive: trialScope.mode === 'active',
     provisionTrialRoot: (now) => claimAndProvisionTrialRootSync(paths, now),
     cloudCommerceRead: cloudCommerce.read,

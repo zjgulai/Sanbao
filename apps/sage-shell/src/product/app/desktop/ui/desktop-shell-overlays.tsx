@@ -1,7 +1,8 @@
 /** Wave M4 (ADR-0695): Extracted desktop shell overlays (`SearchOverlay`, `FirstAccountModal`,
  *  and `WorkspaceLockModal`) to keep `page.tsx` comfortably under 670 lines. */
-import { useEffect, useState, type RefObject, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type RefObject, type ReactNode } from 'react'
 
+import { isRecord } from '../../../../base/record.js'
 import type { SageRuntimeStatus } from '../../../contracts.js'
 import type { BillingAccountProjection } from '../../../../domain/billing-account-state.js'
 import { dismissDesktopBillingFallback, selectDesktopBillingAccount } from '../client/client.js'
@@ -164,10 +165,60 @@ export function DesktopShellOverlays(props: DesktopShellOverlaysProps): ReactNod
   const [firstSelectError, setFirstSelectError] = useState<{ readonly text: string; readonly reason: string } | null>(null)
   const [fallbackBusy, setFallbackBusy] = useState(false)
   const [fallbackDismissed, setFallbackDismissed] = useState(false)
+  const isWebsiteUnlinked = state.kind === 'read' && billingAccounts?.syncErrorKind === 'website_unlinked'
+  const [accountUnlinked, setAccountUnlinked] = useState(isWebsiteUnlinked)
+  const [activateBusy, setActivateBusy] = useState(false)
+  const refreshNowRef = useRef(refreshNow)
+  refreshNowRef.current = refreshNow
 
   useEffect(() => {
     if (billingAccounts?.fallbackNotice != null) setFallbackDismissed(false)
   }, [billingAccounts?.fallbackNotice])
+
+  useEffect(() => {
+    setAccountUnlinked(isWebsiteUnlinked)
+  }, [isWebsiteUnlinked])
+
+  useEffect(() => {
+    if (!accountUnlinked || typeof window === 'undefined' || typeof fetch !== 'function') return
+    let active: AbortController | null = null
+    const recheck = () => {
+      active?.abort()
+      const controller = new AbortController()
+      active = controller
+      void Promise.resolve(fetch('/.sage/cloud-commerce?resource=account', { signal: controller.signal }))
+        .then((res) => (res && typeof res.json === 'function' ? res.json() : null))
+        .then((body: unknown) => {
+          if (!controller.signal.aborted && isRecord(body) && body.state === 'read') {
+            setAccountUnlinked(false)
+            refreshNowRef.current()
+          }
+        })
+        .catch(() => {})
+    }
+    const onVisibility = () => { if (typeof document !== 'undefined' && !document.hidden) recheck() }
+    window.addEventListener('focus', recheck)
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      window.removeEventListener('focus', recheck)
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibility)
+      active?.abort()
+    }
+  }, [accountUnlinked])
+
+  const openAccountActivation = async (): Promise<void> => {
+    if (activateBusy || typeof fetch !== 'function') return
+    setActivateBusy(true)
+    try {
+      await Promise.resolve(fetch('/.sage/cloud-commerce', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'open-website', section: 'account-activate' }),
+      }))
+    } catch { /* ignore */ } finally {
+      setActivateBusy(false)
+    }
+  }
 
   const confirmInitialBillingAccount = async (selectedAccountId: string): Promise<void> => {
     if (firstSelectBusy) return
@@ -228,6 +279,22 @@ export function DesktopShellOverlays(props: DesktopShellOverlaysProps): ReactNod
             onRetrySource: () => refreshNow(),
           }}
         />
+      ) : null}
+      {state.kind === 'read' && accountUnlinked ? (
+        <div className="ds1-banner" data-tone="warning" role="status" data-account-activation-banner="true">
+          <span className="ds1-banner-copy">当前云端账号尚未在官网完成首次激活，请前往官网登录后返回 Sage。</span>
+          <div className="ds1-banner-actions">
+            <button
+              type="button"
+              className="primary-button"
+              data-action="activate-website-account"
+              disabled={activateBusy}
+              onClick={() => { void openAccountActivation() }}
+            >
+              打开官网完成首次账号激活 ↗
+            </button>
+          </div>
+        </div>
       ) : null}
       {state.kind === 'read' && !pageOwnsFallbackBanner && billingAccounts?.fallbackNotice != null && !fallbackDismissed ? (
         <BillingFallbackNoticeBanner

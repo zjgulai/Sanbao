@@ -2,6 +2,7 @@ import { SAGE_REQUEST_TIMEOUT_MS } from '../../../contracts.js'
 import { isRecord, parseArrayStrict } from '../../../../base/record.js'
 import { identityRefusal } from '../client/client-request.js'
 import { nonEmpty } from '../../../../base/non-empty.js'
+import { SESSION_TRANSPORT_REFUSALS as TRANSPORT_REFUSALS } from './transport-refusals.js'
 
 /**
  * The session archive family: cold history, message anchors and input selections.
@@ -127,19 +128,6 @@ export type DesktopSelectionOutcome =
 export interface DesktopSelectedRef {
   readonly kind: 'skill' | 'plugin'
   readonly ref: string
-}
-
-/**
- * Transport-level refusals. The service answers most business refusals as HTTP 200 with a
- * `code`, so a non-200 here is the transport's own verdict and gets a fixed local code — except
- * 400, which the routes scope to their own request grammar.
- */
-const TRANSPORT_REFUSALS: Readonly<Record<number, string>> = {
-  400: 'invalid-session-request',
-  403: 'caller-denied',
-  405: 'method-not-allowed',
-  413: 'request-too-large',
-  415: 'content-type-rejected',
 }
 
 const UNRECOGNISED = 'session-result-unrecognised'

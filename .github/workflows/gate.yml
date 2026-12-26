@@ -112,6 +112,7 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm --dir apps/sage-shell install --frozen-lockfile
           pnpm --dir apps/sage-shell/seed install --frozen-lockfile
+          npx --yes playwright@1.52.0 install chromium
 
       - name: Render Stitch baseline PNGs
         run: node scripts/visual-fidelity/stitch-baseline-render.mjs --out tmp/stitch-baseline-27 --summary tmp/stitch-baseline-27/baseline-render-summary.json --workers 3
@@ -209,6 +210,7 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm --dir apps/sage-shell install --frozen-lockfile
           pnpm --dir apps/sage-shell/seed install --frozen-lockfile
+          npx --yes playwright@1.52.0 install chromium
 
       - name: Render Stitch baseline PNGs
         run: node scripts/visual-fidelity/stitch-baseline-render.mjs --out tmp/stitch-baseline-27 --summary tmp/stitch-baseline-27/baseline-render-summary.json --workers 3

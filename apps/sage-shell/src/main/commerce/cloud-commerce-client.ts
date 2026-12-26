@@ -28,6 +28,7 @@ import {
 } from '../../domain/billing-account-state.js'
 import { validateMarketHttpsUrl } from '../market/safe-fetch.js'
 import {
+  OIDC_ID_TOKEN_HEADER,
   protocolNegotiationHeaders,
   resolveSageDesktopVersion,
 } from './desktop-protocol.js'
@@ -242,6 +243,7 @@ export interface CloudCommerceClientDeps {
   readonly isPackaged?: boolean
   readonly fetchImpl?: (url: string, init: RequestInit) => Promise<Response>
   readonly accessToken: () => string | null
+  readonly idToken?: () => string | null
   readonly billingAccountId?: () => string | null
   readonly rootGeneration: () => number | null
   readonly timeoutMs?: number
@@ -760,7 +762,12 @@ export function createCloudCommerceClient(deps: CloudCommerceClientDeps): CloudC
   const timeoutMs = deps.timeoutMs ?? CLOUD_COMMERCE_TIMEOUT_MS
   const negotiationHeaders = protocolNegotiationHeaders(deps.desktopVersion)
 
-  async function get<T>(path: string, parse: (body: unknown) => T | null, accountBound: boolean): Promise<CloudResult<T>> {
+  async function get<T>(
+    path: string,
+    parse: (body: unknown) => T | null,
+    accountBound: boolean,
+    includeIdToken = false,
+  ): Promise<CloudResult<T>> {
     const token = deps.accessToken()
     if (token === null || token === '') return refuse('cloud-signed-out')
     const generation = deps.rootGeneration()
@@ -775,6 +782,12 @@ export function createCloudCommerceClient(deps: CloudCommerceClientDeps): CloudC
       const accountId = deps.billingAccountId?.()?.trim() ?? null
       if (accountId !== null && accountId !== '') {
         headers['x-billing-account'] = accountId
+      }
+    }
+    if (includeIdToken) {
+      const rawIdToken = deps.idToken?.()?.trim() ?? null
+      if (rawIdToken !== null && rawIdToken !== '') {
+        headers[OIDC_ID_TOKEN_HEADER] = rawIdToken
       }
     }
 
@@ -818,7 +831,7 @@ export function createCloudCommerceClient(deps: CloudCommerceClientDeps): CloudC
   const validOffset = (offset: number): boolean => Number.isSafeInteger(offset) && offset >= 0 && offset <= MAX_OFFSET
 
   return {
-    account: () => get('/api/desktop/account', parseAccount, false),
+    account: () => get('/api/desktop/account', parseAccount, false, true),
     billing: () => get('/api/desktop/billing', parseBilling, true),
     subscriptions: () => get('/api/desktop/subscriptions', (body) => {
       const env = readCommerceEnvelope(body, ['items'])

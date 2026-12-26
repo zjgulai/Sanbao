@@ -21,9 +21,10 @@
  *   ADR-0352 D2 inert grants — for each role the file's membership declares. The file remains
  *   truth: this module only appends the grants the current binary already registers.
  */
-import {  } from 'node:crypto'
 import { closeSync, constants, lstatSync, openSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { writeAtomicBytes0600 } from '../../persistence/atomic-json-store.js'
+import { DATA_FILES } from '../../persistence/data-files.js'
 
 import { PROJECTION_READ_OPERATIONS } from '../../appservice/projection-read-admission.js'
 import type { OrganizationPolicyGrant } from '../../security/identity-policy.js'
@@ -155,6 +156,47 @@ function readPolicyBytes(path: string): Buffer {
 function writePolicyAtomic(path: string, body: string): void {
   const written = writeAtomicBytes0600(path, body)
   if (!written.ok) throw new Error(`organization policy write failed: ${written.code}`)
+}
+
+function buildCloudDefaultOrganizationPolicy(now: Date): Record<string, unknown> {
+  const roleRefs = ['role:owner'] as const
+  const expiresAt = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000).toISOString()
+  return {
+    schemaVersion: ORGANIZATION_POLICY_SCHEMA,
+    organizationId: 'org:sage-cloud-personal',
+    policy: { identity: 'urn:sage:cloud-default:personal-operator', version: 'cloud-default-v1' },
+    validFrom: now.toISOString(),
+    expiresAt,
+    membership: { mode: 'instance-operator', roleRefs },
+    grants: sortGrants(expectedOrganizationPolicyGrants(roleRefs)),
+  }
+}
+
+export type CloudDefaultOrganizationPolicyResult =
+  | { readonly state: 'already-present' }
+  | { readonly state: 'provisioned'; readonly grants: number }
+  | { readonly state: 'refused'; readonly reason: 'not-plain-file' | 'unreadable' | 'write-failed' }
+
+export function ensureCloudDefaultOrganizationPolicy(
+  target: string | { readonly sageRoot?: string; readonly policyPath?: string; readonly now?: Date },
+  now = new Date(),
+): CloudDefaultOrganizationPolicyResult {
+  const effectiveNow = typeof target === 'string' ? now : (target.now ?? now)
+  const policyPath = typeof target === 'string'
+    ? (target.endsWith('.json') ? target : join(target, DATA_FILES.organizationPolicy))
+    : (target.policyPath ?? (target.sageRoot !== undefined && target.sageRoot !== '' ? join(target.sageRoot, DATA_FILES.organizationPolicy) : ''))
+  if (policyPath.trim() === '') return { state: 'refused', reason: 'unreadable' }
+  const kind = plainPolicyFileKind(policyPath)
+  if (kind === 'plain') return { state: 'already-present' }
+  if (kind === 'unreadable') return { state: 'refused', reason: 'unreadable' }
+  if (kind === 'not-plain') return { state: 'refused', reason: 'not-plain-file' }
+  const document = buildCloudDefaultOrganizationPolicy(effectiveNow)
+  try {
+    writePolicyAtomic(policyPath, `${JSON.stringify(document, null, 2)}\n`)
+  } catch {
+    return { state: 'refused', reason: 'write-failed' }
+  }
+  return { state: 'provisioned', grants: (document.grants as unknown[]).length }
 }
 
 function buildLocalByokOrganizationPolicy(now: Date): Record<string, unknown> {

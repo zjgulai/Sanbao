@@ -16,15 +16,11 @@ import {
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../../contracts.js'
 import { isRecord } from '../../../../base/record.js'
 import type { SessionControlResult } from './session-controls.js'
+import { SESSION_TRANSPORT_REFUSALS as TRANSPORT_REFUSALS } from './transport-refusals.js'
 
 export interface BusinessActionPrepareResult extends SessionControlResult {
   /** Present only when main minted a pending wait. */
   readonly requestId?: string
-}
-
-const TRANSPORT_REFUSALS: Readonly<Record<number, string>> = {
-  400: 'invalid-session-request', 403: 'caller-denied', 405: 'method-not-allowed',
-  413: 'request-too-large', 415: 'content-type-rejected',
 }
 
 export function businessActionIntentMeta(intent: string): (typeof BUSINESS_ACTION_INTENTS)[BusinessActionIntent] | null {

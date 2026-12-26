@@ -342,16 +342,19 @@ export function BillingAccountStatusView({
   }
   if (projection.syncState === 'auth_error') {
     const needsUpgrade = projection.syncErrorKind === 'upgrade_required'
+    const needsWebsiteActivation = projection.syncErrorKind === 'website_unlinked'
     const title = projection.syncErrorKind === 'signed_out'
       ? '尚未登录 Sage 云端账号'
-      : projection.syncErrorKind === 'website_unlinked'
+      : needsWebsiteActivation
         ? '当前账号尚未关联官网计费账户'
         : needsUpgrade
           ? '当前桌面端版本需要升级'
           : '云端登录已过期'
     const detail = needsUpgrade
       ? '本机任务、草稿与已下载成果均不受影响；安装最新版本桌面端后即可恢复云端同步。'
-      : '本机任务、草稿与已下载成果均不受影响；重新登录后即可同步余额与账单。'
+      : needsWebsiteActivation
+        ? '请先在官网完成首次账号激活，返回后即可同步余额与账单；本机任务、草稿与已下载成果均不受影响。'
+        : '本机任务、草稿与已下载成果均不受影响；重新登录后即可同步余额与账单。'
     return (
       <div className="ds1-state-wrap" data-ds1-screen="ds1-b3a">
         {needsUpgrade ? (
@@ -387,8 +390,19 @@ export function BillingAccountStatusView({
             icon="user"
             title={title}
             detail={detail}
-            primary={{ label: '重新登录 Sage 账号', onClick: () => onRelogin?.() }}
-            secondary={{ label: '重试同步', onClick: onRefresh }}
+            primary={needsWebsiteActivation
+              ? {
+                  label: '打开官网完成首次账号激活 ↗',
+                  onClick: () => {
+                    void fetch('/.sage/cloud-commerce', {
+                      method: 'POST',
+                      headers: { 'content-type': 'application/json' },
+                      body: JSON.stringify({ action: 'open-website', section: 'account-activate' }),
+                    }).catch(() => {})
+                  },
+                }
+              : { label: '重新登录 Sage 账号', onClick: () => onRelogin?.() }}
+            secondary={{ label: needsWebsiteActivation ? '刷新状态' : '重试同步', onClick: onRefresh }}
           />
         )}
       </div>

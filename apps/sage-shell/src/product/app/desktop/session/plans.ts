@@ -2,6 +2,7 @@ import { nonEmpty } from '../../../../base/non-empty.js'
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../../contracts.js'
 import { isRecord } from '../../../../base/record.js'
 import { parseActionCostEstimate, type ActionCostEstimate } from '../../../../base/action-cost-estimate.js'
+import { createTransportRefusals } from './transport-refusals.js'
 
 /**
  * The plan deliverable family: `POST /.sage/plans` with three write acts — create / accept /
@@ -47,13 +48,7 @@ export const PLAN_TITLE_MAX_LENGTH = 200
 export const PLAN_STEP_MAX_COUNT = 12
 export const PLAN_STEP_TITLE_MAX_LENGTH = 200
 
-const TRANSPORT_REFUSALS: Readonly<Record<number, string>> = {
-  400: INVALID,
-  403: 'caller-denied',
-  405: 'method-not-allowed',
-  413: 'request-too-large',
-  415: 'content-type-rejected',
-}
+const TRANSPORT_REFUSALS = createTransportRefusals(INVALID)
 
 /**
  * `action-confirmations.ts:35` `ActionConfirmationCard`, field for field. The card is a record of
