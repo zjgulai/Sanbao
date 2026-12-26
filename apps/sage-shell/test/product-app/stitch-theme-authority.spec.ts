@@ -35,7 +35,7 @@ const fixture = JSON.parse(
   ),
 ) as AuthorityFixture
 
-const NON_COLOR_ROLES: ReadonlySet<string> = new Set(['radius', 'shadow', 'shadow-card', 'spacing', 'motion'])
+const NON_COLOR_ROLES: ReadonlySet<string> = new Set(['radius', 'shadow', 'shadow-card', 'scrim', 'scrim-drawer', 'spacing', 'motion'])
 
 /** Wave D1 Atelier 3.0 additive roles (not declared in the frozen 2.7 fixture). */
 const ATELIER_30_ADDITIVE_COLOR_ROLES: ReadonlySet<string> = new Set([

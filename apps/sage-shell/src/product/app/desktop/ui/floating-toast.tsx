@@ -57,8 +57,9 @@ export function FloatingToast({
         {actionLabel !== undefined && onAction !== undefined ? (
           <button
             type="button"
-            className="sg-toast-action"
+            className={`sg-toast-action${actionBusy ? ' ds1-solid-disabled' : ''}`}
             disabled={actionBusy}
+            aria-disabled={actionBusy || undefined}
             aria-label={actionLabel}
             onClick={onAction}
           >
@@ -74,6 +75,13 @@ export function FloatingToast({
           ×
         </button>
       </div>
+      {tone !== 'danger' && autoDismissMs > 0 ? (
+        <span
+          className="sg-toast-timer-bar"
+          aria-hidden="true"
+          style={{ animationDuration: `${String(autoDismissMs)}ms` }}
+        />
+      ) : null}
     </div>
   )
 }

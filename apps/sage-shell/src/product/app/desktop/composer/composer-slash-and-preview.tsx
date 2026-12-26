@@ -5,7 +5,26 @@
  *    before hitting Send.
  */
 import type { ReactNode } from 'react'
+import { EXPERT_REGISTRY, type ExpertRecord } from '../../../expert-registry.generated.js'
 import type { DesktopInputSelections, DesktopReadoutKnowledge } from '../client/client.js'
+import { ExpertPortrait } from '../ui/expert-avatar.js'
+
+const EXPERT_BY_ID: ReadonlyMap<string, ExpertRecord> = new Map(
+  EXPERT_REGISTRY.experts.map((expert) => [expert.id, expert]),
+)
+
+function resolveSlashLeadExpert(item: SlashMenuItem): ExpertRecord {
+  const hay = `${item.command} ${item.summary}`.toLowerCase()
+  const targetId = /margin|roas|毛利|财务|账/u.test(hay) ? 'AGT-041'
+    : /合规|法务|epr|专利|侵权|隐私/u.test(hay) ? 'AGT-043'
+      : /物流|运费|freight|补货|库存|fob/u.test(hay) ? 'AGT-019'
+        : /竞品|差评|voc|选品|市场/u.test(hay) ? 'AGT-007'
+          : /listing|文案|本地化|翻译|广告|达人/u.test(hay) ? 'AGT-028'
+            : item.session === true || item.kind === 'session' ? 'AGT-049'
+              : item.kind === 'skill' || item.kind === 'workflow' ? 'AGT-048'
+                : 'AGT-002'
+  return EXPERT_BY_ID.get(targetId) ?? EXPERT_REGISTRY.experts[0]!
+}
 
 export interface SlashMenuItem {
   readonly command: string
@@ -67,7 +86,7 @@ export function buildComposerSlashSuggestions(input: {
         return [{
           command,
           syntax: command,
-          summary: `技能（用户）· ${skill.description ?? '选择后在启动时按需加载'}`,
+          summary: `技能 · ${skill.description ?? '选择后在启动时按需加载'}`,
           kind: 'skill',
           skillName: skill.name,
           selected: isSelected,
@@ -114,6 +133,7 @@ export function ComposerSlashMenu({
     const idx = runningIdx
     runningIdx += 1
     const args = item.syntax.slice(item.command.length).trim()
+    const lead = resolveSlashLeadExpert(item)
     return (
       <button
         key={item.command}
@@ -125,19 +145,22 @@ export function ComposerSlashMenu({
         aria-label={`选用斜杠指令 ${item.command}`}
         title={item.summary}
         onClick={() => onPick(item)}>
-        <span className="composer-slash-head">
-          <strong>{item.command}</strong>
-          {args === '' ? null : <small>{args}</small>}
-          {item.warningBadge !== undefined
-            ? <span className="composer-slash-warning">{item.warningBadge}</span>
-            : null}
-          {item.selected !== undefined
-            ? <span className={item.selected ? 'composer-slash-badge is-selected' : 'composer-slash-badge'}>
-              {item.selected ? '已选择' : '设为已选择'}
-            </span>
-            : null}
+        <ExpertPortrait expertId={lead.id} alias={lead.alias} fallbackUrl={lead.avatar} size={24} />
+        <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, flex: 1 }}>
+          <span className="composer-slash-head">
+            <strong>{item.command}</strong>
+            {args === '' ? null : <small>{args}</small>}
+            {item.warningBadge !== undefined
+              ? <span className="composer-slash-warning">{item.warningBadge}</span>
+              : null}
+            {item.selected !== undefined
+              ? <span className={item.selected ? 'composer-slash-badge is-selected' : 'composer-slash-badge'}>
+                {item.selected ? '已选择' : '设为已选择'}
+              </span>
+              : null}
+          </span>
+          <span className="composer-slash-summary">{item.summary}</span>
         </span>
-        <span className="composer-slash-summary">{item.summary}</span>
       </button>
     )
   }

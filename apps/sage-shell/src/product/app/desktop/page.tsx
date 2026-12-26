@@ -4,7 +4,7 @@ import { commitSessionTitle } from './session/session-title-edit.js'
 import { homeMatterSections } from './matter/home-matter-sections.js'
 export { MatterSection, WorkspacePage } from './workspace/workspace-and-matter-pages.js'
 export { ExtensionsPage, SearchPage } from './knowledge/monitor-and-search-pages.js'
-import type { ExtensionTab } from './knowledge/monitor-and-search-pages.js'
+import { SearchPage, type ExtensionTab } from './knowledge/monitor-and-search-pages.js'
 import { ReadStatus, Sidebar, sidebarMatterGroups, workspaceSummaryOf, type DesktopAccountState } from './desktop-sidebar-shell.js'
 import { useDesktopAttention } from './ui/sidebar-attention.js'
 import { PageHeaderZone0Context } from './ui/page-header.js'
@@ -40,7 +40,7 @@ import { describeControlRefusal, answerDesktopApproval, answerDesktopClarificati
 import { prepareDesktopBusinessAction } from './session/session-business-actions.js'
 import type { DesktopClarificationAnswer } from './session/session.js'
 import { EXPERT_PRESET_BUNDLES } from '../../experts/expert-skill-bundles.js'
-import type { ExpertRecord } from '../../expert-registry.generated.js'
+import { EXPERT_REGISTRY, type ExpertRecord } from '../../expert-registry.generated.js'
 import { explainRefusal } from './ui/reason-copy.js'
 import { renderSecondaryDesktopPage, type DesktopAutomationSeed } from './ui/page-secondary-views.js'
 import type { PlaybookDraft } from './experts/playbook-actions.js'
@@ -634,7 +634,9 @@ export function DesktopPage({
                 })
               }}
               {...archive} />)
-          : <PageHeaderZone0Context.Provider value={isZone0PrimaryPage ? zone0Controls : null}>{renderSecondaryDesktopPage({
+          : page === '搜索'
+            ? <SearchPage navigate={navigate} onClose={() => { setPage('新任务'); searchTrigger.current?.focus() }} onReturnToTask={() => { setPage('新任务'); setComposeNew(true); setFocusTaskInput((n) => n + 1) }} restoreFocus={() => searchTrigger.current?.focus()} onOpenMatter={openMatterFromRoster} federated={{ ...(state.kind === 'read' && state.readoutKnowledge !== undefined ? { readoutKnowledge: state.readoutKnowledge } : {}), ...(state.kind === 'read' && state.artifacts !== undefined ? { artifacts: state.artifacts } : {}), ...(state.kind === 'read' && state.matterList !== undefined ? { matterList: state.matterList } : {}), ...(state.kind === 'read' && state.workspaces?.state === 'read' ? { workspaces: state.workspaces.entries } : {}), onOpenWorkspace: (workspaceId) => { setSelectedWorkspaceId(workspaceId); setPage('工作区') }, onOpenExpert: (expertId) => { setInitialExpertId(expertId); setPage('专家') }, onOpenKnowledgeBase: () => setPage('知识中心'), onOpenArtifact: (artifactId) => { void runArtifactAction(() => openDesktopArtifact(artifactId)); setPage('新任务') }, onRetrySource: refreshNow }} />
+            : <PageHeaderZone0Context.Provider value={isZone0PrimaryPage ? zone0Controls : null}>{renderSecondaryDesktopPage({
             page,
             state,
             session,
@@ -728,6 +730,12 @@ export function DesktopPage({
         workspaceLocked={workspaceLocked}
         workspaceLockReason={workspaceLockReason}
         onUnlockWorkspace={unlockWorkspace}
+        onOpenSettingsPane={(pane) => { setSettingsInitialPane(pane); setPage('账号与设置') }}
+        onOpenFullSearch={() => { setSearchOpen(false); setPage('搜索') }}
+        onInvokeCalculator={(prompt, expertId) => {
+          setActiveExpert(EXPERT_REGISTRY.experts.find((e) => e.id === expertId) ?? null)
+          setComposeNew(true); setPage('新任务'); changeDraft(prompt); setFocusTaskInput((n) => n + 1)
+        }}
       />
     </main>
   </div></DesktopLocaleProvider>

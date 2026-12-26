@@ -111,6 +111,8 @@ describe('the Sage semantic theme token owner (UI-TOKEN-01)', () => {
       'radius',
       'shadow',
       'shadow-card',
+      'scrim',
+      'scrim-drawer',
       'spacing',
       'motion',
     ])
@@ -247,6 +249,8 @@ describe('the Sage semantic density token owner (RUNTIME-03B)', () => {
       'radius',
       'shadow',
       'shadow-card',
+      'scrim',
+      'scrim-drawer',
       'spacing',
       'motion',
     ])

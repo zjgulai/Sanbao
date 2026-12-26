@@ -19,6 +19,7 @@ import {
   canonicalizeStoreWorkflowSlug,
   normalizeQuoteBlockReason,
   resolveBillingAccountState,
+  sanitizeActivationUrl,
   toDesktopCatalogWorkflowSlug,
   type BillingAccountEntry,
   type BillingAccountStatus,
@@ -60,7 +61,7 @@ import {
   type DesktopStoreUploadedFile,
 } from './store-files-and-deliverables.js'
 
-import { classifyDesktopHttpRefusalCode, protocolNegotiationHeaders } from './desktop-protocol.js'
+import { OIDC_ID_TOKEN_HEADER, classifyDesktopHttpRefusalCode, protocolNegotiationHeaders } from './desktop-protocol.js'
 
 export type {
   DesktopStoreReviewItem,
@@ -79,7 +80,12 @@ const MAX_DELIVERABLE_RUNS = 5
 
 export type DesktopStoreResult<T> =
   | { readonly state: 'read'; readonly data: T }
-  | { readonly state: 'refused'; readonly code: string; readonly retryAfterSeconds?: number | null }
+  | {
+    readonly state: 'refused'
+    readonly code: string
+    readonly retryAfterSeconds?: number | null
+    readonly activationUrl?: string
+  }
 
 export type DesktopStoreAppealStatus = 'appealing' | 'appeal_approved' | 'appeal_rejected'
 
@@ -241,6 +247,7 @@ export interface DesktopStoreClientDeps {
   /** Packaged builds require controlled HTTPS origins; unpackaged dev/E2E runs may target explicit loopback HTTP. */
   readonly isPackaged?: boolean
   readonly accessToken: () => string | null
+  readonly idToken?: () => string | null
   readonly rootGeneration: () => number | null
   /** Optional explicit `X-Billing-Account` UUID provider; falls back to `/api/desktop/store/accounts`. */
   readonly billingAccountId?: () => string | null
@@ -312,9 +319,18 @@ const MAX_UNITS = 20
 const refused = (
   code: string,
   retryAfterSeconds?: number | null,
-): { readonly state: 'refused'; readonly code: string; readonly retryAfterSeconds?: number | null } => (
-  retryAfterSeconds === undefined ? { state: 'refused', code } : { state: 'refused', code, retryAfterSeconds }
-)
+  activationUrl?: string,
+): {
+  readonly state: 'refused'
+  readonly code: string
+  readonly retryAfterSeconds?: number | null
+  readonly activationUrl?: string
+} => ({
+  state: 'refused',
+  code,
+  ...(retryAfterSeconds === undefined ? {} : { retryAfterSeconds }),
+  ...(activationUrl === undefined ? {} : { activationUrl }),
+})
 const nonNegInt = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
 const text = (value: unknown): value is string => typeof value === 'string' && value !== '' && value.length <= MAX_TEXT
 const textOrNull = (value: unknown): value is string | null => value === null || (typeof value === 'string' && value.length <= MAX_TEXT)
@@ -782,7 +798,7 @@ export function createDesktopStoreClient(deps: DesktopStoreClientDeps): DesktopS
 
   async function call<T>(
     path: string,
-    init: { readonly method: 'GET' | 'POST'; readonly body?: unknown },
+    init: { readonly method: 'GET' | 'POST'; readonly body?: unknown; readonly includeIdToken?: boolean },
     parse: (body: unknown) => T | null,
     accountMode: 'none' | 'optional' | 'required',
   ): Promise<DesktopStoreResult<T>> {
@@ -792,7 +808,7 @@ export function createDesktopStoreClient(deps: DesktopStoreClientDeps): DesktopS
     if (generation === null) return refused('cloud-root-closed')
     if (accountMode === 'required') {
       const account = await resolveAccount()
-      if ('code' in account) return refused(account.code)
+      if ('code' in account) return refused(account.code, undefined, account.activationUrl)
       return send(path, init, parse, token, generation, account.id)
     }
     if (accountMode === 'optional') {
@@ -811,6 +827,7 @@ export function createDesktopStoreClient(deps: DesktopStoreClientDeps): DesktopS
       readonly rawBody?: Uint8Array
       readonly extraHeaders?: Readonly<Record<string, string>>
       readonly maxBodyBytes?: number
+      readonly includeIdToken?: boolean
     },
     parse: (body: unknown) => T | null,
     token: string,
@@ -819,6 +836,12 @@ export function createDesktopStoreClient(deps: DesktopStoreClientDeps): DesktopS
   ): Promise<DesktopStoreResult<T>> {
     const headers: Record<string, string> = { ...negotiationHeaders, accept: 'application/json', authorization: `Bearer ${token}`, ...(init.extraHeaders ?? {}) }
     if (account !== null) headers['x-billing-account'] = account
+    if (init.includeIdToken === true) {
+      const rawIdToken = deps.idToken?.()?.trim() ?? null
+      if (rawIdToken !== null && rawIdToken !== '') {
+        headers[OIDC_ID_TOKEN_HEADER] = rawIdToken
+      }
+    }
     if (init.body !== undefined && init.rawBody === undefined) headers['content-type'] = 'application/json'
     let response: Response
     let raw: string | 'too-large'
@@ -843,20 +866,25 @@ export function createDesktopStoreClient(deps: DesktopStoreClientDeps): DesktopS
     }
     if (!response.ok) {
       const code = classifyDesktopHttpRefusalCode(response.status, body, { allowBareCode: false })
-      return retryAfter === null ? refused(code) : refused(code, retryAfter)
+      const activationUrl = response.status === 403 && code === 'desktop-account-not-linked' && isRecord(body)
+        ? sanitizeActivationUrl(body.activation_url ?? (isRecord(body.error) ? body.error.activation_url : undefined))
+        : undefined
+      return retryAfter === null ? refused(code, undefined, activationUrl) : refused(code, retryAfter, activationUrl)
     }
     const data = parse(body)
     return data === null ? refused('cloud-response-invalid') : { state: 'read', data }
   }
 
-  async function resolveAccount(): Promise<{ readonly id: string } | { readonly code: string }> {
+  async function resolveAccount(): Promise<{ readonly id: string } | { readonly code: string; readonly activationUrl?: string }> {
     const explicit = deps.billingAccountId?.()?.trim().toLowerCase() ?? null
     if (explicit !== null && explicit !== '') {
       return UUID.test(explicit) ? { id: explicit } : { code: 'cloud-request-invalid' }
     }
     if (discoveredAccountId !== undefined) return { id: discoveredAccountId }
-    const result = await call('/api/desktop/store/accounts', { method: 'GET' }, parseDesktopStoreAccounts, 'none')
-    if (result.state !== 'read') return { code: result.code }
+    const result = await call('/api/desktop/store/accounts', { method: 'GET', includeIdToken: true }, parseDesktopStoreAccounts, 'none')
+    if (result.state !== 'read') {
+      return result.activationUrl === undefined ? { code: result.code } : { code: result.code, activationUrl: result.activationUrl }
+    }
     const active = result.data.accounts.filter((account) => account.status === undefined || account.status === 'active')
     if (active.length === 0) return { code: 'store-account-unavailable' }
     if (active.length > 1) return { code: 'store-account-selection-required' }
@@ -864,7 +892,7 @@ export function createDesktopStoreClient(deps: DesktopStoreClientDeps): DesktopS
     return { id: discoveredAccountId }
   }
 
-  async function resolveTargetAccount(overrideAccountId?: string): Promise<{ readonly id: string } | { readonly code: string }> {
+  async function resolveTargetAccount(overrideAccountId?: string): Promise<{ readonly id: string } | { readonly code: string; readonly activationUrl?: string }> {
     const candidate = overrideAccountId ?? deps.billingAccountId?.() ?? null
     if (candidate !== null && candidate.trim() !== '') {
       const normalized = candidate.trim().toLowerCase()
@@ -893,7 +921,7 @@ export function createDesktopStoreClient(deps: DesktopStoreClientDeps): DesktopS
   const parseEnvelopeRun = (body: unknown): DesktopStoreRunSummary | null => (isRecord(body) ? parseRun(body.run) : null)
 
   return {
-    accounts: () => call('/api/desktop/store/accounts', { method: 'GET' }, parseDesktopStoreAccounts, 'none'),
+    accounts: () => call('/api/desktop/store/accounts', { method: 'GET', includeIdToken: true }, parseDesktopStoreAccounts, 'none'),
     workflows: () => call('/api/desktop/store/workflows', { method: 'GET' }, parseWorkflowCatalog, 'optional'),
     publicCatalog: async () => {
       const generation = deps.rootGeneration()

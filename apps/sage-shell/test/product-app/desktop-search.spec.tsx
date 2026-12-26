@@ -80,6 +80,7 @@ async function openSearch(): Promise<HTMLElement> {
   const container = mount()
   await settle()
   click(button(container, '搜索'))
+  click(button(container, '打开完整搜索页'))
   expect(node(container, 'h1').textContent).toBe('搜索')
   return container
 }
@@ -413,6 +414,8 @@ describe('T03-E the search page navigates to a page by pinyin initials', () => {
     await settle()
     // Back on the search page: the same query now ranks the recent pick first.
     click(button(container, '搜索'))
+    await settle()
+    click(button(container, '打开完整搜索页'))
     await settle()
     click(button(container, '页面'))
     writeQuery(container, 'zj')

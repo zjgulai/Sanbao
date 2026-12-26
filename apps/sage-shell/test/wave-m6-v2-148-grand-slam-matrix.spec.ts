@@ -66,11 +66,11 @@ const MODAL_SPEC_WIDTHS: Readonly<Partial<Record<string, number>>> = {
   '82': 460,
   'DS1-A4': 480,
   'DS2-A10d': 480,
-  '01b': 560,
+  '01b': 520,
   'DS1-A3': 560,
   '56': 580,
   '39b': 640,
-  '26': 680,
+  '26': 580,
 }
 const MODAL_CODES = new Set([...Object.keys(MODAL_SPEC_WIDTHS), '04'])
 const THEME_RADIUS_CODES = new Set(['03', '03c', 'T01', 'T02', 'T03', 'T04', 'T06', 'T07', 'T08', 'T09'])
@@ -1205,8 +1205,9 @@ describe('Wave M6 (ADR-0697): 148/148 Stitch V2 grand slam coverage, 120-combo m
         if (probe.modal === null) {
           screenErrors.push('modal [role="dialog"] not open/visible')
         } else {
-          if (probe.modal.borderRadius !== '14px') {
-            screenErrors.push(`modal borderRadius=${probe.modal.borderRadius} (expected 14px)`)
+          const expectedModalRadius = screen.code === '39b' ? '14px' : '16px'
+          if (probe.modal.borderRadius !== expectedModalRadius) {
+            screenErrors.push(`modal borderRadius=${probe.modal.borderRadius} (expected ${expectedModalRadius})`)
           }
           const expectedWidth = MODAL_SPEC_WIDTHS[screen.code]
           if (expectedWidth !== undefined && Math.abs(probe.modal.width - expectedWidth) > 16) {

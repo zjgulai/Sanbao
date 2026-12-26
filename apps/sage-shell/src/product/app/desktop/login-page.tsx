@@ -196,6 +196,7 @@ export function LoginPage({ busy, notice, appVersion, onLogin, onLocalByok, onTr
       if (!result.ok) setLegalNotice(result.message)
     }).finally(() => { setLegalOpening(false) })
   }
+  const loginVisibleText = copy.firstRun.loginAction === '使用账号登录' ? '使用 Sage 账号登录' : copy.firstRun.loginAction
   return <FirstRunFrame
     screen="S001"
     className="login-page"
@@ -204,21 +205,21 @@ export function LoginPage({ busy, notice, appVersion, onLogin, onLocalByok, onTr
     <div className="first-run-panel">
       <h1>{copy.firstRun.loginTitle}</h1>
       <p className="first-run-lede">{trialAvailable ? copy.firstRun.loginSubtitle : copy.firstRun.loginSubtitleSignInOnly}</p>
-      <button type="button" className="login-primary" aria-label={copy.firstRun.loginAction} disabled={busy} onClick={onLogin}>
+      <button type="button" className={`login-primary${busy ? ' ds1-solid-disabled' : ''}`} aria-label={busy ? copy.firstRun.loginWaiting : copy.firstRun.loginAction} disabled={busy} aria-disabled={busy || undefined} onClick={onLogin}>
         <Icon name="user" size={18} />
-        {busy ? copy.firstRun.loginWaiting : copy.firstRun.loginAction}
+        {busy ? copy.firstRun.loginWaiting : loginVisibleText}
       </button>
       <p className="login-hint">{copy.firstRun.loginHint}</p>
       {notice !== null && notice !== '' ? <p className="login-note" role="status">{notice}</p> : null}
       <hr className="login-divider" />
       {onLocalByok !== undefined ? (
-        <button type="button" className="login-trial login-local-byok" aria-label={copy.firstRun.localByokAction} disabled={busy} onClick={onLocalByok}>
+        <button type="button" className={`login-trial login-local-byok${busy ? ' ds1-solid-disabled' : ''}`} aria-label={copy.firstRun.localByokAction} disabled={busy} aria-disabled={busy || undefined} onClick={onLocalByok}>
           {copy.firstRun.localByokAction}
         </button>
       ) : null}
       {trialAvailable && onTrial !== undefined ? (
         <>
-          <button type="button" className="login-trial" aria-label="先试用，不登录" disabled={busy} onClick={onTrial}>
+          <button type="button" className={`login-trial${busy ? ' ds1-solid-disabled' : ''}`} aria-label="先试用，不登录" disabled={busy} aria-disabled={busy || undefined} onClick={onTrial}>
             {copy.firstRun.trialAction}
           </button>
           <p className="login-hint">{`试用身份的任务和${PRODUCT_CLAIMS.dataLocality}`}</p>
@@ -226,7 +227,7 @@ export function LoginPage({ busy, notice, appVersion, onLogin, onLocalByok, onTr
       ) : (
         <p className="login-hint">{copy.firstRun.trialUnavailableHint}</p>
       )}
-      <p className="login-terms">继续即表示同意<button type="button" className="login-legal-link" disabled={legalOpening} onClick={() => { handleOpenLegal('terms') }}>《服务条款》</button>与<button type="button" className="login-legal-link" disabled={legalOpening} onClick={() => { handleOpenLegal('privacy') }}>《隐私政策》</button>。</p>
+      <p className="login-terms">继续即表示同意<button type="button" className={`login-legal-link${legalOpening ? ' ds1-solid-disabled' : ''}`} disabled={legalOpening} aria-disabled={legalOpening || undefined} onClick={() => { handleOpenLegal('terms') }}>《服务条款》</button>与<button type="button" className={`login-legal-link${legalOpening ? ' ds1-solid-disabled' : ''}`} disabled={legalOpening} aria-disabled={legalOpening || undefined} onClick={() => { handleOpenLegal('privacy') }}>《隐私政策》</button>。</p>
       {legalNotice !== null ? <p className="login-note" role="status">{legalNotice}</p> : null}
     </div>
   </FirstRunFrame>

@@ -112,6 +112,7 @@ export function HomeContent({ suggest, now = new Date(), quickStart, attention, 
   const copy = useDesktopCopy()
   const [keySaved, setKeySaved] = useState(false)
   const [templatesOpen, setTemplatesOpen] = useState(false)
+  const [moreScenariosOpen, setMoreScenariosOpen] = useState(false)
   const profileParts = onboardingProfile === undefined
     ? []
     : [...onboardingProfile.markets, ...onboardingProfile.channels, ...onboardingProfile.categories].filter((part) => part.trim() !== '')
@@ -176,7 +177,12 @@ export function HomeContent({ suggest, now = new Date(), quickStart, attention, 
       : <section className="welcome-suggestions" aria-label="试试这些">
         <div className="welcome-suggestions-head">
           <h2 className="welcome-suggestions-title">试试这些</h2>
-          <button type="button" className="text-button welcome-templates-trigger" onClick={() => setTemplatesOpen(true)}>全部模板</button>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+            <button type="button" className="text-button home-more-scenarios-btn" data-action="toggle-more-scenarios" aria-expanded={moreScenariosOpen} onClick={() => setMoreScenariosOpen((v) => !v)}>
+              {moreScenariosOpen ? '收起场景 ▾' : '更多场景 ▸'}
+            </button>
+            <button type="button" className="text-button welcome-templates-trigger" onClick={() => setTemplatesOpen(true)}>全部模板</button>
+          </span>
         </div>
         <div className="suggestion-grid">
           {rankHomeSuggestions(onboardingProfile).map((item) => <button key={item.label} type="button" className="suggestion-card" aria-label={item.label} onClick={() => suggest(enrichPrompt(item.prompt))}>
@@ -185,8 +191,9 @@ export function HomeContent({ suggest, now = new Date(), quickStart, attention, 
           </button>)}
         </div>
       </section>}
-    {quickStart !== undefined ? null
-      : <ScenarioQuickEntry onSelectPrompt={(prompt) => suggest(enrichPrompt(prompt))} />}
+    {quickStart === undefined && moreScenariosOpen
+      ? <ScenarioQuickEntry onSelectPrompt={(prompt) => suggest(enrichPrompt(prompt))} />
+      : null}
     {attention === undefined ? null : <HomeAttentionCard {...attention} />}
     <TaskTemplatesModal open={templatesOpen} onClose={() => setTemplatesOpen(false)}
       onSelect={(prompt) => { setTemplatesOpen(false); suggest(enrichPrompt(prompt)) }} />
@@ -284,9 +291,10 @@ export function CredentialGuideCard({ guide, onSaved }: {
     </div>
     <div className="sg-credential-form">
       <input type="password" aria-label="模型服务密钥" placeholder="粘贴模型密钥" autoComplete="off" spellCheck={false}
-        value={value} disabled={busy} onChange={(event) => setValue(event.currentTarget.value)}
+        value={value} disabled={busy} aria-disabled={busy || undefined} className={busy ? 'ds1-solid-disabled' : undefined}
+        onChange={(event) => setValue(event.currentTarget.value)}
         onKeyDown={(event) => { if (!isImeComposing(event) && event.key === 'Enter') { event.preventDefault(); void save() } }} />
-      <button type="button" className="primary-button" aria-label="保存模型密钥" disabled={busy || value.trim() === ''}
+      <button type="button" className={`primary-button${busy || value.trim() === '' ? ' ds1-solid-disabled' : ''}`} aria-label="保存模型密钥" disabled={busy || value.trim() === ''} aria-disabled={busy || value.trim() === '' || undefined}
         onClick={() => { void save() }}>{phase === 'saving' ? copy.common.saving : phase === 'verifying' ? '验证中…' : copy.home.credentialGuideSubmit}</button>
     </div>
     {busy

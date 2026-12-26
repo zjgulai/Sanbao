@@ -5,6 +5,7 @@ import type {
   CloudCommerceWebsiteSection,
 } from '../../appservice/cloud-commerce-contracts.js'
 import type { RootEligibility } from '../../base/root-eligibility.js'
+import { sanitizeActivationUrl } from '../../domain/billing-account-state.js'
 import type { IdentitySessionManager } from '../authority/identity-session-manager.js'
 import type { TokenVault, VaultLease } from '../authority/token-vault.js'
 import type { LocalOperationRecovery } from '../extensions/operation-receipt-store.js'
@@ -19,8 +20,10 @@ import {
 import {
   createCloudCommerceClient,
   resolveCloudCommerceBaseUrl,
+  type CloudAccount,
   type CloudCommerceClient,
   type CloudCommerceClientDeps,
+  type CloudResult,
 } from './cloud-commerce-client.js'
 import { createDesktopGovernanceClient } from './desktop-governance-client.js'
 import {
@@ -131,8 +134,53 @@ function isTransientOfflineStoreCode(code: string): boolean {
     || /^store-http-5\d\d$/u.test(code)
 }
 
+const BOOTSTRAP_GATED_RESOURCES: ReadonlySet<CloudCommerceRequest['resource']> = new Set([
+  'account',
+  'billing-accounts',
+  'billing',
+  'subscriptions',
+  'orders',
+  'order-detail',
+  'usage',
+  'usage-ledger',
+  'store-workflows',
+  'store-runs',
+  'store-run',
+  'store-drafts',
+])
+
+interface BootstrapUnlinkedState {
+  readonly code: 'desktop-account-not-linked'
+  readonly activationUrl?: string
+}
+
+interface BootstrapGateState {
+  readonly key: string
+  inflight: Promise<CloudResult<CloudAccount>> | null
+  linked: boolean
+  unlinked: BootstrapUnlinkedState | null
+  lastActivationUrl?: string | undefined
+}
+
 export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps) {
   const pending = new Set<AbortController>()
+  let bootstrapGate: BootstrapGateState | null = null
+  const leaseKeyOf = (lease: VaultLease): string => `${String(lease.epoch)}:${lease.sessionRef}`
+  const ensureBootstrapGate = (lease: VaultLease): BootstrapGateState => {
+    const key = leaseKeyOf(lease)
+    if (bootstrapGate === null || bootstrapGate.key !== key) {
+      if (bootstrapGate !== null && bootstrapGate.key !== key) {
+        billingStore?.clearWebsiteUnlinked?.()
+      }
+      bootstrapGate = { key, inflight: null, linked: false, unlinked: null }
+    }
+    return bootstrapGate
+  }
+  const currentBootstrapGate = (): BootstrapGateState | null => {
+    const lease = deps.vault.sessionLease()
+    if (lease === null || bootstrapGate === null) return null
+    return bootstrapGate.key === leaseKeyOf(lease) ? bootstrapGate : null
+  }
   const resolveOwner = () => ownerIdentityFromVault(deps.vault)
   const billingStore = deps.billingAccountStore
     ?? (deps.sageRoot !== undefined ? createBillingAccountStore({ sageRoot: deps.sageRoot, resolveOwner }) : undefined)
@@ -183,10 +231,12 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
   const abortPending = (): void => {
     for (const controller of pending) controller.abort()
     pending.clear()
+    bootstrapGate = null
     deps.accessPlanHandlers?.clearCachedPlans()
   }
   const clearSessionMemory = (): boolean => {
     abortPending()
+    billingStore?.clearWebsiteUnlinked?.()
     storeFilesHelper.clearEphemeralState()
     return true
   }
@@ -336,6 +386,87 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
         const sharedDeps = clientDeps(config.baseUrl, controller.signal, lease)
         const client = createCloudCommerceClient(sharedDeps)
         const store = createDesktopStoreClient(sharedDeps)
+        const gate = ensureBootstrapGate(lease)
+        const shortCircuitUnlinked = async (unlinked: BootstrapUnlinkedState): Promise<Response> => {
+          if (request.resource === 'billing-accounts') {
+            const projected = billingStore?.readProjection({
+              includeEmpty: true,
+              syncState: 'auth_error',
+              syncErrorKind: 'website_unlinked',
+              ...(unlinked.activationUrl === undefined ? {} : { activationUrl: unlinked.activationUrl }),
+            }) ?? null
+            return Response.json(projected !== null ? { state: 'read', data: projected } : { state: 'refused', ...unlinked })
+          }
+          if (request.resource === 'store-workflows') {
+            return readPublicWorkflowsFallback(config.baseUrl, 'desktop-account-not-linked')
+          }
+          return Response.json({
+            state: 'refused',
+            code: 'desktop-account-not-linked',
+            ...(unlinked.activationUrl === undefined ? {} : { activationUrl: unlinked.activationUrl }),
+          })
+        }
+
+        let bootstrapOutcome: CloudResult<CloudAccount> | null = null
+        const existingProj = billingStore?.readProjection() ?? null
+        const isUnhydrated = existingProj === null || existingProj.syncErrorKind === 'website_unlinked'
+        if (
+          BOOTSTRAP_GATED_RESOURCES.has(request.resource)
+          && !gate.linked
+          && isUnhydrated
+        ) {
+          if (gate.unlinked !== null && request.resource !== 'account') {
+            return shortCircuitUnlinked(gate.unlinked)
+          }
+          if (gate.inflight === null) {
+            const bootstrapController = new AbortController()
+            pending.add(bootstrapController)
+            const bootstrapClient = createCloudCommerceClient(clientDeps(config.baseUrl, bootstrapController.signal, lease))
+            const promise = bootstrapClient.account().then((outcome) => {
+              if (sameLease(lease) && bootstrapGate === gate) {
+                if (outcome.state === 'read') {
+                  gate.linked = true
+                  gate.unlinked = null
+                  gate.lastActivationUrl = undefined
+                  billingStore?.clearWebsiteUnlinked?.()
+                } else if (outcome.code === 'desktop-account-not-linked') {
+                  gate.linked = false
+                  gate.unlinked = {
+                    code: 'desktop-account-not-linked',
+                    ...(outcome.activationUrl === undefined ? {} : { activationUrl: outcome.activationUrl }),
+                  }
+                  gate.lastActivationUrl = outcome.activationUrl
+                  billingStore?.recordWebsiteUnlinked?.(outcome.activationUrl)
+                }
+              }
+              return outcome
+            }).finally(() => {
+              pending.delete(bootstrapController)
+              if (gate.inflight === promise) gate.inflight = null
+            })
+            gate.inflight = promise
+          }
+          bootstrapOutcome = await gate.inflight
+          const bootstrapGeneration = root.generation
+          if (deps.rootEligibility.admit(bootstrapGeneration).state !== 'admitted') return cloudRefusal('cloud-generation-stale')
+          if (controller.signal.aborted || !sameLease(lease)) return cloudRefusal('cloud-session-stale')
+          if (bootstrapOutcome.state === 'refused' && bootstrapOutcome.code === 'desktop-account-not-linked') {
+            if (request.resource === 'account') return Response.json(bootstrapOutcome)
+            const unlinked: BootstrapUnlinkedState = {
+              code: 'desktop-account-not-linked',
+              ...(bootstrapOutcome.activationUrl === undefined ? {} : { activationUrl: bootstrapOutcome.activationUrl }),
+            }
+            return shortCircuitUnlinked(unlinked)
+          }
+          if (bootstrapOutcome.state === 'refused' && isDesktopSessionAuthRefusal(bootstrapOutcome.code)) {
+            const honest = request.resource === 'billing-accounts' && billingStore !== undefined
+              ? { state: 'read' as const, data: billingStore.readProjection({ syncState: 'auth_error', syncErrorKind: 'token_expired' }) }
+              : bootstrapOutcome
+            invalidateCloudSession(lease, bootstrapOutcome.code === 'desktop-token-revoked' ? 'token-revoked' : undefined)
+            return Response.json(honest)
+          }
+        }
+
         let result: unknown
         if (request.resource === 'store-access-plan-receipts') {
           if (deps.accessPlanHandlers === undefined) return cloudRefusal('cloud-not-configured')
@@ -351,7 +482,9 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
           if (outcome.state !== 'read') return Response.json(outcome)
           result = outcome.data
         } else if (request.resource === 'billing-accounts') {
-          result = await readBillingAccounts(store, billingStore, catalogStore, client)
+          result = await readBillingAccounts(store, billingStore, catalogStore, client, (url) => {
+            if (sameLease(lease) && bootstrapGate === gate) gate.lastActivationUrl = url
+          })
         } else if (request.resource === 'store-workflows') {
           result = await readStoreWorkflows(store, billingStore, catalogStore)
         } else if (request.resource === 'store-runs') {
@@ -367,7 +500,24 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
         } else if (request.resource === 'store-drafts') {
           result = await readStore(store, billingStore, request)
         } else if (request.resource === 'account') {
-          result = await client.account()
+          const accountOutcome = bootstrapOutcome ?? await client.account()
+          if (sameLease(lease) && bootstrapGate === gate) {
+            if (accountOutcome.state === 'read') {
+              gate.linked = true
+              gate.unlinked = null
+              gate.lastActivationUrl = undefined
+              billingStore?.clearWebsiteUnlinked?.()
+            } else if (accountOutcome.code === 'desktop-account-not-linked') {
+              gate.linked = false
+              gate.unlinked = {
+                code: 'desktop-account-not-linked',
+                ...(accountOutcome.activationUrl === undefined ? {} : { activationUrl: accountOutcome.activationUrl }),
+              }
+              gate.lastActivationUrl = accountOutcome.activationUrl
+              billingStore?.recordWebsiteUnlinked?.(accountOutcome.activationUrl)
+            }
+          }
+          result = accountOutcome
         } else if (request.resource === 'usage-ledger') {
           result = await readCloudUsageLedger((req) => readAccountBoundCommerce(client, store, billingStore, req), request.offset ?? 0)
         } else {
@@ -411,7 +561,15 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
         if (!config.ok) return cloudRefusal(config.code === 'cloud-not-configured' ? 'cloud-website-not-configured' : 'cloud-website-url-invalid')
         try {
           if (action.section !== undefined) {
-            await deps.openExternal(new URL(WEBSITE_SECTION_PATHS[action.section], config.baseUrl).toString())
+            const configuredOrigin = new URL(config.baseUrl).origin
+            const candidateTarget = action.section === 'account-activate'
+              ? (sanitizeActivationUrl(currentBootstrapGate()?.lastActivationUrl) ?? WEBSITE_SECTION_PATHS['account-activate'])
+              : WEBSITE_SECTION_PATHS[action.section]
+            let resolved = new URL(candidateTarget, config.baseUrl)
+            if (resolved.origin !== configuredOrigin) {
+              resolved = new URL(WEBSITE_SECTION_PATHS[action.section], config.baseUrl)
+            }
+            await deps.openExternal(resolved.toString())
           } else {
             await deps.openExternal(config.baseUrl)
           }
@@ -548,6 +706,7 @@ async function readBillingAccounts(
   billingStore: BillingAccountPersistenceStore | undefined,
   catalogStore: StoreWorkflowCatalogStore | undefined,
   client?: CloudCommerceClient,
+  onActivationUrl?: (url: string | undefined) => void,
 ) {
   const outcome = await store.accounts()
   if (outcome.state === 'read') {
@@ -567,14 +726,21 @@ async function readBillingAccounts(
     return { state: 'read' as const, data: projection }
   }
   if (outcome.code === 'desktop-account-not-linked') {
+    let activationUrl = outcome.activationUrl
     if (client !== undefined) {
       const linked = await client.account()
       if (linked.state === 'read') return readBillingAccounts(store, billingStore, catalogStore)
+      if (linked.code === 'desktop-account-not-linked' && linked.activationUrl !== undefined) {
+        activationUrl = linked.activationUrl
+      }
     }
+    onActivationUrl?.(activationUrl)
+    billingStore?.recordWebsiteUnlinked?.(activationUrl)
     const unlinked = billingStore?.readProjection({
       includeEmpty: true,
       syncState: 'auth_error',
       syncErrorKind: 'website_unlinked',
+      ...(activationUrl === undefined ? {} : { activationUrl }),
     }) ?? null
     return unlinked !== null ? { state: 'read' as const, data: unlinked } : outcome
   }

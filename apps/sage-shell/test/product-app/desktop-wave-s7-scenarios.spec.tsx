@@ -34,10 +34,18 @@ function mountNode(el: ReturnType<typeof createElement>): HTMLElement {
 }
 
 describe('Wave S7B: 5 App Business Scenario entries + 8 Store canonical workflows', () => {
-  it('Entry 1 (03 Home): renders 试试这些 plus ScenarioQuickEntry with 10 scenarios and zero raw subId codes', () => {
+  it('Entry 1 (03 Home): renders 4 quick capsules by default, collapses ScenarioQuickEntry behind toggle-more-scenarios, and expands 10 scenarios with zero raw subId codes', () => {
     const suggest = vi.fn()
     const container = mountNode(createElement(HomeContent, { suggest }))
     expect(container.textContent).toContain('试试这些')
+    expect(container.querySelectorAll('.welcome-suggestions .suggestion-card')).toHaveLength(4)
+    const toggleBtn = container.querySelector<HTMLButtonElement>('[data-action="toggle-more-scenarios"]')!
+    expect(toggleBtn).not.toBeNull()
+    expect(toggleBtn.getAttribute('aria-expanded')).toBe('false')
+    expect(container.querySelector('[data-scenario-quick-entry="true"]')).toBeNull()
+
+    act(() => { toggleBtn.click() })
+    expect(toggleBtn.getAttribute('aria-expanded')).toBe('true')
     expect(container.textContent).toContain('从一个经营场景开始')
     const chips = [...container.querySelectorAll('[aria-label="首页经营场景选择"] button')]
     expect(chips).toHaveLength(10)

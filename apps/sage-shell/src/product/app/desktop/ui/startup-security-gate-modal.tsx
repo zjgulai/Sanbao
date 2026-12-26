@@ -6,6 +6,7 @@
  * and `data-gate-code` attribute.
  */
 import type { ReactNode } from 'react'
+import { StatusDot } from './atelier-primitives.js'
 import { Modal } from './dialog.js'
 
 export type StartupSecurityGateCode =
@@ -89,11 +90,12 @@ export function StartupSecurityGateModal({
       <div className="startup-gate-body" data-gate-code={code} data-startup-gate="01b">
         <header className="knowledge-dialog-header startup-gate-header">
           <span className="startup-gate-badge" data-tone={isBindChoice ? 'warning' : 'danger'}>
-            {isBindChoice ? '首次绑定确认 · 三选一' : '硬拒绝 · 已阻止静默接管'}
+            <StatusDot tone={isBindChoice ? 'warning' : 'danger'} label={isBindChoice ? '首次绑定确认 · 三选一' : '硬拒绝 · 已阻止静默接管'} />
           </span>
           <strong id="startup-gate-title">{copy.title}</strong>
         </header>
         <p className="page-note">{copy.summary}</p>
+        <div className="startup-gate-path-well"><code>{rootPath ?? '未提供'}</code></div>
         <p className="page-note">完整诊断记录已写入本机日志，Sage 未改动该目录下的任何既有文件。</p>
         <details className="sage-tech-detail-flat" data-tech-detail="true">
           <summary>查看诊断细节</summary>
@@ -104,26 +106,28 @@ export function StartupSecurityGateModal({
         </details>
         {isBindChoice
           ? <footer className="mcp-form-footer startup-gate-footer">
-            <button type="button" className="text-button" aria-label="取消并退出" disabled={busy} onClick={onExit}>取消并退出</button>
-            <button type="button" className="text-button" aria-label="选择空目录" disabled={busy || pickDir === undefined} onClick={() => { pickDir?.() }}>选择空目录</button>
-            <button type="button" className="primary-button" aria-label="确认认领此目录" disabled={busy || onConfirmBind === undefined} onClick={() => { onConfirmBind?.() }}>确认认领此目录</button>
+            <button type="button" className={`text-button${busy ? ' ds1-solid-disabled' : ''}`} aria-label="取消并退出" disabled={busy} aria-disabled={busy || undefined} onClick={onExit}>取消并退出</button>
+            <button type="button" className={`text-button${busy || pickDir === undefined ? ' ds1-solid-disabled' : ''}`} aria-label="选择空目录" disabled={busy || pickDir === undefined} aria-disabled={busy || pickDir === undefined || undefined} onClick={() => { pickDir?.() }}>选择空目录</button>
+            <button type="button" className={`primary-button${busy || onConfirmBind === undefined ? ' ds1-solid-disabled' : ''}`} aria-label="确认认领此目录" disabled={busy || onConfirmBind === undefined} aria-disabled={busy || onConfirmBind === undefined || undefined} onClick={() => { onConfirmBind?.() }}>确认认领此目录</button>
           </footer>
           : <footer className="mcp-form-footer startup-gate-footer">
-            <button type="button" className="text-button" aria-label="退出" disabled={busy} onClick={onExit}>退出</button>
+            <button type="button" className={`text-button${busy ? ' ds1-solid-disabled' : ''}`} aria-label="退出" disabled={busy} aria-disabled={busy || undefined} onClick={onExit}>退出</button>
             <button
               type="button"
-              className="text-button"
+              className={`text-button${busy || onRevealDataRoot === undefined ? ' ds1-solid-disabled' : ''}`}
               aria-label="打开数据目录"
               disabled={busy || onRevealDataRoot === undefined}
+              aria-disabled={busy || onRevealDataRoot === undefined || undefined}
               onClick={() => { onRevealDataRoot?.() }}
             >
               打开数据目录
             </button>
             <button
               type="button"
-              className="primary-button"
+              className={`primary-button${busy || pickDir === undefined ? ' ds1-solid-disabled' : ''}`}
               aria-label={code === 'keychain_unseal_failed' ? '切换空目录' : '切换数据目录'}
               disabled={busy || pickDir === undefined}
+              aria-disabled={busy || pickDir === undefined || undefined}
               onClick={() => { pickDir?.() }}
             >
               {code === 'keychain_unseal_failed' ? '切换空目录' : '切换数据目录'}

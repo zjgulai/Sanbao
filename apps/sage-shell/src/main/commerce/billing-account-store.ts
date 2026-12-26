@@ -17,6 +17,7 @@ import {
   normalizeBillingAccountRole,
   parseBillingAccountProjection,
   resolveBillingAccountState,
+  sanitizeActivationUrl,
   type BillingAccountEntry,
   type BillingAccountProjection,
   type BillingAccountStatus,
@@ -30,6 +31,7 @@ const COMMERCE_SUBDIR = 'commerce'
 const STATE_FILENAME = 'billing-account-state.v1.json'
 const MAX_STATE_BYTES = 512 * 1024
 const MAX_CACHED_ACCOUNTS = 16
+const ephemeralUnlinkedByOwner = new Map<string, { readonly activationUrl?: string }>()
 
 export type CachedCloudBillingSnapshot = CloudBilling & {
   readonly syncedAt: string
@@ -59,6 +61,7 @@ export interface BillingAccountPersistenceStore {
     readonly includeEmpty?: boolean
     readonly syncState?: 'ok' | 'failed' | 'auth_error'
     readonly syncErrorKind?: 'signed_out' | 'token_expired' | 'website_unlinked' | 'network_failed' | 'upgrade_required'
+    readonly activationUrl?: string
   }) => BillingAccountProjection | null
   readonly selectAccount: (input: {
     readonly accountId: string
@@ -73,6 +76,8 @@ export interface BillingAccountPersistenceStore {
   readonly invalidateSnapshot: (accountId?: string | null) => void
   readonly recordBillingSnapshot: (billing: CloudBilling) => CachedCloudBillingSnapshot
   readonly readCachedBilling: (accountId?: string | null) => CachedCloudBillingSnapshot | null
+  readonly recordWebsiteUnlinked?: (activationUrl?: string) => void
+  readonly clearWebsiteUnlinked?: () => void
 }
 
 function resolveStateFilePath(sageRoot: string): string {
@@ -172,6 +177,7 @@ function buildProjectionFromDoc(
   options?: {
     readonly syncState?: 'ok' | 'failed' | 'auth_error'
     readonly syncErrorKind?: 'signed_out' | 'token_expired' | 'website_unlinked' | 'network_failed' | 'upgrade_required'
+    readonly activationUrl?: string
   },
 ): BillingAccountProjection {
   const derived = resolveBillingAccountState({
@@ -187,6 +193,7 @@ function buildProjectionFromDoc(
     ? doc.activeBillingAccountId
     : derived.activeBillingAccountId
   const syncState = options?.syncState ?? 'ok'
+  const activationUrl = sanitizeActivationUrl(options?.activationUrl)
   return {
     accounts: doc.accounts.map((account) => ({
       ...account,
@@ -206,6 +213,7 @@ function buildProjectionFromDoc(
     },
     syncState,
     ...(options?.syncErrorKind === undefined ? {} : { syncErrorKind: options.syncErrorKind }),
+    ...(activationUrl === undefined ? {} : { activationUrl }),
     lastSyncedAt: doc.lastSyncedAt,
     activeQuoteBlock: null,
     initialModal: derived.needsInitialSelection ? 'first-select' : 'none',
@@ -215,6 +223,7 @@ function buildProjectionFromDoc(
 export function createBillingAccountStore(deps: BillingAccountStoreDeps): BillingAccountPersistenceStore {
   const now = deps.now ?? (() => new Date().toISOString())
   const filePath = resolveStateFilePath(deps.sageRoot)
+  const ephemeralKey = (owner: ResolvedCommerceOwner): string => `${deps.sageRoot}::${owner.ownerKey}`
 
   function load(): {
     readonly doc: PersistedBillingAccountDocument
@@ -269,16 +278,44 @@ export function createBillingAccountStore(deps: BillingAccountStoreDeps): Billin
     },
 
     readProjection(options) {
-      const { doc, exists } = load()
-      if (!exists && doc.accounts.length === 0 && doc.activeBillingAccountId === null && options?.includeEmpty !== true) {
+      const { doc, exists, owner } = load()
+      const unlinked = ephemeralUnlinkedByOwner.get(ephemeralKey(owner))
+      if (!exists && doc.accounts.length === 0 && doc.activeBillingAccountId === null) {
+        if (options?.includeEmpty === true) {
+          return buildProjectionFromDoc(doc, {
+            ...options,
+            ...(options.activationUrl === undefined && unlinked?.activationUrl !== undefined
+              ? { activationUrl: unlinked.activationUrl }
+              : {}),
+          })
+        }
+        if (unlinked !== undefined && options === undefined) {
+          return buildProjectionFromDoc(doc, {
+            syncState: 'auth_error',
+            syncErrorKind: 'website_unlinked',
+            ...(unlinked.activationUrl === undefined ? {} : { activationUrl: unlinked.activationUrl }),
+          })
+        }
         return null
       }
       return buildProjectionFromDoc(doc, options)
     },
 
+    recordWebsiteUnlinked(activationUrl) {
+      const owner = resolveCommerceOwner(deps.resolveOwner)
+      const safeUrl = sanitizeActivationUrl(activationUrl)
+      ephemeralUnlinkedByOwner.set(ephemeralKey(owner), safeUrl === undefined ? {} : { activationUrl: safeUrl })
+    },
+
+    clearWebsiteUnlinked() {
+      const owner = resolveCommerceOwner(deps.resolveOwner)
+      ephemeralUnlinkedByOwner.delete(ephemeralKey(owner))
+    },
+
     selectAccount(input) {
       const nowIso = now()
       const { doc, owner } = load()
+      ephemeralUnlinkedByOwner.delete(ephemeralKey(owner))
       const trimmedId = input.accountId.trim()
       const confirmInitial = input.confirmInitial === undefined
         ? (doc.initialAccountConfirmed || doc.accounts.filter((a) => a.status === 'active').length >= 2)
@@ -307,6 +344,7 @@ export function createBillingAccountStore(deps: BillingAccountStoreDeps): Billin
     reconcileRemoteAccounts(remote) {
       const nowIso = now()
       const { doc, owner } = load()
+      ephemeralUnlinkedByOwner.delete(ephemeralKey(owner))
       const previousById = new Map(doc.accounts.map((entry) => [entry.accountId, entry]))
       const prevActive = doc.activeBillingAccountId === null
         ? null
@@ -445,6 +483,7 @@ export function createBillingAccountStore(deps: BillingAccountStoreDeps): Billin
     recordBillingSnapshot(billing) {
       const nowIso = now()
       const { doc, owner } = load()
+      ephemeralUnlinkedByOwner.delete(ephemeralKey(owner))
       const accountId = billing.accountContext?.accountId ?? billing.account.id
       const stamped: CachedCloudBillingSnapshot = {
         ...billing,

@@ -5,6 +5,7 @@ import { ModelSelector } from './model-selector.js'
 import type { ModelRoutesController } from '../settings/model-routes.js'
 import type { DesktopCompactionView, DesktopContextUsage } from '../session/session-compaction.js'
 import { Icon } from '../ui/icons.js'
+import { SegmentedControl } from '../ui/segmented-control.js'
 
 /**
  * X-C03 (ADR-0546 D5): the 高级 popover — the engineering readouts the default binding
@@ -90,16 +91,16 @@ export function ComposerAdvancedPopover({
         {onChangeReasoningDepth !== undefined
           ? <div className="composer-advanced-row composer-advanced-task-row" data-reasoning-depth={reasoningDepth ?? 'fast'}>
             <span className="composer-advanced-label">模型与推理深度</span>
-            <div className="sg-segmented composer-advanced-seg" role="group" aria-label="推理深度选择">
-              <button type="button"
-                className={reasoningDepth === 'deep' ? 'sg-segmented-item is-selected' : 'sg-segmented-item'}
-                aria-pressed={reasoningDepth === 'deep'}
-                onClick={() => onChangeReasoningDepth('deep')}>深度推理</button>
-              <button type="button"
-                className={reasoningDepth !== 'deep' ? 'sg-segmented-item is-selected' : 'sg-segmented-item'}
-                aria-pressed={reasoningDepth !== 'deep'}
-                onClick={() => onChangeReasoningDepth('fast')}>极速响应</button>
-            </div>
+            <SegmentedControl
+              className="composer-advanced-seg"
+              label="推理深度选择"
+              value={reasoningDepth === 'deep' ? 'deep' : 'fast'}
+              onChange={onChangeReasoningDepth}
+              options={[
+                { value: 'deep', label: '深度推理' },
+                { value: 'fast', label: '极速响应' },
+              ]}
+            />
           </div>
           : null}
         {onToggleCompanionBrowser !== undefined

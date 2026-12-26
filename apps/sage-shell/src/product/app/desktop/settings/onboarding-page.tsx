@@ -235,7 +235,7 @@ export function OnboardingPage({ controller, preferences, credential, onFinished
         </fieldset>
         <div className="onboarding-actions">
           <div className="onboarding-actions-right">
-            <button type="button" className="sg-button" aria-label="下一步：接通模型" onClick={() => { void goNext() }} disabled={saving}>下一步</button>
+            <button type="button" className={`sg-button${saving ? ' ds1-solid-disabled' : ''}`} aria-label="下一步：接通模型" onClick={() => { void goNext() }} disabled={saving} aria-disabled={saving || undefined}>下一步</button>
           </div>
         </div>
       </section> : null}
@@ -275,16 +275,16 @@ export function OnboardingPage({ controller, preferences, credential, onFinished
           </section>
         ) : null}
         <div className="onboarding-actions">
-          <button type="button" className="sg-button sg-button-secondary onboarding-skip" onClick={() => { void goNext() }} disabled={saving}>稍后再说</button>
+          <button type="button" className={`sg-button sg-button-secondary onboarding-skip${saving ? ' ds1-solid-disabled' : ''}`} onClick={() => { void goNext() }} disabled={saving} aria-disabled={saving || undefined}>稍后再说</button>
           <div className="onboarding-actions-right">
-            <button type="button" className="sg-button sg-button-secondary" onClick={goBack} disabled={saving}>上一步</button>
-            <button type="button" className="sg-button" aria-label="下一步：你的业务与第一个任务" onClick={() => { void goNext() }} disabled={saving}>下一步</button>
+            <button type="button" className={`sg-button sg-button-secondary${saving ? ' ds1-solid-disabled' : ''}`} onClick={goBack} disabled={saving} aria-disabled={saving || undefined}>上一步</button>
+            <button type="button" className={`sg-button${saving ? ' ds1-solid-disabled' : ''}`} aria-label="下一步：你的业务与第一个任务" onClick={() => { void goNext() }} disabled={saving} aria-disabled={saving || undefined}>下一步</button>
           </div>
         </div>
-        <p className="onboarding-alt"><button type="button" className="text-button"
+        <p className="onboarding-alt"><button type="button" className={`text-button${saving ? ' ds1-solid-disabled' : ''}`}
           aria-expanded={otherModelsOpen}
           aria-controls="onboarding-other-models"
-          onClick={() => { void toggleOtherModels() }} disabled={saving}>
+          onClick={() => { void toggleOtherModels() }} disabled={saving} aria-disabled={saving || undefined}>
           {otherModelsOpen ? '收起其他模型服务' : '使用其他模型服务'}
         </button></p>
       </section> : null}
@@ -338,10 +338,10 @@ export function OnboardingPage({ controller, preferences, credential, onFinished
           </fieldset>
         </div>
         <div className="onboarding-actions">
-          <button type="button" className="sg-button sg-button-secondary onboarding-skip" onClick={() => { void finish(true) }} disabled={saving}>跳过</button>
+          <button type="button" className={`sg-button sg-button-secondary onboarding-skip${saving ? ' ds1-solid-disabled' : ''}`} onClick={() => { void finish(true) }} disabled={saving} aria-disabled={saving || undefined}>跳过</button>
           <div className="onboarding-actions-right">
-            <button type="button" className="sg-button sg-button-secondary" onClick={goBack} disabled={saving}>上一步</button>
-            <button type="button" className="sg-button" onClick={() => { void finish(false) }} disabled={saving}>完成</button>
+            <button type="button" className={`sg-button sg-button-secondary${saving ? ' ds1-solid-disabled' : ''}`} onClick={goBack} disabled={saving} aria-disabled={saving || undefined}>上一步</button>
+            <button type="button" className={`sg-button${saving ? ' ds1-solid-disabled' : ''}`} onClick={() => { void finish(false) }} disabled={saving} aria-disabled={saving || undefined}>完成</button>
           </div>
         </div>
       </section> : null}

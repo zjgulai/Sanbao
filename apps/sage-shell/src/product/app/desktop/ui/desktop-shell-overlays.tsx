@@ -8,8 +8,9 @@ import type { BillingAccountProjection } from '../../../../domain/billing-accoun
 import { dismissDesktopBillingFallback, selectDesktopBillingAccount } from '../client/client.js'
 import type { DesktopReadState } from '../session/session-controller.js'
 import type { Page } from '../desktop-home-content.js'
-import { SearchOverlay } from '../knowledge/monitor-and-search-pages.js'
 import { BillingFallbackNoticeBanner, FirstAccountModal } from '../settings/billing-account-modals.js'
+import type { SettingsPane } from '../settings/settings-view.js'
+import { CommandPaletteModal } from './command-palette-modal.js'
 import { Icon } from './icons.js'
 import { explainRefusal } from './reason-copy.js'
 import { ToplineUpdaterPill } from './topline-updater-pill.js'
@@ -105,6 +106,9 @@ export interface DesktopShellOverlaysProps {
   readonly workspaceLocked: boolean
   readonly workspaceLockReason: string | null
   readonly onUnlockWorkspace: () => void
+  readonly onOpenSettingsPane?: (pane: SettingsPane) => void
+  readonly onInvokeCalculator?: (prompt: string, expertId: string) => void
+  readonly onOpenFullSearch?: () => void
 }
 
 export function WorkspaceLockModal({
@@ -145,13 +149,9 @@ export function DesktopShellOverlays(props: DesktopShellOverlaysProps): ReactNod
     searchTrigger,
     navigate,
     setPage,
-    setComposeNew,
-    setSelectedWorkspaceId,
     setInitialExpertId,
-    setFocusTaskInput,
     setNotice,
     openMatterFromRoster,
-    openArtifactById,
     refreshNow,
     billingAccounts,
     firstAccountConfirmed,
@@ -159,6 +159,9 @@ export function DesktopShellOverlays(props: DesktopShellOverlaysProps): ReactNod
     workspaceLocked,
     workspaceLockReason,
     onUnlockWorkspace,
+    onOpenSettingsPane,
+    onInvokeCalculator,
+    onOpenFullSearch,
   } = props
 
   const [firstSelectBusy, setFirstSelectBusy] = useState(false)
@@ -257,31 +260,43 @@ export function DesktopShellOverlays(props: DesktopShellOverlaysProps): ReactNod
   }
 
   const pageOwnsFallbackBanner = currentPage === '工作流' || currentPage === '用量与账单' || currentPage === '账号与设置'
+  const activationUrl = (billingAccounts as (BillingAccountProjection & { readonly activationUrl?: string }) | undefined)?.activationUrl ?? '/pages/auth.html?return=%2Fstore%2F'
 
   return (
     <>
       {searchOpen ? (
-        <SearchOverlay
+        <CommandPaletteModal
+          searchTrigger={searchTrigger}
           navigate={(next) => { setSearchOpen(false); navigate(next) }}
-          onClose={() => { setSearchOpen(false); searchTrigger.current?.focus() }}
-          onReturnToTask={() => { setSearchOpen(false); setPage('新任务'); setComposeNew(true); setFocusTaskInput((n) => n + 1) }}
-          restoreFocus={() => searchTrigger.current?.focus()}
+          onClose={() => { setSearchOpen(false) }}
+          onOpenExpert={(expertId) => { setSearchOpen(false); setInitialExpertId(expertId); setPage('专家') }}
           onOpenMatter={(targetMatterRef) => { setSearchOpen(false); openMatterFromRoster(targetMatterRef) }}
-          federated={{
-            ...(state.kind === 'read' && state.readoutKnowledge !== undefined ? { readoutKnowledge: state.readoutKnowledge } : {}),
-            ...(state.kind === 'read' && state.artifacts !== undefined ? { artifacts: state.artifacts } : {}),
-            ...(state.kind === 'read' && state.matterList !== undefined ? { matterList: state.matterList } : {}),
-            ...(state.kind === 'read' && state.workspaces?.state === 'read' ? { workspaces: state.workspaces.entries } : {}),
-            onOpenWorkspace: (workspaceId) => { setSearchOpen(false); setSelectedWorkspaceId(workspaceId); setPage('工作区') },
-            onOpenExpert: (expertId) => { setSearchOpen(false); setInitialExpertId(expertId); setPage('专家') },
-            onOpenKnowledgeBase: (_baseId) => { setSearchOpen(false); setPage('知识中心') },
-            onOpenArtifact: (artifactId) => { setSearchOpen(false); openArtifactById(artifactId); setPage('新任务') },
-            onRetrySource: () => refreshNow(),
+          onOpenSettingsPane={(pane) => {
+            setSearchOpen(false)
+            if (onOpenSettingsPane !== undefined) onOpenSettingsPane(pane)
+            else setPage('账号与设置')
           }}
+          onInvokeCalculator={(prompt, expertId) => {
+            setSearchOpen(false)
+            if (onInvokeCalculator !== undefined) onInvokeCalculator(prompt, expertId)
+            else { setInitialExpertId(expertId); setPage('专家') }
+          }}
+          onOpenFullSearch={() => {
+            setSearchOpen(false)
+            if (onOpenFullSearch !== undefined) onOpenFullSearch()
+            else setPage('搜索')
+          }}
+          {...(state.kind === 'read' && state.matterList !== undefined ? { matterList: state.matterList } : {})}
         />
       ) : null}
       {state.kind === 'read' && accountUnlinked ? (
-        <div className="ds1-banner" data-tone="warning" role="status" data-account-activation-banner="true">
+        <div
+          className="ds1-banner"
+          data-tone="warning"
+          role="status"
+          data-account-activation-banner="true"
+          data-activation-url={activationUrl}
+        >
           <span className="ds1-banner-copy">当前云端账号尚未在官网完成首次激活，请前往官网登录后返回 Sage。</span>
           <div className="ds1-banner-actions">
             <button

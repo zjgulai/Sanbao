@@ -23,9 +23,11 @@ import { isRecord } from '../../base/record.js'
 import {
   normalizeBillingAccountKind,
   normalizeBillingAccountRole,
+  sanitizeActivationUrl,
   type BillingAccountKind,
   type BillingAccountRole,
 } from '../../domain/billing-account-state.js'
+export { sanitizeActivationUrl }
 import { validateMarketHttpsUrl } from '../market/safe-fetch.js'
 import {
   OIDC_ID_TOKEN_HEADER,
@@ -92,7 +94,12 @@ export type CloudRefusalCode = ServerRefusalCode | ClientRefusalCode
 
 export type CloudResult<T> =
   | { readonly state: 'read'; readonly data: T }
-  | { readonly state: 'refused'; readonly code: CloudRefusalCode; readonly retryAfterSeconds?: number | null }
+  | {
+    readonly state: 'refused'
+    readonly code: CloudRefusalCode
+    readonly retryAfterSeconds?: number | null
+    readonly activationUrl?: string
+  }
 
 export interface CloudAccount { readonly id: string; readonly displayName: string; readonly email: string }
 
@@ -431,9 +438,18 @@ export function parseRetryAfterSeconds(header: string | null | undefined, nowMs 
 const refuse = (
   code: CloudRefusalCode,
   retryAfterSeconds?: number | null,
-): { readonly state: 'refused'; readonly code: CloudRefusalCode; readonly retryAfterSeconds?: number | null } => (
-  retryAfterSeconds === undefined ? { state: 'refused', code } : { state: 'refused', code, retryAfterSeconds }
-)
+  activationUrl?: string,
+): {
+  readonly state: 'refused'
+  readonly code: CloudRefusalCode
+  readonly retryAfterSeconds?: number | null
+  readonly activationUrl?: string
+} => ({
+  state: 'refused',
+  code,
+  ...(retryAfterSeconds === undefined ? {} : { retryAfterSeconds }),
+  ...(activationUrl === undefined ? {} : { activationUrl }),
+})
 
 // ---------- primitive validators (all return null / false on mismatch, never default) ----------
 
@@ -732,9 +748,22 @@ function isWebsiteCatchAll(body: unknown): boolean {
     && body.error.code === 'AUTH_REQUIRED' && typeof body.request_id === 'string'
 }
 
+const ALLOWED_REFUSAL_ENVELOPE_KEYS = new Set(['state', 'code', 'activation_url', 'reason'])
+
+function isRefusalEnvelope(body: unknown): body is Record<string, unknown> & { readonly state: 'refused'; readonly code: string } {
+  if (!isRecord(body)) return false
+  if (body.state !== 'refused' || typeof body.code !== 'string') return false
+  return Object.keys(body).every((key) => ALLOWED_REFUSAL_ENVELOPE_KEYS.has(key))
+}
+
+function extractSanitizedActivationUrl(code: CloudRefusalCode, body: unknown): string | undefined {
+  if (code !== 'desktop-account-not-linked' || !isRecord(body)) return undefined
+  const nested = isRecord(body.error) ? body.error.activation_url : undefined
+  return sanitizeActivationUrl(body.activation_url ?? nested)
+}
+
 export function classifyFailure(status: number, body: unknown): CloudRefusalCode {
-  if (exact(body, ['state', 'code']) && body.state === 'refused' && typeof body.code === 'string'
-    && Object.hasOwn(SERVER_REFUSAL_HTTP, body.code)) {
+  if (isRefusalEnvelope(body) && Object.hasOwn(SERVER_REFUSAL_HTTP, body.code)) {
     const code = body.code as ServerRefusalCode
     return SERVER_REFUSAL_HTTP[code] === status ? code : 'cloud-response-invalid'
   }
@@ -816,13 +845,14 @@ export function createCloudCommerceClient(deps: CloudCommerceClientDeps): CloudC
     }
     if (response.status !== 200) {
       const code = classifyFailure(response.status, body)
+      const activationUrl = extractSanitizedActivationUrl(code, body)
       if (response.status === 429) {
         const rawRetryAfter = response.headers.get('retry-after')
         if (rawRetryAfter !== null) {
-          return refuse(code, parseRetryAfterSeconds(rawRetryAfter))
+          return refuse(code, parseRetryAfterSeconds(rawRetryAfter), activationUrl)
         }
       }
-      return refuse(code)
+      return refuse(code, undefined, activationUrl)
     }
     const data = body === undefined ? null : parse(body)
     return data === null ? refuse('cloud-response-invalid') : { state: 'read', data }
@@ -832,7 +862,7 @@ export function createCloudCommerceClient(deps: CloudCommerceClientDeps): CloudC
 
   return {
     account: () => get('/api/desktop/account', parseAccount, false, true),
-    billing: () => get('/api/desktop/billing', parseBilling, true),
+    billing: () => get('/api/desktop/billing', parseBilling, true, true),
     subscriptions: () => get('/api/desktop/subscriptions', (body) => {
       const env = readCommerceEnvelope(body, ['items'])
       return env === null ? null : parseSubscriptionList(env.items)
@@ -887,11 +917,12 @@ export function createCloudCommerceClient(deps: CloudCommerceClientDeps): CloudC
       try { body = JSON.parse(text) } catch { body = undefined }
       if (response.status !== 200) {
         const code = classifyFailure(response.status, body)
+        const activationUrl = extractSanitizedActivationUrl(code, body)
         if (response.status === 429) {
           const rawRetryAfter = response.headers.get('retry-after')
-          if (rawRetryAfter !== null) return refuse(code, parseRetryAfterSeconds(rawRetryAfter))
+          if (rawRetryAfter !== null) return refuse(code, parseRetryAfterSeconds(rawRetryAfter), activationUrl)
         }
-        return refuse(code)
+        return refuse(code, undefined, activationUrl)
       }
       if (body === undefined || !exact(body, ['state', 'revoked', 'jti'])) return refuse('cloud-response-invalid')
       if (body.state !== 'revoked' || body.revoked !== true || typeof body.jti !== 'boolean') {

@@ -88,7 +88,7 @@ const contract = JSON.parse(
 const ANCHORS = {
   // Frame 03 copy (ADR-0448 batch 1 replaced the mode-dependent kicker).
   '新任务': { group: 'primary', anchor: '写下今天要推进的事' },
-  '搜索': { group: 'primary', anchor: '执行搜索' },
+  '搜索': { group: 'primary', anchor: '打开完整搜索页' },
   '专家': { group: 'navigation', anchor: '岗位专家' },
   // B4-03 (ADR-0442 Q3-09): the Repo Wiki tab is gone; 知识库 is the page's only tab.
   '知识中心': { group: 'navigation', anchor: '知识库' },

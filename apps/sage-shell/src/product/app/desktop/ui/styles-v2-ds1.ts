@@ -17,8 +17,8 @@ export const SAGE_V2_DS1_CSS: string = `
 .ds1-account-option-copy strong { font-size: var(--sage-fs-body-sm); font-weight: 600; }
 .ds1-account-option-copy small { font-size: var(--sage-fs-xs); color: var(--sage-muted); font-variant-numeric: tabular-nums; }
 .ds1-account-option.is-disabled .ds1-account-option-copy small { color: var(--sage-disabled-text); }
-.ds1-modal-backdrop { position: fixed; inset: 0; z-index: 64; display: flex; align-items: center; justify-content: center; padding: 16px; background: var(--sage-overlay); }
-.ds1-modal-card { width: min(520px, calc(100vw - 32px)); padding: 24px; border: 1px solid var(--sage-border); border-radius: 14px; background: var(--sage-surface); color: var(--sage-ink); display: flex; flex-direction: column; gap: 14px; }
+.ds1-modal-backdrop { position: fixed; inset: 0; z-index: 64; display: flex; align-items: center; justify-content: center; padding: 16px; background: var(--sage-scrim); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.ds1-modal-card { width: min(520px, calc(100vw - 32px)); padding: 24px; border: 1px solid var(--sage-s4-border); border-radius: 16px; background: var(--sage-s4); color: var(--sage-ink); display: flex; flex-direction: column; gap: 14px; }
 .ds1-modal-card.is-first-select { width: min(560px, calc(100vw - 32px)); }
 .ds1-modal-card.is-switch-confirm { width: min(480px, calc(100vw - 32px)); }
 .ds1-modal-card h2 { font-size: var(--sage-fs-section); font-weight: 600; margin: 0; }
@@ -108,7 +108,7 @@ export const SAGE_V2_DS1_CSS: string = `
 .u3-unit-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border-top: 1px solid var(--sage-divider-hairline); }
 .u3-unit-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--sage-divider-hairline); font-size: var(--sage-fs-body-sm); }
 .u3-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 12px; border-top: 1px solid var(--sage-divider-hairline); flex-wrap: wrap; }
-.u3-modal-scrim { position: fixed; inset: 0; z-index: 66; display: flex; align-items: center; justify-content: center; padding: 16px; background: color-mix(in oklab, var(--sage-canvas) 65%, transparent); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.u3-modal-scrim { position: fixed; inset: 0; z-index: 66; display: flex; align-items: center; justify-content: center; padding: 16px; background: var(--sage-scrim); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
 .u3-appeal-modal { padding: 16px; gap: 10px; }
 .u3-appeal-modal .u3-card-foot { padding-top: 16px; }
 .u3-appeal-locked { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-left: 2px solid var(--sage-border); background: var(--sage-raised); border-radius: 6px; }

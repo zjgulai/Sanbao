@@ -173,22 +173,22 @@ describe('T01 complete desktop visual structure and honest read states', () => {
     await settle()
     // The overlay keeps the source page mounted underneath.
     expect(button(container, '知识中心').getAttribute('aria-current')).toBe('page')
-    expect(container.querySelector('[role="dialog"][aria-label="搜索"]')).not.toBeNull()
-    act(() => { node(container, '.search-page').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
+    expect(container.querySelector('[role="dialog"][aria-label="全局命令面板"]')).not.toBeNull()
+    act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
     expect(button(container, '知识中心').getAttribute('aria-current')).toBe('page')
 
     // The ⌘K route records the same return page as the sidebar row.
     click(button(container, '专家'))
     act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true, bubbles: true })) })
     await settle()
-    act(() => { node(container, '.search-page').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
+    act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
     expect(button(container, '专家').getAttribute('aria-current')).toBe('page')
 
-    // Mouse users get the same return path through the visible 返回 button.
+    // Mouse users get the same return path through the visible Esc close button.
     click(button(container, '知识中心'))
     click(button(container, '搜索'))
     await settle()
-    click(button(container, '关闭搜索'))
+    click(button(container, '关闭命令面板'))
     expect(button(container, '知识中心').getAttribute('aria-current')).toBe('page')
   })
 
@@ -223,13 +223,13 @@ describe('T01 complete desktop visual structure and honest read states', () => {
 
     act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true, shiftKey: true, bubbles: true })) })
     await settle()
-    expect(container.querySelector('[role="dialog"][aria-label="搜索"]')).not.toBeNull()
-    act(() => { node(container, '.search-page').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
+    expect(container.querySelector('[role="dialog"][aria-label="全局命令面板"]')).not.toBeNull()
+    act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
     await settle()
 
     act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true, shiftKey: true, isComposing: true, bubbles: true })) })
     await settle()
-    expect(container.querySelector('[role="dialog"][aria-label="搜索"]')).toBeNull()
+    expect(container.querySelector('[role="dialog"][aria-label="全局命令面板"]')).toBeNull()
   })
 
 
@@ -248,10 +248,11 @@ describe('T01 complete desktop visual structure and honest read states', () => {
     const { container } = mount(async () => blocked)
     await settle()
     const searchBtn = button(container, '搜索')
+    searchBtn.focus()
     click(searchBtn)
     await settle()
-    expect(container.querySelector('[role="dialog"][aria-label="搜索"]')).not.toBeNull()
-    click(button(container, '关闭搜索'))
+    expect(container.querySelector('[role="dialog"][aria-label="全局命令面板"]')).not.toBeNull()
+    click(button(container, '关闭命令面板'))
     expect(document.activeElement).toBe(searchBtn)
 
     click(button(container, '账号与设置'))
@@ -543,7 +544,7 @@ describe('T01 desktop entry and token-only geometry', () => {
     expect(composerTextarea.maxHeight).toBe('240px')
     expect(getComputedStyle(node(container, '.composer-toolbar')).minHeight).toBe('37px')
     expect(SAGE_DESKTOP_CSS).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|--[\w-]+\s*:|var\([^)]*,/i)
-    const names = ['canvas', 'sidebar', 'surface', 'raised', 'overlay', 'bubble', 'highlight', 'ink', 'muted', 'faint', 'quaternary', 'divider', 'divider-hairline', 'border', 'border-tertiary', 'brand-border', 'brand', 'focus', 'success', 'warning', 'danger', 'success-soft', 'warning-soft', 'danger-soft', 'action', 'action-hover', 'action-pressed', 'action-text', 'brand-action', 'brand-action-hover', 'tag-text', 'disabled', 'disabled-text', 'accent', 'primary', 'primary-text', 'unread', 'unread-text', 'attachment', 'link', 'field-border', 'canvas-tertiary', 's4', 's4-border', 'brand-soft', 'skeleton-peak', 'seal-ink', 'd1', 'd1-soft', 'd2', 'd2-soft', 'd3', 'd3-soft', 'd4', 'd4-soft', 'd5', 'd5-soft', 'd6', 'd6-soft', 'radius', 'shadow', 'shadow-card', 'spacing', 'motion', 'density-nav-item-padding', 'density-main-padding', 'density-card-padding', 'density-row-gap', 'density-control-min-height', 'fs-xs', 'fs-sm', 'fs-body-sm', 'fs-body', 'fs-section', 'fs-page', 'fs-display']
+    const names = ['canvas', 'sidebar', 'surface', 'raised', 'overlay', 'bubble', 'highlight', 'ink', 'muted', 'faint', 'quaternary', 'divider', 'divider-hairline', 'border', 'border-tertiary', 'brand-border', 'brand', 'focus', 'success', 'warning', 'danger', 'success-soft', 'warning-soft', 'danger-soft', 'action', 'action-hover', 'action-pressed', 'action-text', 'brand-action', 'brand-action-hover', 'tag-text', 'disabled', 'disabled-text', 'accent', 'primary', 'primary-text', 'unread', 'unread-text', 'attachment', 'link', 'field-border', 'canvas-tertiary', 's4', 's4-border', 'brand-soft', 'skeleton-peak', 'seal-ink', 'd1', 'd1-soft', 'd2', 'd2-soft', 'd3', 'd3-soft', 'd4', 'd4-soft', 'd5', 'd5-soft', 'd6', 'd6-soft', 'radius', 'shadow', 'shadow-card', 'scrim', 'scrim-drawer', 'spacing', 'motion', 'density-nav-item-padding', 'density-main-padding', 'density-card-padding', 'density-row-gap', 'density-control-min-height', 'fs-xs', 'fs-sm', 'fs-body-sm', 'fs-body', 'fs-section', 'fs-page', 'fs-display']
     const allowedTokens = new Set([...names.map(name => `sage-${name}`), 'spring-stage', 'spring-pill', 'tactile-press'])
     const tokens = Array.from(SAGE_DESKTOP_CSS.matchAll(/var\(--([\w-]+)\)/g), match => match[1])
     expect(tokens.length).toBeGreaterThan(0)
@@ -1399,7 +1400,7 @@ describe('P7-O2 composer send readiness', () => {
     expect(container.querySelector('#usage-popover-dialog')).not.toBeNull()
     // Navigating away must never leave the popover stuck over the sidebar navigation.
     click(button(container, '搜索'))
-    expect(container.querySelector('.search-page')).not.toBeNull()
+    expect(container.querySelector('[data-cmdk-palette="true"]')).not.toBeNull()
     expect(container.querySelector('#usage-popover-dialog')).toBeNull()
   })
 })
@@ -1588,14 +1589,13 @@ describe('first-matter execution-environment handoff (P1-T3)', () => {
     await settle()
     click(button(container, '搜索'))
     await settle()
-    const input = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="搜索查询"]')!
-    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(input, '命中')
+    const input = container.querySelector<HTMLInputElement>('input[aria-label="搜索查询"]')!
+    expect(input).not.toBeNull()
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, '命中')
     act(() => { input.dispatchEvent(new Event('input', { bubbles: true })) })
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 280)) })
     await settle()
-    click(button(container, '执行搜索'))
-    await settle()
-    await settle()
-    const hit = container.querySelector<HTMLElement>('.search-hit')
+    const hit = [...container.querySelectorAll<HTMLElement>('.cmdk-item')].find((el) => el.textContent?.includes('搜索命中的事项')) ?? null
     expect(hit).not.toBeNull()
     await act(async () => { hit!.click() })
     await settle()

@@ -27,7 +27,7 @@ function parseFrontmatterColors(md: string): Record<string, string> {
 }
 
 /** 非颜色 token：不参与颜色同步断言。 */
-const NON_COLOR_ROLES: ReadonlySet<string> = new Set(['radius', 'shadow', 'shadow-card', 'spacing', 'motion'])
+const NON_COLOR_ROLES: ReadonlySet<string> = new Set(['radius', 'shadow', 'shadow-card', 'scrim', 'scrim-drawer', 'spacing', 'motion'])
 
 /**
  * Wave D1 Atelier 3.0 权威色表（ADR-0721，docs/design/DESIGN-3.0-ATELIER.md）。

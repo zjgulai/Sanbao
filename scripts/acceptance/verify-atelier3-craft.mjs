@@ -1,23 +1,29 @@
 #!/usr/bin/env node
 /**
- * Wave D1 Atelier 3.0 Craft & 10-Surface Acceptance Verifier (ADR-0721).
+ * Wave D1 / Wave D2 Atelier 3.0 Craft & 10-Surface Acceptance Verifier (ADR-0721 / ADR-0722).
  *
  * Runs headless Ego Lite.app over a temporary loopback Zero-Fork Web Harness build
  * (raw CDP WebSocket — zero playwright-core dependency, zero repo pollution) and asserts:
  *   1. Browser binary strictly resolves to `/Applications/ego lite.app/Contents/MacOS/ego lite`.
- *   2. `apps/sage-shell/lib/main/desktop-bundle.js` <= 3,355,000 B (or `--max-bundle`).
+ *   2. `apps/sage-shell/lib/main/desktop-bundle.js` <= 3,358,000 B (hard cap 3,365,000 B)
+ *      plus frozen hotspot line caps (`main/index.ts <= 1431`, `session/styles-session.ts <= 223`).
  *   3. Static + runtime CSS gradients === 0.
  *   4. 53/53 built-in experts mapped & rendered across 6 mineral seal domains (8/8/7/15/9/6).
- *   5. Core pages (Home, Experts, Workflows, Extensions, Settings 12-item rail + terracotta
+ *   5. Wave D2 Home/CmdK/SlidingPill/Toast/Scrim: 03 topbar/chrome <= 15% of 900px,
+ *      4 default quick capsules + collapsible `[data-action="toggle-more-scenarios"]`,
+ *      ⌘K `[data-cmdk-palette="true"]` (<= 584px, r16px, solid S4, real-time filtering,
+ *      ArrowDown selection, Esc focus restore), Sliding Pill concentric radius error === 0px,
+ *      82/83 centered S4 `.sg-toast` + 48% `--sage-scrim` (light).
+ *   6. Core pages (Home, Experts, Workflows, Extensions, Settings 12-item rail + terracotta
  *      indicator + 36x22px role="switch") + 800x900 collapsed zero overflow / zero traffic-light overlap.
- *   6. All 5 themes x 2 modes = 10 surfaces: S0..S4 tokens, radii (fashion-editorial 12px, sage 14px),
+ *   7. All 5 themes x 2 modes = 10 surfaces: S0..S4 tokens, radii (fashion-editorial 12px, sage 14px),
  *      zero gradient, zero solid box-in-box, 100% disabled opacity === 1, WCAG 2.2 AA >= 4.5:1.
  *
  * Usage:
- *   node scripts/acceptance/verify-atelier3-craft.mjs [--max-bundle 3355000] [--report /private/tmp/sage-design-3-d1/verify-atelier3-craft-report.json]
+ *   node scripts/acceptance/verify-atelier3-craft.mjs [--max-bundle 3358000] [--report /private/tmp/sage-design-3-d1/verify-atelier3-craft-report.json]
  */
 import { spawn } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -31,9 +37,14 @@ const REPO_ROOT = fileURLToPath(new URL('../..', import.meta.url))
 const SHELL_ROOT = join(REPO_ROOT, 'apps', 'sage-shell')
 const BUNDLE_PATH = join(SHELL_ROOT, 'lib', 'main', 'desktop-bundle.js')
 const EXPECTED_BROWSER_BIN = '/Applications/ego lite.app/Contents/MacOS/ego lite'
-const DEFAULT_MAX_BUNDLE_BYTES = 3_355_000
+const DEFAULT_MAX_BUNDLE_BYTES = 3_358_000
 const HARD_CAP_BUNDLE_BYTES = 3_365_000
 const DEFAULT_REPORT_PATH = '/private/tmp/sage-design-3-d1/verify-atelier3-craft-report.json'
+
+const LINE_COUNT_CAPS = Object.freeze([
+  { relPath: 'apps/sage-shell/src/main/index.ts', maxLines: 1431 },
+  { relPath: 'apps/sage-shell/src/product/app/desktop/session/styles-session.ts', maxLines: 223 },
+])
 
 const THEMES = [
   'fashion-editorial',
@@ -134,6 +145,29 @@ function checkDesktopBundleBudget(maxBundleBytes) {
     hardCapBytes: HARD_CAP_BUNDLE_BYTES,
     headroomBytes: maxBundleBytes - sizeBytes,
     reason: pass ? null : `desktop-bundle.js is ${sizeBytes} B, exceeding budget ${maxBundleBytes} B`,
+  }
+}
+
+function checkHotspotLineCounts() {
+  const files = LINE_COUNT_CAPS.map(({ relPath, maxLines }) => {
+    const absPath = join(REPO_ROOT, relPath)
+    if (!existsSync(absPath)) {
+      return { relPath, maxLines, lines: null, pass: false, reason: 'missing file' }
+    }
+    const raw = readFileSync(absPath, 'utf8')
+    const lines = raw.endsWith('\n') ? raw.split('\n').length - 1 : raw.split('\n').length
+    const pass = lines <= maxLines
+    return {
+      relPath,
+      maxLines,
+      lines,
+      pass,
+      reason: pass ? null : `${relPath} has ${lines} lines > max ${maxLines}`,
+    }
+  })
+  return {
+    pass: files.every((f) => f.pass),
+    files,
   }
 }
 
@@ -358,7 +392,7 @@ async function openEgoLiteCdp(browserBin, allowedPort) {
     rmSync(udd, { recursive: true, force: true })
   }
 
-  return { nav, evalJson, waitFor, close, pageErrors }
+  return { nav, evalJson, waitFor, send, close, pageErrors }
 }
 
 /**
@@ -884,6 +918,11 @@ async function main() {
   const bundleCheck = checkDesktopBundleBudget(opts.maxBundleBytes)
   if (!bundleCheck.pass) failures.push(`bundle: ${bundleCheck.reason}`)
 
+  const lineCountCheck = checkHotspotLineCounts()
+  if (!lineCountCheck.pass) {
+    failures.push(`line-counts: ${lineCountCheck.files.filter((f) => !f.pass).map((f) => f.reason).join('; ')}`)
+  }
+
   const staticCssCheck = await checkStaticCssGradients()
   if (!staticCssCheck.pass) failures.push(`static-css: ${staticCssCheck.gradientCount} gradients found`)
 
@@ -896,9 +935,11 @@ async function main() {
     generatedAt: new Date().toISOString(),
     browserCheck,
     bundleCheck,
+    lineCountCheck,
     staticCssCheck,
     sealPaletteCheck,
     corePages: {},
+    waveD2: {},
     collapsed800: {},
     surfaces: [],
     pageErrors: [],
@@ -927,11 +968,267 @@ async function main() {
     // ------------------------------------------------------------------
     // 1. Core pages sweep (1440x900)
     // ------------------------------------------------------------------
-    // 1a. Home (新任务)
+    // 1a. Home (新任务) — Wave D1 + Wave D2 chrome ratio <= 15%, 4 quick capsules & ⌘K palette
     await browser.nav(harnessUrl({ page: '新任务', scenario: '03c-home-sage', theme: 'fashion-editorial', colorMode: 'light' }), 1440, 900)
     await browser.waitFor('document.querySelector(".home-composer") !== null')
     const homeAudit = await browser.evalJson(buildDomAuditExpression({ label: 'core:home-1440' }))
-    const homeOk = homeAudit.pass && homeAudit.sidebarWidth === 256
+
+    // Wave D2: 03 Home topbar/chrome height ratio <= 15% of 900px + 4 default quick capsules
+    const homeD2 = await browser.evalJson(`(() => {
+      const vh = window.innerHeight;
+      const isVis = (el) => {
+        if (!el) return false;
+        const cs = getComputedStyle(el);
+        if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+        const r = el.getBoundingClientRect();
+        return r.width > 0.5 && r.height > 0.5;
+      };
+      const topbars = [...document.querySelectorAll('.shell-topline, .sg-page-header, .session-header, .sidebar-top')].filter(isVis);
+      const maxTopbarH = topbars.reduce((max, el) => Math.max(max, el.getBoundingClientRect().height), 0);
+      const chromeRatioPct = Number(((maxTopbarH / Math.max(1, vh)) * 100).toFixed(2));
+      const quickCapsules = [...document.querySelectorAll('.welcome-suggestions .suggestion-card')].filter(isVis);
+      const toggleBtn = document.querySelector('[data-action="toggle-more-scenarios"]');
+      const expandedBefore = toggleBtn ? toggleBtn.getAttribute('aria-expanded') : null;
+      const quickEntryBefore = document.querySelector('[data-scenario-quick-entry="true"]') !== null;
+      return {
+        maxTopbarH: Math.round(maxTopbarH),
+        chromeRatioPct,
+        chromeRatioOk: chromeRatioPct <= 15,
+        quickCapsuleCount: quickCapsules.length,
+        hasToggleBtn: toggleBtn !== null,
+        expandedBefore,
+        quickEntryBefore,
+      };
+    })()`)
+
+    // Click [data-action="toggle-more-scenarios"] to verify expand/collapse behavior
+    let moreScenariosExpandOk = false
+    if (homeD2.hasToggleBtn) {
+      await browser.evalJson('document.querySelector(\'[data-action="toggle-more-scenarios"]\').click()')
+      await browser.waitFor('document.querySelector(\'[data-scenario-quick-entry="true"]\') !== null')
+      const expandedAfter = await browser.evalJson(`(() => {
+        const btn = document.querySelector('[data-action="toggle-more-scenarios"]');
+        const entry = document.querySelector('[data-scenario-quick-entry="true"]');
+        return {
+          ariaExpanded: btn ? btn.getAttribute('aria-expanded') : null,
+          visible: entry !== null && entry.getBoundingClientRect().height > 0,
+        };
+      })()`)
+      await browser.evalJson('document.querySelector(\'[data-action="toggle-more-scenarios"]\').click()')
+      await browser.waitFor('document.querySelector(\'[data-scenario-quick-entry="true"]\') === null')
+      moreScenariosExpandOk = expandedAfter.ariaExpanded === 'true' && expandedAfter.visible
+    }
+    const homeCapsulesOk = homeD2.chromeRatioOk
+      && homeD2.quickCapsuleCount === 4
+      && homeD2.hasToggleBtn
+      && homeD2.expandedBefore === 'false'
+      && !homeD2.quickEntryBefore
+      && moreScenariosExpandOk
+    report.waveD2.home = { ...homeD2, moreScenariosExpandOk, pass: homeCapsulesOk }
+    if (!homeCapsulesOk) {
+      failures.push(`waveD2:home failed (chromeRatio=${homeD2.chromeRatioPct}%, capsules=${homeD2.quickCapsuleCount}, toggle=${homeD2.hasToggleBtn}, expandOk=${moreScenariosExpandOk})`)
+    }
+
+    // Wave D2: ⌘K Command Palette + Physical Sliding Pill concentricity (0px error)
+    await browser.evalJson('document.querySelector(\'button[aria-label="搜索"]\')?.focus()')
+    await browser.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', modifiers: 4, key: 'k', code: 'KeyK', windowsVirtualKeyCode: 75 })
+    await browser.send('Input.dispatchKeyEvent', { type: 'keyUp', modifiers: 4, key: 'k', code: 'KeyK', windowsVirtualKeyCode: 75 })
+    let openedViaMetaK = false
+    try {
+      await browser.waitFor('document.querySelector(\'[data-cmdk-palette="true"]\') !== null', 1500)
+      openedViaMetaK = true
+    } catch {
+      await browser.evalJson('document.querySelector(\'button[aria-label="搜索"]\')?.click()')
+      await browser.waitFor('document.querySelector(\'[data-cmdk-palette="true"]\') !== null')
+    }
+    await new Promise((r) => setTimeout(r, 150))
+
+    const cmdkMetrics = await browser.evalJson(`(() => {
+      const palette = document.querySelector('[data-cmdk-palette="true"]');
+      const rect = palette.getBoundingClientRect();
+      const cs = getComputedStyle(palette);
+      const probe = document.createElement('div');
+      probe.style.backgroundColor = 'var(--sage-s4)';
+      document.body.appendChild(probe);
+      const s4Computed = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+
+      const seals = [...palette.querySelectorAll('.expert-mineral-seal')];
+      const sealSizes = seals.slice(0, 5).map((el) => {
+        const r = el.getBoundingClientRect();
+        return { w: Math.round(r.width), h: Math.round(r.height) };
+      });
+      const seals24Ok = seals.length > 0 && sealSizes.every((s) => Math.abs(s.w - 24) <= 1.5 && Math.abs(s.h - 24) <= 1.5);
+
+      const seg = palette.querySelector('.sg-segmented');
+      const thumb = seg ? seg.querySelector('.sg-segmented-thumb') : null;
+      let slidingPill = { found: false, pass: false };
+      if (seg && thumb) {
+        const segCs = getComputedStyle(seg);
+        const thumbCs = getComputedStyle(thumb);
+        const rOuter = parseFloat(segCs.borderTopLeftRadius) || 0;
+        const pad = Math.min(
+          parseFloat(segCs.paddingTop) || 0,
+          parseFloat(segCs.paddingLeft) || 0,
+          parseFloat(segCs.paddingBottom) || 0,
+        );
+        const rInner = parseFloat(thumbCs.borderTopLeftRadius) || 0;
+        const expectedInner = Math.max(0, rOuter - pad);
+        const errorPx = Number(Math.abs(expectedInner - rInner).toFixed(2));
+        const thumbW = Math.round(thumb.getBoundingClientRect().width);
+        slidingPill = {
+          found: true,
+          ready: seg.getAttribute('data-sliding-ready') === 'true',
+          rOuter,
+          pad,
+          rInner,
+          expectedInner,
+          errorPx,
+          thumbW,
+          pass: seg.getAttribute('data-sliding-ready') === 'true' && thumbW > 0 && errorPx === 0,
+        };
+      }
+
+      return {
+        width: Math.round(rect.width),
+        borderRadius: cs.borderRadius,
+        backgroundColor: cs.backgroundColor,
+        s4Computed,
+        solidS4: cs.backgroundColor === s4Computed,
+        sealsCount: seals.length,
+        seals24Ok,
+        slidingPill,
+      };
+    })()`)
+
+    const setCmdkQuery = async (value) => {
+      await browser.evalJson(`(() => {
+        const inp = document.querySelector('.cmdk-input');
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+        setter.call(inp, ${JSON.stringify(value)});
+        inp.dispatchEvent(new Event('input', { bubbles: true }));
+        return true;
+      })()`)
+      await new Promise((r) => setTimeout(r, 80))
+    }
+
+    // Real-time filtering: expert ('律衡'), calculator ('毛利'), settings ('外观')
+    await setCmdkQuery('律衡')
+    const filterExpert = await browser.evalJson(`(() => {
+      const items = [...document.querySelectorAll('.cmdk-item')];
+      return { count: items.length, hasMatch: items.some((el) => (el.textContent || '').includes('律衡')), hasSeal: items.some((el) => el.querySelector('.expert-mineral-seal') !== null) };
+    })()`)
+    await setCmdkQuery('毛利')
+    const filterCalc = await browser.evalJson(`(() => {
+      const items = [...document.querySelectorAll('.cmdk-item')];
+      return { count: items.length, hasMatch: items.some((el) => (el.textContent || '').includes('毛利')) };
+    })()`)
+    await setCmdkQuery('外观')
+    const filterSettings = await browser.evalJson(`(() => {
+      const items = [...document.querySelectorAll('.cmdk-item')];
+      return { count: items.length, hasMatch: items.some((el) => (el.textContent || '').includes('外观')) };
+    })()`)
+    await setCmdkQuery('')
+
+    // ArrowDown advances [aria-selected="true"]
+    const selectedBefore = await browser.evalJson('Number(document.querySelector(\'.cmdk-item[aria-selected="true"]\')?.getAttribute("data-option-index") ?? -1)')
+    await browser.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'ArrowDown', code: 'ArrowDown', windowsVirtualKeyCode: 40 })
+    await browser.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'ArrowDown', code: 'ArrowDown', windowsVirtualKeyCode: 40 })
+    await new Promise((r) => setTimeout(r, 80))
+    const selectedAfter = await browser.evalJson('Number(document.querySelector(\'.cmdk-item[aria-selected="true"]\')?.getAttribute("data-option-index") ?? -1)')
+
+    // Esc closes palette and restores document.activeElement to trigger
+    await browser.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
+    await browser.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
+    await browser.waitFor('document.querySelector(\'[data-cmdk-palette="true"]\') === null')
+    const restoredActive = await browser.evalJson(`(() => {
+      const el = document.activeElement;
+      return {
+        tag: el ? el.tagName : null,
+        ariaLabel: el ? el.getAttribute('aria-label') : null,
+        isSearchTrigger: el === document.querySelector('button[aria-label="搜索"]'),
+      };
+    })()`)
+
+    const cmdkOk = cmdkMetrics.width > 0
+      && cmdkMetrics.width <= 584
+      && cmdkMetrics.borderRadius === '16px'
+      && cmdkMetrics.solidS4
+      && cmdkMetrics.seals24Ok
+      && cmdkMetrics.slidingPill.pass
+      && filterExpert.hasMatch
+      && filterExpert.hasSeal
+      && filterCalc.hasMatch
+      && filterSettings.hasMatch
+      && selectedBefore === 0
+      && selectedAfter === 1
+      && restoredActive.isSearchTrigger
+    report.waveD2.cmdk = {
+      pass: cmdkOk,
+      openedViaMetaK,
+      ...cmdkMetrics,
+      filterExpert,
+      filterCalc,
+      filterSettings,
+      selectedBefore,
+      selectedAfter,
+      restoredActive,
+    }
+    if (!cmdkOk) {
+      failures.push(`waveD2:cmdk failed (w=${cmdkMetrics.width}, r=${cmdkMetrics.borderRadius}, s4=${cmdkMetrics.solidS4}, pill=${cmdkMetrics.slidingPill.pass}, arrow=${selectedBefore}->${selectedAfter}, focusRestore=${restoredActive.isSearchTrigger})`)
+    }
+
+    // Wave D2: 82/83 centered S4 .sg-toast + 48% modal scrim (--sage-scrim in light mode)
+    await browser.nav(harnessUrl({ page: '新任务', scenario: 'm61-82-confirm-and-toast', theme: 'fashion-editorial', colorMode: 'light' }), 1440, 900)
+    await browser.waitFor('document.querySelector(".sg-toast") !== null')
+    const toastScrimAudit = await browser.evalJson(`(() => {
+      const parseRgba = (str) => {
+        const m = (str || '').match(/rgba?\\(\\s*([\\d.]+)[\\s,]+([\\d.]+)[\\s,]+([\\d.]+)(?:[\\s,/]+([\\d.]+))?\\s*\\)/i);
+        if (!m) return null;
+        return { r: parseFloat(m[1]), g: parseFloat(m[2]), b: parseFloat(m[3]), a: m[4] === undefined ? 1 : parseFloat(m[4]) };
+      };
+      const toast = document.querySelector('.sg-toast');
+      const rect = toast.getBoundingClientRect();
+      const cs = getComputedStyle(toast);
+      const centerX = (rect.left + rect.right) / 2;
+      const centerErrPx = Number(Math.abs(centerX - window.innerWidth / 2).toFixed(1));
+
+      const probe = document.createElement('div');
+      probe.style.backgroundColor = 'var(--sage-s4)';
+      document.body.appendChild(probe);
+      const s4Computed = getComputedStyle(probe).backgroundColor;
+      probe.style.backgroundColor = '';
+      probe.style.backgroundColor = 'var(--sage-scrim)';
+      const scrimComputed = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+
+      const scrimRgba = parseRgba(scrimComputed);
+      const scrimAlpha = scrimRgba ? Number(scrimRgba.a.toFixed(3)) : null;
+      const scrimRaw = getComputedStyle(document.documentElement).getPropertyValue('--sage-scrim').trim();
+
+      return {
+        centered: centerErrPx <= 4,
+        centerErrPx,
+        solidS4: cs.backgroundColor === s4Computed,
+        toastBg: cs.backgroundColor,
+        s4Computed,
+        toastRadius: cs.borderRadius,
+        toastHeight: Math.round(rect.height),
+        scrimRaw,
+        scrimComputed,
+        scrimAlpha,
+        scrimAlphaOk: scrimAlpha !== null && scrimAlpha >= 0.45 && scrimAlpha <= 0.52,
+      };
+    })()`)
+    const toastScrimOk = toastScrimAudit.centered
+      && toastScrimAudit.solidS4
+      && toastScrimAudit.scrimAlphaOk
+    report.waveD2.toastAndScrim = { ...toastScrimAudit, pass: toastScrimOk }
+    if (!toastScrimOk) {
+      failures.push(`waveD2:toast-scrim failed (centered=${toastScrimAudit.centered}, solidS4=${toastScrimAudit.solidS4}, scrimAlpha=${toastScrimAudit.scrimAlpha})`)
+    }
+
+    const homeOk = homeAudit.pass && homeAudit.sidebarWidth === 256 && homeCapsulesOk
     report.corePages.home = { ...homeAudit, pass: homeOk }
     if (!homeOk) failures.push(`core:home failed (sidebar=${homeAudit.sidebarWidth}, grad=${homeAudit.gradientCount}, box=${homeAudit.solidBoxInBoxCount}, op=${homeAudit.disabledOpacity1Pct}%, contrastFails=${homeAudit.contrastFailureCount})`)
 
@@ -1140,7 +1437,9 @@ async function main() {
   console.log('=== Atelier 3.0 Craft & 10-Surface Verification ===')
   console.log(`Browser : ${browserCheck.pass ? 'PASS' : 'FAIL'} (${browserCheck.resolved})`)
   console.log(`Bundle  : ${bundleCheck.pass ? 'PASS' : 'FAIL'} (${bundleCheck.sizeBytes ?? 'missing'} B <= ${bundleCheck.maxBundleBytes} B)`)
+  console.log(`Lines   : ${lineCountCheck.pass ? 'PASS' : 'FAIL'} (${lineCountCheck.files.map((f) => `${f.relPath.split('/').pop()}=${f.lines}/${f.maxLines}`).join(', ')})`)
   console.log(`CSS     : ${staticCssCheck.pass ? 'PASS' : 'FAIL'} (${staticCssCheck.minifiedCssBytes} B minified, gradients=${staticCssCheck.gradientCount})`)
+  console.log(`Wave D2 : home=${report.waveD2.home?.pass ? 'PASS' : 'FAIL'} (chrome=${report.waveD2.home?.chromeRatioPct ?? '?'}%, capsules=${report.waveD2.home?.quickCapsuleCount ?? '?'}), cmdk=${report.waveD2.cmdk?.pass ? 'PASS' : 'FAIL'} (w=${report.waveD2.cmdk?.width ?? '?'}px, pillErr=${report.waveD2.cmdk?.slidingPill?.errorPx ?? '?'}px), toast/scrim=${report.waveD2.toastAndScrim?.pass ? 'PASS' : 'FAIL'} (scrimA=${report.waveD2.toastAndScrim?.scrimAlpha ?? '?'})`)
   console.log(`Seals   : ${sealPaletteCheck.pass ? 'PASS' : 'FAIL'} (module=${sealPaletteCheck.coveredCount ?? 0}/53, DOM=${report.corePages.experts?.seals?.renderedSealCount ?? 0}/53)`)
   console.log(`Settings: ${report.corePages.settings?.pass ? 'PASS' : 'FAIL'} (rail=${report.corePages.settings?.rail?.count ?? 0}/12, indicator=${report.corePages.settings?.indicatorOk}, switches=${report.corePages.settings?.switches?.count ?? 0} @ 36x22)`)
   console.log(`800x900 : home=${report.collapsed800.home?.pass ? 'PASS' : 'FAIL'}, settings=${report.collapsed800.settings?.pass ? 'PASS' : 'FAIL'}`)

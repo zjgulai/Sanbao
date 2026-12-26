@@ -332,7 +332,7 @@ describe('Wave M5 (ADR-0696): workbenches, extension failures, experts, and know
       const a14cCards = await chrome.evalJson<number>('document.querySelectorAll(\'[data-extension-id]\').length')
       expect(a14cCards).toBeGreaterThanOrEqual(3)
 
-      // A20b: bottom-right persistent danger FloatingToast (44px / 14px)
+      // A20b: persistent danger FloatingToast (44px / 12px Atelier 3.0 ADR-0722)
       await nav('m5-a20b-market-install-toast')
       await chrome.waitFor('document.querySelector(\'.sg-toast[data-toast-tone="danger"]\') !== null')
       await scanShell('A20b', { forbidSellerProtocol: true })
@@ -343,7 +343,7 @@ describe('Wave M5 (ADR-0696): workbenches, extension failures, experts, and know
         return { h: Math.round(r.height), radius: cs.borderRadius, text: t.textContent || '' };
       })()`)
       expect(toastGeom.h).toBeGreaterThanOrEqual(44)
-      expect(toastGeom.radius).toBe('14px')
+      expect(toastGeom.radius).toBe('12px')
       expect(toastGeom.text).toContain('BrowserSkill')
       const toastHit = await chrome.evalJson<{ retryOk: boolean; closeOk: boolean; retryTag: string; closeTag: string }>(`(() => {
         const toast = document.querySelector('.sg-toast[data-toast-tone="danger"]');

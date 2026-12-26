@@ -28818,6 +28818,46 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0722",
+      "title": "ADR-0722 · Wave D2 Atelier 3.0 Layer 1 入口壳层、物理 Sliding Pill、580px Raycast ⌘K 命令面板与 L3-DEFECT-01/02 生产 7/7 闭环",
+      "status": "accepted（2026-12-27）",
+      "date": "2026-12-27",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "修复 L3-DEFECT-01 与 L3-DEFECT-02：在 billing-account-state.ts 导出 sanitizeActivationUrl，扩展 cloud-commerce-client.ts 接受 403 可选 activation_url 并为 billing 与 store/accounts 透传 X-Sage-Oidc-Id-Token，在 cloud-commerce-session-service.ts 引入按租约隔离的单飞冷启门控与未关联零请求熔断，经 billing-account-store.ts 进程内存态 ephemeralUnlinkedByOwner 驱动 03 首页激活横幅，并通过生产双金丝雀实弹复考 7/7 LIVE PASS 且 PG16/Logto 零残留。",
+          "constraints": [
+            "未关联会话并发读仅发 1 次 GET /api/desktop/account，0 次 billing/store/accounts 403/429 风暴，0 次 cloud-response-invalid",
+            "生产容器重启数为 0，清理后 PG16 与 Logto 金丝雀残留行数为 0"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "新增 scrim 与 scrim-drawer 复合令牌及物理 Sliding Pill（segmented-control.tsx，0px 同心圆角误差），完成 01/01b/02/03/03b/04/A04b Layer 1 壳层升级（03 宣纸首页 720px 输入岛、默认 4 枚快速胶囊 + 折叠展开）与 82/83 居中 S4 Toast 倒计时条及 48% 暖色磨砂遮罩。",
+          "constraints": [
+            "03 首页顶栏占比 <= 15% 且默认可见快速胶囊严格等于 4 枚",
+            "Sliding Pill 外圆角 10px - 内边距 3px = 内滑块 7px，同心误差 0px，零 CSS 渐变与零 opacity 禁用"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "新增 580px Raycast 风格 CommandPaletteModal（command-palette-modal.tsx）接管 searchOpen 浮层，支持 5 分类 Sliding Pill、0ms 实时过滤（53 专家 24px 矿物印章、4 大核算器、最近任务、12 项设置与拼音直达）及 Esc 关闭精确还原焦点，同时保持 SearchPage 路由完整。",
+          "constraints": [
+            "page.tsx < 755 行且 monitor-and-search-pages.tsx SearchPage 路由零破坏",
+            "Esc 关闭后 document.activeElement 精确回归触发器按钮"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "扩展 verify-atelier3-craft.mjs 覆盖全部 Wave D2 断言，新增 wave-d2-l3-defect-01-02.spec.ts 与 wave-d2-atelier-layer1-and-cmdk.spec.tsx 并同步既有单测，通过无头 Ego Lite 10/10 表面验签与 agent-desktop 1.4.1 真实 Electron 三屏验收，保持 desktop-bundle.js = 3,351,493 B（<= 3,358,000 B）及冻结热点 0 行净增。",
+          "constraints": [
+            "apps/sage-shell/src/main/index.ts === 1431L 且 session/styles-session.ts === 223L（0 行净增）",
+            "desktop-bundle.js <= 3,358,000 B（硬帽 3,365,000 B），全部冻结文件与 main 分支 0 B diff"
+          ]
+        }
+      ]
     }
   ]
 }

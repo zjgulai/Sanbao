@@ -1,7 +1,21 @@
 import { useMemo, useState, type ReactNode } from 'react'
 
+import { EXPERT_REGISTRY, type ExpertRecord } from '../../../expert-registry.generated.js'
 import { Modal } from '../ui/dialog.js'
+import { ExpertPortrait } from '../ui/expert-avatar.js'
 import { Icon } from '../ui/icons.js'
+import { SegmentedControl } from '../ui/segmented-control.js'
+
+const EXPERT_BY_ALIAS: ReadonlyMap<string, ExpertRecord> = new Map(
+  EXPERT_REGISTRY.experts.map((expert) => [expert.alias, expert]),
+)
+
+function resolveTemplateExperts(expertsCopy: string): readonly ExpertRecord[] {
+  return expertsCopy
+    .split('·')
+    .map((part) => EXPERT_BY_ALIAS.get(part.trim()))
+    .filter((expert): expert is ExpertRecord => expert !== undefined)
+}
 
 export interface TaskTemplateEntry {
   readonly id: string
@@ -124,17 +138,17 @@ export function TaskTemplatesModal({ open, onClose, onSelect }: {
       <button type="button" className="sg-button" onClick={onClose}>空白新建任务</button>
     </div>
 
-    <div className="task-templates-cats" role="tablist" aria-label="模板分类">
-      {TEMPLATE_CATEGORIES.map((cat) => <button
-        key={cat}
-        type="button"
-        role="tab"
-        aria-selected={category === cat}
-        className={`task-templates-cat${category === cat ? ' is-active' : ''}`}
-        onClick={() => setCategory(cat)}>
-        {cat === '全部' ? `全部 ${String(TASK_TEMPLATES.length)}` : cat}
-      </button>)}
-    </div>
+    <SegmentedControl
+      className="task-templates-cats"
+      roleMode="tablist"
+      label="模板分类"
+      value={category}
+      onChange={setCategory}
+      options={TEMPLATE_CATEGORIES.map((cat) => ({
+        value: cat,
+        label: cat === '全部' ? `全部 ${String(TASK_TEMPLATES.length)}` : cat,
+      }))}
+    />
 
     {filtered.length === 0
       ? <div className="task-templates-empty">
@@ -150,7 +164,12 @@ export function TaskTemplatesModal({ open, onClose, onSelect }: {
           <h3>{tpl.title}</h3>
           <p className="task-template-desc">{tpl.description}</p>
           <div className="task-template-foot">
-            <span className="task-template-experts">{tpl.experts}</span>
+            <span className="task-template-experts" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              {resolveTemplateExperts(tpl.experts).map((expert) => (
+                <ExpertPortrait key={expert.id} expertId={expert.id} alias={expert.alias} fallbackUrl={expert.avatar} size={24} />
+              ))}
+              <span>{tpl.experts}</span>
+            </span>
             <button type="button" className="primary-button" onClick={() => onSelect(tpl.prompt)}>使用模板</button>
           </div>
         </article>)}

@@ -459,14 +459,14 @@ describe('the Repo Wiki ungenerated workspace (OBS02.repo-wiki.setup / knowledge
     expect(usageDialog.textContent).toContain('打开用量与账单')
     await click(control(usageDialog as HTMLElement, '关闭实时用量浮层'))
 
-    // 5. QDR.P02.search.empty
+    // 5. QDR.P02.search.empty (Wave D2 ADR-0722 CommandPaletteModal)
     await click(control(container, '搜索'))
-    const searchArea = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="搜索查询"]')!
-    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(searchArea, 'no-hit')
-    await act(async () => { searchArea.dispatchEvent(new Event('input', { bubbles: true })) })
-    await click(control(container, '执行搜索'))
-    expect(container.textContent).toContain('没有找到匹配的任务。')
-    expect(container.textContent).toContain('没有会话命中。')
+    const searchInput = container.querySelector<HTMLInputElement>('input[aria-label="搜索查询"]')!
+    expect(searchInput).not.toBeNull()
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(searchInput, 'no-hit')
+    await act(async () => { searchInput.dispatchEvent(new Event('input', { bubbles: true })) })
+    expect(container.querySelector('.cmdk-empty')).not.toBeNull()
+    await click(control(container, '关闭命令面板'))
 
     // 6. QDR.P13.create.empty / create.ready + WSX-05/07 unified adopt dialog flow
     await click(control(container, '工作区'))

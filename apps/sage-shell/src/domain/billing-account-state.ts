@@ -64,6 +64,7 @@ export interface BillingAccountProjection {
   readonly fallbackNotice: BillingFallbackNotice | null
   readonly syncState?: 'ok' | 'failed' | 'auth_error'
   readonly syncErrorKind?: 'signed_out' | 'token_expired' | 'website_unlinked' | 'network_failed' | 'upgrade_required'
+  readonly activationUrl?: string
   readonly lastSyncedAt?: string | null
   readonly activeQuoteBlock?: BillingQuoteBlockContext | null
   readonly initialModal?: 'none' | 'switcher' | 'first-select' | 'switch-confirm'
@@ -125,6 +126,40 @@ export function canonicalizeStoreWorkflowSlug(slug: string): string {
 export function toDesktopCatalogWorkflowSlug(slug: string): string {
   const canonical = canonicalizeStoreWorkflowSlug(slug)
   return Object.hasOwn(CANONICAL_TO_UI_WORKFLOW_SLUG, canonical) ? CANONICAL_TO_UI_WORKFLOW_SLUG[canonical]! : canonical
+}
+
+export function sanitizeActivationUrl(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined
+  const trimmed = raw.trim()
+  if (trimmed === '' || trimmed.length > 512) return undefined
+  if (/[\u0000-\u001f\u007f\s\\]/u.test(trimmed) || trimmed.startsWith('//')) return undefined
+  if (trimmed.startsWith('/pages/')) {
+    try {
+      const parsed = new URL(trimmed, 'https://sagegogo.com')
+      if (parsed.origin === 'https://sagegogo.com' && parsed.pathname.startsWith('/pages/')) {
+        return trimmed
+      }
+    } catch {
+      return undefined
+    }
+    return undefined
+  }
+  try {
+    const parsed = new URL(trimmed)
+    if (
+      parsed.protocol === 'https:'
+      && parsed.hostname === 'sagegogo.com'
+      && parsed.port === ''
+      && parsed.username === ''
+      && parsed.password === ''
+      && parsed.pathname.startsWith('/')
+    ) {
+      return trimmed
+    }
+  } catch {
+    return undefined
+  }
+  return undefined
 }
 
 export function normalizeBillingAccountKind(raw: unknown): BillingAccountKind | null {
@@ -352,6 +387,7 @@ export function parseBillingAccountProjection(raw: unknown): BillingAccountProje
     || raw.syncErrorKind === 'upgrade_required'
     ? raw.syncErrorKind
     : undefined
+  const activationUrl = sanitizeActivationUrl(raw.activationUrl)
   return {
     accounts,
     activeBillingAccountId: overrideState === derived.accountState ? derived.activeBillingAccountId : activeBillingAccountId,
@@ -361,6 +397,7 @@ export function parseBillingAccountProjection(raw: unknown): BillingAccountProje
     fallbackNotice,
     syncState,
     ...(syncErrorKind === undefined ? {} : { syncErrorKind }),
+    ...(activationUrl === undefined ? {} : { activationUrl }),
     ...(typeof raw.lastSyncedAt === 'string' || raw.lastSyncedAt === null ? { lastSyncedAt: raw.lastSyncedAt } : {}),
     activeQuoteBlock,
     initialModal,

@@ -75,6 +75,8 @@ export const SAGE_THEME_TOKEN_NAMES = Object.freeze([
   'radius',
   'shadow',
   'shadow-card',
+  'scrim',
+  'scrim-drawer',
   'spacing',
   'motion',
 ] as const)
@@ -150,6 +152,8 @@ const LIGHT_THEME_TOKENS: SageThemeTokens = Object.freeze({
   radius: '14px',
   shadow: '0 8px 24px rgba(22, 40, 60, 0.06)',
   'shadow-card': '0 1px 2px rgba(15, 21, 28, 0.04)',
+  scrim: 'rgba(24, 20, 16, 0.48)',
+  'scrim-drawer': 'rgba(24, 20, 16, 0.24)',
   spacing: '8px',
   motion: '140ms ease-out',
 })
@@ -221,6 +225,8 @@ const DARK_THEME_TOKENS: SageThemeTokens = Object.freeze({
   radius: '14px',
   shadow: '0 8px 24px rgba(0, 0, 0, 0.4)',
   'shadow-card': 'none',
+  scrim: 'rgba(11, 10, 9, 0.62)',
+  'scrim-drawer': 'rgba(11, 10, 9, 0.36)',
   spacing: '8px',
   motion: '140ms ease-out',
 })
@@ -518,6 +524,8 @@ const DARK_MODE_STYLE: SageStyleOverlay = Object.freeze({
   radius: '14px',
   shadow: '0 8px 24px rgba(0, 0, 0, 0.4)',
   'shadow-card': 'none',
+  scrim: 'rgba(11, 10, 9, 0.62)',
+  'scrim-drawer': 'rgba(11, 10, 9, 0.36)',
   motion: '140ms ease-out',
 })
 

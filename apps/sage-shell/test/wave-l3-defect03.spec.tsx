@@ -96,7 +96,7 @@ describe('Wave L3 DEFECT-03: OIDC email/phone scopes, X-Sage-Oidc-Id-Token & web
     expect(seen[0]?.headers[OIDC_ID_TOKEN_HEADER]).toBe('id-token-jwt-value')
 
     expect((await client.billing()).state).toBe('read')
-    expect(seen[1]?.headers[OIDC_ID_TOKEN_HEADER]).toBeUndefined()
+    expect(seen[1]?.headers[OIDC_ID_TOKEN_HEADER]).toBe('id-token-jwt-value')
 
     currentIdToken = '   '
     expect((await client.account()).state).toBe('read')
@@ -182,7 +182,7 @@ describe('Wave L3 DEFECT-03: OIDC email/phone scopes, X-Sage-Oidc-Id-Token & web
     })
     expect(calls.some((c) => c.url.endsWith('/api/desktop/account') && c.idToken === 'tok-id-jwt')).toBe(true)
 
-    // 3. When /api/desktop/account auto-links on first call, billing-accounts retries store.accounts() and succeeds
+    // 3. After website activation (focus refresh calls account -> clears unlinked gate), billing-accounts succeeds
     let firstAccountsAttempt = true
     fetchImpl.mockImplementation(async (url: string, init: RequestInit) => {
       const headers = (init.headers ?? {}) as Record<string, string>
@@ -201,6 +201,7 @@ describe('Wave L3 DEFECT-03: OIDC email/phone scopes, X-Sage-Oidc-Id-Token & web
       }
       return json({}, 404)
     })
+    expect((await (await service.read({ resource: 'account' })).json()).state).toBe('read')
     const autoLinkedRes = await (await service.read({ resource: 'billing-accounts' })).json()
     expect(autoLinkedRes).toMatchObject({
       state: 'read',

@@ -102,9 +102,13 @@ export function AccountEntry({
     || billingAccounts !== undefined && billingAccounts !== null
     || monitor?.cloudBilling !== undefined && monitor?.cloudBilling !== null
     || monitor?.billingAccounts !== undefined && monitor?.billingAccounts !== null
+  const unlinkedRefreshSentRef = useRef(false)
+  const onRefreshStateRef = useRef(monitor?.onRefreshState)
+  onRefreshStateRef.current = monitor?.onRefreshState
 
   useEffect(() => {
     if (authState !== 'signed-in') {
+      unlinkedRefreshSentRef.current = false
       setLocalByokMode(false)
       return undefined
     }
@@ -114,6 +118,12 @@ export function AccountEntry({
       if (controller.signal.aborted) return
       if (billRes.kind === 'refused' && billRes.code === 'cloud-signed-out') {
         setLocalByokMode(true)
+      } else if (billRes.kind === 'refused' && billRes.code === 'desktop-account-not-linked') {
+        setLocalByokMode(false)
+        if (!unlinkedRefreshSentRef.current) {
+          unlinkedRefreshSentRef.current = true
+          onRefreshStateRef.current?.()
+        }
       } else if (billRes.kind === 'read') {
         setLiveBilling(billRes.snapshot)
         setLocalByokMode(false)
