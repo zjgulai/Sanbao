@@ -21,8 +21,8 @@ export const SAGE_APPROVED_PAINTS: Readonly<Record<MatrixStyle, Readonly<Record<
     dark: { canvas: '#0b0a14', sidebar: '#121021', ink: '#f2f0ff', muted: '#bdb8db', 'canvas-tertiary': '#9c96be', success: '#5bb98c', warning: '#e0a458', primary: '#a190ff', 'primary-text': '#0b0a14', unread: '#f25f71', 'unread-text': '#0b0a14', attachment: '#2a2548', link: '#f2f0ff', 'field-border': '#f2f0ff' },
   },
   'fashion-editorial': {
-    light: { canvas: '#fbfaf7', sidebar: '#f3f0ea', ink: '#111111', muted: '#4f4a43', 'canvas-tertiary': '#656058', success: '#246e4f', warning: '#8d520e', primary: '#111111', 'primary-text': '#ffffff', unread: '#c8102e', 'unread-text': '#ffffff', attachment: '#ece8e0', link: '#111111', 'field-border': '#111111' },
-    dark: { canvas: '#0e0d0c', sidebar: '#161412', ink: '#f3f0ea', muted: '#bdb6aa', 'canvas-tertiary': '#9c9589', success: '#5bb98c', warning: '#e0a458', primary: '#f3f0ea', 'primary-text': '#111111', unread: '#f25f71', 'unread-text': '#111111', attachment: '#2b2722', link: '#f3f0ea', 'field-border': '#f3f0ea' },
+    light: { canvas: '#fcfbf8', sidebar: '#f3f0ea', ink: '#1c1917', muted: '#57524b', 'canvas-tertiary': '#6b655d', success: '#1f7a54', warning: '#8a5214', primary: '#1c1917', 'primary-text': '#fcfbf8', unread: '#b85a3a', 'unread-text': '#ffffff', attachment: '#efece5', link: '#1c1917', 'field-border': '#b85a3a' },
+    dark: { canvas: '#12110f', sidebar: '#0b0a09', ink: '#f2ede6', muted: '#b8b1a6', 'canvas-tertiary': '#9c9589', success: '#66c298', warning: '#e5a95c', primary: '#f2ede6', 'primary-text': '#141210', unread: '#e07a57', 'unread-text': '#141210', attachment: '#1f1c18', link: '#f2ede6', 'field-border': '#e07a57' },
   },
   'comfortable-legible': {
     light: { canvas: '#ffffff', sidebar: '#f2f6f6', ink: '#0c1416', muted: '#3a4a4e', 'canvas-tertiary': '#516367', success: '#1f6f50', warning: '#8d520e', primary: '#0f5e6b', 'primary-text': '#ffffff', unread: '#c8102e', 'unread-text': '#ffffff', attachment: '#dfeaec', link: '#0c1416', 'field-border': '#0c1416' },

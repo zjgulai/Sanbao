@@ -29,7 +29,8 @@ const SHEETS = [
   'windows/styles-excel-diff.ts',
 ]
 const FONT_SCALE = new Set([11, 12, 13, 14, 16, 20, 28])
-const RADIUS_SCALE = new Set([6, 10, 14, 999])
+// ADR-0721 Atelier 3.0 concentric radius tiers (8 / 12 / 14 / 16 / 999 px) + 10px well / 7px concentric inner thumb + 6px micro-chips.
+const RADIUS_SCALE = new Set([6, 7, 8, 10, 12, 14, 16, 999])
 const CEILING: Readonly<Record<string, { readonly font: number, readonly radius: number }>> = {}
 
 function offScale(source: string, property: string, scale: ReadonlySet<number>): number {

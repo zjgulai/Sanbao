@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 
 import { resolveProductAssetUrl } from '../../../asset-url.js'
+import { resolveExpertSealDomain } from '../../../experts/expert-seal-palette.js'
 import { SAGE_STYLE_NAMES, type SageStyleName } from '../../../theme-tokens.js'
 
 export type ThemedAvatarPack = 'photo' | 'iso' | 'collage' | 'flat' | 'line'
@@ -52,7 +53,7 @@ export function ExpertPortrait({
   expertId,
   alias,
   fallbackUrl,
-  size = 20,
+  size = 24,
   styleOverride,
   className = 'expert-avatar-mini',
   decorative = true,
@@ -67,16 +68,29 @@ export function ExpertPortrait({
 }): ReactNode {
   const liveStyle = useActiveSageStyle()
   const activeStyle = styleOverride ?? liveStyle
-  const src = resolveExpertAvatarUrl(expertId, activeStyle, fallbackUrl)
+  const upper = expertId.trim().toUpperCase()
+  const domain = resolveExpertSealDomain(upper)
+  const src = resolveExpertAvatarUrl(upper, activeStyle, fallbackUrl)
   const [failedSrc, setFailedSrc] = useState<string | null>(null)
   const usable = src !== '' && src !== failedSrc
   const initial = alias.trim().slice(0, 1) || '专'
+  const sealClass = `${className} expert-mineral-seal`
   if (!usable) {
-    return <span className={`${className} is-fallback`} aria-hidden={decorative ? 'true' : undefined}>{initial}</span>
+    return (
+      <span
+        className={`${sealClass} is-fallback`}
+        data-seal-domain={String(domain)}
+        data-expert-id={upper}
+        aria-hidden={decorative ? 'true' : undefined}>
+        {initial}
+      </span>
+    )
   }
   return (
     <img
-      className={className}
+      className={sealClass}
+      data-seal-domain={String(domain)}
+      data-expert-id={upper}
       src={src}
       alt={decorative ? '' : alias}
       width={size}

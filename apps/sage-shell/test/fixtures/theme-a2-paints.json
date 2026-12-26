@@ -199,7 +199,7 @@
       "mode": "light",
       "tokens": {
         "canvas": {
-          "value": "#fbfaf7",
+          "value": "#fcfbf8",
           "property": "fills",
           "opacity": 1
         },
@@ -209,42 +209,42 @@
           "opacity": 1
         },
         "border": {
-          "value": "#dfd9ce",
+          "value": "#eae4da",
           "property": "strokes",
           "opacity": 1
         },
         "ink": {
-          "value": "#111111",
+          "value": "#1c1917",
           "property": "fills",
           "opacity": 1
         },
         "muted": {
-          "value": "#4f4a43",
+          "value": "#57524b",
           "property": "fills",
           "opacity": 1
         },
         "tertiary": {
-          "value": "#656058",
+          "value": "#6b655d",
           "property": "fills",
           "opacity": 1
         },
         "raised": {
-          "value": "#ece8e0",
+          "value": "#efece5",
           "property": "fills",
           "opacity": 1
         },
         "action": {
-          "value": "#111111",
+          "value": "#1c1917",
           "property": "fills",
           "opacity": 1
         },
         "actionText": {
-          "value": "#ffffff",
+          "value": "#fcfbf8",
           "property": "fills",
           "opacity": 1
         },
         "accent": {
-          "value": "#c8102e",
+          "value": "#b85a3a",
           "property": "fills",
           "opacity": 1
         },
@@ -254,32 +254,32 @@
           "opacity": 1
         },
         "selectionMark": {
-          "value": "#c8102e",
+          "value": "#b85a3a",
           "property": "fills",
           "opacity": 1
         },
         "link": {
-          "value": "#111111",
+          "value": "#1c1917",
           "property": "fills",
           "opacity": 1
         },
         "success": {
-          "value": "#246e4f",
+          "value": "#1f7a54",
           "property": "fills",
           "opacity": 1
         },
         "warning": {
-          "value": "#8d520e",
+          "value": "#8a5214",
           "property": "fills",
           "opacity": 1
         },
         "selectedSurface": {
-          "value": "#ece8e0",
+          "value": "#efece5",
           "property": "fills",
           "opacity": 1
         },
         "focusBorder": {
-          "value": "#111111",
+          "value": "#b85a3a",
           "property": "strokes",
           "opacity": 1
         }
@@ -684,27 +684,27 @@
       "mode": "dark",
       "tokens": {
         "canvas": {
-          "value": "#0e0d0c",
+          "value": "#12110f",
           "property": "fills",
           "opacity": 1
         },
         "sidebar": {
-          "value": "#161412",
+          "value": "#0b0a09",
           "property": "fills",
           "opacity": 1
         },
         "border": {
-          "value": "#322e29",
+          "value": "#28241f",
           "property": "strokes",
           "opacity": 1
         },
         "ink": {
-          "value": "#f3f0ea",
+          "value": "#f2ede6",
           "property": "fills",
           "opacity": 1
         },
         "muted": {
-          "value": "#bdb6aa",
+          "value": "#b8b1a6",
           "property": "fills",
           "opacity": 1
         },
@@ -714,57 +714,57 @@
           "opacity": 1
         },
         "raised": {
-          "value": "#2b2722",
+          "value": "#1f1c18",
           "property": "fills",
           "opacity": 1
         },
         "action": {
-          "value": "#f3f0ea",
+          "value": "#f2ede6",
           "property": "fills",
           "opacity": 1
         },
         "actionText": {
-          "value": "#111111",
+          "value": "#141210",
           "property": "fills",
           "opacity": 1
         },
         "accent": {
-          "value": "#f25f71",
+          "value": "#e07a57",
           "property": "fills",
           "opacity": 1
         },
         "accentText": {
-          "value": "#111111",
+          "value": "#141210",
           "property": "fills",
           "opacity": 1
         },
         "selectionMark": {
-          "value": "#c8102e",
+          "value": "#e07a57",
           "property": "fills",
           "opacity": 1
         },
         "link": {
-          "value": "#f3f0ea",
+          "value": "#f2ede6",
           "property": "fills",
           "opacity": 1
         },
         "success": {
-          "value": "#5bb98c",
+          "value": "#66c298",
           "property": "fills",
           "opacity": 1
         },
         "warning": {
-          "value": "#e0a458",
+          "value": "#e5a95c",
           "property": "fills",
           "opacity": 1
         },
         "selectedSurface": {
-          "value": "#26221e",
+          "value": "#1f1c18",
           "property": "fills",
           "opacity": 1
         },
         "focusBorder": {
-          "value": "#f3f0ea",
+          "value": "#e07a57",
           "property": "strokes",
           "opacity": 1
         }

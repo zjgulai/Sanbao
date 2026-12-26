@@ -1,3 +1,4 @@
+import { resolveExpertSealDomain } from '../../../experts/expert-seal-palette.js'
 import { EXPERT_PRESET_BUNDLES } from '../../../experts/expert-skill-bundles.js'
 import type { ExpertDeliverableWorkflow } from '../../../commerce/overseas-commerce-engine.js'
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
@@ -77,6 +78,7 @@ function ExpertCard({
 }): ReactNode {
   const presetMetric = resolveExpertPresetMetric(expert.id, agentPresetMetrics)
   const traits = expert.traits ?? []
+  const sealDomain = String(resolveExpertSealDomain(expert.id))
   return <li className="expert-card sg-employee-card" data-expert-id={expert.id} data-role-kind={expert.roleKind}
     onClick={(event) => {
       if ((event.target as HTMLElement).closest('button, a, input, select, textarea, [role="button"], [role="link"]') !== null) return
@@ -84,12 +86,13 @@ function ExpertCard({
     }}>
     <div className="expert-card-main">
       <div className="sg-identity">
-        <button type="button" className="sg-avatar expert-directory-avatar"
+        <button type="button" className="sg-avatar expert-directory-avatar expert-mineral-seal"
+          data-seal-domain={sealDomain}
           aria-label={`查看${expert.alias}资料`}
           onClick={() => onSelect(expert.id)}>
           {custom
-            ? <span className="expert-avatar-initial" aria-hidden="true">{expert.alias.slice(0, 1)}</span>
-            : <img className="expert-avatar" src={resolveExpertAvatarUrl(expert.id, activeStyle, expert.avatar)} alt="" width={32} height={32} decoding="async" />}
+            ? <span className="expert-avatar-initial expert-mineral-seal" data-seal-domain={sealDomain} aria-hidden="true">{expert.alias.slice(0, 1)}</span>
+            : <img className="expert-avatar expert-mineral-seal" data-seal-domain={sealDomain} src={resolveExpertAvatarUrl(expert.id, activeStyle, expert.avatar)} alt="" width={32} height={32} decoding="async" />}
         </button>
         <div className="sg-identity-text">
           <h3 className="expert-role-heading">{expert.alias}</h3>

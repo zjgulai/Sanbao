@@ -56,6 +56,8 @@ const COLOR_ROLES = [
   // ADR-0440 / B7-3: the second saturated colour the style matrix needs.
   'accent',
   'primary', 'primary-text', 'unread', 'unread-text', 'attachment', 'link', 'field-border', 'canvas-tertiary',
+  's4', 's4-border', 'brand-soft', 'skeleton-peak', 'seal-ink',
+  'd1', 'd1-soft', 'd2', 'd2-soft', 'd3', 'd3-soft', 'd4', 'd4-soft', 'd5', 'd5-soft', 'd6', 'd6-soft',
 ] as const
 
 const SURFACE_ROLES = ['canvas', 'sidebar', 'surface', 'raised', 'overlay'] as const
@@ -108,6 +110,7 @@ describe('the Sage semantic theme token owner (UI-TOKEN-01)', () => {
       ...COLOR_ROLES,
       'radius',
       'shadow',
+      'shadow-card',
       'spacing',
       'motion',
     ])
@@ -132,9 +135,12 @@ describe('the Sage semantic theme token owner (UI-TOKEN-01)', () => {
       highlight: '#0f151c', ink: '#0f151c', muted: '#424e5c', faint: '#5a6675', quaternary: '#b9c5d1', divider: '#d5dde7',
       'divider-hairline': '#eaf0f5', border: '#d5dde7', 'border-tertiary': '#e6ebf2', 'brand-border': '#396397', brand: '#396397', focus: '#0f151c',
       success: '#1f6f50', warning: '#8d520e', danger: '#a83e3e', 'success-soft': '#edf6f1', 'warning-soft': '#fbf4e9', 'danger-soft': '#faeded',
-      action: '#e5ebf3', 'action-hover': '#d5dde7', 'action-pressed': '#274670', 'action-text': '#0f151c', 'brand-action': '#0f151c', 'brand-action-hover': '#2d517d',
+      action: '#e5ebf3', 'action-hover': '#d5dde7', 'action-pressed': '#c5d1df', 'action-text': '#0f151c', 'brand-action': '#0f151c', 'brand-action-hover': '#2d517d',
       'tag-text': '#396397', disabled: '#eef2f7', 'disabled-text': '#5a6675', accent: '#396397', primary: '#396397', 'primary-text': '#ffffff',
       unread: '#c8102e', 'unread-text': '#ffffff', attachment: '#e5ebf3', link: '#0f151c', 'field-border': '#0f151c', 'canvas-tertiary': '#5a6675',
+      s4: '#ffffff', 's4-border': '#ccd6e2', 'brand-soft': '#e8eff8', 'skeleton-peak': '#f6f8fb', 'seal-ink': '#ffffff',
+      d1: '#b85a3a', 'd1-soft': '#f7ebe5', d2: '#2d6a5b', 'd2-soft': '#e9f3f0', d3: '#8a5a28', 'd3-soft': '#f7efe6',
+      d4: '#35597a', 'd4-soft': '#ecf1f6', d5: '#7a3e54', 'd5-soft': '#f6ecf0', d6: '#4a5559', 'd6-soft': '#eef1f2',
     }
     const expectedDark: Record<string, string> = {
       canvas: '#0f151c', sidebar: '#151d26', surface: '#1a232e', raised: '#222d3b', overlay: '#2b3849', bubble: '#151d26',
@@ -144,6 +150,9 @@ describe('the Sage semantic theme token owner (UI-TOKEN-01)', () => {
       action: '#7aa3d9', 'action-hover': '#92b6e6', 'action-pressed': '#6283af', 'action-text': '#0f151c', 'brand-action': '#7aa3d9', 'brand-action-hover': '#92b6e6',
       'tag-text': '#e6edf5', disabled: '#222d3b', 'disabled-text': '#98a6b8', accent: '#7aa3d9', primary: '#7aa3d9', 'primary-text': '#0f151c',
       unread: '#f25f71', 'unread-text': '#0f151c', attachment: '#2b3849', link: '#f0f4f8', 'field-border': '#f0f4f8', 'canvas-tertiary': '#98a6b8',
+      s4: '#263342', 's4-border': '#354558', 'brand-soft': '#1b2a3c', 'skeleton-peak': '#2a3747', 'seal-ink': '#141210',
+      d1: '#e07a57', 'd1-soft': '#2d1e18', d2: '#66b8a3', 'd2-soft': '#162723', d3: '#d69e5c', 'd3-soft': '#292015',
+      d4: '#78a5cc', 'd4-soft': '#17222c', d5: '#c9829b', 'd5-soft': '#281a20', d6: '#95a5ab', 'd6-soft': '#1c2022',
     }
     for (const [theme, expected] of [['light', expectedLight], ['dark', expectedDark]] as const) {
       const tokens = SAGE_THEME_TOKENS[theme]
@@ -208,7 +217,7 @@ describe('the Sage semantic theme token owner (UI-TOKEN-01)', () => {
     const declaredTheme = new Set<string>(SAGE_THEME_TOKEN_NAMES)
     const declaredDensity = new Set<string>(SAGE_DENSITY_TOKEN_NAMES)
     const declaredTextScale = new Set<string>(SAGE_TEXT_SCALE_TOKEN_NAMES)
-    const usedTheme = [...consumers.matchAll(/var\(--sage-(?!density-|fs-)([a-z-]+)\)/gu)].map((match) => match[1]!)
+    const usedTheme = [...consumers.matchAll(/var\(--sage-(?!density-|fs-)([a-z0-9-]+)\)/gu)].map((match) => match[1]!)
     const usedDensity = [...consumers.matchAll(/var\(--sage-density-([a-z-]+)\)/gu)].map((match) => match[1]!)
     const usedTextScale = [...consumers.matchAll(/var\(--sage-fs-([a-z-]+)\)/gu)].map((match) => match[1]!)
 
@@ -237,6 +246,7 @@ describe('the Sage semantic density token owner (RUNTIME-03B)', () => {
       ...COLOR_ROLES,
       'radius',
       'shadow',
+      'shadow-card',
       'spacing',
       'motion',
     ])

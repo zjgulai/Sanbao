@@ -51,12 +51,12 @@ export function SegmentedControl<T extends string>({ options, value, onChange, l
       radios?.[nextIndex]?.focus()
     }
   }
-  return <div className="sg-segmented" role="radiogroup" aria-label={label}>
+  return <div className="sg-segmented" role="radiogroup" aria-label={label} aria-disabled={disabled || undefined}>
     {options.map((option, index) => {
       const selected = option.value === value
       return <button key={option.value} type="button" role="radio" aria-checked={selected}
-        disabled={disabled}
-        tabIndex={selected ? 0 : -1} className={`sg-segmented-item${selected ? ' is-selected' : ''}`}
+        disabled={disabled} aria-disabled={disabled || undefined}
+        tabIndex={selected ? 0 : -1} className={`sg-segmented-item${selected ? ' is-selected' : ''}${disabled ? ' ds1-solid-disabled' : ''}`}
         onClick={() => { if (!disabled) onChange(option.value) }} onKeyDown={(event) => move(event, index)}>{option.label}</button>
     })}
   </div>

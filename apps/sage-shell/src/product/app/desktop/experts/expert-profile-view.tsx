@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 
+import { resolveExpertSealDomain } from '../../../experts/expert-seal-palette.js'
 import { EXPERT_PRESET_BUNDLES } from '../../../experts/expert-skill-bundles.js'
 import { presetSkillHasBody } from '../../../experts/preset-skill-bodies.js'
 import { resolveExpertToolPolicy, toolCategoryOf } from '../../../experts/expert-tool-policy.js'
@@ -60,12 +61,9 @@ const FLAT_SECTION_STYLE = {
 const AVATAR_CHAR_STYLE = {
   width: 28,
   height: 28,
-  borderRadius: '50%',
   display: 'inline-flex',
   alignItems: 'center',
   justifyContent: 'center',
-  background: 'var(--sage-overlay)',
-  color: 'var(--sage-ink)',
   fontSize: 'var(--sage-fs-sm)',
   fontWeight: 600,
   flexShrink: 0,
@@ -254,7 +252,7 @@ export function ExpertProfileView({
             <div className="sg-divider" />
             <ul className="sg-profile-list" aria-label="协作网络同事">
               {peers.map((peer) => <li key={peer.id} data-collaborator-id={peer.id}>
-                <span className="expert-avatar-initial" style={AVATAR_CHAR_STYLE} aria-hidden="true">{peer.alias.slice(0, 1)}</span>
+                <span className="expert-avatar-initial expert-mineral-seal" data-seal-domain={String(resolveExpertSealDomain(peer.id))} style={AVATAR_CHAR_STYLE} aria-hidden="true">{peer.alias.slice(0, 1)}</span>
                 <div><strong>{`${peer.alias} · ${peer.title}`}</strong><p>{KIND_LABEL[peer.roleKind]}</p></div>
                 <button type="button" className="text-button" aria-label={`切换到 ${peer.alias} 的资料`}
                   onClick={() => onSelectPeer(peer.id)}>资料</button>
@@ -265,8 +263,8 @@ export function ExpertProfileView({
         : <>
       <section className="sg-profile-hero" aria-label={`${expert.alias} 资料概览`}>
         {customIds.has(expert.id)
-          ? <span className="expert-avatar-initial expert-avatar-initial--128" aria-hidden="true">{expert.alias.slice(0, 1)}</span>
-          : <img className="expert-avatar sg-avatar--128" src={resolveExpertAvatarUrl(expert.id, activeStyle, expert.avatar)} alt={expert.alias} width={128} height={128} />}
+          ? <span className="expert-avatar-initial expert-avatar-initial--128 expert-mineral-seal" data-seal-domain={String(resolveExpertSealDomain(expert.id))} aria-hidden="true">{expert.alias.slice(0, 1)}</span>
+          : <img className="expert-avatar sg-avatar--128 expert-mineral-seal" data-seal-domain={String(resolveExpertSealDomain(expert.id))} src={resolveExpertAvatarUrl(expert.id, activeStyle, expert.avatar)} alt={expert.alias} width={128} height={128} />}
         <div className="sg-profile-identity">
           <p className="sg-profile-kicker">{customIds.has(expert.id) ? '自建专家' : KIND_LABEL[expert.roleKind]}{expert.group === null || customIds.has(expert.id) ? '' : ` · ${expert.group}`}</p>
           <span className="sg-tag expert-runtime-tag" data-runtime-state={expertRuntimeState(expert.id, expertRoster)}>{EXPERT_RUNTIME_LABEL[expertRuntimeState(expert.id, expertRoster)]}</span>
@@ -450,7 +448,7 @@ export function ExpertProfileView({
               <ul className="sg-profile-list" aria-label="常驻协作专家">
                 {canonicalPartners.map((partner) => (
                   <li key={partner.id} data-collaborator-id={partner.id}>
-                    <span className="expert-avatar-initial" style={AVATAR_CHAR_STYLE} aria-hidden="true">{partner.alias.slice(0, 1)}</span>
+                    <span className="expert-avatar-initial expert-mineral-seal" data-seal-domain={String(resolveExpertSealDomain(partner.id))} style={AVATAR_CHAR_STYLE} aria-hidden="true">{partner.alias.slice(0, 1)}</span>
                     <div><strong>{`${partner.alias} · ${partner.title}`}</strong><p>{partner.group ?? KIND_LABEL[partner.roleKind]}</p></div>
                     <button type="button" className="text-button" aria-label={`切换到 ${partner.alias} 的资料`}
                       onClick={() => onSelectPeer(partner.id)}>资料</button>

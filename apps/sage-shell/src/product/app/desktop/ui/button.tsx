@@ -2,19 +2,27 @@ import type { ButtonHTMLAttributes, ReactNode } from 'react'
 
 import { Icon, type DesktopIconName } from './icons.js'
 
-/** BR-04: the shared button family. Variants map onto the existing `.sg-button` /
- *  `.text-button` / `.danger-button` rules; no component-local colours or sizes. */
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger'
+/** BR-04 / Wave D1 (ADR-0721): the shared 4-tier button family + danger action and 28/32/36px size tiers. */
+export type ButtonVariant = 'primary' | 'secondary' | 'outlined' | 'ghost' | 'danger'
+export type ButtonSize = 'sm' | 'md' | 'lg'
 
 const VARIANT_CLASS: Record<ButtonVariant, string> = {
   primary: 'sg-button',
   secondary: 'sg-button sg-button-secondary',
+  outlined: 'sg-button sg-button-outlined',
   ghost: 'text-button',
   danger: 'danger-button',
 }
 
+const SIZE_CLASS: Record<ButtonSize, string> = {
+  sm: ' sg-btn-sm',
+  md: '',
+  lg: ' sg-btn-lg',
+}
+
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   readonly variant?: ButtonVariant
+  readonly size?: ButtonSize
   readonly icon?: DesktopIconName
   /** Disables the control and marks the pending action for assistive tech. */
   readonly busy?: boolean
@@ -22,10 +30,10 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   readonly busyLabel?: string
 }
 
-export function Button({ variant = 'primary', icon, busy = false, busyLabel, className, type = 'button', disabled, children, ...rest }: ButtonProps): ReactNode {
+export function Button({ variant = 'primary', size = 'md', icon, busy = false, busyLabel, className, type = 'button', disabled, children, ...rest }: ButtonProps): ReactNode {
   const locked = disabled === true || busy
   const lockedCls = locked ? ' ds1-solid-disabled' : ''
-  return <button type={type} className={`${VARIANT_CLASS[variant]}${lockedCls}${className === undefined ? '' : ` ${className}`}`}
+  return <button type={type} className={`${VARIANT_CLASS[variant]}${SIZE_CLASS[size]}${lockedCls}${className === undefined ? '' : ` ${className}`}`}
     disabled={locked} aria-disabled={locked || undefined} aria-busy={busy || undefined} {...rest}>
     {icon === undefined ? null : <Icon name={icon} size={16} />}
     {busy && busyLabel !== undefined ? busyLabel : children}

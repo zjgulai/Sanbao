@@ -1,10 +1,7 @@
 /** Wave 139 (ADR-0429 D68): Component Class Coverage & Impeccable Overhaul Styles. */
 export const SAGE_DESKTOP_OVERHAUL_CSS: string = `
 .sage-desktop {
-.md-link { color: var(--sage-link); }
-.md-link { text-decoration: underline; text-underline-offset: 2px; }
-.md-cites { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 12px; }
-.md-cite-chip { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 4px 8px; border: 1px solid var(--sage-border-tertiary); border-radius: 999px; font-size: var(--sage-fs-xs); line-height: 18px; color: var(--sage-muted); background: var(--sage-raised); cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.md-link { color: var(--sage-link); text-decoration: underline; text-underline-offset: 2px; }
 .md-cite-chip:hover { color: var(--sage-brand); border-color: var(--sage-brand); }
 .composer-goal-chip { border-color: var(--sage-brand); }
 .reply-actions { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--sage-divider-hairline); }
@@ -51,17 +48,11 @@ export const SAGE_DESKTOP_OVERHAUL_CSS: string = `
 .extensions-row-origin, .draft-attempt, .edit-draft-state, .edit-draft-writeback { margin-left: auto; padding: 4px 8px; border: 1px solid var(--sage-border); border-radius: 999px; font-size: var(--sage-fs-xs); color: var(--sage-muted); background: var(--sage-raised); }
 .edit-draft-detail, .edit-draft-diff, .edit-draft-writeback-card { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; border: 1px solid var(--sage-border-tertiary); border-radius: 10px; background: var(--sage-raised); }
 .edit-draft-field { display: flex; flex-direction: column; gap: 8px; font-size: var(--sage-fs-body-sm); color: var(--sage-ink); }
-.edit-draft-field textarea { width: 100%; min-width: 0; padding: 8px 12px; border: 1px solid var(--sage-border-tertiary); border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--sage-fs-sm); resize: vertical; }
+.edit-draft-field textarea { width: 100%; min-width: 0; padding: 8px 12px; border: 1px solid var(--sage-border-tertiary); border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); font-size: var(--sage-fs-sm); resize: vertical; }
 .edit-draft-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-}
-/* ADR-0437 D7: the compliance warning is inserted between the textarea and the action row while
-   the user types, which pushed 保存 / Diff / 准备回写 down by its own height. The slot below the
-   textarea keeps a stable minimum so the action row does not move when the warning appears; the
-   warning itself grows upward inside its own box rather than displacing the buttons. */
-.sage-desktop {
 .edit-draft-compliance-slot { display: flex; flex-direction: column; min-height: 0; }
 .edit-draft-compliance-slot > .compliance-warning { margin: 0; }
-.edit-draft-diff-body { margin: 0; padding: 8px 12px; border-radius: 10px; background: var(--sage-surface); border: 1px solid var(--sage-border); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--sage-fs-sm); white-space: pre-wrap; overflow-x: auto; max-height: 240px; }
+.edit-draft-diff-body { margin: 0; padding: 8px 12px; border-radius: 10px; background: var(--sage-surface); border: 1px solid var(--sage-border); font-size: var(--sage-fs-sm); white-space: pre-wrap; overflow-x: auto; max-height: 240px; }
 .plan-write { display: flex; flex-direction: column; gap: 12px; padding: var(--sage-density-card-padding); border: 1px solid var(--sage-border); border-radius: var(--sage-radius); background: var(--sage-surface); }
 .plan-write label { display: flex; flex-direction: column; gap: 4px; font-size: var(--sage-fs-body-sm); color: var(--sage-ink); }
 .plan-write input, .plan-write textarea { width: 100%; min-width: 0; padding: 8px 12px; border: 1px solid var(--sage-border-tertiary); border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); font-size: var(--sage-fs-body-sm); resize: vertical; }
@@ -112,16 +103,16 @@ export const SAGE_DESKTOP_OVERHAUL_CSS: string = `
 .side-panel-toggle { position: relative; z-index: 31; }
 .side-panel-toggle[aria-pressed="true"] { background: var(--sage-overlay); color: var(--sage-ink); }
 }
-.sage-desktop .settings-modal-backdrop { z-index: 60; position: fixed; inset: 0; display: grid; place-items: safe center; padding: 16px; overflow-y: auto; background: color-mix(in oklab, var(--sage-surface) 72%, transparent); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
-.sage-desktop .knowledge-dialog, .sage-desktop .automation-dialog, .sage-desktop .settings-modal { max-height: calc(100dvh - 48px); overflow-y: auto; }
+.sage-desktop .settings-modal-backdrop { z-index: 60; position: fixed; inset: 0; display: grid; place-items: safe center; padding: 16px; overflow-y: auto; background: color-mix(in oklab, var(--sage-surface) 72%, transparent); backdrop-filter: blur(18px); }
+.sage-desktop :is(.knowledge-dialog, .automation-dialog, .settings-modal) { max-height: calc(100dvh - 48px); overflow-y: auto; }
 .sage-desktop .home-page:has(.session-layout.preview-open) .home-composer { width: min(820px, calc(100% - 544px)); margin-left: 32px; margin-right: auto; }
 :root[data-sage-density="compact"] .sage-desktop .composer { padding: 12px 16px 8px; }
 .sage-desktop .composer.composer-drop-hover { border-color: var(--sage-focus); box-shadow: 0 0 0 2px var(--sage-focus); }
-:root[data-sage-density="compact"] .sage-desktop .text-button, :root[data-sage-density="compact"] .sage-desktop .sg-button, :root[data-sage-density="compact"] .sage-desktop .primary-button { min-height: var(--sage-density-control-min-height); }
-:root[data-sage-density="compact"] .sage-desktop .matter-row, :root[data-sage-density="compact"] .sage-desktop .extensions-row { padding: 8px 12px; }
-.sage-desktop[data-content-width="standard"] .welcome-content, .sage-desktop[data-content-width="standard"] .home-composer, .sage-desktop[data-content-width="standard"] .partition-page, .sage-desktop[data-content-width="standard"] .workspace-page, .sage-desktop[data-content-width="standard"] .search-page, .sage-desktop[data-content-width="standard"] .settings-shell, .sage-desktop[data-content-width="standard"] .knowledge-page, .sage-desktop[data-content-width="standard"] .automation-page, .sage-desktop[data-content-width="standard"] .experts-page, .sage-desktop[data-content-width="standard"] .extensions-page, .sage-desktop[data-content-width="standard"] .collaboration-page, .sage-desktop[data-content-width="standard"] .notifications-page { width: min(1040px, calc(100% - 56px)); }
-.sage-desktop[data-content-width="wide"] .welcome-content, .sage-desktop[data-content-width="wide"] .home-composer, .sage-desktop[data-content-width="wide"] .partition-page, .sage-desktop[data-content-width="wide"] .workspace-page, .sage-desktop[data-content-width="wide"] .search-page, .sage-desktop[data-content-width="wide"] .settings-shell, .sage-desktop[data-content-width="wide"] .knowledge-page, .sage-desktop[data-content-width="wide"] .automation-page, .sage-desktop[data-content-width="wide"] .experts-page, .sage-desktop[data-content-width="wide"] .extensions-page, .sage-desktop[data-content-width="wide"] .collaboration-page, .sage-desktop[data-content-width="wide"] .notifications-page { width: min(1480px, calc(100% - 40px)); }
-.sage-desktop[data-font-style="serif"], .sage-desktop[data-font-style="serif"] button, .sage-desktop[data-font-style="serif"] input, .sage-desktop[data-font-style="serif"] textarea, .sage-desktop[data-font-style="serif"] select { font-family: "Songti SC", "STSong", "Noto Serif CJK SC", Georgia, serif; }
+:root[data-sage-density="compact"] .sage-desktop :is(.text-button, .sg-button, .primary-button) { min-height: var(--sage-density-control-min-height); }
+:root[data-sage-density="compact"] .sage-desktop :is(.matter-row, .extensions-row) { padding: 8px 12px; }
+.sage-desktop[data-content-width="standard"] :is(.welcome-content, .home-composer, .partition-page, .workspace-page, .search-page, .settings-shell, .knowledge-page, .automation-page, .experts-page, .extensions-page, .collaboration-page, .notifications-page) { width: min(1040px, calc(100% - 56px)); }
+.sage-desktop[data-content-width="wide"] :is(.welcome-content, .home-composer, .partition-page, .workspace-page, .search-page, .settings-shell, .knowledge-page, .automation-page, .experts-page, .extensions-page, .collaboration-page, .notifications-page) { width: min(1480px, calc(100% - 40px)); }
+.sage-desktop[data-font-style="serif"], .sage-desktop[data-font-style="serif"] :is(button, input, textarea, select) { font-family: "Songti SC", "STSong", "Noto Serif CJK SC", Georgia, serif; }
 
 @media (min-width: 951px) {
   .sage-desktop .home-page .session-page[data-rail="open"] ~ .home-composer { width: calc(100% - 364px); max-width: calc(100% - 364px); margin-left: 32px; margin-right: 332px; }
@@ -143,9 +134,7 @@ export const SAGE_DESKTOP_OVERHAUL_CSS: string = `
 /* Wave 96-98 (ADR-0429 D59): Unified 36px Control Baseline, Segmented Filter Bars, Tabular Numerals & Fluid Card Grids */
 .sage-desktop {
 table, .tool-result-table, code, .settings-models-row-meta { font-variant-numeric: tabular-nums; }
-.page-tabs { display: inline-flex; align-items: center; gap: 4px; padding: 4px; background: var(--sage-raised); border: 1px solid var(--sage-border); border-radius: 10px; }
-.page-tabs [role="tab"] { min-height: 30px; padding: 4px 12px; border: 0; border-radius: 6px; font-size: var(--sage-fs-body-sm); line-height: 20px; }
-.knowledge-topbar-tools input, .page-tools input, .collaboration-topbar-tools input { height: 36px; min-height: 36px; width: clamp(180px, 22vw, 260px); max-width: 280px; padding: 0 12px; border: 1px solid var(--sage-border-tertiary); border-radius: 6px; background: var(--sage-surface); font-size: var(--sage-fs-body-sm); }
+.knowledge-topbar-tools input, .page-tools input, .collaboration-topbar-tools input { height: 36px; min-height: 36px; width: clamp(180px, 22vw, 260px); max-width: 280px; padding: 0 12px; border: 1px solid transparent; border-radius: 8px; background: var(--sage-raised); font-size: var(--sage-fs-body-sm); }
 .knowledge-bases { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
 .composer-chips[aria-label="跨境电商确定性核算工具箱"] { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; padding: 12px; background: var(--sage-raised); border: 1px solid var(--sage-border); border-radius: 10px; margin-bottom: 12px; }
 .composer-chips[aria-label="跨境电商确定性核算工具箱"] > label.composer-mode-chip { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 34px; padding: 4px 12px; background: var(--sage-surface); border: 1px solid var(--sage-border-tertiary); border-radius: 6px; font-size: var(--sage-fs-sm); }
@@ -198,34 +187,9 @@ table, .tool-result-table, code, .settings-models-row-meta { font-variant-numeri
 }
 .sage-desktop .effective-context-chip { margin-top: 8px; padding: 4px 12px; border: 1px solid var(--sage-border-tertiary); border-radius: 999px; background: var(--sage-raised); color: var(--sage-muted); font-size: var(--sage-fs-sm); display: inline-flex; align-items: center; gap: 8px; }
 
-.sage-desktop .md-table-wrap {
-  width: 100%;
-  max-width: 100%;
-  overflow-x: auto;
-  margin: 8px 0;
-}
-.sage-desktop .md-code-block {
-  position: relative;
-  margin: 8px 0;
-  border: 1px solid var(--sage-border-tertiary);
-  border-radius: 10px;
-  background: var(--sage-raised);
-  overflow: hidden;
-}
-.sage-desktop .md-code-header {
-  display: flex;
-  justify-content: flex-end;
-  padding: 4px 8px;
-  border-bottom: 1px solid var(--sage-divider-hairline);
-}
-.sage-desktop .md-code-block pre {
-  margin: 0;
-  padding: 12px 12px;
-  overflow-x: auto;
-}
-/* T7: hljs token colors over the shared code surface (registered grammar set in markdown.tsx). The
-   palette reuses product tokens so it follows theme and dark mode with the rest of the app. */
+.sage-desktop .md-table-wrap { width: 100%; max-width: 100%; overflow-x: auto; margin: 8px 0; }
 .sage-desktop {
+.md-code-block { position: relative; }
 .md-code-block .hljs { color: var(--sage-ink); }
 .md-code-block .hljs-comment, .md-code-block .hljs-quote { color: var(--sage-faint); font-style: italic; }
 .md-code-block .hljs-keyword, .md-code-block .hljs-selector-tag, .md-code-block .hljs-type { color: var(--sage-brand); }
@@ -233,9 +197,6 @@ table, .tool-result-table, code, .settings-models-row-meta { font-variant-numeri
 .md-code-block .hljs-number, .md-code-block .hljs-literal, .md-code-block .hljs-built_in, .md-code-block .hljs-attr, .md-code-block .hljs-variable, .md-code-block .hljs-template-variable { color: color-mix(in oklab, var(--sage-warning) 75%, var(--sage-ink)); }
 .md-code-block .hljs-title, .md-code-block .hljs-section, .md-code-block .hljs-name { color: color-mix(in oklab, var(--sage-ink) 50%, var(--sage-link)); font-weight: 500; }
 .md-code-block .hljs-deletion, .md-code-block .hljs-meta { color: var(--sage-danger); }
-}
-/* T7: collapsible 思考过程 blocks — a muted disclosure over the streaming assistant row. */
-.sage-desktop {
 .reasoning-block { margin: 4px 0 8px; border: 1px solid var(--sage-divider-hairline); border-radius: 10px; background: var(--sage-raised); }
 .reasoning-toggle { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 12px; border: 0; background: transparent; color: var(--sage-muted); font-size: var(--sage-fs-sm); text-align: left; cursor: pointer; }
 .reasoning-toggle .reasoning-label { font-weight: 600; color: var(--sage-ink); flex-shrink: 0; }
@@ -247,9 +208,6 @@ table, .tool-result-table, code, .settings-models-row-meta { font-variant-numeri
 .user-message-version-nav .text-button { padding: 0 4px; line-height: 1.2; }
 .attachment-thumb { width: 40px; height: 40px; flex-shrink: 0; object-fit: cover; border-radius: 6px; border: 1px solid var(--sage-border-tertiary); background: var(--sage-raised); }
 .attachment-thumb-note { flex-shrink: 0; font-size: var(--sage-fs-xs); color: var(--sage-muted); }
-}
-.sage-desktop .tool-result-table th {
-  white-space: nowrap;
 }
 
 /* Wave 141: mobile card gutter, placed last so it outranks every unconditional
@@ -323,18 +281,10 @@ table, .tool-result-table, code, .settings-models-row-meta { font-variant-numeri
 .review-expert { font-size: var(--sage-fs-sm); color: var(--sage-muted); background: var(--sage-raised); border: 1px solid var(--sage-border); border-radius: 999px; padding: 4px 12px; }
 .review-empty { margin: 0; font-size: var(--sage-fs-body-sm); color: var(--sage-muted); }
 .review-findings { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
-.review-finding { display: flex; flex-direction: column; gap: 8px; padding: 12px 12px; border: 0; border-radius: 10px; background: var(--sage-raised); }
 .review-finding-applied, .review-finding-dismissed { background: var(--sage-surface); color: var(--sage-muted); border-color: var(--sage-divider-hairline); }
-.review-finding-head { display: flex; align-items: center; gap: 8px; }
-.review-badge { font-size: var(--sage-fs-xs); font-weight: 600; border-radius: 6px; padding: 4px 8px; }
-.review-severity-high { color: var(--sage-danger); border: 1px solid var(--sage-danger); }
-.review-severity-medium { color: var(--sage-warning); border: 1px solid var(--sage-warning); }
-.review-severity-low { color: var(--sage-muted); border: 1px solid var(--sage-border); }
 .review-category { font-size: var(--sage-fs-sm); font-weight: 600; color: var(--sage-ink); }
 .review-status { margin-left: auto; font-size: var(--sage-fs-xs); color: var(--sage-muted); }
-.review-quote { margin: 0; padding: 8px 12px; border-left: 2px solid var(--sage-border); font-size: var(--sage-fs-body-sm); color: var(--sage-ink); }
 .review-suggestion, .review-basis { margin: 0; font-size: var(--sage-fs-sm); color: var(--sage-muted); }
-.review-finding-actions { display: flex; gap: 12px; }
 }
 /* 2026-11-12 Figma composer card bottom row: three flat context entries + binding readout row. */
 .sage-desktop {
@@ -473,13 +423,12 @@ button.process-source { padding: 4px 8px; border-radius: 6px; }
 .expert-avatar-mini { width: 20px; height: 20px; border-radius: 999px; object-fit: cover; flex-shrink: 0; border: 1px solid var(--sage-border-tertiary); background: var(--sage-raised); }
 .expert-avatar-mini.is-fallback { display: inline-flex; align-items: center; justify-content: center; font-size: var(--sage-fs-xs); font-weight: 600; color: var(--sage-muted); }
 }
-.sage-desktop:not([data-font-style="serif"]) .sg-page-title, .sage-desktop:not([data-font-style="serif"]) .page-header h1, .sage-desktop:not([data-font-style="serif"]) .expert-name, .sage-desktop:not([data-font-style="serif"]) .sg-metric-card-value, .sage-desktop:not([data-font-style="serif"]) .sage-assistant-h2, .sage-desktop:not([data-font-style="serif"]) .sage-assistant-h3 { font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; font-variant-numeric: tabular-nums; }
+.sage-desktop:not([data-font-style="serif"]) :is(.sg-page-title, .page-header h1, .expert-name, .sg-metric-card-value, .sage-assistant-h2, .sage-assistant-h3, .expert-metrics-grid dd, .usage-domain-cell dd) { font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; font-variant-numeric: tabular-nums; }
 .sage-desktop[data-font-style="serif"] :is(.sg-page-title, .page-header h1, .home-hero-title, .first-run-tagline, .expert-name, .sg-metric-card-value, .sage-assistant-h2, .sage-assistant-h3, .expert-metrics-grid dd, .usage-domain-cell dd) { font-family: "Songti SC", "STSong", "Noto Serif CJK SC", Georgia, serif; font-variant-numeric: tabular-nums; }
 .sage-desktop {
 .sg-row-actions { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .search-federated-all { display: flex; flex-direction: column; gap: 16px; }
-.collaboration-embedded { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-.inbox-promoted-panel { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.collaboration-embedded, .inbox-promoted-panel { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .ws-files-row[data-depth="1"] { padding-left: 28px; }
 .ws-files-row[data-depth="2"] { padding-left: 40px; }
 .ws-files-row[data-depth="3"] { padding-left: 52px; }
@@ -488,12 +437,9 @@ button.process-source { padding: 4px 8px; border-radius: 6px; }
 .expert-metrics-strip { display: flex; flex-direction: column; gap: 12px; }
 .expert-metrics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: 12px; margin: 0; font-variant-numeric: tabular-nums; }
 .expert-metrics-grid > div { display: flex; flex-direction: column; gap: 4px; padding: 8px 12px; border-radius: 6px; background: var(--sage-raised); }
-.expert-metrics-grid dt { font-size: var(--sage-fs-xs); color: var(--sage-muted); }
-}
-.sage-desktop:not([data-font-style="serif"]) .expert-metrics-grid dd { margin: 0; font-size: var(--sage-fs-section); font-weight: 600; color: var(--sage-ink); font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; }
-.sage-desktop {
+.expert-metrics-grid dt, .usage-domain-cell dt { font-size: var(--sage-fs-xs); color: var(--sage-muted); }
+.expert-metrics-grid dd, .usage-domain-cell dd { margin: 0; font-size: var(--sage-fs-section); font-weight: 600; color: var(--sage-ink); }
 .knowledge-wiki-markdown { font-size: var(--sage-fs-body-sm); line-height: 1.65; color: var(--sage-ink); min-width: 0; overflow-wrap: anywhere; }
-.small-menu { max-height: min(320px, 60vh); overflow-y: auto; }
 .usage-context-bar { display: flex; gap: 4px; height: 10px; border-radius: 999px; overflow: hidden; background: var(--sage-raised); }
 .usage-context-seg { display: block; height: 100%; border-radius: 999px; }
 .usage-context-seg[data-part="system"] { background: var(--sage-brand); }
@@ -501,8 +447,6 @@ button.process-source { padding: 4px 8px; border-radius: 6px; }
 .usage-context-seg[data-part="messages"] { background: var(--sage-muted); }
 .usage-domain-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; margin: 0; font-variant-numeric: tabular-nums; }
 .usage-domain-cell { display: flex; flex-direction: column; gap: 4px; padding: 12px; border-radius: 6px; background: var(--sage-raised); border: 1px solid var(--sage-divider-hairline); }
-.usage-domain-cell dt { font-size: var(--sage-fs-xs); color: var(--sage-muted); }
+.settings-models .sg-card { padding: 16px 20px; gap: 12px; }
 }
-.sage-desktop:not([data-font-style="serif"]) .usage-domain-cell dd { margin: 0; font-size: var(--sage-fs-section); font-weight: 600; color: var(--sage-ink); font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; }
-.sage-desktop .settings-models .sg-card { padding: 16px 20px; gap: 12px; }
 `

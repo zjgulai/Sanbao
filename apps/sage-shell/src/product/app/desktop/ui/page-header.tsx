@@ -1,5 +1,6 @@
 import { createContext, useContext, type ReactNode } from 'react'
 
+import { InfoPopover } from './atelier-primitives.js'
 import { Button } from './button.js'
 import { Icon, type DesktopIconName } from './icons.js'
 
@@ -23,6 +24,8 @@ export interface DesktopPageHeaderProps {
   readonly count?: string | number | null
   readonly subtitle: string
   readonly subtitleId?: string
+  readonly infoTooltip?: ReactNode
+  readonly infoTooltipLabel?: string
   readonly primaryAction?: DesktopPageHeaderAction
   readonly secondaryActions?: ReactNode
   readonly breadcrumb?: DesktopPageHeaderBreadcrumb
@@ -36,6 +39,8 @@ export function PageHeader({
   count,
   subtitle,
   subtitleId,
+  infoTooltip,
+  infoTooltipLabel,
   primaryAction,
   secondaryActions,
   breadcrumb,
@@ -60,6 +65,9 @@ export function PageHeader({
       )}
       <div className="sg-page-header-title-row">
         <h1>{title}</h1>
+        {infoTooltip === undefined ? null : (
+          <InfoPopover content={infoTooltip} label={infoTooltipLabel ?? `${title}规则说明`} />
+        )}
         {countText === '' ? null : <span className="partition-count">{countText}</span>}
       </div>
       <p {...(subtitleId === undefined ? {} : { id: subtitleId })} className="sg-page-header-subtitle page-note">{subtitle}</p>

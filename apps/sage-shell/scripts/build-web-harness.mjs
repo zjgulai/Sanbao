@@ -31,10 +31,12 @@ async function compileHeadStyles() {
       contents: [
         "import { SAGE_FONT_FACE_CSS, SAGE_STYLE_FONT_CSS } from './src/product/fonts.js'",
         "import { renderSageDensityTokenCss, renderSageStyleTokenCss, renderSageTextScaleTokenCss, renderSageThemeTokenCss } from './src/product/theme-tokens.js'",
+        "import { renderSageMotionTokenCss } from './src/product/motion-tokens.js'",
         'export const HEAD_CSS = [',
         "  SAGE_FONT_FACE_CSS.replaceAll('url(/assets/fonts/', 'url(./assets/fonts/'),",
         '  SAGE_STYLE_FONT_CSS,',
         '  renderSageThemeTokenCss(),',
+        '  renderSageMotionTokenCss(),',
         '  renderSageDensityTokenCss(),',
         '  renderSageTextScaleTokenCss(),',
         '  renderSageStyleTokenCss(),',

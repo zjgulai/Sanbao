@@ -59,7 +59,7 @@ describe('EP-1 default desktop expert window', () => {
     expect(result.postRequests).toEqual([])
     expect(result.assetFailures).toEqual([])
     expect(result.geometry).toHaveLength(4)
-    expect(result.compact.avatar).toEqual({ width: 32, height: 32 })
+    expect(result.compact.avatar).toEqual({ width: 28, height: 28 })
     expect(result.compact.minHeight).toBe('0px')
     expect(result.compact.traits).toBe(true)
     expect(result.profile).toEqual({ avatarWidth: 128, traitsPreserved: true, keyboardEntry: true })

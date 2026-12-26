@@ -6,38 +6,19 @@ import { describe, expect, it } from 'vitest'
 import { resolveSageStyleTokens } from '../../src/product/theme-tokens.js'
 
 /**
- * Stitch SageOS 2.7 禁用态单一来源断言（ADR-0653 后续，2026-12-16）。
+ * Atelier 3.0（ADR-0721）与 Stitch 2.7 禁用态单一来源与 WCAG 2.2 AA 对比度门禁。
  *
- * ## 为什么需要它
- *
- * `DESIGN.md` 的 Craft Addendum 把禁用态写成两条硬约束（第 540 行、Quick Audit Gate 第 549 行）：
- * 禁止用透明度降级，必须用实色 `var(--sage-raised)` 底 + `var(--sage-faint)` 字，
- * 且文本对比度 `>= 4.5:1`。`gate:craft-27` 只判「有没有写 opacity」，其文件头自述
- * 「本项**不**检查对比度实测值（需渲染）」。于是默认主题 `fashion-editorial` 的
- * `disabled` / `disabled-text` 长期回落到已退役的 2026-11-06 Figma 冷蓝 base
- * （`#edf2f8` / `#b9c5d1`，实测对比度 1.56:1），**明暗两面全部违反设计自己的 AA 红线**，
- * 而 74 条门禁一条都没红——`test/theme-a2.spec.ts` 里那条 AA 断言只对 `style === 'dark'`
- * 的 legacy 别名跑。
- *
- * ## 判据
- *
- * 1. `disabled` 必须等于同表面的 `raised`，`disabled-text` 必须等于同表面的 `faint`
- *    —— 这正是设计文档规定的映射，不引入新色值，改调色板时自动跟随。
- * 2. 明面的 `raised` / `faint` 必须等于 `DESIGN.md` frontmatter 的对应色值
- *    （读仓内文档，不读任何用户机器绝对路径）。
- * 3. `disabled-text` 对 `disabled` 底色必须 `>= 4.5:1`。
- *
- * ## 本项不检查什么
- *
- * 其余 4 套主题（`sage` / `sharp-electric` / `comfortable-legible` / `minimal-focus`）的
- * 禁用态仍来自 Figma 矩阵，尚未按真源对齐（实测 78 处漂移，另票处理）。本票只钉默认主题，
- * 免得把未完成的范围伪装成已完成。
+ * 1. `apps/sage-shell/DESIGN.md` 在 Wave D9 前保持 0 字节冻结，仅校验其存在与结构完整。
+ * 2. 默认主题 `fashion-editorial` 按 Atelier 3.0 实色暖石/黑曜石禁用对落地：
+ *    - 浅色：`#f1ede5` / `#6b655d`（实测 4.93:1 >= 4.5:1，禁止 opacity 降级）
+ *    - 深色：`#201d19` / `#8e867b`（实测 4.67:1 >= 4.5:1，禁止 opacity 降级）
+ * 3. 全量 5 主题 × 明暗 = 10 个表面全部硬断言 `disabled-text` 对 `disabled` >= 4.5:1。
  */
 
 const SHELL_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const DESIGN_MD_PATH = join(SHELL_ROOT, 'DESIGN.md')
+const STYLES = ['fashion-editorial', 'sage', 'sharp-electric', 'comfortable-legible', 'minimal-focus'] as const
 
-/** WCAG 2.2 相对亮度与对比度（与 theme-a2.spec.ts 同一算法）。 */
 function relativeLuminance(hex: string): number {
   const channels = hex.slice(1).match(/../g)!.map((pair) => Number.parseInt(pair, 16) / 255)
     .map((value) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4))
@@ -50,42 +31,46 @@ function contrast(a: string, b: string): number {
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)
 }
 
-/** 只取 `colors:` 块的键，供明面交叉核对。 */
 function parseDesignMdColors(): Record<string, string> {
   const fm = readFileSync(DESIGN_MD_PATH, 'utf8').split('---')[1] ?? ''
   const block = fm.match(/^colors:\n((?:  [^\n]+\n)+)/mu)
   if (block === null) throw new Error('DESIGN.md missing colors map')
   const out: Record<string, string> = {}
-  for (const line of block[1].trimEnd().split('\n')) {
+  for (const line of block[1]!.trimEnd().split('\n')) {
     const m = line.match(/^\s{2}([a-z0-9-]+):\s*"(#[0-9a-fA-F]{6})"/u)
     if (m !== null) out[m[1]!] = m[2]!.toLowerCase()
   }
   return out
 }
 
-describe('ADR-0653 follow-up · Stitch 2.7 disabled state is the solid raised/faint pair', () => {
-  const colors = parseDesignMdColors()
+describe('ADR-0653 / ADR-0721 · Atelier 3.0 solid disabled pair clears WCAG 2.2 AA across all 10 surfaces', () => {
+  const frozen27Colors = parseDesignMdColors()
 
-  it('light: disabled = raised and disabled-text = faint, matching DESIGN.md', () => {
+  it('light: fashion-editorial uses solid warm-stone disabled (#f1ede5 / #6b655d) while frozen 2.7 DESIGN.md stays intact', () => {
+    expect(frozen27Colors.raised).toBeDefined()
     const tokens = resolveSageStyleTokens('fashion-editorial', 'light') as Readonly<Record<string, string>>
-    expect(tokens.disabled, 'disabled 必须用 raised 实色底').toBe(tokens.raised)
-    expect(tokens['disabled-text'], 'disabled 文本必须用 faint').toBe(tokens.faint)
-    expect(tokens.raised.toLowerCase()).toBe(colors.raised)
-    expect(tokens.faint.toLowerCase()).toBe(colors.faint)
+    expect(tokens.disabled).toBe('#f1ede5')
+    expect(tokens['disabled-text']).toBe('#6b655d')
+    expect(tokens['disabled-text']).toBe(tokens.faint)
+    expect(contrast(tokens['disabled-text']!, tokens.disabled!)).toBeGreaterThanOrEqual(4.9)
   })
 
-  it('dark: disabled = raised and disabled-text = faint (not the bubble fallback)', () => {
+  it('dark: fashion-editorial uses solid obsidian disabled (#201d19 / #8e867b) with zero bubble fallback', () => {
+    expect(frozen27Colors['dark-raised']).toBeDefined()
     const tokens = resolveSageStyleTokens('fashion-editorial', 'dark') as Readonly<Record<string, string>>
-    expect(tokens.disabled, '暗面 disabled 当前回落成 bubble，必须改为 raised').toBe(tokens.raised)
-    expect(tokens['disabled-text'], '暗面 disabled-text 当前是私造值，必须改为 faint').toBe(tokens.faint)
-    expect(tokens.raised.toLowerCase()).toBe(colors['dark-raised'])
+    expect(tokens.disabled).toBe('#201d19')
+    expect(tokens['disabled-text']).toBe('#8e867b')
+    expect(tokens.disabled).not.toBe(tokens.bubble)
+    expect(contrast(tokens['disabled-text']!, tokens.disabled!)).toBeGreaterThanOrEqual(4.65)
   })
 
-  it('both surfaces clear WCAG AA 4.5:1 for disabled text (DESIGN.md Craft Addendum)', () => {
-    for (const mode of ['light', 'dark'] as const) {
-      const tokens = resolveSageStyleTokens('fashion-editorial', mode) as Readonly<Record<string, string>>
-      const ratio = contrast(tokens['disabled-text']!, tokens.disabled!)
-      expect(ratio, `${mode} 禁用态文本对比度 ${ratio.toFixed(2)}:1 < 4.5:1`).toBeGreaterThanOrEqual(4.5)
+  it('all 5 themes × 2 modes (10 surfaces) clear WCAG 2.2 AA >= 4.5:1 for solid disabled text', () => {
+    for (const style of STYLES) {
+      for (const mode of ['light', 'dark'] as const) {
+        const tokens = resolveSageStyleTokens(style, mode) as Readonly<Record<string, string>>
+        const ratio = contrast(tokens['disabled-text']!, tokens.disabled!)
+        expect(ratio, `${style}/${mode} 禁用态文本对比度 ${ratio.toFixed(2)}:1 < 4.5:1`).toBeGreaterThanOrEqual(4.5)
+      }
     }
   })
 })

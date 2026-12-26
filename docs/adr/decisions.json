@@ -28778,6 +28778,46 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0721",
+      "title": "ADR-0721 · Wave D1 Atelier 3.0 视觉底座、53 席矿物印章体系、CSS 无损瘦身与 10 表面无头 Ego Lite / 真机验收",
+      "status": "accepted（2026-12-27）",
+      "date": "2026-12-27",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "归档 Atelier 3.0 规范至 docs/design/DESIGN-3.0-ATELIER.md（3.0.0-atelier-d1），新增 expert-seal-palette.ts（302 B）完成 53/53 内置专家至 6 矿物印章域（8/8/7/15/9/6）映射并接线至全部专家头像组件，同时保持 apps/sage-shell/DESIGN.md 与 Stitch 2.7 基线文件零字节冻结。",
+          "constraints": [
+            "expert-seal-palette.ts 编译摇树体积 < 700 B 且覆盖 53/53 内置席位",
+            "所有冻结文件相对 main 保持 0 字节 diff"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "在 theme-tokens.ts / theme-paints.ts 扩展 18 项 Atelier 3.0 令牌，将 fashion-editorial 升级为 Editorial Alabaster × Anodized Obsidian（圆角 12px，实色禁用 4.93:1 / 4.67:1），新增 src/product/motion-tokens.ts 独立注入 head，并通过安全 CSS 去重将 SAGE_DESKTOP_CSS 压降至 431,771 B、desktop-bundle.js 压降至 <= 3,355,000 B。",
+          "constraints": [
+            "desktop-bundle.js <= 3,355,000 B（硬帽 3,365,000 B）",
+            "10/10 主题表面文本与实色禁用对比度 >= 4.5:1，非文本矿物边框 >= 3.0:1，零 CSS 渐变与零 opacity 禁用"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "新增 atelier-primitives.tsx（StatusDot、InfoPopover、AtelierSkeleton、ThinkingDot），扩展 button.tsx 四档变体与三档尺寸、page-header.tsx infoTooltip，并锁定顶层侧栏导航拓扑、12 项设置次栏顺序与 36x22px role=switch。",
+          "constraints": [
+            "desktop-sidebar-shell.tsx 顶层导航常量与 SETTINGS_V2_VISIBLE_NAV 12 项顺序零改动",
+            "settings-view.tsx <= 420 行，styles.ts <= 520 行，styles-craft.ts < 220 行，styles-overhaul.ts < 800 行"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "交付 scripts/acceptance/verify-atelier3-craft.mjs（绑定 Ego Lite 无头校验）、同步 9 份既有单测并新增 wave-d1-atelier-foundation.spec.tsx，通过无头 Ego Lite 10/10 表面验签与 agent-desktop 1.4.1 真实 Electron 11/11 烟测及三屏截图验收，仅提交并推送 feat/design-3-atelier。",
+          "constraints": [
+            "verify-atelier3-craft.mjs 严锁 Ego Lite 浏览器路径且零外部 playwright-core 依赖",
+            "main 分支保持 1d6447655f002e444dfa4670a4b6dfc213ad10b5 不动"
+          ]
+        }
+      ]
     }
   ]
 }

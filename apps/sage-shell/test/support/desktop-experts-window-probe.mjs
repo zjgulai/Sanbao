@@ -178,7 +178,7 @@ async function run() {
     const avatar = card.querySelector('.sg-avatar').getBoundingClientRect();
     return { avatar: { width: avatar.width, height: avatar.height }, minHeight: getComputedStyle(card).minHeight, traits: card.querySelector('.sg-traits') !== null };
   })()`)
-  assert.deepEqual(compact.avatar, { width: 32, height: 32 })
+  assert.deepEqual(compact.avatar, { width: 28, height: 28 })
   assert.equal(compact.minHeight, '0px')
   assert.equal(compact.traits, true)
   evidence.compact = compact
@@ -236,7 +236,7 @@ async function run() {
         first:boxes[0], maxHeight:Math.max(...boxes.map(b => b.height)),
         overflow:document.documentElement.scrollWidth > innerWidth + 1 || boxes.some(b => b.left < -1 || b.right > innerWidth + 1),
         clippedTitles:cards.filter(c => { const h=c.querySelector('.expert-role-heading'); return h.scrollHeight > h.clientHeight + 1 || h.scrollWidth > h.clientWidth + 1; }).length,
-        avatars:cards.every(c => c.querySelector('.sg-avatar').getBoundingClientRect().width === 32),
+        avatars:cards.every(c => c.querySelector('.sg-avatar').getBoundingClientRect().width === 28),
         actions:cards.every(c => c.querySelector('.expert-actions button').getBoundingClientRect().height >= 30),
         traits:cards.every(c => c.querySelectorAll('.sg-trait').length > 0),
         statusVisible:cards.every(c => { const tag=c.querySelector('.expert-runtime-tag'); const t=tag.getBoundingClientRect(); const b=c.getBoundingClientRect(); return tag.scrollWidth <= tag.clientWidth + 1 && tag.scrollHeight <= tag.clientHeight + 1 && t.left >= b.left && t.right <= b.right && t.top >= b.top && t.bottom <= b.bottom; }),
@@ -275,7 +275,7 @@ async function run() {
   await screenshot('experts-compact-long-content-three-columns.png')
   await measureCompact(1280, 'standard', 2)
   await evaluate('document.querySelector(".expert-card .sg-avatar").focus(); document.querySelector(".expert-card").scrollIntoView({ block: "center" })')
-  assert.ok(await evaluate('document.activeElement.getBoundingClientRect().width === 32'))
+  assert.ok(await evaluate('document.activeElement.getBoundingClientRect().width === 28'))
   await screenshot('experts-compact-long-content.png')
   await click('button[aria-label="新任务"]')
   await waitFor('document.querySelector(".experts-page") === null', 'back to home')

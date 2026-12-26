@@ -1,0 +1,1161 @@
+#!/usr/bin/env node
+/**
+ * Wave D1 Atelier 3.0 Craft & 10-Surface Acceptance Verifier (ADR-0721).
+ *
+ * Runs headless Ego Lite.app over a temporary loopback Zero-Fork Web Harness build
+ * (raw CDP WebSocket — zero playwright-core dependency, zero repo pollution) and asserts:
+ *   1. Browser binary strictly resolves to `/Applications/ego lite.app/Contents/MacOS/ego lite`.
+ *   2. `apps/sage-shell/lib/main/desktop-bundle.js` <= 3,355,000 B (or `--max-bundle`).
+ *   3. Static + runtime CSS gradients === 0.
+ *   4. 53/53 built-in experts mapped & rendered across 6 mineral seal domains (8/8/7/15/9/6).
+ *   5. Core pages (Home, Experts, Workflows, Extensions, Settings 12-item rail + terracotta
+ *      indicator + 36x22px role="switch") + 800x900 collapsed zero overflow / zero traffic-light overlap.
+ *   6. All 5 themes x 2 modes = 10 surfaces: S0..S4 tokens, radii (fashion-editorial 12px, sage 14px),
+ *      zero gradient, zero solid box-in-box, 100% disabled opacity === 1, WCAG 2.2 AA >= 4.5:1.
+ *
+ * Usage:
+ *   node scripts/acceptance/verify-atelier3-craft.mjs [--max-bundle 3355000] [--report /private/tmp/sage-design-3-d1/verify-atelier3-craft-report.json]
+ */
+import { spawn } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+import { build } from '../../apps/sage-shell/node_modules/esbuild/lib/main.js'
+import { compileMinifiedDesktopCss } from '../../apps/sage-shell/scripts/css-comment-strip.mjs'
+import { startWebHarnessServer } from '../../apps/sage-shell/scripts/dev-web-harness.mjs'
+import { resolveSageBrowserExecutable, waitForBrowserPageTargetWsUrl } from '../lib/browser-executable.mjs'
+
+const REPO_ROOT = fileURLToPath(new URL('../..', import.meta.url))
+const SHELL_ROOT = join(REPO_ROOT, 'apps', 'sage-shell')
+const BUNDLE_PATH = join(SHELL_ROOT, 'lib', 'main', 'desktop-bundle.js')
+const EXPECTED_BROWSER_BIN = '/Applications/ego lite.app/Contents/MacOS/ego lite'
+const DEFAULT_MAX_BUNDLE_BYTES = 3_355_000
+const HARD_CAP_BUNDLE_BYTES = 3_365_000
+const DEFAULT_REPORT_PATH = '/private/tmp/sage-design-3-d1/verify-atelier3-craft-report.json'
+
+const THEMES = [
+  'fashion-editorial',
+  'sage',
+  'sharp-electric',
+  'comfortable-legible',
+  'minimal-focus',
+]
+
+const MODES = ['light', 'dark']
+
+const EXPECTED_RADIUS_BY_THEME = Object.freeze({
+  'fashion-editorial': '12px',
+  sage: '14px',
+  'sharp-electric': '18px',
+  'comfortable-legible': '12px',
+  'minimal-focus': '7px',
+})
+
+const EXPECTED_SETTINGS_12 = Object.freeze([
+  '个人资料',
+  '用量与账单',
+  '外观与语言',
+  '通知',
+  '记忆',
+  '快捷键',
+  '模型',
+  '工具目录',
+  '安全',
+  '企业管理',
+  '帮助与诊断',
+  '关于 Sage',
+])
+
+const EXPECTED_SEAL_COUNTS = Object.freeze({
+  1: 8,
+  2: 8,
+  3: 7,
+  4: 15,
+  5: 9,
+  6: 6,
+})
+
+const STATIC_GRADIENT_RE = /(?:linear|radial|conic|repeating-linear|repeating-radial|repeating-conic)-gradient\s*\(/gi
+
+function parseArgs(argv) {
+  const opts = {
+    maxBundleBytes: DEFAULT_MAX_BUNDLE_BYTES,
+    reportPath: DEFAULT_REPORT_PATH,
+  }
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i]
+    if (arg === '--max-bundle' && argv[i + 1]) {
+      const parsed = Number(argv[++i])
+      if (!Number.isFinite(parsed) || parsed <= 0) {
+        throw new Error(`Invalid --max-bundle value: ${argv[i]}`)
+      }
+      opts.maxBundleBytes = Math.floor(parsed)
+    } else if (arg === '--report' && argv[i + 1]) {
+      opts.reportPath = resolve(argv[++i])
+    }
+  }
+  return opts
+}
+
+function assertBrowserBinary() {
+  const resolved = resolveSageBrowserExecutable()
+  const isEgoLite = resolved === EXPECTED_BROWSER_BIN
+  const isDisallowedChrome = typeof resolved === 'string' && /google\s+chrome/iu.test(resolved)
+  return {
+    pass: isEgoLite && !isDisallowedChrome,
+    resolved,
+    expected: EXPECTED_BROWSER_BIN,
+    reason: isEgoLite && !isDisallowedChrome
+      ? null
+      : `Browser executable MUST resolve strictly to ${EXPECTED_BROWSER_BIN} (got ${String(resolved)})`,
+  }
+}
+
+function checkDesktopBundleBudget(maxBundleBytes) {
+  if (!existsSync(BUNDLE_PATH)) {
+    return {
+      pass: false,
+      exists: false,
+      sizeBytes: null,
+      maxBundleBytes,
+      hardCapBytes: HARD_CAP_BUNDLE_BYTES,
+      reason: `Missing ${BUNDLE_PATH}; run pnpm --dir apps/sage-shell build first.`,
+    }
+  }
+  const sizeBytes = statSync(BUNDLE_PATH).size
+  const pass = sizeBytes <= maxBundleBytes && sizeBytes <= HARD_CAP_BUNDLE_BYTES
+  return {
+    pass,
+    exists: true,
+    sizeBytes,
+    maxBundleBytes,
+    hardCapBytes: HARD_CAP_BUNDLE_BYTES,
+    headroomBytes: maxBundleBytes - sizeBytes,
+    reason: pass ? null : `desktop-bundle.js is ${sizeBytes} B, exceeding budget ${maxBundleBytes} B`,
+  }
+}
+
+async function checkStaticCssGradients() {
+  const minifiedCss = await compileMinifiedDesktopCss()
+  const hits = [...minifiedCss.matchAll(STATIC_GRADIENT_RE)].map((m) => m[0])
+  return {
+    pass: hits.length === 0,
+    minifiedCssBytes: Buffer.byteLength(minifiedCss, 'utf8'),
+    gradientCount: hits.length,
+    hits: hits.slice(0, 10),
+  }
+}
+
+async function checkExpertSealPaletteModule() {
+  const palettePath = join(SHELL_ROOT, 'src', 'product', 'experts', 'expert-seal-palette.ts')
+  if (!existsSync(palettePath)) {
+    return {
+      pass: false,
+      exists: false,
+      reason: `Missing ${palettePath}`,
+    }
+  }
+  const bundled = await build({
+    entryPoints: [palettePath],
+    bundle: true,
+    write: false,
+    format: 'esm',
+    platform: 'node',
+    target: 'node22',
+    logLevel: 'silent',
+  })
+  const mod = await import(`data:text/javascript;base64,${Buffer.from(bundled.outputFiles[0].text).toString('base64')}`)
+  if (typeof mod.resolveExpertSealDomain !== 'function') {
+    return {
+      pass: false,
+      exists: true,
+      reason: 'expert-seal-palette.ts does not export resolveExpertSealDomain',
+    }
+  }
+  const expectedIds = [
+    ...Array.from({ length: 3 }, (_, idx) => `MGT-${String(idx + 1).padStart(3, '0')}`),
+    ...Array.from({ length: 50 }, (_, idx) => `AGT-${String(idx + 1).padStart(3, '0')}`),
+  ]
+  const counts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 }
+  const invalid = []
+  for (const id of expectedIds) {
+    const domain = mod.resolveExpertSealDomain(id)
+    if (typeof domain === 'number' && domain >= 1 && domain <= 6) {
+      counts[domain] += 1
+    } else {
+      invalid.push({ id, domain })
+    }
+  }
+  const listedIds = typeof mod.listAll53ExpertSealIds === 'function' ? mod.listAll53ExpertSealIds() : null
+  const listedCountOk = Array.isArray(listedIds) && listedIds.length === 53
+  const countsMatch = Object.entries(EXPECTED_SEAL_COUNTS).every(([k, expected]) => counts[Number(k)] === expected)
+  return {
+    pass: invalid.length === 0 && countsMatch && listedCountOk,
+    exists: true,
+    coveredCount: expectedIds.length - invalid.length,
+    totalExpected: 53,
+    listedCount: Array.isArray(listedIds) ? listedIds.length : null,
+    counts,
+    expectedCounts: EXPECTED_SEAL_COUNTS,
+    invalid,
+  }
+}
+
+async function openEgoLiteCdp(browserBin, allowedPort) {
+  const udd = mkdtempSync(join(tmpdir(), 'sage-atelier3-ego-'))
+  const child = spawn(browserBin, [
+    '--headless=new',
+    '--hide-scrollbars',
+    '--enable-features=OverlayScrollbar',
+    '--disable-gpu',
+    '--no-first-run',
+    '--no-default-browser-check',
+    '--disable-background-networking',
+    '--remote-debugging-port=0',
+    `--user-data-dir=${udd}`,
+    'about:blank',
+  ], { stdio: ['ignore', 'pipe', 'pipe'] })
+
+  const port = await new Promise((resolvePort, rejectPort) => {
+    let stderr = ''
+    const timer = setTimeout(() => {
+      rejectPort(new Error(`Headless Ego Lite startup timeout: ${stderr.slice(-400)}`))
+    }, process.env.CI ? 30_000 : 15_000)
+    const onData = (chunk) => {
+      stderr += chunk.toString('utf8')
+      const match = /DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)\//u.exec(stderr)
+      if (match) {
+        clearTimeout(timer)
+        child.stderr.off('data', onData)
+        resolvePort(Number(match[1]))
+      }
+    }
+    child.stderr.on('data', onData)
+    child.once('exit', (code) => {
+      clearTimeout(timer)
+      rejectPort(new Error(`Headless Ego Lite exited prematurely with code ${String(code)}`))
+    })
+  })
+
+  let pageWsUrl
+  try {
+    pageWsUrl = await waitForBrowserPageTargetWsUrl(port)
+  } catch (err) {
+    child.kill('SIGKILL')
+    rmSync(udd, { recursive: true, force: true })
+    throw err
+  }
+
+  const ws = new WebSocket(pageWsUrl)
+  await new Promise((res, rej) => {
+    ws.addEventListener('open', () => res(), { once: true })
+    ws.addEventListener('error', (ev) => rej(new Error(`CDP WebSocket error: ${String(ev)}`)), { once: true })
+  })
+
+  let seq = 1
+  const pending = new Map()
+  const pageErrors = []
+
+  const send = (method, params = {}) => new Promise((res, rej) => {
+    const id = seq++
+    pending.set(id, { res, rej })
+    ws.send(JSON.stringify({ id, method, params }))
+  })
+
+  ws.addEventListener('message', (ev) => {
+    const msg = JSON.parse(String(ev.data))
+    if (msg.method === 'Runtime.exceptionThrown') {
+      pageErrors.push(JSON.stringify(msg.params))
+    }
+    if (msg.method === 'Fetch.requestPaused' && msg.params?.requestId) {
+      const reqUrl = msg.params.request?.url ?? ''
+      let allow = reqUrl.startsWith('data:') || reqUrl.startsWith('blob:') || reqUrl === 'about:blank'
+      if (!allow) {
+        try {
+          const parsed = new URL(reqUrl)
+          allow = parsed.hostname === '127.0.0.1' && Number(parsed.port) === allowedPort
+        } catch {
+          allow = false
+        }
+      }
+      void send(
+        allow ? 'Fetch.continueRequest' : 'Fetch.failRequest',
+        allow
+          ? { requestId: msg.params.requestId }
+          : { requestId: msg.params.requestId, errorReason: 'BlockedByClient' },
+      )
+      return
+    }
+    if (msg.id && pending.has(msg.id)) {
+      const slot = pending.get(msg.id)
+      pending.delete(msg.id)
+      if (msg.error) slot.rej(new Error(msg.error.message))
+      else slot.res(msg.result ?? {})
+    }
+  })
+
+  await send('Page.enable')
+  await send('Runtime.enable')
+  await send('Fetch.enable', { patterns: [{ urlPattern: '*' }] })
+
+  const evalJson = async (expression) => {
+    const out = await send('Runtime.evaluate', {
+      expression,
+      returnByValue: true,
+      awaitPromise: true,
+    })
+    if (out.exceptionDetails) {
+      throw new Error(`Runtime.evaluate failed: ${JSON.stringify(out.exceptionDetails)}`)
+    }
+    return out.result?.value
+  }
+
+  const waitFor = async (predicateExpr, timeoutMs = process.env.CI ? 20_000 : 12_000) => {
+    const start = Date.now()
+    let lastTransient = null
+    while (Date.now() - start < timeoutMs) {
+      try {
+        if (await evalJson(`Boolean(${predicateExpr})`)) return
+        lastTransient = null
+      } catch (err) {
+        if (!/Cannot read properties of (null|undefined)|Execution context was destroyed|Cannot find context|Inspected target navigated|frame was detached/iu.test(String(err))) {
+          throw err
+        }
+        lastTransient = err
+      }
+      await new Promise((r) => setTimeout(r, 80))
+    }
+    throw new Error(`waitFor timeout: ${predicateExpr}${lastTransient ? `\nLAST: ${String(lastTransient)}` : ''}`)
+  }
+
+  const nav = async (url, width, height) => {
+    await send('Emulation.setDeviceMetricsOverride', {
+      width,
+      height,
+      deviceScaleFactor: 1,
+      mobile: false,
+    })
+    await send('Page.navigate', { url })
+    await waitFor('document.readyState === "complete" && document.querySelector(".sage-desktop.product-window") !== null')
+    await evalJson('(async () => { if (document.fonts && document.fonts.ready) await document.fonts.ready; return true; })()')
+    await new Promise((r) => setTimeout(r, 260))
+  }
+
+  const close = async () => {
+    try { ws.close() } catch { /* ignore */ }
+    child.kill('SIGTERM')
+    await new Promise((r) => setTimeout(r, 200))
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        rmSync(udd, { recursive: true, force: true })
+        return
+      } catch {
+        await new Promise((r) => setTimeout(r, 400))
+      }
+    }
+    rmSync(udd, { recursive: true, force: true })
+  }
+
+  return { nav, evalJson, waitFor, close, pageErrors }
+}
+
+/**
+ * In-page DOM evaluator covering:
+ *  - Overflow & sidebar width
+ *  - Runtime CSS gradients (all elements + ::before/::after + <style> sheets)
+ *  - Solid box-in-box (4-side solid bordered nested block containers + card selector pairs)
+ *  - Disabled elements effective opacity === 1 (100%)
+ *  - WCAG 2.2 AA contrast >= 4.5:1 across all visible text nodes, placeholders, disabled controls & mineral seals
+ *  - Optional macOS traffic-light (0..76 x 0..38) overlap check
+ */
+function buildDomAuditExpression({ label, checkTrafficLights = false }) {
+  return `(() => {
+    const LABEL = ${JSON.stringify(label)};
+    const CHECK_TRAFFIC_LIGHTS = ${checkTrafficLights ? 'true' : 'false'};
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+
+    function isVisible(el) {
+      if (!el || el.nodeType !== 1) return false;
+      if (el.tagName === 'OPTION' || el.tagName === 'OPTGROUP' || el.tagName === 'SCRIPT' || el.tagName === 'STYLE') return false;
+      const cls = typeof el.className === 'string' ? el.className : '';
+      if (/\\b(sg-sr-only|sr-only|visually-hidden)\\b/.test(cls)) return false;
+      const cs = getComputedStyle(el);
+      if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) === 0) return false;
+      const rect = el.getBoundingClientRect();
+      if (rect.width <= 0.5 || rect.height <= 0.5) return false;
+      let p = el.parentElement;
+      while (p && p !== document.documentElement) {
+        const pCls = typeof p.className === 'string' ? p.className : '';
+        if (/\\b(sg-sr-only|sr-only|visually-hidden)\\b/.test(pCls)) return false;
+        const pcs = getComputedStyle(p);
+        if (pcs.display === 'none' || pcs.visibility === 'hidden') return false;
+        if ((pcs.overflow === 'hidden' || pcs.overflowY === 'hidden' || pcs.overflow === 'clip') && p.getBoundingClientRect().height <= 0.5) return false;
+        p = p.parentElement;
+      }
+      return true;
+    }
+
+    function selectorOf(el) {
+      if (!el) return '';
+      if (el.id) return '#' + el.id;
+      const cls = typeof el.className === 'string' && el.className.trim()
+        ? '.' + el.className.trim().split(/\\s+/).slice(0, 3).join('.')
+        : '';
+      return el.tagName.toLowerCase() + cls;
+    }
+
+    function parseRgba(str) {
+      if (!str || str === 'transparent' || str === 'none') return { r: 0, g: 0, b: 0, a: 0 };
+      const m = str.match(/rgba?\\(\\s*([\\d.]+)[\\s,]+([\\d.]+)[\\s,]+([\\d.]+)(?:[\\s,/]+([\\d.]+))?\\s*\\)/i);
+      if (!m) return { r: 0, g: 0, b: 0, a: 0 };
+      return {
+        r: parseFloat(m[1]),
+        g: parseFloat(m[2]),
+        b: parseFloat(m[3]),
+        a: m[4] === undefined ? 1 : parseFloat(m[4]),
+      };
+    }
+
+    function compositeOver(fg, bg) {
+      const a = fg.a + bg.a * (1 - fg.a);
+      if (a === 0) return { r: 0, g: 0, b: 0, a: 0 };
+      return {
+        r: (fg.r * fg.a + bg.r * bg.a * (1 - fg.a)) / a,
+        g: (fg.g * fg.a + bg.g * bg.a * (1 - fg.a)) / a,
+        b: (fg.b * fg.a + bg.b * bg.a * (1 - fg.a)) / a,
+        a,
+      };
+    }
+
+    function getEffectiveBg(el) {
+      const layers = [];
+      let cur = el;
+      while (cur && cur.nodeType === 1) {
+        const cs = getComputedStyle(cur);
+        const bg = parseRgba(cs.backgroundColor);
+        const op = parseFloat(cs.opacity);
+        if (bg.a > 0) layers.push({ r: bg.r, g: bg.g, b: bg.b, a: bg.a * op });
+        if (bg.a * op >= 0.999) break;
+        cur = cur.parentElement;
+      }
+      let acc = parseRgba(getComputedStyle(document.body).backgroundColor);
+      if (acc.a < 0.999) acc = parseRgba(getComputedStyle(document.documentElement).backgroundColor);
+      if (acc.a < 0.999) acc = { r: 252, g: 251, b: 248, a: 1 };
+      for (let i = layers.length - 1; i >= 0; i -= 1) {
+        acc = compositeOver(layers[i], acc);
+      }
+      return acc;
+    }
+
+    function getEffectiveOpacity(el) {
+      let op = 1;
+      let cur = el;
+      while (cur && cur.nodeType === 1) {
+        op *= parseFloat(getComputedStyle(cur).opacity);
+        cur = cur.parentElement;
+      }
+      return op;
+    }
+
+    function relLuminance(c) {
+      const ch = [c.r, c.g, c.b].map((v) => {
+        const s = v / 255;
+        return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+      });
+      return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+    }
+
+    function contrastRatio(fg, bg) {
+      const effFg = compositeOver(fg, bg);
+      const l1 = relLuminance(effFg);
+      const l2 = relLuminance(bg);
+      return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    }
+
+    // 1. Overflow & sidebar geometry
+    const sidebar = document.querySelector('.product-sidebar');
+    const sidebarWidth = sidebar ? Math.round(sidebar.getBoundingClientRect().width) : 0;
+    const overflowX = document.documentElement.scrollWidth > vw + 1;
+
+    // 2. Runtime CSS gradients (all elements + ::before/::after + inline <style> tags)
+    const allEls = [...document.querySelectorAll('*')];
+    const runtimeGradients = [];
+    for (const el of allEls) {
+      for (const pseudo of [null, '::before', '::after']) {
+        const bgImg = getComputedStyle(el, pseudo).backgroundImage;
+        if (bgImg && bgImg !== 'none' && /gradient\\s*\\(/i.test(bgImg)) {
+          runtimeGradients.push({ selector: selectorOf(el) + (pseudo || ''), backgroundImage: bgImg });
+        }
+      }
+    }
+    const styleTagGradients = [];
+    for (const st of document.querySelectorAll('style')) {
+      const text = st.textContent || '';
+      const hits = [...text.matchAll(/(?:linear|radial|conic|repeating-linear|repeating-radial|repeating-conic)-gradient\\s*\\(/gi)];
+      if (hits.length > 0) styleTagGradients.push({ count: hits.length, sample: hits[0][0] });
+    }
+
+    // 3. Solid box-in-box (general 4-side solid nested containers + Sage card containers)
+    function hasFullSolidBorder(el) {
+      const cs = getComputedStyle(el);
+      for (const side of ['Top', 'Right', 'Bottom', 'Left']) {
+        const w = parseFloat(cs['border' + side + 'Width']) || 0;
+        const style = cs['border' + side + 'Style'];
+        const col = parseRgba(cs['border' + side + 'Color']);
+        if (w < 0.5 || style !== 'solid' || col.a === 0) return false;
+      }
+      return true;
+    }
+
+    const IGNORED_TAGS = new Set(['BUTTON', 'INPUT', 'TEXTAREA', 'SELECT', 'A', 'KBD', 'SPAN', 'LABEL', 'IMG', 'SVG', 'TABLE', 'THEAD', 'TBODY', 'TR', 'TD', 'TH']);
+    const borderedContainers = allEls.filter((el) => {
+      if (!isVisible(el)) return false;
+      if (IGNORED_TAGS.has(el.tagName)) return false;
+      if (el.matches('.sg-segmented, .sg-switch, .switch-pill, .expert-mineral-seal, .sg-tag, .sg-badge, .sg-status-dot, .sg-info-popover, .sg-popover, .sg-dialog, [role="dialog"]')) return false;
+      const r = el.getBoundingClientRect();
+      if (r.width < 120 || r.height < 48) return false;
+      return hasFullSolidBorder(el);
+    });
+    const solidBoxInBox = [];
+    for (const outer of borderedContainers) {
+      for (const inner of borderedContainers) {
+        if (outer === inner || !outer.contains(inner)) continue;
+        const iCs = getComputedStyle(inner);
+        if (iCs.position === 'fixed' || iCs.position === 'absolute') continue;
+        solidBoxInBox.push({ outer: selectorOf(outer), inner: selectorOf(inner) });
+      }
+    }
+
+    // 4. Disabled opacity === 1 (100%)
+    const disabledEls = [...document.querySelectorAll('[disabled], [aria-disabled="true"], .is-disabled, .ds1-solid-disabled')].filter(isVisible);
+    const disabledOpacityViolations = [];
+    for (const el of disabledEls) {
+      const op = getEffectiveOpacity(el);
+      if (op < 0.999) {
+        disabledOpacityViolations.push({
+          selector: selectorOf(el),
+          text: (el.textContent || '').trim().slice(0, 32),
+          opacity: Number(op.toFixed(3)),
+        });
+      }
+    }
+    const disabledOpacity1Pct = disabledEls.length === 0
+      ? 100
+      : Number((((disabledEls.length - disabledOpacityViolations.length) / disabledEls.length) * 100).toFixed(2));
+
+    // 5. WCAG 2.2 AA contrast >= 4.5:1 across visible text nodes & placeholders
+    const contrastFailures = [];
+    let minContrast = 999;
+    let minContrastSample = null;
+    let textNodesChecked = 0;
+
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+    let node;
+    while ((node = walker.nextNode())) {
+      const txt = (node.nodeValue || '').trim();
+      if (!txt) continue;
+      const el = node.parentElement;
+      if (!el || !isVisible(el)) continue;
+      if (el.closest('[aria-hidden="true"]') && !el.matches('.expert-mineral-seal, .expert-mineral-seal *, .expert-avatar-initial')) continue;
+      const rect = el.getBoundingClientRect();
+      if (rect.width <= 2 || rect.height <= 2) continue;
+
+      const cs = getComputedStyle(el);
+      const fg = parseRgba(cs.color);
+      fg.a *= getEffectiveOpacity(el);
+      const bg = getEffectiveBg(el);
+      const ratio = contrastRatio(fg, bg);
+      textNodesChecked += 1;
+
+      if (ratio < minContrast) {
+        minContrast = ratio;
+        minContrastSample = {
+          selector: selectorOf(el),
+          text: txt.slice(0, 36),
+          color: cs.color,
+          bg: 'rgb(' + Math.round(bg.r) + ', ' + Math.round(bg.g) + ', ' + Math.round(bg.b) + ')',
+          ratio: Number(ratio.toFixed(2)),
+        };
+      }
+      if (ratio < 4.49) {
+        contrastFailures.push({
+          selector: selectorOf(el),
+          text: txt.slice(0, 36),
+          color: cs.color,
+          bg: 'rgb(' + Math.round(bg.r) + ', ' + Math.round(bg.g) + ', ' + Math.round(bg.b) + ')',
+          ratio: Number(ratio.toFixed(2)),
+        });
+      }
+    }
+
+    const inputs = [...document.querySelectorAll('input[placeholder], textarea[placeholder]')].filter(isVisible);
+    for (const inp of inputs) {
+      const phCs = getComputedStyle(inp, '::placeholder');
+      const fg = parseRgba(phCs.color);
+      const op = parseFloat(phCs.opacity);
+      if (!Number.isNaN(op)) fg.a *= op;
+      const bg = getEffectiveBg(inp);
+      const ratio = contrastRatio(fg, bg);
+      textNodesChecked += 1;
+      if (ratio < minContrast) {
+        minContrast = ratio;
+        minContrastSample = {
+          selector: selectorOf(inp) + '::placeholder',
+          text: (inp.getAttribute('placeholder') || '').slice(0, 36),
+          color: phCs.color,
+          bg: 'rgb(' + Math.round(bg.r) + ', ' + Math.round(bg.g) + ', ' + Math.round(bg.b) + ')',
+          ratio: Number(ratio.toFixed(2)),
+        };
+      }
+      if (ratio < 4.49) {
+        contrastFailures.push({
+          selector: selectorOf(inp) + '::placeholder',
+          text: (inp.getAttribute('placeholder') || '').slice(0, 36),
+          color: phCs.color,
+          bg: 'rgb(' + Math.round(bg.r) + ', ' + Math.round(bg.g) + ', ' + Math.round(bg.b) + ')',
+          ratio: Number(ratio.toFixed(2)),
+        });
+      }
+    }
+
+    // 6. Optional macOS traffic-light overlap check (0..76 x 0..38)
+    const trafficLightOverlaps = [];
+    if (CHECK_TRAFFIC_LIGHTS) {
+      const clipOverflows = new Set(['auto', 'scroll', 'hidden', 'clip']);
+      for (const el of document.querySelectorAll('button, a, input, select, textarea, [role="button"], [role="tab"]')) {
+        if (!isVisible(el)) continue;
+        const r = el.getBoundingClientRect();
+        let visLeft = r.left;
+        let visTop = r.top;
+        let visRight = r.right;
+        let visBottom = r.bottom;
+        let anc = el.parentElement;
+        while (anc && anc !== document.documentElement) {
+          const acs = getComputedStyle(anc);
+          if (clipOverflows.has(acs.overflow) || clipOverflows.has(acs.overflowX) || clipOverflows.has(acs.overflowY)) {
+            const ar = anc.getBoundingClientRect();
+            visLeft = Math.max(visLeft, ar.left);
+            visTop = Math.max(visTop, ar.top);
+            visRight = Math.min(visRight, ar.right);
+            visBottom = Math.min(visBottom, ar.bottom);
+          }
+          anc = anc.parentElement;
+        }
+        if (visRight > visLeft + 0.5 && visBottom > visTop + 0.5 && visLeft < 76 && visTop < 38 && visRight > 4 && visBottom > 4) {
+          trafficLightOverlaps.push({
+            label: (el.getAttribute('aria-label') || el.textContent || '').trim().slice(0, 48),
+            rect: { x: Math.round(visLeft), y: Math.round(visTop), w: Math.round(visRight - visLeft), h: Math.round(visBottom - visTop) },
+          });
+        }
+      }
+    }
+
+    const gradientCount = runtimeGradients.length + styleTagGradients.length;
+    const pass = !overflowX
+      && gradientCount === 0
+      && solidBoxInBox.length === 0
+      && disabledOpacityViolations.length === 0
+      && contrastFailures.length === 0
+      && trafficLightOverlaps.length === 0;
+
+    return {
+      label: LABEL,
+      pass,
+      viewport: { width: vw, height: vh },
+      sidebarWidth,
+      overflowX,
+      gradientCount,
+      runtimeGradients: runtimeGradients.slice(0, 10),
+      styleTagGradients: styleTagGradients.slice(0, 10),
+      solidBoxInBoxCount: solidBoxInBox.length,
+      solidBoxInBox: solidBoxInBox.slice(0, 10),
+      disabledChecked: disabledEls.length,
+      disabledOpacity1Pct,
+      disabledOpacityViolations: disabledOpacityViolations.slice(0, 10),
+      textNodesChecked,
+      minContrastRatio: textNodesChecked > 0 ? Number(minContrast.toFixed(2)) : null,
+      minContrastSample,
+      contrastFailureCount: contrastFailures.length,
+      contrastFailures: contrastFailures.slice(0, 15),
+      trafficLightOverlaps: trafficLightOverlaps.slice(0, 10),
+    };
+  })()`
+}
+
+/**
+ * Resolve computed CSS variables and verify token-level WCAG 2.2 AA contrast >= 4.5:1
+ * for the active (theme x mode) surface directly inside Chromium so hex/rgb/color-mix
+ * evaluate identically to runtime rendering.
+ */
+function buildSurfaceTokenAuditExpression(theme, mode, expectedRadius) {
+  return `(() => {
+    const root = document.documentElement;
+    const rootCs = getComputedStyle(root);
+    const activeTheme = root.getAttribute('data-sage-style');
+    const activeMode = root.getAttribute('data-sage-theme-effective');
+    const radius = rootCs.getPropertyValue('--sage-radius').trim();
+
+    const TOKEN_NAMES = [
+      '--sage-sidebar',
+      '--sage-canvas',
+      '--sage-surface',
+      '--sage-raised',
+      '--sage-s4',
+      '--sage-s4-border',
+      '--sage-ink',
+      '--sage-muted',
+      '--sage-faint',
+      '--sage-primary',
+      '--sage-primary-text',
+      '--sage-disabled',
+      '--sage-disabled-text',
+      '--sage-brand',
+      '--sage-brand-soft',
+      '--sage-tag-text',
+      '--sage-seal-ink',
+      '--sage-d1', '--sage-d1-soft',
+      '--sage-d2', '--sage-d2-soft',
+      '--sage-d3', '--sage-d3-soft',
+      '--sage-d4', '--sage-d4-soft',
+      '--sage-d5', '--sage-d5-soft',
+      '--sage-d6', '--sage-d6-soft',
+    ];
+
+    const probe = document.createElement('div');
+    probe.style.position = 'fixed';
+    probe.style.left = '-9999px';
+    probe.style.width = '1px';
+    probe.style.height = '1px';
+    document.body.appendChild(probe);
+
+    function parseRgba(str) {
+      const m = (str || '').match(/rgba?\\(\\s*([\\d.]+)[\\s,]+([\\d.]+)[\\s,]+([\\d.]+)(?:[\\s,/]+([\\d.]+))?\\s*\\)/i);
+      if (!m) return null;
+      return {
+        r: parseFloat(m[1]),
+        g: parseFloat(m[2]),
+        b: parseFloat(m[3]),
+        a: m[4] === undefined ? 1 : parseFloat(m[4]),
+      };
+    }
+
+    function compositeOver(fg, bg) {
+      const a = fg.a + bg.a * (1 - fg.a);
+      if (a === 0) return { r: 0, g: 0, b: 0, a: 0 };
+      return {
+        r: (fg.r * fg.a + bg.r * bg.a * (1 - fg.a)) / a,
+        g: (fg.g * fg.a + bg.g * bg.a * (1 - fg.a)) / a,
+        b: (fg.b * fg.a + bg.b * bg.a * (1 - fg.a)) / a,
+        a,
+      };
+    }
+
+    function relLuminance(c) {
+      const ch = [c.r, c.g, c.b].map((v) => {
+        const s = v / 255;
+        return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+      });
+      return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+    }
+
+    function contrast(fg, bg) {
+      const eff = compositeOver(fg, bg);
+      const l1 = relLuminance(eff);
+      const l2 = relLuminance(bg);
+      return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    }
+
+    const rawTokens = {};
+    const resolvedRgb = {};
+    const missingTokens = [];
+    for (const name of TOKEN_NAMES) {
+      const raw = rootCs.getPropertyValue(name).trim();
+      rawTokens[name] = raw;
+      if (!raw) {
+        missingTokens.push(name);
+        continue;
+      }
+      probe.style.backgroundColor = '';
+      probe.style.backgroundColor = 'var(' + name + ')';
+      const computed = getComputedStyle(probe).backgroundColor;
+      const parsed = parseRgba(computed);
+      if (!parsed || parsed.a === 0) {
+        missingTokens.push(name);
+      } else {
+        resolvedRgb[name] = parsed;
+      }
+    }
+    probe.remove();
+
+    const canvasBg = resolvedRgb['--sage-canvas'] || { r: 252, g: 251, b: 248, a: 1 };
+    const resolveBg = (key) => {
+      const c = resolvedRgb[key];
+      if (!c) return null;
+      return c.a >= 0.999 ? c : compositeOver(c, canvasBg);
+    };
+
+    const PAIRS = [
+      ['ink/S0', '--sage-ink', '--sage-sidebar', 4.5],
+      ['ink/S1', '--sage-ink', '--sage-canvas', 4.5],
+      ['ink/S2', '--sage-ink', '--sage-surface', 4.5],
+      ['ink/S3', '--sage-ink', '--sage-raised', 4.5],
+      ['ink/S4', '--sage-ink', '--sage-s4', 4.5],
+      ['muted/S0', '--sage-muted', '--sage-sidebar', 4.5],
+      ['muted/S1', '--sage-muted', '--sage-canvas', 4.5],
+      ['muted/S2', '--sage-muted', '--sage-surface', 4.5],
+      ['muted/S3', '--sage-muted', '--sage-raised', 4.5],
+      ['faint/S1', '--sage-faint', '--sage-canvas', 4.5],
+      ['faint/S2', '--sage-faint', '--sage-surface', 4.5],
+      ['faint/S3', '--sage-faint', '--sage-raised', 4.5],
+      ['primary', '--sage-primary-text', '--sage-primary', 4.5],
+      ['disabled', '--sage-disabled-text', '--sage-disabled', 4.5],
+      ['tag-soft', '--sage-tag-text', '--sage-brand-soft', 4.5],
+      ['d1-seal', '--sage-seal-ink', '--sage-d1', 4.5],
+      ['d2-seal', '--sage-seal-ink', '--sage-d2', 4.5],
+      ['d3-seal', '--sage-seal-ink', '--sage-d3', 4.5],
+      ['d4-seal', '--sage-seal-ink', '--sage-d4', 4.5],
+      ['d5-seal', '--sage-seal-ink', '--sage-d5', 4.5],
+      ['d6-seal', '--sage-seal-ink', '--sage-d6', 4.5],
+      ['d1-soft-border', '--sage-d1', '--sage-d1-soft', 3.0],
+      ['d2-soft-border', '--sage-d2', '--sage-d2-soft', 3.0],
+      ['d3-soft-border', '--sage-d3', '--sage-d3-soft', 3.0],
+      ['d4-soft-border', '--sage-d4', '--sage-d4-soft', 3.0],
+      ['d5-soft-border', '--sage-d5', '--sage-d5-soft', 3.0],
+      ['d6-soft-border', '--sage-d6', '--sage-d6-soft', 3.0],
+    ];
+
+    const pairResults = [];
+    const pairFailures = [];
+    let minTokenContrast = 999;
+    let minTextContrast = 999;
+    for (const [id, fgKey, bgKey, minRatio] of PAIRS) {
+      const fg = resolvedRgb[fgKey];
+      const bg = resolveBg(bgKey);
+      if (!fg || !bg) {
+        pairFailures.push({ id, fgKey, bgKey, minRatio, reason: 'unresolved token' });
+        continue;
+      }
+      const ratio = Number(contrast(fg, bg).toFixed(2));
+      if (ratio < minTokenContrast) minTokenContrast = ratio;
+      if (minRatio >= 4.5 && ratio < minTextContrast) minTextContrast = ratio;
+      pairResults.push({ id, ratio, minRatio });
+      if (ratio < minRatio) {
+        pairFailures.push({ id, fgKey, bgKey, fg: rawTokens[fgKey], bg: rawTokens[bgKey], ratio, minRatio });
+      }
+    }
+
+    const expectedRadius = ${JSON.stringify(expectedRadius)};
+    const radiusMatch = radius === expectedRadius;
+    const themeMatch = activeTheme === ${JSON.stringify(theme)} && activeMode === ${JSON.stringify(mode)};
+
+    return {
+      pass: themeMatch && radiusMatch && missingTokens.length === 0 && pairFailures.length === 0,
+      theme: activeTheme,
+      mode: activeMode,
+      radius,
+      expectedRadius,
+      radiusMatch,
+      sTokens: {
+        S0: rawTokens['--sage-sidebar'],
+        S1: rawTokens['--sage-canvas'],
+        S2: rawTokens['--sage-surface'],
+        S3: rawTokens['--sage-raised'],
+        S4: rawTokens['--sage-s4'],
+        S4Border: rawTokens['--sage-s4-border'],
+      },
+      missingTokens,
+      minTokenContrast: pairResults.length > 0 ? minTokenContrast : null,
+      pairCount: pairResults.length,
+      pairFailures,
+    };
+  })()`
+}
+
+async function main() {
+  const opts = parseArgs(process.argv.slice(2))
+  const failures = []
+
+  const browserCheck = assertBrowserBinary()
+  if (!browserCheck.pass) failures.push(`browser: ${browserCheck.reason}`)
+
+  const bundleCheck = checkDesktopBundleBudget(opts.maxBundleBytes)
+  if (!bundleCheck.pass) failures.push(`bundle: ${bundleCheck.reason}`)
+
+  const staticCssCheck = await checkStaticCssGradients()
+  if (!staticCssCheck.pass) failures.push(`static-css: ${staticCssCheck.gradientCount} gradients found`)
+
+  const sealPaletteCheck = await checkExpertSealPaletteModule()
+  if (!sealPaletteCheck.pass) {
+    failures.push(`seal-palette: ${sealPaletteCheck.reason ?? JSON.stringify(sealPaletteCheck.counts)}`)
+  }
+
+  const report = {
+    generatedAt: new Date().toISOString(),
+    browserCheck,
+    bundleCheck,
+    staticCssCheck,
+    sealPaletteCheck,
+    corePages: {},
+    collapsed800: {},
+    surfaces: [],
+    pageErrors: [],
+    pass: false,
+  }
+
+  if (!browserCheck.pass) {
+    mkdirSync(dirname(opts.reportPath), { recursive: true })
+    writeFileSync(opts.reportPath, `${JSON.stringify(report, null, 2)}\n`, 'utf8')
+    console.error(`[FAIL] ${browserCheck.reason}`)
+    process.exit(1)
+  }
+
+  const outDir = mkdtempSync(join(tmpdir(), 'sage-atelier3-wh-'))
+  let srv = null
+  let browser = null
+  try {
+    srv = await startWebHarnessServer({ outDir, port: 0, baselinePngDir: null })
+    browser = await openEgoLiteCdp(browserCheck.resolved, srv.port)
+
+    const harnessUrl = (params) => {
+      const qs = new URLSearchParams({ hud: 'hidden', ...params })
+      return `${srv.url}?${qs.toString()}`
+    }
+
+    // ------------------------------------------------------------------
+    // 1. Core pages sweep (1440x900)
+    // ------------------------------------------------------------------
+    // 1a. Home (新任务)
+    await browser.nav(harnessUrl({ page: '新任务', scenario: '03c-home-sage', theme: 'fashion-editorial', colorMode: 'light' }), 1440, 900)
+    await browser.waitFor('document.querySelector(".home-composer") !== null')
+    const homeAudit = await browser.evalJson(buildDomAuditExpression({ label: 'core:home-1440' }))
+    const homeOk = homeAudit.pass && homeAudit.sidebarWidth === 256
+    report.corePages.home = { ...homeAudit, pass: homeOk }
+    if (!homeOk) failures.push(`core:home failed (sidebar=${homeAudit.sidebarWidth}, grad=${homeAudit.gradientCount}, box=${homeAudit.solidBoxInBoxCount}, op=${homeAudit.disabledOpacity1Pct}%, contrastFails=${homeAudit.contrastFailureCount})`)
+
+    // 1b. Experts (专家) — 53-seat 6-domain [data-seal-domain] verification
+    await browser.nav(harnessUrl({ page: '专家', scenario: 'streaming-chat', theme: 'fashion-editorial', colorMode: 'light' }), 1440, 900)
+    await browser.waitFor('document.querySelector(".experts-sections") !== null')
+    const expertsAudit = await browser.evalJson(buildDomAuditExpression({ label: 'core:experts-1440' }))
+    const expertsSeals = await browser.evalJson(`(() => {
+      const seen = new Map();
+      const cards = [...document.querySelectorAll('.expert-card[data-expert-id]')];
+      for (const card of cards) {
+        const id = (card.getAttribute('data-expert-id') || '').toUpperCase();
+        if (!/^(MGT-\\d{3}|AGT-\\d{3})$/.test(id)) continue;
+        const sealEl = card.querySelector('[data-seal-domain]');
+        const domainRaw = sealEl ? sealEl.getAttribute('data-seal-domain') : null;
+        const domain = domainRaw ? Number(domainRaw) : null;
+        if (!seen.has(id) || (seen.get(id) === null && domain !== null)) {
+          seen.set(id, domain);
+        }
+      }
+      const counts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
+      const missingSealIds = [];
+      for (const [id, domain] of seen.entries()) {
+        if (domain >= 1 && domain <= 6) counts[domain] += 1;
+        else missingSealIds.push(id);
+      }
+      return {
+        uniqueBuiltInCount: seen.size,
+        renderedSealCount: seen.size - missingSealIds.length,
+        counts,
+        missingSealIds: missingSealIds.slice(0, 10),
+        mineralSealClassCount: document.querySelectorAll('.expert-mineral-seal[data-seal-domain]').length,
+      };
+    })()`)
+    const domSealCountsMatch = expertsSeals.uniqueBuiltInCount === 53
+      && expertsSeals.renderedSealCount === 53
+      && Object.entries(EXPECTED_SEAL_COUNTS).every(([k, expected]) => expertsSeals.counts[Number(k)] === expected)
+    const expertsOk = expertsAudit.pass && domSealCountsMatch
+    report.corePages.experts = { ...expertsAudit, seals: expertsSeals, domSealCountsMatch, pass: expertsOk }
+    if (!expertsOk) failures.push(`core:experts failed (seals=${expertsSeals.renderedSealCount}/53, counts=${JSON.stringify(expertsSeals.counts)}, auditPass=${expertsAudit.pass})`)
+
+    // 1c. Workflows (工作流)
+    await browser.nav(harnessUrl({ page: '工作流', scenario: 'streaming-chat', theme: 'fashion-editorial', colorMode: 'light' }), 1440, 900)
+    const workflowsAudit = await browser.evalJson(buildDomAuditExpression({ label: 'core:workflows-1440' }))
+    report.corePages.workflows = workflowsAudit
+    if (!workflowsAudit.pass) failures.push(`core:workflows failed (grad=${workflowsAudit.gradientCount}, box=${workflowsAudit.solidBoxInBoxCount}, op=${workflowsAudit.disabledOpacity1Pct}%, contrastFails=${workflowsAudit.contrastFailureCount})`)
+
+    // 1d. Extensions (扩展)
+    await browser.nav(harnessUrl({ page: '扩展', scenario: 'streaming-chat', theme: 'fashion-editorial', colorMode: 'light' }), 1440, 900)
+    const extensionsAudit = await browser.evalJson(buildDomAuditExpression({ label: 'core:extensions-1440' }))
+    report.corePages.extensions = extensionsAudit
+    if (!extensionsAudit.pass) failures.push(`core:extensions failed (grad=${extensionsAudit.gradientCount}, box=${extensionsAudit.solidBoxInBoxCount}, op=${extensionsAudit.disabledOpacity1Pct}%, contrastFails=${extensionsAudit.contrastFailureCount})`)
+
+    // 1e. Settings (账号与设置) — 12-item rail + active terracotta indicator + 36x22px role="switch"
+    await browser.nav(harnessUrl({ page: '账号与设置', scenario: '68b-appearance-switched', theme: 'fashion-editorial', colorMode: 'light' }), 1440, 900)
+    await browser.waitFor('document.querySelectorAll(".settings-nav ul button").length === 12')
+    const settingsAudit = await browser.evalJson(buildDomAuditExpression({ label: 'core:settings-1440' }))
+    const settingsRailCheck = await browser.evalJson(`(() => {
+      const btns = [...document.querySelectorAll('.settings-nav ul button')];
+      const labels = btns.map((b) => (b.textContent || '').trim());
+      const activeBtn = document.querySelector('.settings-nav ul button[aria-current="page"]');
+      let indicator = null;
+      if (activeBtn) {
+        const before = getComputedStyle(activeBtn, '::before');
+        const brandRaw = getComputedStyle(document.documentElement).getPropertyValue('--sage-brand').trim();
+        const probe = document.createElement('div');
+        probe.style.backgroundColor = 'var(--sage-brand)';
+        document.body.appendChild(probe);
+        const brandComputed = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        indicator = {
+          content: before.content,
+          width: parseFloat(before.width) || 0,
+          height: parseFloat(before.height) || 0,
+          backgroundColor: before.backgroundColor,
+          brandRaw,
+          brandComputed,
+          matchesBrand: before.backgroundColor === brandComputed && before.content !== 'none' && before.content !== 'normal',
+        };
+      }
+      return { count: btns.length, labels, activeFound: activeBtn !== null, indicator };
+    })()`)
+
+    // Click '通知' in settings rail to inspect live role="switch" dimensions (36x22px)
+    await browser.evalJson(`(() => {
+      const btn = [...document.querySelectorAll('.settings-nav ul button')].find((b) => (b.textContent || '').trim() === '通知');
+      if (btn) btn.click();
+    })()`)
+    await browser.waitFor('document.querySelectorAll(\'[role="switch"]\').length > 0')
+    const switchesCheck = await browser.evalJson(`(() => {
+      const els = [...document.querySelectorAll('[role="switch"]')].filter((el) => {
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && r.height > 0;
+      });
+      const measurements = els.map((el) => {
+        const r = el.getBoundingClientRect();
+        return {
+          label: el.getAttribute('aria-label') || '',
+          width: Number(r.width.toFixed(1)),
+          height: Number(r.height.toFixed(1)),
+          exact36x22: Math.abs(r.width - 36) <= 1.1 && Math.abs(r.height - 22) <= 1.1,
+        };
+      });
+      return {
+        count: measurements.length,
+        allExact36x22: measurements.length > 0 && measurements.every((m) => m.exact36x22),
+        violations: measurements.filter((m) => !m.exact36x22).slice(0, 10),
+        sample: measurements[0] ?? null,
+      };
+    })()`)
+
+    const railLabelsMatch = settingsRailCheck.count === EXPECTED_SETTINGS_12.length
+      && EXPECTED_SETTINGS_12.every((expected, idx) => settingsRailCheck.labels[idx] === expected)
+    const indicatorOk = settingsRailCheck.activeFound
+      && settingsRailCheck.indicator !== null
+      && settingsRailCheck.indicator.matchesBrand
+      && Math.abs(settingsRailCheck.indicator.width - 2) <= 0.6
+      && Math.abs(settingsRailCheck.indicator.height - 14) <= 2.1
+    const settingsOk = settingsAudit.pass && railLabelsMatch && indicatorOk && switchesCheck.allExact36x22
+    report.corePages.settings = {
+      ...settingsAudit,
+      railLabelsMatch,
+      rail: settingsRailCheck,
+      indicatorOk,
+      switches: switchesCheck,
+      pass: settingsOk,
+    }
+    if (!settingsOk) failures.push(`core:settings failed (railMatch=${railLabelsMatch}, indicatorOk=${indicatorOk}, switchesOk=${switchesCheck.allExact36x22}, auditPass=${settingsAudit.pass})`)
+
+    // ------------------------------------------------------------------
+    // 2. 800x900 collapsed zero overflow / zero macOS traffic-light overlap
+    // ------------------------------------------------------------------
+    for (const target of [
+      { key: 'home', page: '新任务', scenario: '03c-home-sage' },
+      { key: 'settings', page: '账号与设置', scenario: 'streaming-chat' },
+    ]) {
+      await browser.nav(harnessUrl({ page: target.page, scenario: target.scenario, theme: 'fashion-editorial', colorMode: 'light' }), 800, 900)
+      await browser.evalJson(`new Promise((res) => {
+        document.querySelector('.sage-desktop')?.setAttribute('data-macos-traffic-lights', 'true');
+        requestAnimationFrame(() => requestAnimationFrame(() => res(true)));
+      })`)
+      const collapsedAudit = await browser.evalJson(buildDomAuditExpression({
+        label: `collapsed-800:${target.key}`,
+        checkTrafficLights: true,
+      }))
+      const collapsedOk = collapsedAudit.pass
+        && collapsedAudit.sidebarWidth >= 51
+        && collapsedAudit.sidebarWidth <= 53
+        && !collapsedAudit.overflowX
+        && collapsedAudit.trafficLightOverlaps.length === 0
+      report.collapsed800[target.key] = { ...collapsedAudit, pass: collapsedOk }
+      if (!collapsedOk) {
+        failures.push(`collapsed-800:${target.key} failed (sidebar=${collapsedAudit.sidebarWidth}, overflowX=${collapsedAudit.overflowX}, tlOverlaps=${collapsedAudit.trafficLightOverlaps.length})`)
+      }
+    }
+
+    // ------------------------------------------------------------------
+    // 3. All 5 themes x 2 modes = 10 surfaces sweep
+    // ------------------------------------------------------------------
+    for (const theme of THEMES) {
+      for (const mode of MODES) {
+        const expectedRadius = EXPECTED_RADIUS_BY_THEME[theme]
+        await browser.nav(harnessUrl({
+          page: '新任务',
+          scenario: '03c-home-sage',
+          theme,
+          colorMode: mode,
+        }), 1440, 900)
+        await browser.waitFor('document.querySelector(".home-composer") !== null')
+
+        const tokenAudit = await browser.evalJson(buildSurfaceTokenAuditExpression(theme, mode, expectedRadius))
+        const domAudit = await browser.evalJson(buildDomAuditExpression({ label: `surface:${theme}:${mode}` }))
+        const surfacePass = tokenAudit.pass && domAudit.pass
+        report.surfaces.push({
+          id: `${theme}:${mode}`,
+          pass: surfacePass,
+          tokens: tokenAudit,
+          dom: domAudit,
+        })
+        if (!surfacePass) {
+          failures.push(`surface:${theme}:${mode} failed (tokenPass=${tokenAudit.pass}, domPass=${domAudit.pass}, radius=${tokenAudit.radius}, tokenFails=${tokenAudit.pairFailures.length}, domContrastFails=${domAudit.contrastFailureCount})`)
+        }
+      }
+    }
+
+    report.pageErrors = [...browser.pageErrors]
+    if (browser.pageErrors.length > 0) {
+      failures.push(`pageErrors: ${browser.pageErrors.length} runtime exceptions`)
+    }
+  } finally {
+    if (browser !== null) await browser.close()
+    if (srv !== null) {
+      srv.server.closeAllConnections?.()
+      await new Promise((r) => srv.server.close(() => r()))
+    }
+    rmSync(outDir, { recursive: true, force: true })
+  }
+
+  report.failures = failures
+  report.pass = failures.length === 0
+
+  mkdirSync(dirname(opts.reportPath), { recursive: true })
+  writeFileSync(opts.reportPath, `${JSON.stringify(report, null, 2)}\n`, 'utf8')
+
+  const passedSurfaces = report.surfaces.filter((s) => s.pass).length
+  console.log('=== Atelier 3.0 Craft & 10-Surface Verification ===')
+  console.log(`Browser : ${browserCheck.pass ? 'PASS' : 'FAIL'} (${browserCheck.resolved})`)
+  console.log(`Bundle  : ${bundleCheck.pass ? 'PASS' : 'FAIL'} (${bundleCheck.sizeBytes ?? 'missing'} B <= ${bundleCheck.maxBundleBytes} B)`)
+  console.log(`CSS     : ${staticCssCheck.pass ? 'PASS' : 'FAIL'} (${staticCssCheck.minifiedCssBytes} B minified, gradients=${staticCssCheck.gradientCount})`)
+  console.log(`Seals   : ${sealPaletteCheck.pass ? 'PASS' : 'FAIL'} (module=${sealPaletteCheck.coveredCount ?? 0}/53, DOM=${report.corePages.experts?.seals?.renderedSealCount ?? 0}/53)`)
+  console.log(`Settings: ${report.corePages.settings?.pass ? 'PASS' : 'FAIL'} (rail=${report.corePages.settings?.rail?.count ?? 0}/12, indicator=${report.corePages.settings?.indicatorOk}, switches=${report.corePages.settings?.switches?.count ?? 0} @ 36x22)`)
+  console.log(`800x900 : home=${report.collapsed800.home?.pass ? 'PASS' : 'FAIL'}, settings=${report.collapsed800.settings?.pass ? 'PASS' : 'FAIL'}`)
+  console.log(`Surfaces: ${passedSurfaces}/${report.surfaces.length} PASS`)
+  console.log(`Report  : ${opts.reportPath}`)
+
+  if (!report.pass) {
+    console.error('FAILURES:')
+    for (const f of failures) console.error(`  - ${f}`)
+    process.exit(1)
+  }
+  console.log('ALL ATELIER 3.0 CRAFT ASSERTIONS PASSED.')
+}
+
+main().catch((err) => {
+  console.error(err instanceof Error ? err.stack ?? err.message : String(err))
+  process.exit(1)
+})

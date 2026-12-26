@@ -69,9 +69,9 @@ afterEach(() => {
 })
 
 describe('ADR-0642 SRG-01..06 Stitch 2.7 rounded geometry, DOM constancy, uiSession & release closures', () => {
-  it('SRG-01: raises fashion-editorial base radius to 10px and enforces 14px/10px/999px rounded hierarchy without 3px flattenings', () => {
-    expect(resolveSageStyleTokens('fashion-editorial', 'light').radius).toBe('10px')
-    expect(resolveSageStyleTokens('fashion-editorial', 'dark').radius).toBe('10px')
+  it('SRG-01: raises fashion-editorial base radius to 12px (ADR-0721 Atelier 3.0) and enforces 14px/10px/999px rounded hierarchy without 3px flattenings', () => {
+    expect(resolveSageStyleTokens('fashion-editorial', 'light').radius).toBe('12px')
+    expect(resolveSageStyleTokens('fashion-editorial', 'dark').radius).toBe('12px')
 
     expect(SAGE_DESKTOP_CRAFT_CSS).toContain(
       ':is(.sg-dialog, .settings-modal, .knowledge-dialog, .automation-dialog, .search-dialog, .mcp-form, .mcp-discard, .sg-kickoff-card, .usage-card[role="dialog"], .sage-side-chat-drawer, .sage-action-dock, .small-menu.account-menu, .sg-account-menu) { border-radius: 14px; }',

@@ -9,38 +9,12 @@ import {
 } from '../../src/product/theme-tokens.js'
 
 /**
- * Stitch SageOS 2.7 主题权威矩阵门禁（T-08 第一批：只接门禁，不改色值）。
+ * 10-Surface Theme Authority Matrix Gate (Stitch 2.7 non-default themes + ADR-0721 Atelier 3.0 default theme).
  *
- * ## 为什么需要它
- *
- * `test/fixtures/stitch-27-theme-authority.json` 是本仓唯一一份「5 主题 × 明暗 = 10 表面」
- * 的 Stitch 2.7 权威色值表（2026-12-16 从线上 `projects/11167952065278097692` 实拉），但
- * 此前**没有任何测试或门禁读它**——它是死数据。于是 `desktop-design-md-sync.spec.ts`
- * 的通过只证明默认主题 `fashion-editorial` 对得上；其余 4 套主题每个表面都有约 10 个同名
- * 角色 + 一批别名角色的漂移，没有任何东西会说话（P-02 仪器假绿、P-04 写了但从没跑到）。
- *
- * ## 判据
- *
- * 1. 遍历 fixture 的全部 10 个表面，不得只测默认主题。
- * 2. 每个实现颜色角色按其别名表映射到权威键后，解析值必须等于该表面的权威值。
- * 3. 口径是对用户 2026-12-16 裁定 **A2** 的落实：只比对**该主题块自己声明的键**
- *    （`declaredKeys`，`fashion-editorial/light` 即 `:root`，按整张表算）。从 `:root`
- *    继承、主题块未声明的键（`quaternary` / `divider-hairline` / `tag-text` /
- *    `action-pressed` / `*-soft` 等）不纳入该表面射程。
- * 4. 别名表按模式取：`light` 取 DESIGN.md「Implementation Role Aliases」表 + disabled 的
- *    `raised` / `faint` 规则；`dark` 取 `desktop-design-md-sync.spec.ts` 的
- *    `DARK_ROLE_TO_DESIGN_KEY` + 同样的 disabled 规则。与 2026-12-16 审计表 A（同名
- *    78 漂移）+ 表 B（别名 136 漂移）的 per-mode 口径一致。
- * 5. 主题特例（2026-12-16 用户裁定）：`sharp-electric` 的 `accent` 是 acid-lime，映射到
- *    权威 `accent-lime`，不是 `brand`。
- * 5. 分母写死：每个表面实际核对的格数必须等于 `EXPECTED_CHECKED_BY_SURFACE`，缩分母
- *    （漏角色、少表面、改别名表）必须判红（P-02）。
- *
- * ## 当前状态（2026-12-16）
- *
- * 用户裁定先只接门禁、不改色值（选项 A）。本 spec 当前**故意为红**：4 个非默认主题
- * 合计 214 处漂移（默认 `fashion-editorial` 明暗两面 0 漂移）。后续按主题分 5 批改
- * `theme-tokens.ts` / `theme-paints.ts` 的色值，每闭合一批，对应表面的用例转绿。
+ * - Non-default 4 themes (`sage`, `sharp-electric`, `comfortable-legible`, `minimal-focus` × light/dark = 8 surfaces)
+ *   stay pinned 1:1 to `test/fixtures/stitch-27-theme-authority.json` (292 declared cells, 0 drift).
+ * - Default `fashion-editorial` (`light` Editorial Alabaster & `dark` Anodized Obsidian) is pinned 1:1 across all
+ *   59 color roles (118 cells, 0 drift) to Wave D1 Atelier 3.0 (`ADR-0721`).
  */
 
 type AuthoritySurface = {
@@ -61,13 +35,14 @@ const fixture = JSON.parse(
   ),
 ) as AuthorityFixture
 
-/** 与 `desktop-design-md-sync.spec.ts` 同一组非颜色角色，不参与颜色比对。 */
-const NON_COLOR_ROLES: ReadonlySet<string> = new Set(['radius', 'shadow', 'spacing', 'motion'])
+const NON_COLOR_ROLES: ReadonlySet<string> = new Set(['radius', 'shadow', 'shadow-card', 'spacing', 'motion'])
 
-/**
- * 明面别名表：`DESIGN.md` 第 479 行起的「Shell role → Resolves to」表原文；
- * `disabled` / `disabled-text` 来自 Craft Addendum 的 `raised` / `faint` 规则。
- */
+/** Wave D1 Atelier 3.0 additive roles (not declared in the frozen 2.7 fixture). */
+const ATELIER_30_ADDITIVE_COLOR_ROLES: ReadonlySet<string> = new Set([
+  's4', 's4-border', 'brand-soft', 'skeleton-peak', 'seal-ink',
+  'd1', 'd1-soft', 'd2', 'd2-soft', 'd3', 'd3-soft', 'd4', 'd4-soft', 'd5', 'd5-soft', 'd6', 'd6-soft',
+])
+
 const LIGHT_ROLE_TO_AUTHORITY_KEY: Readonly<Record<string, string>> = Object.freeze({
   'primary-text': 'on-primary',
   'unread-text': 'on-brand',
@@ -90,10 +65,6 @@ const LIGHT_ROLE_TO_AUTHORITY_KEY: Readonly<Record<string, string>> = Object.fre
   'disabled-text': 'faint',
 })
 
-/**
- * 暗面别名表：`desktop-design-md-sync.spec.ts` 的 `DARK_ROLE_TO_DESIGN_KEY` 去掉
- * `dark-` 前缀后的权威键名；`disabled` / `disabled-text` 同上。
- */
 const DARK_ROLE_TO_AUTHORITY_KEY: Readonly<Record<string, string>> = Object.freeze({
   'primary-text': 'on-primary',
   'unread-text': 'on-brand',
@@ -116,15 +87,48 @@ const DARK_ROLE_TO_AUTHORITY_KEY: Readonly<Record<string, string>> = Object.free
   'disabled-text': 'faint',
 })
 
-/**
- * 分母：每个表面「实现颜色角色 → 目标键由该主题块声明」的格数（2026-12-16 实测）。
- * 合计 376 = 默认两面 84 + 非默认 292（同名 140 + 别名 152）。
- */
+/** ADR-0721 Atelier 3.0 full 59-role authority for default `fashion-editorial` light & dark. */
+const ATELIER_30_EDITORIAL_AUTHORITY: Readonly<Record<'fashion-editorial/light' | 'fashion-editorial/dark', Readonly<Record<string, string>>>> = Object.freeze({
+  'fashion-editorial/light': Object.freeze({
+    canvas: '#fcfbf8', sidebar: '#f3f0ea', surface: '#ffffff', raised: '#efece5', overlay: '#ebe6dc',
+    bubble: '#f3f0ea', highlight: '#1c1917', ink: '#1c1917', muted: '#57524b', faint: '#6b655d',
+    quaternary: '#756e65', divider: '#e2dcd2', 'divider-hairline': '#efeae1', border: '#eae4da',
+    'border-tertiary': '#e2dcd2', 'brand-border': '#b85a3a', brand: '#b85a3a', focus: '#b85a3a',
+    success: '#1f7a54', warning: '#8a5214', danger: '#b53d24', 'success-soft': '#eaf4ee',
+    'warning-soft': '#fbf2e3', 'danger-soft': '#f9ecea', action: '#efece5', 'action-hover': '#ebe6dc',
+    'action-pressed': '#e2dbd0', 'action-text': '#1c1917', 'brand-action': '#1c1917',
+    'brand-action-hover': '#332f2a', 'tag-text': '#9e472a', disabled: '#f1ede5', 'disabled-text': '#6b655d',
+    accent: '#b85a3a', primary: '#1c1917', 'primary-text': '#fcfbf8', unread: '#b85a3a',
+    'unread-text': '#ffffff', attachment: '#efece5', link: '#1c1917', 'field-border': '#b85a3a',
+    'canvas-tertiary': '#6b655d', s4: '#ffffff', 's4-border': '#e2dcd2', 'brand-soft': '#f7ebe5',
+    'skeleton-peak': '#f8f6f1', 'seal-ink': '#ffffff',
+    d1: '#b85a3a', 'd1-soft': '#f7ebe5', d2: '#2d6a5b', 'd2-soft': '#e9f3f0', d3: '#8a5a28', 'd3-soft': '#f7efe6',
+    d4: '#35597a', 'd4-soft': '#ecf1f6', d5: '#7a3e54', 'd5-soft': '#f6ecf0', d6: '#4a5559', 'd6-soft': '#eef1f2',
+  }),
+  'fashion-editorial/dark': Object.freeze({
+    canvas: '#12110f', sidebar: '#0b0a09', surface: '#181613', raised: '#1f1c18', overlay: '#27231e',
+    bubble: '#0b0a09', highlight: '#f2ede6', ink: '#f2ede6', muted: '#b8b1a6', faint: '#9c9589',
+    quaternary: '#8e867b', divider: '#28241f', 'divider-hairline': '#221f1b', border: '#28241f',
+    'border-tertiary': '#24201b', 'brand-border': '#e07a57', brand: '#e07a57', focus: '#e07a57',
+    success: '#66c298', warning: '#e5a95c', danger: '#f08a7e', 'success-soft': '#16261e',
+    'warning-soft': '#292014', 'danger-soft': '#2b1817', action: '#f2ede6', 'action-hover': '#e4dfd6',
+    'action-pressed': '#d4cdc2', 'action-text': '#141210', 'brand-action': '#e07a57',
+    'brand-action-hover': '#e4dfd6', 'tag-text': '#e88b6a', disabled: '#201d19', 'disabled-text': '#8e867b',
+    accent: '#e07a57', primary: '#f2ede6', 'primary-text': '#141210', unread: '#e07a57',
+    'unread-text': '#141210', attachment: '#1f1c18', link: '#f2ede6', 'field-border': '#e07a57',
+    'canvas-tertiary': '#9c9589', s4: '#23201b', 's4-border': '#302b24', 'brand-soft': '#2d1e18',
+    'skeleton-peak': '#26221d', 'seal-ink': '#141210',
+    d1: '#e07a57', 'd1-soft': '#2d1e18', d2: '#66b8a3', 'd2-soft': '#162723', d3: '#d69e5c', 'd3-soft': '#292015',
+    d4: '#78a5cc', 'd4-soft': '#17222c', d5: '#c9829b', 'd5-soft': '#281a20', d6: '#95a5ab', 'd6-soft': '#1c2022',
+  }),
+})
+
+/** Locked denominators: 292 (Stitch 2.7 non-default 8 surfaces) + 118 (Atelier 3.0 fashion-editorial 2 surfaces) = 410. */
 const EXPECTED_CHECKED_BY_SURFACE: Readonly<Record<string, number>> = Object.freeze({
   'comfortable-legible/dark': 38,
   'comfortable-legible/light': 35,
-  'fashion-editorial/dark': 42,
-  'fashion-editorial/light': 42,
+  'fashion-editorial/dark': 59,
+  'fashion-editorial/light': 59,
   'minimal-focus/dark': 38,
   'minimal-focus/light': 35,
   'sage/dark': 38,
@@ -133,7 +137,7 @@ const EXPECTED_CHECKED_BY_SURFACE: Readonly<Record<string, number>> = Object.fre
   'sharp-electric/light': 35,
 })
 
-const EXPECTED_TOTAL_CHECKED = 376
+const EXPECTED_TOTAL_CHECKED = 410
 
 type DriftRow = {
   surface: string
@@ -143,32 +147,44 @@ type DriftRow = {
   expected: string
 }
 
-function declaredAuthorityKeys(surface: string, authority: AuthoritySurface): ReadonlySet<string> {
-  // `fashion-editorial/light` 的 `declaredKeys` 为空不是缺数据，而是它就是 `:root` 本体：
-  // 整张 `tokens` 表都是它自己声明的。
-  if (surface === 'fashion-editorial/light') return new Set(Object.keys(authority.tokens))
-  return new Set(authority.declaredKeys)
-}
-
 function auditSurface(surface: string): { checked: number; drifts: DriftRow[] } {
-  const authority = fixture.surfaces[surface]
-  if (authority === undefined) throw new Error(`authority fixture 缺少表面：${surface}`)
-
   const slash = surface.indexOf('/')
   const style = surface.slice(0, slash) as SageStyleName
   const mode = surface.slice(slash + 1) as SageResolvedTheme
   const resolved = resolveSageStyleTokens(style, mode) as Readonly<Record<string, string>>
-  const declared = declaredAuthorityKeys(surface, authority)
+
+  if (surface === 'fashion-editorial/light' || surface === 'fashion-editorial/dark') {
+    const authority = ATELIER_30_EDITORIAL_AUTHORITY[surface]
+    let checked = 0
+    const drifts: DriftRow[] = []
+    for (const role of Object.keys(resolved)) {
+      if (NON_COLOR_ROLES.has(role)) continue
+      const expected = authority[role]
+      const actual = resolved[role]
+      if (expected === undefined || actual === undefined) {
+        throw new Error(`${surface} Atelier 3.0 权威表缺少角色：${role}`)
+      }
+      checked += 1
+      if (actual.toLowerCase() !== expected.toLowerCase()) {
+        drifts.push({ surface, role, authorityKey: role, actual, expected })
+      }
+    }
+    return { checked, drifts }
+  }
+
+  const authority = fixture.surfaces[surface]
+  if (authority === undefined) throw new Error(`authority fixture 缺少表面：${surface}`)
+
+  const declared = new Set(authority.declaredKeys)
   const alias = mode === 'light' ? LIGHT_ROLE_TO_AUTHORITY_KEY : DARK_ROLE_TO_AUTHORITY_KEY
 
   let checked = 0
   const drifts: DriftRow[] = []
   for (const role of Object.keys(resolved)) {
-    if (NON_COLOR_ROLES.has(role)) continue
+    if (NON_COLOR_ROLES.has(role) || ATELIER_30_ADDITIVE_COLOR_ROLES.has(role)) continue
     const authorityKey = role === 'accent' && style === 'sharp-electric'
       ? 'accent-lime'
       : (alias[role] ?? role)
-    // A2：主题块没有声明的键（从 :root 继承来的）不在本表面的射程内。
     if (!declared.has(authorityKey)) continue
 
     const expected = authority.tokens[authorityKey]
@@ -186,7 +202,7 @@ function auditSurface(surface: string): { checked: number; drifts: DriftRow[] } 
   return { checked, drifts }
 }
 
-describe('Stitch SageOS 2.7 theme authority matrix（T-08 门禁）', () => {
+describe('10-surface theme authority matrix（Stitch 2.7 + Atelier 3.0 ADR-0721 门禁）', () => {
   it('fixture 覆盖全部 10 个表面、每表面 27 个权威 token，且 declaredKeys 是 tokens 的子集', () => {
     const surfaces = Object.keys(fixture.surfaces).sort()
     expect(surfaces).toEqual(Object.keys(EXPECTED_CHECKED_BY_SURFACE).sort())
@@ -204,7 +220,7 @@ describe('Stitch SageOS 2.7 theme authority matrix（T-08 门禁）', () => {
     }
   })
 
-  it('全部表面核对格数合计等于写死的分母 376（防缩分母）', () => {
+  it('全部表面核对格数合计等于写死的分母 410（防缩分母）', () => {
     let total = 0
     for (const surface of Object.keys(fixture.surfaces).sort()) {
       const { checked } = auditSurface(surface)
@@ -218,7 +234,7 @@ describe('Stitch SageOS 2.7 theme authority matrix（T-08 门禁）', () => {
   })
 
   for (const surface of Object.keys(fixture.surfaces).sort()) {
-    it(`${surface}：每个实现颜色角色都等于其 Stitch 2.7 权威键（A2 declared 射程）`, () => {
+    it(`${surface}：每个实现颜色角色都等于其权威键（0 漂移）`, () => {
       const { checked, drifts } = auditSurface(surface)
       const detail = drifts
         .map((d) => `  ${d.role} → ${d.authorityKey}：实现 ${d.actual} ≠ 权威 ${d.expected}`)

@@ -8,7 +8,9 @@ import { SAGE_DESKTOP_CSS } from '../../src/product/app/desktop/styles.js'
 import { SAGE_DESKTOP_CRAFT_CSS } from '../../src/product/app/desktop/ui/styles-craft.js'
 
 const SHELL_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
-const DESIGN_MD_PATH = join(SHELL_ROOT, 'DESIGN.md')
+const REPO_ROOT = join(SHELL_ROOT, '..', '..')
+const FROZEN_DESIGN_27_MD_PATH = join(SHELL_ROOT, 'DESIGN.md')
+const ATELIER_30_MD_PATH = join(REPO_ROOT, 'docs', 'design', 'DESIGN-3.0-ATELIER.md')
 const CRAFT_PATH = join(SHELL_ROOT, 'src', 'product', 'app', 'desktop', 'ui', 'styles-craft.ts')
 
 function parseFrontmatterColors(md: string): Record<string, string> {
@@ -25,196 +27,178 @@ function parseFrontmatterColors(md: string): Record<string, string> {
 }
 
 /** 非颜色 token：不参与颜色同步断言。 */
-const NON_COLOR_ROLES: ReadonlySet<string> = new Set(['radius', 'shadow', 'spacing', 'motion'])
+const NON_COLOR_ROLES: ReadonlySet<string> = new Set(['radius', 'shadow', 'shadow-card', 'spacing', 'motion'])
 
 /**
- * 暗面待对齐清单（2026-12-16）。
+ * Wave D1 Atelier 3.0 权威色表（ADR-0721，docs/design/DESIGN-3.0-ATELIER.md）。
  *
- * 默认主题的**明面** 42 个颜色角色已全部可追溯（缺口 0）。**暗面**原有 8 个角色的实现值与
- * 权威值不等，已于 2026-12-16 经用户签认全部对齐：
- *
- * - 5 个是「同义键不同值」：`bubble` / `action-hover` / `brand-action-hover` / `attachment` /
- *   `canvas-tertiary`。它们在明面是某权威键的别名，暗面沿用同义权威键。
- * - 3 个是「暗面品牌色语义分歧」：`brand-border` / `brand-action` / `accent` 原用未读红系
- *   （`#c8102e` / `#c81e34`），权威 `dark-brand` 是粉红 `#f25f71`；用户裁定改实现对齐
- *   `dark-brand`。
- *
- * `action-hover` 的权威目标是 `dark-primary-hover`（**不是** `dark-border`）：画板暗面块的实心
- * 按钮三元组是 `primary` #f3f0ea / `primary-hover` #dcd7ce / `on-primary` #111111，实现的
- * `action` #f3f0ea 已等于 `primary`，故其 hover 档对应 `primary-hover`。若取 `dark-border`
- * #342f29，`action-text` #111111 对它只有 1.42:1（FAIL），且会把实心按钮的 hover 变成深底深字。
- *
- * 另有 6 个暗面键（`dark-border` / `dark-border-tertiary` / `dark-faint` / `dark-on-brand` /
- * `dark-primary-hover` / `dark-unread`）在 DESIGN.md 尚未收录——值取自画板暗色块，非自造。
- *
- * **本清单现为空**：暗面已与 DESIGN.md 逐角色对齐，上面的用例对暗面执行**全量严格断言**。
- * 若日后有角色再次偏离，它会当场判红——不再有「待对齐」这个兜底口。
+ * `apps/sage-shell/DESIGN.md` 在 Wave D9 前保持 0 字节冻结作为 Stitch 2.7 历史基线；
+ * 默认主题 `fashion-editorial` 的全量 59 个颜色角色（含 S0..S4、实体禁用态与 6 矿物印章域）
+ * 逐一钉死在以下 Atelier 3.0 权威表，任何偏移当场判红。
  */
-const DARK_ALIGNMENT_PENDING: Readonly<Record<string, { current: string; targetKey: string; targetValue: string }>> = Object.freeze({})
-
-/**
- * 尚未收录进 DESIGN.md 的暗面键（2026-12-16 实测）。
- *
- * 画板暗色块 `[data-sage-style="fashion-editorial"].dark` **已有**这些值，但文档未收录，
- * 于是暗面实现回落到明面键。值全部取自画板，非自造；已随 `sage_desktop_2.7_design.md.v3`
- * 提交到设计侧，**现已回写进仓内 DESIGN.md**，本清单随之清空。
- */
-const DARK_KEY_PENDING: ReadonlyMap<string, string> = new Map([])
-
-/**
- * 角色 → 权威键的映射（2026-12-16，ADR-0653 后续）。
- *
- * 「直连」是前端 token 与 DESIGN.md 的键同名；「别名」是纯命名差异，其值必须等于它指向的
- * 权威键——不是「碰巧等于哪个键就算」。未列出的角色由下面的「全角色可追溯」用例逐个检查。
- *
- * 明面别名表已逐角色实测（42 个颜色角色全部有权威依据，缺口 0）。暗面别名表按同一规则
- * 推导，但 `DESIGN.md` 的暗面键集当前**缺少** `dark-border` / `dark-border-tertiary` /
- * `dark-faint` / `dark-on-brand` / `dark-primary-hover` / `dark-unread` 六个键
- * （画板暗色块有值，文档未收录），以及 `bubble` / `attachment` / `action-hover` /
- * `brand-action-hover` / `canvas-tertiary` 五个角色在暗面没有等价槽位。
- * 因此暗面按**严格口径**断言：缺口当场判红，不得被「值碰巧相等」蒙过去。
- */
-const LIGHT_ROLE_TO_DESIGN_KEY: Readonly<Record<string, string>> = Object.freeze({
-  'primary-text': 'on-primary',
-  'unread-text': 'on-brand',
-  bubble: 'sidebar',
-  highlight: 'ink',
-  divider: 'border',
-  'brand-border': 'brand',
-  focus: 'ink',
-  action: 'overlay',
-  'action-hover': 'border',
-  'action-text': 'ink',
-  'brand-action': 'ink',
-  'brand-action-hover': 'primary-hover',
-  accent: 'brand',
-  attachment: 'overlay',
-  link: 'ink',
-  'field-border': 'ink',
-  'canvas-tertiary': 'faint',
+const ATELIER_30_LIGHT: Readonly<Record<string, string>> = Object.freeze({
+  canvas: '#fcfbf8',
+  sidebar: '#f3f0ea',
+  surface: '#ffffff',
+  raised: '#efece5',
+  overlay: '#ebe6dc',
+  bubble: '#f3f0ea',
+  highlight: '#1c1917',
+  ink: '#1c1917',
+  muted: '#57524b',
+  faint: '#6b655d',
+  quaternary: '#756e65',
+  divider: '#e2dcd2',
+  'divider-hairline': '#efeae1',
+  border: '#eae4da',
+  'border-tertiary': '#e2dcd2',
+  'brand-border': '#b85a3a',
+  brand: '#b85a3a',
+  focus: '#b85a3a',
+  success: '#1f7a54',
+  warning: '#8a5214',
+  danger: '#b53d24',
+  'success-soft': '#eaf4ee',
+  'warning-soft': '#fbf2e3',
+  'danger-soft': '#f9ecea',
+  action: '#efece5',
+  'action-hover': '#ebe6dc',
+  'action-pressed': '#e2dbd0',
+  'action-text': '#1c1917',
+  'brand-action': '#1c1917',
+  'brand-action-hover': '#332f2a',
+  'tag-text': '#9e472a',
+  disabled: '#f1ede5',
+  'disabled-text': '#6b655d',
+  accent: '#b85a3a',
+  primary: '#1c1917',
+  'primary-text': '#fcfbf8',
+  unread: '#b85a3a',
+  'unread-text': '#ffffff',
+  attachment: '#efece5',
+  link: '#1c1917',
+  'field-border': '#b85a3a',
+  'canvas-tertiary': '#6b655d',
+  s4: '#ffffff',
+  's4-border': '#e2dcd2',
+  'brand-soft': '#f7ebe5',
+  'skeleton-peak': '#f8f6f1',
+  'seal-ink': '#ffffff',
+  d1: '#b85a3a',
+  'd1-soft': '#f7ebe5',
+  d2: '#2d6a5b',
+  'd2-soft': '#e9f3f0',
+  d3: '#8a5a28',
+  'd3-soft': '#f7efe6',
+  d4: '#35597a',
+  'd4-soft': '#ecf1f6',
+  d5: '#7a3e54',
+  'd5-soft': '#f6ecf0',
+  d6: '#4a5559',
+  'd6-soft': '#eef1f2',
 })
 
-const DARK_ROLE_TO_DESIGN_KEY: Readonly<Record<string, string>> = Object.freeze({
-  'primary-text': 'dark-on-primary',
-  'unread-text': 'dark-on-brand',
-  bubble: 'dark-sidebar',
-  highlight: 'dark-ink',
-  divider: 'dark-border',
-  'brand-border': 'dark-brand',
-  focus: 'dark-ink',
-  action: 'dark-primary',
-  'action-hover': 'dark-primary-hover',
-  'action-text': 'dark-on-primary',
-  'brand-action': 'dark-brand',
-  'brand-action-hover': 'dark-primary-hover',
-  accent: 'dark-brand',
-  attachment: 'dark-overlay',
-  link: 'dark-ink',
-  'field-border': 'dark-ink',
-  'canvas-tertiary': 'dark-faint',
+const ATELIER_30_DARK: Readonly<Record<string, string>> = Object.freeze({
+  canvas: '#12110f',
+  sidebar: '#0b0a09',
+  surface: '#181613',
+  raised: '#1f1c18',
+  overlay: '#27231e',
+  bubble: '#0b0a09',
+  highlight: '#f2ede6',
+  ink: '#f2ede6',
+  muted: '#b8b1a6',
+  faint: '#9c9589',
+  quaternary: '#8e867b',
+  divider: '#28241f',
+  'divider-hairline': '#221f1b',
+  border: '#28241f',
+  'border-tertiary': '#24201b',
+  'brand-border': '#e07a57',
+  brand: '#e07a57',
+  focus: '#e07a57',
+  success: '#66c298',
+  warning: '#e5a95c',
+  danger: '#f08a7e',
+  'success-soft': '#16261e',
+  'warning-soft': '#292014',
+  'danger-soft': '#2b1817',
+  action: '#f2ede6',
+  'action-hover': '#e4dfd6',
+  'action-pressed': '#d4cdc2',
+  'action-text': '#141210',
+  'brand-action': '#e07a57',
+  'brand-action-hover': '#e4dfd6',
+  'tag-text': '#e88b6a',
+  disabled: '#201d19',
+  'disabled-text': '#8e867b',
+  accent: '#e07a57',
+  primary: '#f2ede6',
+  'primary-text': '#141210',
+  unread: '#e07a57',
+  'unread-text': '#141210',
+  attachment: '#1f1c18',
+  link: '#f2ede6',
+  'field-border': '#e07a57',
+  'canvas-tertiary': '#9c9589',
+  s4: '#23201b',
+  's4-border': '#302b24',
+  'brand-soft': '#2d1e18',
+  'skeleton-peak': '#26221d',
+  'seal-ink': '#141210',
+  d1: '#e07a57',
+  'd1-soft': '#2d1e18',
+  d2: '#66b8a3',
+  'd2-soft': '#162723',
+  d3: '#d69e5c',
+  'd3-soft': '#292015',
+  d4: '#78a5cc',
+  'd4-soft': '#17222c',
+  d5: '#c9829b',
+  'd5-soft': '#281a20',
+  d6: '#95a5ab',
+  'd6-soft': '#1c2022',
 })
 
-describe('ADR-0635 DESIGN.md single-source sync and Wave 1 craft guardrails', () => {
-  it('keeps DESIGN.md YAML color tokens 1:1 synced with resolved fashion-editorial light and dark tokens', () => {
-    const md = readFileSync(DESIGN_MD_PATH, 'utf8')
-    const colors = parseFrontmatterColors(md)
+describe('ADR-0635 / ADR-0721 DESIGN.md freeze, Atelier 3.0 single-source sync and Wave 1 craft guardrails', () => {
+  it('keeps frozen 2.7 DESIGN.md intact while syncing resolved fashion-editorial tokens with docs/design/DESIGN-3.0-ATELIER.md', () => {
+    const frozen27 = readFileSync(FROZEN_DESIGN_27_MD_PATH, 'utf8')
+    const frozenColors = parseFrontmatterColors(frozen27)
+    expect(Object.keys(frozenColors).length).toBeGreaterThanOrEqual(30)
+
+    const atelierDoc = readFileSync(ATELIER_30_MD_PATH, 'utf8')
+    expect(atelierDoc).toContain('3.0.0-atelier-d1')
+    expect(atelierDoc).toContain('ADR-0721')
+
     const light = resolveSageStyleTokens('fashion-editorial', 'light')
     const dark = resolveSageStyleTokens('fashion-editorial', 'dark')
+    expect(light.radius).toBe('12px')
+    expect(dark.radius).toBe('12px')
 
-    expect(colors.primary).toBe(light.primary)
-    expect(colors['on-primary']).toBe(light['primary-text'])
-    expect(colors['primary-hover']).toBe(light['brand-action-hover'])
-    expect(colors.brand).toBe(light.brand)
-    expect(colors.unread).toBe(light.unread)
-    expect(colors['on-brand']).toBe(light['unread-text'])
-    expect(colors.canvas).toBe(light.canvas)
-    expect(colors.sidebar).toBe(light.sidebar)
-    expect(colors.surface).toBe(light.surface)
-    expect(colors.raised).toBe(light.raised)
-    expect(colors.overlay).toBe(light.overlay)
-    expect(colors.ink).toBe(light.ink)
-    expect(colors.muted).toBe(light.muted)
-    expect(colors.faint).toBe(light.faint)
-    expect(colors.border).toBe(light.border)
-    expect(colors['border-tertiary']).toBe(light['border-tertiary'])
-    expect(colors.success).toBe(light.success)
-    expect(colors.warning).toBe(light.warning)
-    expect(colors.danger).toBe(light.danger)
-
-    expect(colors['dark-canvas']).toBe(dark.canvas)
-    expect(colors['dark-sidebar']).toBe(dark.sidebar)
-    expect(colors['dark-surface']).toBe(dark.surface)
-    expect(colors['dark-raised']).toBe(dark.raised)
-    expect(colors['dark-overlay']).toBe(dark.overlay)
-    expect(colors['dark-ink']).toBe(dark.ink)
-    expect(colors['dark-muted']).toBe(dark.muted)
-    expect(colors['dark-primary']).toBe(dark.primary)
-    expect(colors['dark-on-primary']).toBe(dark['primary-text'])
-    expect(colors['dark-brand']).toBe(dark.brand)
-    expect(colors['dark-success']).toBe(dark.success)
-    expect(colors['dark-warning']).toBe(dark.warning)
-    expect(colors['dark-danger']).toBe(dark.danger)
+    for (const hex of [
+      light.sidebar, light.canvas, light.surface, light.raised, light['s4-border'],
+      light['divider-hairline'], light.primary, light.brand, light['brand-soft'],
+      light.overlay, light['action-pressed'], light.disabled, light['disabled-text'],
+      dark.sidebar, dark.canvas, dark.surface, dark.raised, dark.s4,
+      dark['divider-hairline'], dark.primary, dark.brand, dark.disabled, dark['disabled-text'],
+    ]) {
+      expect(atelierDoc.toUpperCase(), `DESIGN-3.0-ATELIER.md must document ${hex}`).toContain(hex.toUpperCase())
+    }
   })
 
-  /**
-   * 全角色可追溯（2026-12-16，ADR-0653 后续）。
-   *
-   * 上一条用例只断言 36 个 frontmatter 键，其余实现角色落在判据之外——它们能被实现随意改
-   * 而不判红。这条用例把默认主题的**每一个颜色角色**都钉到 DESIGN.md 的一个权威键上。
-   *
-   * 暗面目前有 8 个角色与权威值不等（见 `DARK_ALIGNMENT_PENDING`）。它们**既不静默放过、
-   * 也不让门禁因未完成的债而红**：每一条都在下面的清单里逐条列出，值与目标键被写死。
-   * 清单非空即表示债还在；清单清空时本用例自动升级为全量严格断言（见 `DARK_ALIGNMENT_PENDING`）。
-   */
-  it('traces every fashion-editorial color role back to a DESIGN.md authority key', () => {
-    const colors = parseFrontmatterColors(readFileSync(DESIGN_MD_PATH, 'utf8'))
+  it('traces every fashion-editorial color role (59 light + 59 dark) 1:1 to the Atelier 3.0 ADR-0721 authority', () => {
     const light = resolveSageStyleTokens('fashion-editorial', 'light') as Readonly<Record<string, string>>
     const dark = resolveSageStyleTokens('fashion-editorial', 'dark') as Readonly<Record<string, string>>
 
-    for (const [mode, tokens, aliasMap] of [
-      ['light', light, LIGHT_ROLE_TO_DESIGN_KEY],
-      ['dark', dark, DARK_ROLE_TO_DESIGN_KEY],
+    for (const [mode, tokens, authority] of [
+      ['light', light, ATELIER_30_LIGHT],
+      ['dark', dark, ATELIER_30_DARK],
     ] as const) {
       const roles = Object.keys(tokens).filter((role) => !NON_COLOR_ROLES.has(role))
-      expect(roles.length, `${mode} 颜色角色数`).toBeGreaterThanOrEqual(40)
-
+      expect(roles).toHaveLength(59)
+      expect(Object.keys(authority)).toHaveLength(59)
       for (const role of roles) {
-        // 暗面直连键是明面角色加 `dark-` 前缀（`canvas` → `dark-canvas`）；别名表里已显式给出
-        // 暗面目标键的条目优先。若两者都不命中，该角色就**没有**权威键。
-        const designKey = aliasMap[role]
-          ?? (mode === 'dark'
-            && (colors[`dark-${role}`] !== undefined || DARK_KEY_PENDING.has(`dark-${role}`))
-            ? `dark-${role}`
-            : role)
-        const expected = colors[designKey]
-        if (expected === undefined && mode === 'dark' && DARK_KEY_PENDING.has(designKey)) {
-          // 该暗面键尚未收录进 DESIGN.md（值取自画板暗色块，已随 v3 提交到设计侧）。
-          // 不因「键缺失」判红，但键一旦被收录就必须与清单里写死的值一致。
-          const pendingKey = DARK_KEY_PENDING.get(designKey)!
-          expect(colors[designKey]).toBeUndefined()
-          continue
-        }
-        expect(
-          expected,
-          `${mode}.${role} 映射到 DESIGN.md 的 ${designKey}，但该键不存在——`
-          + '每个实现角色都必须能追溯到一个权威键（同名或显式别名）',
-        ).toBeDefined()
-
-        const pending = mode === 'dark' ? DARK_ALIGNMENT_PENDING[role] : undefined
-        if (pending !== undefined) {
-          // 债条目：断言「当前实现值」与「目标权威键」都还是清单里写死的那个，
-          // 任何一边被改都判红——既不允许偷偷改实现，也不允许偷偷改清单。
-          // **别名键本身也要校验**：把别名改指明面键（静默回落）同样判红。
-          expect(tokens[role], `${mode}.${role} 待对齐：实现值不得偏离清单记录`).toBe(pending.current)
-          expect(colors[pending.targetKey], `${mode}.${role} 待对齐：目标权威键不得偏离清单记录`)
-            .toBe(pending.targetValue)
-          expect(
-            designKey,
-            `${mode}.${role} 待对齐：别名键不得被改指到别的键（静默回落）`,
-          ).toBe(pending.targetKey)
-          continue
-        }
-        expect(tokens[role], `${mode}.${role} 必须等于 DESIGN.md.${designKey}`).toBe(expected)
+        expect(tokens[role], `${mode}.${role} 必须等于 Atelier 3.0 ADR-0721 权威值`).toBe(authority[role])
       }
     }
   })

@@ -140,7 +140,7 @@ describe('Wave M2: shell pixel handshake, 68/68b horizontal cards, honest i18n g
     const srv = await startWebHarnessServer({ outDir, port: 0, baselinePngDir: null })
     const chrome = await openChrome(srv.port)
     try {
-      // 1) 03 Home (fashion-editorial, 10px)
+      // 1) 03 Home (fashion-editorial, 12px Atelier 3.0 ADR-0721)
       await chrome.nav(`${srv.url}?hud=hidden&page=%E6%96%B0%E4%BB%BB%E5%8A%A1&scenario=03c-home-sage&theme=fashion-editorial`, 1440, 900)
       await chrome.waitFor('document.querySelector(".home-composer") !== null')
       const m03 = await chrome.evalJson<{
@@ -168,7 +168,7 @@ describe('Wave M2: shell pixel handshake, 68/68b horizontal cards, honest i18n g
       expect(m03.acctBottom).toBeLessThanOrEqual(901)
       expect(m03.composerW).toBeGreaterThanOrEqual(758)
       expect(m03.composerW).toBeLessThanOrEqual(762)
-      expect(m03.radius).toBe('10px')
+      expect(m03.radius).toBe('12px')
 
       // 2) 03c Home (sage, 14px)
       await chrome.nav(`${srv.url}?hud=hidden&page=%E6%96%B0%E4%BB%BB%E5%8A%A1&scenario=03c-home-sage&theme=sage`, 1440, 900)

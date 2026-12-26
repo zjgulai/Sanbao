@@ -1,5 +1,5 @@
 export const SAGE_SESSION_EDITORIAL_CSS: string = [
-  `.sage-desktop .sage-action-dock { background: var(--sage-surface); background: color-mix(in oklab, var(--sage-surface) 88%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid var(--sage-border); border-left-width: 3px; border-left-style: solid; border-left-color: var(--sage-warning); border-radius: 14px; }`,
+  `.sage-desktop .sage-action-dock { background: color-mix(in oklab, var(--sage-surface) 88%, transparent); backdrop-filter: blur(12px); border-left-width: 3px; border-left-style: solid; border-left-color: var(--sage-warning); border-radius: 14px; }`,
   `.sage-desktop {
 .sage-action-dock[data-tone="brand"] { border-left-color: var(--sage-brand); }
 .sage-action-dock[data-tone="danger"] { border-left-color: var(--sage-danger); }
@@ -162,5 +162,5 @@ export const SAGE_SESSION_EDITORIAL_CSS: string = [
 .approval-knowledge-default { font-size: var(--sage-fs-xs); color: var(--sage-faint); }
 }`,
   `@media (max-width: 920px) { .sage-desktop .knowledge-coverage-grid { grid-template-columns: minmax(0, 1fr); row-gap: 8px; } .sage-desktop .knowledge-query { border-left: 0; padding-left: 0; } }`,
-  `@media (max-width: 800px) { .sage-desktop .sage-action-dock { padding: 12px 16px; } .sage-desktop .approval-summary-lines .control-note { grid-template-columns: minmax(0, 1fr); gap: 4px; } .sage-desktop .sage-action-dock .control-actions { flex-wrap: wrap; gap: 8px; } .sage-desktop .session-parallel-subruns { gap: 8px; } .sage-desktop .business-action-row { flex-direction: column; align-items: stretch; gap: 8px; } .sage-desktop .business-action-slot { width: 100%; } .sage-desktop .business-action-hint { max-width: none; } .sage-desktop .content-review-head { flex-direction: column; align-items: flex-start; gap: 8px; } .sage-desktop .content-review-actions, .sage-desktop .review-finding-actions { flex-wrap: wrap; gap: 8px; } }`,
+  `@media (max-width: 800px) { .sage-desktop { .sage-action-dock { padding: 12px 16px; } .approval-summary-lines .control-note { grid-template-columns: minmax(0, 1fr); gap: 4px; } .sage-action-dock .control-actions { flex-wrap: wrap; gap: 8px; } .session-parallel-subruns { gap: 8px; } .business-action-row { flex-direction: column; align-items: stretch; gap: 8px; } .business-action-slot { width: 100%; } .business-action-hint { max-width: none; } .content-review-head { flex-direction: column; align-items: flex-start; gap: 8px; } .content-review-actions, .review-finding-actions { flex-wrap: wrap; gap: 8px; } } }`,
 ].join('\n')

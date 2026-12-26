@@ -75,7 +75,7 @@ const MODAL_SPEC_WIDTHS: Readonly<Partial<Record<string, number>>> = {
 const MODAL_CODES = new Set([...Object.keys(MODAL_SPEC_WIDTHS), '04'])
 const THEME_RADIUS_CODES = new Set(['03', '03c', 'T01', 'T02', 'T03', 'T04', 'T06', 'T07', 'T08', 'T09'])
 const THEME_RADIUS_PX: Readonly<Record<HarnessThemeStyle, string>> = {
-  'fashion-editorial': '10px',
+  'fashion-editorial': '12px',
   sage: '14px',
   'sharp-electric': '18px',
   'comfortable-legible': '12px',
