@@ -28738,6 +28738,46 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0720",
+      "title": "ADR-0720 · Sage v0.3.5 正式双公证 GA 发布、L2 P0 缺陷闭环与 Ego Lite 零 Chrome 迁移",
+      "status": "accepted（2026-12-26）",
+      "date": "2026-12-26",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "在 release/v0.3.5-ga 上修复 L2-DEFECT-01/02/03、新增 scripts/lib/browser-executable.mjs 全面替换 10 处硬编码 Google Chrome.app、修复 LICENSE 拼写并同步 Stitch v0.3.5 7 个客户端节点，升版 packaging-sage/product.json 至 0.3.5 并提交干净 Commit 1 ea0c3406a15a8a5451b986eef413a703eca44771。",
+          "constraints": [
+            "desktop-bundle.js = 3,362,417 B <= 3,364,000 B 且 src/main/index.ts = 1,431 L <= 1,432",
+            "rg Google Chrome.app 命中 0 且全部冻结文件零字节改动"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "在干净 Commit 1 ea0c3406a15a8a5451b986eef413a703eca44771 上注入含 email phone 的 9 项生产变量，完成 Developer ID（KUCMBTLGS8）签名与 Sage.app / Sage-0.3.5-arm64.dmg Apple 官方双公证装订（submission 4f1f1791-2480-425f-a861-b69b18908ffd 与 f2925888-4e7c-4e94-90e2-f4a1239e12bc），装订后生成 Sage-0.3.5-mac.zip 与双制品 latest-mac.json 并通过 Draft 2020-12 Schema 0 errors 校验。",
+          "constraints": [
+            "source.commit 等于 ea0c3406a15a8a5451b986eef413a703eca44771 且 relevantTrackedWorktreeClean=true",
+            "latest-mac.json 在 DMG stapler staple 之后生成且 ZIP/DMG SHA-256 一致"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "在装订成品上严格串行通过五大公证真包终验（零 Chrome，均 exit 0）：accept-dmg + 独立 baseline、无 mock root-ownership-matrix（诚实记录 summary 6/16/0 与 releaseVerified=false）、sage:// 冷热深链到达 [COLD01, COLD02]（早期 FIFO unobservable）与非法 workflows/* 拒止账本留痕、组件级 0.3.4->0.3.5 324,724,366 B 环回 302+SHA-256 及双态 SSR、DMG 提取成品 agent-desktop 1.4.1 48/48 PASS；并在 Commit 2 中落地 2 处非打包测试脚手架修复。",
+          "constraints": [
+            "五项终验严格串行、零并发 Sage.app、零 Google Chrome、零 mock keychain",
+            "两处测试脚手架修复仅位于非打包脚本且诚实留痕于 Commit 2"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "晋级 17 份真实验收证据至 current-release-manifest.json（version=0.3.5），构建 --lock-offline 众测包 sanbao-v2-crowdtest-0.3.5.tar.gz 并连同 14 行 ga-handoff-manifest.json 归档至 /private/tmp/sage-ga-0.3.5-handoff/，清场并独立提交 Commit 2，在 CI=1 gate:strict 81/81 与 audit_r2_closure_verifier 141/141 全绿后快进 main/fix/stage2-audit-20261223、推送并发布 v0.3.5。",
+          "constraints": [
+            "离线众测包零 .map / __stitch_v2_png / ._* / 本机用户绝对路径，index.html 零外链 https?://",
+            "Commit 2 独立提交，不 amend 或重写已公证 Commit 1"
+          ]
+        }
+      ]
     }
   ]
 }

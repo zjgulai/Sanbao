@@ -802,8 +802,10 @@ try {
     assert.equal(languageGate.enOptionDisabled, true, 'i18n.english-pack deferred must disable the en option')
     assert.ok(languageGate.optionValues.includes('zh'), 'language select must offer zh')
     evidence.reads.languageGate = languageGate
-    // Read the OS appearance before this phase applies any media emulation. The fresh-root
-    // effectiveTheme depends on it, so the reading is not reproducible without this fact.
+    // Read the OS appearance before this phase applies any media emulation. Earlier S001/home
+    // captures call viewport(1440, 'light'), so clear any active CDP media emulation first.
+    await send('Emulation.setEmulatedMedia', { features: [] })
+    await evaluate('new Promise(resolve => requestAnimationFrame(() => resolve()))')
     const systemDark = await evaluate(`matchMedia('(prefers-color-scheme: dark)').matches`)
     assert.equal(typeof systemDark, 'boolean')
     // Pre-save capture: the same pane under the opposite media emulation and the fresh effective

@@ -1366,6 +1366,9 @@ function runAgentDesktop(args, { timeoutMs = 20_000, allowFail = false } = {}) {
 function createAgentDesktopController() {
   let sessionId = null
   let windowId = null
+  let windowAppName = null
+
+  const appScopeArgs = () => (windowAppName ? ['--app', windowAppName] : [])
 
   const ensureSession = () => {
     if (!sessionId) throw new Error('agent-desktop session not started')
@@ -1396,13 +1399,23 @@ function createAgentDesktopController() {
       const deadline = Date.now() + timeoutMs
       while (Date.now() < deadline) {
         const { parsed } = runAgentDesktop(['list-windows', '--session', sessionId, '--timeout-ms', '8000'], { allowFail: true })
-        const list = Array.isArray(parsed?.data) ? parsed.data : []
+        let list = Array.isArray(parsed?.data) ? parsed.data : []
+        if (list.length === 0) {
+          for (const appName of ['Sage', 'Electron']) {
+            const scoped = runAgentDesktop(['list-windows', '--app', appName, '--session', sessionId, '--timeout-ms', '5000'], { allowFail: true })
+            if (Array.isArray(scoped.parsed?.data) && scoped.parsed.data.length > 0) {
+              list = scoped.parsed.data
+              break
+            }
+          }
+        }
         const owned = list.filter((w) => Number(w.pid) === Number(targetPid)
           && (w.bounds?.width ?? 0) >= 300
           && (w.bounds?.height ?? 0) >= 240)
         if (owned.length > 0) {
           owned.sort((a, b) => ((b.bounds?.width ?? 0) * (b.bounds?.height ?? 0)) - ((a.bounds?.width ?? 0) * (a.bounds?.height ?? 0)))
           windowId = String(owned[0].id)
+          windowAppName = typeof owned[0].app_name === 'string' && owned[0].app_name.trim() !== '' ? owned[0].app_name.trim() : null
           return { windowId, window: owned[0] }
         }
         await sleep(350)
@@ -1412,7 +1425,7 @@ function createAgentDesktopController() {
 
     focusWindow() {
       ensureWindow()
-      return runAgentDesktop(['focus-window', '--headed', '--session', sessionId, '--window-id', windowId], { timeoutMs: 15_000 })
+      return runAgentDesktop(['focus-window', '--headed', '--session', sessionId, ...appScopeArgs(), '--window-id', windowId], { timeoutMs: 15_000 })
     },
 
     snapshot({ interactiveOnly = false, skeleton = false, rootRef = null, timeoutMs = 10_000 } = {}) {
@@ -1476,7 +1489,7 @@ function createAgentDesktopController() {
 
     press(combo, { headed = false } = {}) {
       ensureWindow()
-      const args = ['press', '--session', sessionId, '--window-id', windowId]
+      const args = ['press', '--session', sessionId, ...appScopeArgs(), '--window-id', windowId]
       if (headed) args.push('--headed')
       args.push(combo)
       return runAgentDesktop(args, { allowFail: true, timeoutMs: 12_000 })
@@ -1485,7 +1498,7 @@ function createAgentDesktopController() {
     resizeWindow(width, height) {
       ensureWindow()
       return runAgentDesktop([
-        'resize-window', '--session', sessionId, '--window-id', windowId,
+        'resize-window', '--session', sessionId, ...appScopeArgs(), '--window-id', windowId,
         '--width', String(width), '--height', String(height),
       ], { timeoutMs: 15_000 })
     },
@@ -1495,7 +1508,7 @@ function createAgentDesktopController() {
       mkdirSync(dirname(outPath), { recursive: true })
       rmSync(outPath, { force: true })
       const first = runAgentDesktop([
-        'screenshot', '--session', sessionId, '--window-id', windowId, outPath,
+        'screenshot', '--session', sessionId, ...appScopeArgs(), '--window-id', windowId, outPath,
       ], { allowFail: true, timeoutMs: 15_000 })
       if (first.parsed?.ok === true) return first
       // Transient macOS screencapture hiccup when window transitions focus/space: re-focus and retry once.
