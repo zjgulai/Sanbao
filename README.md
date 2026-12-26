@@ -181,7 +181,7 @@ pnpm dev
 
 根包的 `2.0.0` 是仓库工程版本。`apps/sage-shell/package.json` 的壳包版本与出货版本同步。出货版本以 `packaging-sage/product.json` 为准。
 
-公证发布证据见 [0.3.2 公证发布记录](docs/notes/implemented/packaging/2026-12-25-sage-0-3-2-notarized-ga-and-appui-closure.md)、[0.3.1 公证发布记录](docs/notes/implemented/packaging/2026-12-24-sage-0-3-1-notarized-ga-release.md)、[0.3.0 公证发布记录](docs/notes/implemented/packaging/2026-12-23-sage-0-3-0-notarized-ga-release.md)、[0.2.11 公证发布记录](docs/notes/implemented/packaging/2026-12-19-sage-0-2-11-notarized-release-and-dmg06-evidence.md) 与 [0.2.10 发布记录](docs/notes/implemented/packaging/2026-12-15-sage-0-2-10-root-gate-o-criteria-packaging.md)。
+公证发布证据见 [0.3.4 公证发布记录](docs/notes/implemented/packaging/2026-12-26-sage-0-3-4-notarized-ga-release.md)、[0.3.2 公证发布记录](docs/notes/implemented/packaging/2026-12-25-sage-0-3-2-notarized-ga-and-appui-closure.md)、[0.3.1 公证发布记录](docs/notes/implemented/packaging/2026-12-24-sage-0-3-1-notarized-ga-release.md)、[0.3.0 公证发布记录](docs/notes/implemented/packaging/2026-12-23-sage-0-3-0-notarized-ga-release.md)、[0.2.11 公证发布记录](docs/notes/implemented/packaging/2026-12-19-sage-0-2-11-notarized-release-and-dmg06-evidence.md) 与 [0.2.10 发布记录](docs/notes/implemented/packaging/2026-12-15-sage-0-2-10-root-gate-o-criteria-packaging.md)。
 
 ## 路线图、贡献方式与 License
 
