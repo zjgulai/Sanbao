@@ -7,7 +7,7 @@
 | 项目 | 当前事实 |
 | --- | --- |
 | 产品形态 | Electron 桌面应用 + 内嵌 Host 子进程 |
-| 产品配置版本 | `0.3.2` / build `1`（正式双公证 GA） |
+| 产品配置版本 | `0.3.4` / build `1`（正式双公证 GA） |
 | 运行平台 | macOS `arm64` |
 | 数据根 | `$SAGE_ROOT`，默认 `~/Library/Application Support/Sage` |
 | 源码许可 | [MIT](LICENSE) |
@@ -130,7 +130,7 @@ pnpm dev
 
 ### 使用打包版
 
-正式版本 `0.3.2` 面向 macOS Apple Silicon（`arm64`），已完成 Developer ID 签名与 Apple 双公证装订。安装包为 `Sage-0.3.2-arm64.dmg`，自动更新包为 `Sage-0.3.2-mac.zip` 与 `latest-mac.json`。
+正式版本 `0.3.4` 面向 macOS Apple Silicon（`arm64`），已完成 Developer ID 签名与 Apple 双公证装订。安装包为 `Sage-0.3.4-arm64.dmg`，自动更新包为 `Sage-0.3.4-mac.zip` 与 `latest-mac.json`。
 
 - [官方下载页](https://sagegogo.com/pages/download.html)
 - [自动更新源](https://sagegogo.com/releases/latest-mac.json)
@@ -171,12 +171,12 @@ pnpm dev
 
 | 层面 | 当前事实 |
 | --- | --- |
-| 产品配置版本 | `0.3.2` / build `1`（正式双公证 GA） |
+| 产品配置版本 | `0.3.4` / build `1`（正式双公证 GA） |
 | 唯一版本源 | [`packaging-sage/product.json`](packaging-sage/product.json) |
 | 签名配置 | Developer ID（`KUCMBTLGS8`）+ hardened runtime；已签名验证 |
 | 公证配置 | `signing.notarized: true`；`.app` 与 `.dmg` 均已通过 Apple 双公证并装订 |
-| 正式安装包 | `Sage-0.3.2-arm64.dmg` |
-| 正式更新包 | `Sage-0.3.2-mac.zip` + `latest-mac.json` |
+| 正式安装包 | `Sage-0.3.4-arm64.dmg` |
+| 正式更新包 | `Sage-0.3.4-mac.zip` + `latest-mac.json` |
 | 分发入口 | [官方下载页](https://sagegogo.com/pages/download.html) / [自动更新源](https://sagegogo.com/releases/latest-mac.json) |
 
 根包的 `2.0.0` 是仓库工程版本。`apps/sage-shell/package.json` 的壳包版本与出货版本同步。出货版本以 `packaging-sage/product.json` 为准。
