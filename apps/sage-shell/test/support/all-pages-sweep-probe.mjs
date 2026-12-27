@@ -96,9 +96,9 @@ const ANCHORS = {
   '收件': { group: 'navigation', anchor: '外部渠道里需要处理的消息' },
   '成果': { group: 'navigation', anchor: '已有候选成果、等待验收的事项' },
   '自动化': { group: 'navigation', anchor: '运行记录' },
-  // T-W4-02-WIRE: the 工作流 page now carries the live Store section; the anchor is the
-  // always-rendered page note, so a not-configured Store cannot make the page look blank.
-  '工作流': { group: 'navigation', anchor: '工作流入口' },
+  // ADR-0725 D2: 工作流 now mounts the 2-layer Atelier header (`工作流入口` moved into the unavailable fallback);
+  // `仅看可试跑` is always rendered in the live header regardless of Store reachability.
+  '工作流': { group: 'navigation', anchor: '仅看可试跑' },
   '进行中': { group: 'navigation', anchor: '你交办的事进展如何' },
   '工作区': { group: 'primary', anchor: '接入工作区' },
   '全部任务': { group: 'navigation', anchor: '查看全部任务' },

@@ -1,13 +1,11 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 
 import type { Page } from '../desktop-home-content.js'
+import { useAtelierFocusTrap } from '../ui/atelier-a11y-hooks.js'
 import { IconButton } from '../ui/button.js'
-import { isImeComposing } from '../ui/keyboard-guards.js'
 import type { InboxChannelEntry } from './inbox-directory.js'
 import { InboxChannelsSection } from './inbox-channels-section.js'
 import { InboxMessagesSection, type InboxMatterOption } from './inbox-messages-section.js'
-
-const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
 export interface InboxChannelsDrawerProps {
   readonly open: boolean
@@ -29,39 +27,12 @@ export function InboxChannelsDrawer({
 }: InboxChannelsDrawerProps): ReactNode {
   const [channels, setChannels] = useState<readonly InboxChannelEntry[]>([])
   const drawerRef = useRef<HTMLElement | null>(null)
-  const closeRef = useRef(onClose)
-  closeRef.current = onClose
 
-  useEffect(() => {
-    if (!open) return undefined
-    const box = drawerRef.current
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    const focusables = (): HTMLElement[] => box === null ? [] : Array.from(box.querySelectorAll<HTMLElement>(FOCUSABLE))
-    ;(focusables()[0] ?? box)?.focus()
-    const onKey = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') {
-        if (event.defaultPrevented || isImeComposing(event)) return
-        event.preventDefault()
-        event.stopPropagation()
-        closeRef.current()
-        return
-      }
-      if (event.key !== 'Tab' || box === null) return
-      const items = focusables()
-      if (items.length === 0) { event.preventDefault(); box.focus(); return }
-      const first = items[0]!
-      const last = items[items.length - 1]!
-      const active = document.activeElement
-      if (!box.contains(active)) { event.preventDefault(); first.focus(); return }
-      if (event.shiftKey && (active === first || active === box)) { event.preventDefault(); last.focus() }
-      else if (!event.shiftKey && active === last) { event.preventDefault(); first.focus() }
-    }
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('keydown', onKey)
-      if (opener?.isConnected === true) opener.focus()
-    }
-  }, [open])
+  useAtelierFocusTrap({
+    open,
+    containerRef: drawerRef,
+    onClose,
+  })
 
   if (!open) return null
 

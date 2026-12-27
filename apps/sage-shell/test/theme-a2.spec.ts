@@ -28,6 +28,15 @@ describe('GUI-03-A2 approved paint scope', () => {
     expect(resolveSageStyleTokens('fashion-editorial', 'light').surface).not.toBe(
       resolveSageStyleTokens('fashion-editorial', 'light').canvas,
     )
+    const lum = (hex: string): number => hex.slice(1).match(/../g)!.map(v => Number.parseInt(v, 16) / 255)
+      .map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+      .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i]!, 0)
+    for (const style of ['sage', 'sharp-electric', 'fashion-editorial', 'comfortable-legible', 'minimal-focus', 'dark'] as const) {
+      const dark = resolveSageStyleTokens(style, 'dark')
+      expect(lum(dark['divider-hairline']), `${style}/dark hairline < border`).toBeLessThan(lum(dark.border))
+      expect(lum(dark.border), `${style}/dark border < s4-border`).toBeLessThan(lum(dark['s4-border']))
+      expect(dark.scrim, `${style}/dark scrim`).toBe('rgba(11, 10, 9, 0.48)')
+    }
   })
 
   it('keeps legacy DARK_MODE_STYLE compliant with WCAG AA text (>= 4.5:1) and 1.4.11 UI border (>= 3.0:1) contrast (ADR-0641)', () => {

@@ -30,8 +30,8 @@ export const APPEARANCE_STYLE_CARDS: readonly AppearanceStyleCardSpec[] = [
   {
     value: 'sharp-electric',
     label: '新锐 · 电光',
-    radiusLabel: '18px',
-    description: '电光紫 + 青柠 · Space Grotesk · 等距体块头像 · 圆角 18px',
+    radiusLabel: '16px',
+    description: '电光紫 + 青柠 · Space Grotesk · 等距体块头像 · 圆角 16px',
   },
   {
     value: 'comfortable-legible',

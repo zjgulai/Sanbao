@@ -95,7 +95,10 @@ describe('Wave S4A: core workbenches (automation detail, split inbox, billing no
     expect(detail).not.toBeNull()
     expect(detail.textContent).toContain('休眠错过时段后自动补跑一次')
     expect(detail.textContent).toContain('负面情绪占比 ≥ 25%')
-    expect(detail.textContent).toContain('存入成果并推送收件')
+    expect(detail.textContent).toContain('结果三路分流')
+    expect(detail.textContent).toContain('正常存成果')
+    expect(detail.textContent).toContain('≥25% 推收件')
+    expect(detail.textContent).toContain('样本不足免扣费')
 
     const inspector = detail.querySelector('[aria-label="运行详情检查"]')!
     expect(inspector.getAttribute('data-inspected-run')).toBe('run-2')
@@ -204,7 +207,7 @@ describe('Wave S4A: core workbenches (automation detail, split inbox, billing no
       },
     }))
 
-    const billingTab = dom.querySelector<HTMLButtonElement>('button[role="tab"][aria-label="账务"]')!
+    const billingTab = dom.querySelector<HTMLButtonElement>('button[aria-label="账务"]')!
     expect(billingTab).not.toBeNull()
     expect(billingTab.textContent).toContain('1')
 

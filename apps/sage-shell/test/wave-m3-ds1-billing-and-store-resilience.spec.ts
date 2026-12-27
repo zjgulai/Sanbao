@@ -279,7 +279,8 @@ describe('Wave M3 (ADR-0694): 17 DS1-* multi-billing accounts & cloud Store resi
         } else if (entry.group === 'workspace') {
           expect(probe.topH, `${entry.id} topH`).toBeNull()
         } else if (entry.group === 'modal-560') {
-          expect(probe.modalW, `${entry.id} modalW`).toBe(560)
+          // ADR-0727 D3 unifies .ds1-modal-card.is-first-select with Atelier 3.0 480px centered S4 modals.
+          expect(probe.modalW, `${entry.id} modalW`).toBe(480)
           expect(probe.modalRad, `${entry.id} modalRad`).toBe('16px')
         } else if (entry.group === 'modal-480') {
           expect(probe.modalW, `${entry.id} modalW`).toBe(480)

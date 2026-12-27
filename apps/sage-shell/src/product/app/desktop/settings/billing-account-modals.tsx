@@ -8,6 +8,7 @@ import type {
 } from '../../../../domain/billing-account-state.js'
 import { formatDesktopCreditDisplay, type DesktopCloudBillingSnapshot } from '../client/client-commerce-settings-parsers.js'
 import { runDesktopUpdaterAction } from '../session/governance.js'
+import { useAtelierFocusTrap } from '../ui/atelier-a11y-hooks.js'
 import { Button } from '../ui/button.js'
 import { Icon } from '../ui/icons.js'
 import { isImeComposing } from '../ui/keyboard-guards.js'
@@ -186,28 +187,23 @@ export function FirstAccountModal({
       ? initialSelectedId
       : activeAccounts[0]?.accountId ?? ''),
   )
+  const modalRef = useRef<HTMLDivElement>(null)
   const cancelRef = useRef(onCancel)
   cancelRef.current = onCancel
   const busyRef = useRef(busy)
   busyRef.current = busy
-  useEffect(() => {
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    const onKey = (event: KeyboardEvent): void => {
-      if (event.key !== 'Escape' || event.defaultPrevented || isImeComposing(event) || busyRef.current) return
-      if (cancelRef.current === undefined) return
-      event.preventDefault()
-      event.stopPropagation()
-      cancelRef.current()
-    }
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('keydown', onKey)
-      if (opener?.isConnected === true && cancelRef.current !== undefined) opener.focus()
-    }
-  }, [])
+  useAtelierFocusTrap({
+    open: true,
+    containerRef: modalRef,
+    allowEscape: onCancel !== undefined,
+    restoreFocus: onCancel !== undefined,
+    onClose: () => {
+      if (!busyRef.current) cancelRef.current?.()
+    },
+  })
   return (
     <div className="ds1-modal-backdrop" role="presentation" data-ds1-modal="first-select">
-      <div className="ds1-modal-card is-first-select" role="dialog" aria-modal="true" aria-label="选择默认计费账户">
+      <div ref={modalRef} tabIndex={-1} className="ds1-modal-card is-first-select" role="dialog" aria-modal="true" aria-label="选择默认计费账户">
         <h2>选择默认计费账户</h2>
         <p>选择默认用于云端工作流与市场资源的计费主体；之后可随时在设置或报价确认前切换。</p>
         <div className="ds1-modal-options" role="radiogroup" aria-label="默认计费账户选项">
@@ -269,27 +265,22 @@ export function SwitchAccountConfirmModal({
   readonly onCancel: () => void
   readonly onConfirm: (targetAccountId: string) => void
 }): ReactNode {
+  const modalRef = useRef<HTMLDivElement>(null)
   const cancelRef = useRef(onCancel)
   cancelRef.current = onCancel
   const busyRef = useRef(busy)
   busyRef.current = busy
-  useEffect(() => {
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    const onKey = (event: KeyboardEvent): void => {
-      if (event.key !== 'Escape' || event.defaultPrevented || isImeComposing(event) || busyRef.current) return
-      event.preventDefault()
-      event.stopPropagation()
-      cancelRef.current()
-    }
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('keydown', onKey)
-      if (opener?.isConnected === true) opener.focus()
-    }
-  }, [])
+  useAtelierFocusTrap({
+    open: true,
+    containerRef: modalRef,
+    allowEscape: true,
+    onClose: () => {
+      if (!busyRef.current) cancelRef.current()
+    },
+  })
   return (
     <div className="ds1-modal-backdrop" role="presentation" data-ds1-modal="switch-confirm">
-      <div className="ds1-modal-card is-switch-confirm" role="dialog" aria-modal="true" aria-label="确认切换默认计费账户？">
+      <div ref={modalRef} tabIndex={-1} className="ds1-modal-card is-switch-confirm" role="dialog" aria-modal="true" aria-label="确认切换默认计费账户？">
         <h2>确认切换默认计费账户？</h2>
         <div className="ds1-compare-grid">
           <div className="ds1-compare-cell">

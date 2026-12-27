@@ -101,7 +101,7 @@ describe('Wave U2 (ADR-0714) shell craft invariants', () => {
     const mpHost = mount(createElement(MarketPluginDrawer, {
       entry: {
         id: 'browser-skill', displayName: 'BrowserSkill', packageName: '@wxg/browser-skill',
-        category: '自动化', trust: 'official', version: '1.0.0', summary: '说明', origin: 'official',
+        category: '自动化', trust: 'official', version: '1.0.0', summary: '说明', ecomReason: '电商场景适用', origin: 'official',
         permissions: '只读', credentials: [], extensionPoints: [], declaredSkills: [], declaredConnectors: [],
         declaredTools: [], installable: true, peerStatus: 'ok',
       } as never,

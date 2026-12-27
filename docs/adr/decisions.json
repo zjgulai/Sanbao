@@ -29053,6 +29053,45 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0728",
+      "title": "ADR-0728 · Wave D8 Atelier 3.0 Layer 7 31 屏响应式收口、M3 无障碍与 Tier 2 全门禁闭环",
+      "status": "accepted（2026-12-27）",
+      "date": "2026-12-27",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "清零 37 处死类与 3 处缺失类，拆分 styles-wave-d6.ts，统一 10 表面语义色（浅 #1f7a54/#b46914/#b53d24，深 #3fb884/#e29a3b/#e86f54）、dark scrim 0.48/0.36、sharp-electric 16px、comfortable-legible line-height 1.7 与边线 luminance 顺序，新增 styles-wave-d8-layer7.ts。",
+          "constraints": [
+            "desktop-bundle.js <= 3,520,000 B",
+            "SAGE_DESKTOP_CSS 零 hex/rgb/hsl/gradient/oklch/var-fallback/opacity<1"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "新增 ui/atelier-a11y-hooks.ts 接入全部 z-40/z-50/z-80 焦点陷阱，升级 SegmentedControl 与 ChoiceChips 支持 ArrowLeft/Right/Home/End 漫游，升级 SettingsNavDrawer 紧凑下拉与 artifact-stage-pane 最大化/返回，拆分 session-main-column.tsx 至 <= 760L。",
+          "constraints": [
+            "69b z-80 严格拦截 Escape",
+            "零 idle requestAnimationFrame 动画"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "在 apps/sage-shell/vitest.config.ts 中 externalize node:sqlite，完成 15 份产品单测与源缺陷/ADR 对齐。",
+          "constraints": [
+            "src/appservice/session-send-idempotency.ts 零修改",
+            "18/18 目标单测文件 0 fail"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "对齐 6 份无头 Ego Lite 矩阵规格（HARNESS_SCENARIO_IDS=156，STITCH_V2_APP_SCREENS=155），升级 verify-atelier3-craft.mjs 增加 report.waveD8 全量验收并新增 wave-d8-atelier-layer7-and-a11y.spec.tsx。",
+          "constraints": [
+            "冻结文件相对 main 0 B diff，零 Google Chrome.app，严守 FROZEN_SHA* 与 opacity === 1"
+          ]
+        }
+      ]
     }
   ]
 }

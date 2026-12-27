@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 
+import { useAtelierFocusTrap } from '../ui/atelier-a11y-hooks.js'
 import { Icon } from '../ui/icons.js'
-import { isImeComposing } from '../ui/keyboard-guards.js'
 import { SideChatsSection } from './session-rail-sections.js'
 import type { SideChatLocalController } from './side-chat-local-state.js'
 import type { DesktopSideChats } from './session.js'
@@ -37,21 +37,15 @@ export function SessionSideChatDrawer({
   openTick = 0,
 }: SessionSideChatDrawerProps): ReactNode {
   const drawer = useRef<HTMLElement>(null)
+  useAtelierFocusTrap({
+    open,
+    containerRef: drawer,
+    allowEscape: onClose !== undefined,
+    onClose,
+  })
   useEffect(() => {
-    if (open) drawer.current?.querySelector<HTMLElement>('input, button')?.focus()
+    if (open && openTick > 0) drawer.current?.querySelector<HTMLElement>('input, button')?.focus()
   }, [open, openTick])
-  useEffect(() => {
-    if (!open || onClose === undefined || typeof document === 'undefined') return undefined
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (!isImeComposing(event) && event.key === 'Escape' && !event.defaultPrevented) {
-        event.preventDefault()
-        event.stopPropagation()
-        onClose()
-      }
-    }
-    document.addEventListener('keydown', onKeyDown)
-    return () => document.removeEventListener('keydown', onKeyDown)
-  }, [open, onClose])
   if (!open) return null
 
   const handlePromote = (): void => {
@@ -68,14 +62,7 @@ export function SessionSideChatDrawer({
 
   return <section className="sage-side-chat-drawer side-chat-atelier-drawer"
       ref={drawer}
-      onKeyDown={(event) => {
-        if (event.nativeEvent.isComposing) return
-        if (event.key === 'Escape' && !event.defaultPrevented && onClose !== undefined) {
-          event.preventDefault()
-          event.stopPropagation()
-          onClose()
-        }
-      }}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-label="侧聊抽屉"

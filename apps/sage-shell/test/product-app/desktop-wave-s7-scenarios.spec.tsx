@@ -75,13 +75,12 @@ describe('Wave S7B: 5 App Business Scenario entries + 8 Store canonical workflow
     expect(container.querySelector('[data-workflow-slug="voc-nps-estimation"]')).not.toBeNull()
     expect(container.querySelector('[data-workflow-slug="internal-eval-canary"]')).toBeNull()
 
-    const platformButtons = [...container.querySelectorAll('[aria-label="平台筛选"] button')]
-    expect(platformButtons).toHaveLength(6) // 全部平台 + 5 platforms
-
-    // Select Cat 2 -> check 2nd-level focus filter strips raw codes
+    // Select Cat 2 -> check 2nd-level focus filter strips raw codes and reveals 5 platforms (ADR-0725 2-layer A01 header)
     act(() => {
       scenarioButtons.find((btn) => btn.textContent === '新品机会与老品改良')!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     })
+    const platformButtons = [...container.querySelectorAll('[aria-label="平台筛选"] button')]
+    expect(platformButtons).toHaveLength(6) // 全部平台 + 5 platforms
     const focusStrip = container.querySelector('[aria-label="经营细分筛选"]')!
     expect(focusStrip).not.toBeNull()
     expect(focusStrip.textContent).toContain('证据收集与监测')

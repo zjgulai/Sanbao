@@ -1,7 +1,9 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
+
+import { useAtelierFocusTrap } from '../ui/atelier-a11y-hooks.js'
 
 /** Wave D7 (ADR-0727 / 69b): non-escapable z-lockscreen (80) frosted workspace lock modal.
- *  Intercepts Escape in document capture phase and never dismisses on Escape or backdrop click. */
+ *  Traps Tab/Shift+Tab inside the lock card and strictly blocks Escape in document capture phase. */
 export function WorkspaceLockModal({
   reason,
   onUnlock,
@@ -10,19 +12,16 @@ export function WorkspaceLockModal({
   readonly onUnlock: () => void
 }): ReactNode {
   const [passphrase, setPassphrase] = useState('')
+  const overlayRef = useRef<HTMLDivElement | null>(null)
+  const inputRef = useRef<HTMLInputElement | null>(null)
 
-  useEffect(() => {
-    const blockEscape = (event: KeyboardEvent): void => {
-      if (event.key !== 'Escape') return
-      event.preventDefault()
-      event.stopPropagation()
-      event.stopImmediatePropagation()
-    }
-    document.addEventListener('keydown', blockEscape, true)
-    return () => {
-      document.removeEventListener('keydown', blockEscape, true)
-    }
-  }, [])
+  useAtelierFocusTrap({
+    open: true,
+    containerRef: overlayRef,
+    initialFocusRef: inputRef,
+    allowEscape: false,
+    restoreFocus: false,
+  })
 
   const subReason = reason === 'idle-timeout'
     ? '已闲置超过 15 分钟，已自动启用安全锁屏。'
@@ -32,6 +31,8 @@ export function WorkspaceLockModal({
 
   return (
     <div
+      ref={overlayRef}
+      tabIndex={-1}
       className="sage-lockscreen-overlay d7-lo"
       role="dialog"
       aria-modal="true"
@@ -60,6 +61,7 @@ export function WorkspaceLockModal({
           }}
         >
           <input
+            ref={inputRef}
             type="password"
             className="d7-lin"
             aria-label="解锁密码"

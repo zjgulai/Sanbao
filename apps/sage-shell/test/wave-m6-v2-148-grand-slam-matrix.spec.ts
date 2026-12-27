@@ -61,14 +61,16 @@ const DETAIL_DRAWER_CODES = new Set([
 const SIDE_CHAT_DRAWER_CODES = new Set(['A10a'])
 const DRAWER_CODES = new Set([...DETAIL_DRAWER_CODES, ...SIDE_CHAT_DRAWER_CODES])
 const MODAL_SPEC_WIDTHS: Readonly<Partial<Record<string, number>>> = {
-  '65': 460,
+  // ADR-0727 D3 standardizes 65 (.topup-confirm-modal) and DS1-A3 (.is-first-select) to 480px Atelier 3.0 modals.
+  '65': 480,
   A09: 460,
   '82': 460,
   'DS1-A4': 480,
   'DS2-A10d': 480,
   '01b': 520,
-  'DS1-A3': 560,
-  '56': 580,
+  'DS1-A3': 480,
+  // ADR-0726 D4 sizes 56 (.deliverable-auto-modal) to 520px S4 modal.
+  '56': 520,
   '39b': 640,
   '26': 580,
 }
@@ -77,7 +79,7 @@ const THEME_RADIUS_CODES = new Set(['03', '03c', 'T01', 'T02', 'T03', 'T04', 'T0
 const THEME_RADIUS_PX: Readonly<Record<HarnessThemeStyle, string>> = {
   'fashion-editorial': '12px',
   sage: '14px',
-  'sharp-electric': '18px',
+  'sharp-electric': '16px',
   'comfortable-legible': '12px',
   'minimal-focus': '7px',
 }
@@ -1205,7 +1207,8 @@ describe('Wave M6 (ADR-0697): 148/148 Stitch V2 grand slam coverage, 120-combo m
         if (probe.modal === null) {
           screenErrors.push('modal [role="dialog"] not open/visible')
         } else {
-          const expectedModalRadius = screen.code === '39b' ? '14px' : '16px'
+          // ADR-0727 D2 upgrades 39b (data-modal-size="640") to border-radius 16px matching all Atelier 3.0 S4 modals.
+          const expectedModalRadius = '16px'
           if (probe.modal.borderRadius !== expectedModalRadius) {
             screenErrors.push(`modal borderRadius=${probe.modal.borderRadius} (expected ${expectedModalRadius})`)
           }

@@ -180,11 +180,13 @@ describe('Wave M2: shell pixel handshake, 68/68b horizontal cards, honest i18n g
       await chrome.waitFor('document.querySelectorAll(".style-card").length === 5')
       const m68 = await chrome.evalJson<{
         sbW: number; navW: number; navX: number; navCount: number; navLabels: string[]
-        paneInnerW: number; cardW: number; cardH: number; avatarCount: number; avatarsLoaded: boolean
-        disabledEn: boolean; disabledDe: boolean
+        paneInnerW: number; cardCount: number; miniDesktopCount: number; cardW: number; cardH: number
+        avatarCount: number; avatarsLoaded: boolean; disabledEn: boolean; disabledDe: boolean
       }>(`(() => {
         const b = (s) => document.querySelector(s).getBoundingClientRect();
         const btns = [...document.querySelectorAll('.settings-nav ul button')];
+        const cards = [...document.querySelectorAll('.style-card')];
+        const minis = [...document.querySelectorAll('[data-theme-mini-desktop]')];
         const card = b('.style-card');
         const imgs = [...document.querySelectorAll('.appearance-preview-experts img')];
         const lang = document.querySelector('#device-preferences-language');
@@ -195,6 +197,8 @@ describe('Wave M2: shell pixel handshake, 68/68b horizontal cards, honest i18n g
           navCount: btns.length,
           navLabels: btns.map((el) => (el.textContent || '').trim()),
           paneInnerW: Math.round(b('.settings-appearance').width),
+          cardCount: cards.length,
+          miniDesktopCount: minis.length,
           cardW: Math.round(card.width),
           cardH: Math.round(card.height),
           avatarCount: imgs.length,
@@ -211,9 +215,13 @@ describe('Wave M2: shell pixel handshake, 68/68b horizontal cards, honest i18n g
       expect(m68.navLabels).not.toContain('扩展')
       expect(m68.paneInnerW).toBeGreaterThanOrEqual(836)
       expect(m68.paneInnerW).toBeLessThanOrEqual(842)
-      expect(m68.cardW).toBeGreaterThanOrEqual(800)
-      expect(m68.cardH).toBeGreaterThanOrEqual(60)
-      expect(m68.cardH).toBeLessThanOrEqual(84)
+      // ADR-0727 D4: 5-column miniature desktop theme preview cards replace stacked horizontal rows.
+      expect(m68.cardCount).toBe(5)
+      expect(m68.miniDesktopCount).toBe(5)
+      expect(m68.cardW).toBeGreaterThanOrEqual(140)
+      expect(m68.cardW).toBeLessThanOrEqual(185)
+      expect(m68.cardH).toBeGreaterThanOrEqual(110)
+      expect(m68.cardH).toBeLessThanOrEqual(260)
       expect(m68.avatarCount).toBe(3)
       expect(m68.avatarsLoaded).toBe(true)
       expect(m68.disabledEn).toBe(true)
@@ -259,8 +267,16 @@ describe('Wave M2: shell pixel handshake, 68/68b horizontal cards, honest i18n g
       await chrome.waitFor('document.querySelector("button[aria-label=实时用量与上下文]") !== null')
       await chrome.evalJson('document.querySelector("button[aria-label=实时用量与上下文]").click()')
       await chrome.waitFor('document.querySelector("#usage-popover-dialog") !== null')
-      const usageHasToken = await chrome.evalJson<boolean>('/\\btoken(s)?\\b/i.test(document.querySelector("#usage-popover-dialog")?.textContent || "")')
-      expect(usageHasToken).toBe(false)
+      const portal25Check = await chrome.evalJson<{ hasToken: boolean; portalZ: number }>(`(() => {
+        const dlg = document.querySelector("#usage-popover-dialog");
+        const layer = dlg?.closest(".sg-portal-billing-layer");
+        return {
+          hasToken: /\\btoken(s)?\\b/i.test(dlg?.textContent || ""),
+          portalZ: layer ? Number(getComputedStyle(layer).zIndex) : -1,
+        };
+      })()`)
+      expect(portal25Check.hasToken).toBe(false)
+      expect(portal25Check.portalZ).toBe(60)
 
       // 6) A02 right drawer 400x900 @ x=1040, rad=0, shadow=none
       await chrome.nav(`${srv.url}?hud=hidden&page=%E6%89%A9%E5%B1%95&scenario=a20c-store-access-plan&theme=fashion-editorial`, 1440, 900)
@@ -277,21 +293,29 @@ describe('Wave M2: shell pixel handshake, 68/68b horizontal cards, honest i18n g
       expect(mDrawer.rad).toBe('0px')
       expect(mDrawer.shadow).toBe('none')
 
-      // 7) 106 ultra-narrow settings (800x900)
+      // 7) 106 ultra-narrow settings (800x900) — compact trigger + 2-column theme preview grid
       await chrome.nav(`${srv.url}?hud=hidden&page=%E8%B4%A6%E5%8F%B7%E4%B8%8E%E8%AE%BE%E7%BD%AE&scenario=streaming-chat&theme=fashion-editorial`, 800, 900)
       await chrome.waitFor('document.querySelector(".settings-appearance") !== null')
-      const m106 = await chrome.evalJson<{ sbW: number; hY: number; cardW: number; overflow: boolean }>(`(() => {
+      const m106 = await chrome.evalJson<{ sbW: number; hY: number; triggerW: number; triggerH: number; cardW: number; overflow: boolean }>(`(() => {
         const r = (s) => document.querySelector(s).getBoundingClientRect();
+        const trig = document.querySelector('.settings-nav-trigger');
+        const tr = trig ? trig.getBoundingClientRect() : { width: 0, height: 0 };
         return {
           sbW: Math.round(r('.product-sidebar').width),
           hY: Math.round(r('#device-preferences-title').y),
+          triggerW: Math.round(tr.width),
+          triggerH: Math.round(tr.height),
           cardW: Math.round(r('.style-card').width),
           overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
         };
       })()`)
       expect(m106.sbW).toBe(52)
-      expect(m106.hY).toBeLessThanOrEqual(56)
-      expect(m106.cardW).toBeGreaterThanOrEqual(680)
+      expect(m106.hY).toBeLessThanOrEqual(112)
+      expect(m106.triggerH).toBeGreaterThanOrEqual(36)
+      expect(m106.triggerW).toBeGreaterThan(0)
+      expect(m106.triggerW).toBeLessThan(360)
+      expect(m106.cardW).toBeGreaterThanOrEqual(260)
+      expect(m106.cardW).toBeLessThanOrEqual(380)
       expect(m106.overflow).toBe(false)
 
       // 8) 65 Topup modal opens from A13 inside settings shell

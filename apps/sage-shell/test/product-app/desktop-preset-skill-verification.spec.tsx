@@ -37,7 +37,7 @@ function cardOf(container: HTMLElement, id: string): HTMLElement {
 describe('T-W4-06 skill verification badge', () => {
   it('shows 已验证 only on an L3 card', async () => {
     const container = await mount(createElement(PresetSkillGroups, { query: '', onOpen: () => {}, verificationLevels: levels }))
-    const verified = cardOf(container, 'ecommerce-quarterly-strategy').querySelector('[data-badge="verified"]')
+    const verified = cardOf(container, 'ecommerce-quarterly-strategy').querySelector('[data-skill-verified="L3"]')
     expect(verified?.textContent).toBe('已验证')
     expect(container.textContent).not.toMatch(/\bL[0-2]\b/)
   })
@@ -46,6 +46,7 @@ describe('T-W4-06 skill verification badge', () => {
     const container = await mount(createElement(PresetSkillGroups, { query: '', onOpen: () => {}, verificationLevels: levels }))
     for (const id of ['ab-test-setup', 'ecommerce-monthly-review', 'conflict-of-interest-check']) {
       const card = cardOf(container, id)
+      expect(card.querySelector('[data-skill-verified]')).toBeNull()
       expect(card.querySelector('[data-badge="verified"]')).toBeNull()
       expect(card.textContent).not.toContain('已验证')
       expect(card.textContent).not.toMatch(/\bL[0-2]\b/)
@@ -54,6 +55,7 @@ describe('T-W4-06 skill verification badge', () => {
 
   it('defaults an unknown skill to L0, so no badge appears without a reviewed ledger', async () => {
     const container = await mount(createElement(PresetSkillGroups, { query: '', onOpen: () => {} }))
+    expect(cardOf(container, 'ecommerce-quarterly-strategy').querySelector('[data-skill-verified]')).toBeNull()
     expect(cardOf(container, 'ecommerce-quarterly-strategy').querySelector('[data-badge="verified"]')).toBeNull()
     expect(container.textContent).not.toContain('已验证')
   })

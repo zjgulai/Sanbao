@@ -187,7 +187,7 @@ describe('every settings entry opens its own pane (QDR.P06.settings.*.entry)', (
       ['额度分配', '额度'],
       ['离职交接', '办理离职'],
     ] as const) {
-      const tab = Array.from(region.querySelectorAll<HTMLButtonElement>('.enterprise-tabs [role="tab"]'))
+      const tab = Array.from(region.querySelectorAll<HTMLButtonElement>('[role="tablist"][aria-label="企业管理分类"] [role="tab"]'))
         .find((el) => el.textContent?.trim() === tabLabel)!
       expect(tab, tabLabel).toBeDefined()
       act(() => { tab.click() })

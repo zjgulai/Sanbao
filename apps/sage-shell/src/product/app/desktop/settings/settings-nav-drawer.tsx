@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
+
+import { useAtelierFocusTrap } from '../ui/atelier-a11y-hooks.js'
 
 /**
  * T-W1-02 (ADR-0653 D2 / Stitch 68): the settings directory as a slide-out drawer below 1024px.
@@ -22,17 +24,13 @@ export function SettingsNavDrawer({ currentLabel, children }: SettingsNavDrawerP
   const triggerRef = useRef<HTMLButtonElement | null>(null)
   const panelRef = useRef<HTMLDivElement | null>(null)
 
-  // Escape closes; focus returns to the trigger so keyboard users are never stranded.
-  useEffect(() => {
-    if (!open) return undefined
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key !== 'Escape') return
-      setOpen(false)
-      triggerRef.current?.focus()
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [open])
+  useAtelierFocusTrap({
+    open,
+    containerRef: panelRef,
+    returnFocusRef: triggerRef,
+    allowEscape: true,
+    onClose: () => setOpen(false),
+  })
 
   return (
     <div className="settings-nav-slot" data-drawer-open={open ? 'true' : undefined}>
@@ -40,12 +38,14 @@ export function SettingsNavDrawer({ currentLabel, children }: SettingsNavDrawerP
         ref={triggerRef}
         type="button"
         className="settings-nav-trigger"
+        aria-label={`设置目录：当前 ${currentLabel}`}
+        title={`切换设置分类（当前：${currentLabel}）`}
         aria-expanded={open}
         aria-controls="settings-nav-panel"
         onClick={() => setOpen(true)}
       >
-        <span>设置目录</span>
-        <span className="settings-nav-trigger-current">{currentLabel}</span>
+        <span className="sg-sr-only">设置目录 · </span>
+        <span className="settings-nav-trigger-current">{`${currentLabel} ▾`}</span>
       </button>
       {open
         ? <div className="settings-nav-scrim" aria-hidden="true" onClick={() => setOpen(false)} />
@@ -55,11 +55,18 @@ export function SettingsNavDrawer({ currentLabel, children }: SettingsNavDrawerP
         ref={panelRef}
         className="settings-nav-panel"
         data-drawer={open ? 'open' : 'closed'}
+        tabIndex={open ? -1 : undefined}
+        onClick={(event) => {
+          if (!open || !(event.target instanceof Element)) return
+          if (event.target.closest('.settings-nav button') !== null) {
+            setOpen(false)
+          }
+        }}
         {...(open ? { role: 'dialog', 'aria-modal': true, 'aria-label': '设置目录' } : {})}
       >
         {open
-          ? <button type="button" className="settings-nav-close text-button" aria-label="关闭设置目录"
-              onClick={() => { setOpen(false); triggerRef.current?.focus() }}>关闭</button>
+          ? <button type="button" className="settings-nav-close text-button" aria-label="关闭设置目录" title="关闭设置目录"
+              onClick={() => { setOpen(false) }}>关闭</button>
           : null}
         {children}
       </div>

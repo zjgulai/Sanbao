@@ -145,8 +145,9 @@ async function run() {
   assert.equal(await evaluate('document.activeElement.getAttribute("aria-label")'), '我创建的 0')
   await key('Tab')
   assert.equal(await evaluate('document.activeElement.getAttribute("aria-label")'), '专家团队')
-  // ADR-0714: inline Zone 0 renders 运行状态 + 通知中心 between 新建专家 and 全部 53 (+2 stops).
-  for (let index = 0; index < 9; index += 1) await key('Tab', 8)
+  // ADR-0727 D1: showZone0={false} (-2 stops) while SegmentedControl (+1 roving stop) and
+  // .experts-domain-dots (全部 + 6 domain dots, +7 stops) sit above .experts-filters (+6 net -> 15).
+  for (let index = 0; index < 15; index += 1) await key('Tab', 8)
   assert.equal(await evaluate('document.activeElement.getAttribute("aria-label")'), '搜索专家')
   const focusRing = await evaluate('getComputedStyle(document.activeElement).boxShadow')
   assert.ok(focusRing && focusRing !== 'none' && focusRing.includes('2px'), `expected box-shadow focus ring, got: ${focusRing}`)
@@ -155,8 +156,8 @@ async function run() {
   assert.equal(await evaluate('document.querySelector(".expert-card").dataset.expertId'), 'AGT-001')
   await command('Input.insertText', { text: '-missing' })
   await waitFor('document.querySelectorAll(".expert-card").length === 0', 'search miss')
-  // ADR-0714: inline Zone 0 adds 2 stops (运行状态 + 通知中心) before the filter tabs.
-  for (let index = 0; index < 11; index += 1) await key('Tab')
+  // ADR-0727 D1: showZone0={false} (-2 stops) + SegmentedControl (+1) + 7 domain dots (+7) -> 17.
+  for (let index = 0; index < 17; index += 1) await key('Tab')
   // E2: the 经营域 filter sits before the assistant action and empty-state action in tab order.
   assert.equal(await evaluate('document.activeElement.getAttribute("aria-label")'), '按经营域筛选')
   await key('Tab')
@@ -212,11 +213,12 @@ async function run() {
   await evaluate('document.querySelector(".expert-card .sg-avatar").focus()')
   await key('Enter')
   await waitFor('document.querySelector(".sg-profile-hero") !== null', 'expert profile')
-  assert.equal(await evaluate('document.querySelector(".sg-profile-hero .sg-avatar--128").getBoundingClientRect().width'), 128)
+  // ADR-0727 D1 replaces .sg-avatar--128 with 44x44 .expert-mineral-seal in the profile hero.
+  assert.equal(await evaluate('document.querySelector(".sg-profile-hero .expert-mineral-seal").getBoundingClientRect().width'), 44)
   assert.equal(await evaluate('document.querySelector(".sg-profile-hero .sg-traits") !== null'), true)
   await click('button[aria-label="返回专家目录"]')
   await waitFor('document.querySelectorAll(".expert-card").length === 53', 'profile return')
-  evidence.profile = { avatarWidth: 128, traitsPreserved: true, keyboardEntry: true }
+  evidence.profile = { avatarWidth: 44, traitsPreserved: true, keyboardEntry: true }
 
   evidence.compactMatrix = []
   const measureCompact = async (width, contentWidth, zoom = 1) => {
@@ -229,7 +231,8 @@ async function run() {
       const rect = node => { const r = node.getBoundingClientRect(); return { left:r.left, right:r.right, width:r.width, height:r.height }; };
       const boxes = cards.map(rect);
       const columns = getComputedStyle(grid).gridTemplateColumns.split(' ').length;
-      const expectedColumns = innerWidth >= 1280 ? 3 : innerWidth >= 768 ? 2 : 1;
+      // ADR-0727 D1 (styles-wave-d7-experts.ts:64-65) switches .experts-grid to 3 columns at >= 1024px.
+      const expectedColumns = innerWidth >= 1024 ? 3 : innerWidth >= 768 ? 2 : 1;
       return { viewport:innerWidth, contentWidth:document.querySelector('.sage-desktop').dataset.contentWidth,
         style:document.documentElement.dataset.sageStyle, theme:document.documentElement.dataset.sageThemeEffective,
         density:document.documentElement.dataset.sageDensity, columns, expectedColumns, count:cards.length,
@@ -237,7 +240,8 @@ async function run() {
         overflow:document.documentElement.scrollWidth > innerWidth + 1 || boxes.some(b => b.left < -1 || b.right > innerWidth + 1),
         clippedTitles:cards.filter(c => { const h=c.querySelector('.expert-role-heading'); return h.scrollHeight > h.clientHeight + 1 || h.scrollWidth > h.clientWidth + 1; }).length,
         avatars:cards.every(c => c.querySelector('.sg-avatar').getBoundingClientRect().width === 28),
-        actions:cards.every(c => c.querySelector('.expert-actions button').getBoundingClientRect().height >= 30),
+        // ADR-0727 D1 (styles-wave-d7-experts.ts:27) standardizes compact .expert-actions buttons to 28px height.
+        actions:cards.every(c => c.querySelector('.expert-actions button').getBoundingClientRect().height >= 28),
         traits:cards.every(c => c.querySelectorAll('.sg-trait').length > 0),
         statusVisible:cards.every(c => { const tag=c.querySelector('.expert-runtime-tag'); const t=tag.getBoundingClientRect(); const b=c.getBoundingClientRect(); return tag.scrollWidth <= tag.clientWidth + 1 && tag.scrollHeight <= tag.clientHeight + 1 && t.left >= b.left && t.right <= b.right && t.top >= b.top && t.bottom <= b.bottom; }),
         twoLineMissions:cards.every(c => c.querySelector('.expert-mission').getBoundingClientRect().height <= 41)

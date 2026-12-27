@@ -1,5 +1,6 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 
+import { useAtelierFocusTrap } from '../ui/atelier-a11y-hooks.js'
 import { StatusDot } from '../ui/atelier-primitives.js'
 import { Icon } from '../ui/icons.js'
 import type { PlatformTag } from '../../../../domain/business-scenarios-catalog.js'
@@ -61,6 +62,7 @@ export function WorkflowDetailDrawer({
   const [copied, setCopied] = useState(false)
   const [copyNotice, setCopyNotice] = useState('')
   const [specExpanded, setSpecExpanded] = useState(true)
+  const drawerRef = useRef<HTMLElement | null>(null)
 
   useEffect(() => {
     setCopied(false)
@@ -68,17 +70,11 @@ export function WorkflowDetailDrawer({
     setSpecExpanded(true)
   }, [item?.slug])
 
-  useEffect(() => {
-    if (item === null || typeof document === 'undefined') return
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape' && !event.isComposing) {
-        event.preventDefault()
-        onClose()
-      }
-    }
-    document.addEventListener('keydown', onKeyDown)
-    return () => document.removeEventListener('keydown', onKeyDown)
-  }, [item, onClose])
+  useAtelierFocusTrap({
+    open: item !== null,
+    containerRef: drawerRef,
+    onClose,
+  })
 
   if (item === null) return null
 
@@ -106,6 +102,8 @@ export function WorkflowDetailDrawer({
   return <>
     <div className="sage-drawer-scrim" aria-hidden="true" onClick={onClose} />
     <section
+    ref={drawerRef}
+    tabIndex={-1}
     className="wf-detail-drawer"
     role="dialog"
     aria-modal="true"

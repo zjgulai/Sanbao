@@ -567,7 +567,7 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
                     const primaryExpertId = item.expertIds?.[0]
                     const rel = formatRelativeTime(item.updatedAt)
                     const dotTone = statusDotToneFor(item)
-                    return <li key={item.itemId} className="inbox-queue-row" data-selected={selected ? 'true' : 'false'} data-matter-partition={item.partition}
+                    return <li key={item.itemId} className="matter-row inbox-queue-row" data-selected={selected ? 'true' : 'false'} data-matter-partition={item.partition}
                       tabIndex={0}
                       onKeyDown={(event) => {
                         if (shouldIgnoreRowShortcut(event)) return
@@ -593,6 +593,9 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
                           <span className="inbox-queue-title">{item.title}</span>
                           <span className="inbox-queue-sub">
                             <span>{item.workspaceTitle ?? '未关联工作区'}</span>
+                            {item.inbox !== undefined
+                              ? <span>{`${CHANNEL_LABEL[item.inbox.source.channelType] ?? item.inbox.source.channelType} · ${item.inbox.source.senderName}`}</span>
+                              : null}
                             {rel === null ? null : <time className="tnum" dateTime={item.updatedAt} title={item.updatedAt}>{rel}</time>}
                           </span>
                         </span>

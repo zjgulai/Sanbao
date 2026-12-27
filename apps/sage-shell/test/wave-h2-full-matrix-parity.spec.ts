@@ -262,7 +262,9 @@ describe('Wave H2 (ADR-0691 / ADR-0692): 148 App Screens, Craft 2.7 Inline-Style
 
     const validPages = new Set<string>(HARNESS_PAGES)
     const validScenarios = new Set<string>(HARNESS_SCENARIO_IDS)
-    expect(HARNESS_SCENARIO_IDS).toHaveLength(155)
+    // ADR-0726 D2 registers 83b-first-day-empty as a standalone preset without expanding STITCH_V2_APP_SCREENS (155).
+    expect(HARNESS_SCENARIO_IDS).toHaveLength(156)
+    expect(validScenarios.has('83b-first-day-empty')).toBe(true)
 
     const baselineIds = appBaseline.map((s) => s.screenId)
     const coverageIds = coverage.screens.map((s) => s.screenId)
@@ -526,12 +528,19 @@ describe('Wave H2 (ADR-0691 / ADR-0692): 148 App Screens, Craft 2.7 Inline-Style
           expect(drawerStyle.hasInboxPath).toBe(true)
         } else if (meta.id === '55b-excel-cell-diff') {
           await chrome.waitFor('document.querySelector("[data-surface=\\"55b\\"]") !== null && document.querySelector("[data-persist-verdict=\\"pending_verification\\"]") !== null')
-          const diffCheck = await chrome.evaluate<{ hasOld: boolean; hasNew: boolean; hasRedline: boolean }>(`(() => ({
-            hasOld: document.querySelector('.excel-diff-cell-old') !== null,
-            hasNew: document.querySelector('.excel-diff-cell-new') !== null,
-            hasRedline: document.body.innerText.includes('毛利率 / 保本 ROAS 业务红线核验条') && document.body.innerText.includes('SHA-256'),
-          }))()`)
-          expect(diffCheck).toEqual({ hasOld: true, hasNew: true, hasRedline: true })
+          const diffCheck = await chrome.evaluate<{ hasOld: boolean; hasNew: boolean; hasRedline: boolean; hasFingerprint: boolean; noVisibleSha256: boolean }>(`(() => {
+            const root = document.querySelector('[data-surface="55b"]');
+            const txt = root ? root.innerText : '';
+            const fp = document.querySelector('.excel-diff-fingerprint-s3');
+            return {
+              hasOld: document.querySelector('.excel-diff-cell-old') !== null,
+              hasNew: document.querySelector('.excel-diff-cell-new') !== null,
+              hasRedline: txt.includes('毛利率 / 保本 ROAS 业务红线核验条'),
+              hasFingerprint: fp !== null && (fp.textContent || '').includes('文件校验指纹'),
+              noVisibleSha256: !/\\bSHA-256\\b/i.test(txt),
+            };
+          })()`)
+          expect(diffCheck).toEqual({ hasOld: true, hasNew: true, hasRedline: true, hasFingerprint: true, noVisibleSha256: true })
           await chrome.evaluate('document.querySelector("button[aria-label=\\"确认并写回本地文件\\"]").click()')
           await chrome.waitFor('document.querySelector("[data-persist-verdict=\\"verified\\"]") !== null')
         } else if (meta.id === '16c-workspace-undo-stack') {

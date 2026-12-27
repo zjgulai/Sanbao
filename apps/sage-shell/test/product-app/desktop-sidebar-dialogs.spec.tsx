@@ -68,8 +68,8 @@ const button = (container: HTMLElement, label: string) =>
     .find(node => node.getAttribute('aria-label') === label || node.textContent?.trim() === label) ?? null
 const menuItem = (container: HTMLElement, text: string) =>
   [...container.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find(node => node.textContent === text) ?? null
-const panelButton = (container: HTMLElement, text: string) =>
-  [...container.querySelectorAll<HTMLButtonElement>('#sage-account-menu button')].find(node => node.textContent?.trim() === text) ?? null
+const panelButton = (_container: HTMLElement, text: string) =>
+  [...document.querySelectorAll<HTMLButtonElement>('#sage-account-menu button')].find(node => node.textContent?.trim() === text) ?? null
 const contextMenu = (node: HTMLElement | null) => {
   act(() => { node?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 })) })
 }
@@ -118,7 +118,7 @@ describe('sidebar modal shells (GUI-04 S1)', () => {
     expect(opener.getAttribute('aria-haspopup')).toBe('menu')
     await act(async () => { opener.click() })
     await settle()
-    const panel = container.querySelector<HTMLElement>('#sage-account-menu')!
+    const panel = document.querySelector<HTMLElement>('#sage-account-menu')!
     expect(panel.getAttribute('role')).toBe('menu')
     expect(panel.hasAttribute('aria-modal')).toBe(false)
     expect(panel.querySelector('[role="menuitem"]')).not.toBeNull()
@@ -127,7 +127,7 @@ describe('sidebar modal shells (GUI-04 S1)', () => {
     expect(appearance.getAttribute('aria-controls')).toBe('sage-account-appearance')
     await act(async () => { appearance.click() })
     await settle()
-    expect(container.querySelector('#sage-account-appearance')?.getAttribute('role')).toBe('group')
+    expect(document.querySelector('#sage-account-appearance')?.getAttribute('role')).toBe('group')
   })
 
   it('account panel stays open on OS window blur (relatedTarget null) and closes on Tab-out', async () => {
@@ -135,17 +135,17 @@ describe('sidebar modal shells (GUI-04 S1)', () => {
     const opener = button(container, '账号与设置')!
     await act(async () => { opener.click() })
     await settle()
-    expect(container.querySelector('#sage-account-menu')).not.toBeNull()
+    expect(document.querySelector('#sage-account-menu')).not.toBeNull()
     await act(async () => {
       document.activeElement?.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: null }))
     })
     await settle()
-    expect(container.querySelector('#sage-account-menu')).not.toBeNull()
+    expect(document.querySelector('#sage-account-menu')).not.toBeNull()
     await act(async () => {
       document.activeElement?.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: button(container, '新任务') }))
     })
     await settle()
-    expect(container.querySelector('#sage-account-menu')).toBeNull()
+    expect(document.querySelector('#sage-account-menu')).toBeNull()
   })
 
   it('关于 Sage: focus enters the dialog and Escape returns to the account row', async () => {
@@ -274,7 +274,7 @@ describe('sidebar modal shells (GUI-04 S1)', () => {
     await settle()
     await act(async () => { panelButton(container, '外观')?.click() })
     await settle()
-    const select = sidebar(container)?.querySelector<HTMLSelectElement>('select')!
+    const select = document.querySelector<HTMLSelectElement>('#sage-account-appearance select')!
     expect(select).not.toBeNull()
     select.focus()
     const event = await keydown(select, 'ArrowDown')

@@ -324,12 +324,14 @@ export function ArtifactStagePane({
   onClose,
   children,
 }: ArtifactStagePaneProps): ReactNode {
+  const [maximized, setMaximized] = useState(false)
   return (
     <aside
-      className="artifact-stage-pane"
+      className={maximized ? 'artifact-stage-pane is-maximized' : 'artifact-stage-pane'}
       role="region"
       aria-label="Live Artifact Stage"
       data-stage-kind={request.kind}
+      data-stage-maximized={maximized ? 'true' : undefined}
     >
       <header className="artifact-stage-topbar">
         <button
@@ -360,8 +362,23 @@ export function ArtifactStagePane({
           <button
             type="button"
             className="artifact-stage-close-btn"
-            aria-label="关闭右侧舞台"
-            title="关闭右侧舞台 (Esc)"
+            data-action="maximize-stage"
+            aria-label={maximized ? '还原舞台' : '最大化舞台'}
+            title={maximized ? '还原舞台' : '最大化舞台'}
+            aria-pressed={maximized}
+            onClick={() => setMaximized((prev) => !prev)}
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+              {maximized
+                ? <path d="M9 3v6H3M21 9h-6V3M15 21v-6h6M3 15h6v6" />
+                : <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />}
+            </svg>
+          </button>
+          <button
+            type="button"
+            className="artifact-stage-close-btn"
+            aria-label="关闭交付舞台"
+            title="关闭交付舞台"
             onClick={onClose}
           >
             <Icon name="close" size={14} />

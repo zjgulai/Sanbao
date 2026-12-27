@@ -44,7 +44,6 @@ export const SAGE_DESKTOP_PLUGIN_DRAWER_CSS: string = `
 .access-plan-bucket{gap:6px;padding:8px 0;border:0;border-bottom:1px solid var(--sage-divider-hairline);border-radius:0;background:transparent}
 .access-plan-bucket:last-child { border-bottom: 0; }
 .access-plan-kb-layer-row { padding: 6px 8px; border-radius: 6px; background: var(--sage-raised); color: var(--sage-muted); font-size: var(--sage-fs-xs); }
-.access-plan-four-state-bar { display: flex; flex-wrap: wrap; gap: 6px; }
 .access-plan-list{list-style:none;margin:0;padding:0;gap:6px}
 .access-plan-item-row{padding:6px 8px;border:0}
 .access-plan-item-row > div { display: flex; flex-flow:column; gap: 2px; min-width: 0; }
@@ -56,14 +55,7 @@ export const SAGE_DESKTOP_PLUGIN_DRAWER_CSS: string = `
 .access-plan-receipt-card{gap:6px;padding:8px 0;border:0;border-bottom:1px solid var(--sage-divider-hairline);border-radius:0;background:transparent}
 .access-plan-receipt-card:last-child { border-bottom: 0; }
 .access-plan-section-head,.access-plan-meta-line{justify-content:space-between}
-.access-plan-state-pill { padding: 2px 8px; border-radius: 999px; font-size: var(--sage-fs-xs); font-weight: 500; background: var(--sage-raised); color: var(--sage-ink); font-variant-numeric: tabular-nums; }
-.access-plan-state-pill[data-item-state="succeeded"] { background: var(--sage-success-soft); color: var(--sage-success); }
-.access-plan-state-pill[data-item-state="failed"] { background: var(--sage-danger-soft); color: var(--sage-danger); }
-.access-plan-state-pill[data-item-state="pending"] { background: var(--sage-warning-soft); color: var(--sage-warning); }
-.access-plan-seven-dims { display: flex; flex-wrap: wrap; gap: 4px; }
-.access-plan-dim-chip { padding: 2px 6px; border: 0; border-radius: 4px; font-size: var(--sage-fs-xs); background: var(--sage-raised); color: var(--sage-muted); font-variant-numeric: tabular-nums; }
-.access-plan-dim-chip[data-dim-pass="true"] { background: var(--sage-success-soft); color: var(--sage-success); }
-.access-plan-badge[data-overall-state="failed"],.access-plan-dim-chip[data-dim-pass="false"]{background:var(--sage-danger-soft);color:var(--sage-danger)}
+.access-plan-badge[data-overall-state="failed"]{background:var(--sage-danger-soft);color:var(--sage-danger)}
 }
 :root .sage-desktop.sage-desktop .sage-drawer-scrim { position: fixed; inset: 0; z-index: var(--z-drawer); background: var(--sage-scrim-drawer);
 .plugin-drawer[data-uninstall-layer="behind"] { z-index: calc(var(--z-drawer) - 1); }
@@ -84,8 +76,8 @@ export const SAGE_DESKTOP_PLUGIN_DRAWER_CSS: string = `
 .plugin-uninstall-impact-label { color: var(--sage-faint); font-size: var(--sage-fs-sm); flex-shrink: 0; }
 .plugin-uninstall-modal-foot{display:flex;align-items:center;gap:8px;padding-top:24px}
 }
-:root[data-sage-theme-effective="dark"] .sage-desktop.sage-desktop{.sage-drawer-scrim,.sage-modal-frosted-backdrop{background:color-mix(in oklab,var(--sage-canvas) 60%,transparent)}.ds1-modal-backdrop{background:color-mix(in oklab,var(--sage-canvas) 70%,transparent)}}
-@media (prefers-color-scheme:dark){:root:is([data-sage-theme-effective="unknown"],:not([data-sage-theme-effective])) .sage-desktop.sage-desktop{.sage-drawer-scrim,.sage-modal-frosted-backdrop{background:color-mix(in oklab,var(--sage-canvas) 60%,transparent)}.ds1-modal-backdrop{background:color-mix(in oklab,var(--sage-canvas) 70%,transparent)}}}
+:root[data-sage-theme-effective="dark"] .sage-desktop.sage-desktop{.sage-drawer-scrim{background:var(--sage-scrim-drawer)}:is(.sage-modal-frosted-backdrop,.ds1-modal-backdrop){background:var(--sage-scrim)}}
+@media (prefers-color-scheme:dark){:root:is([data-sage-theme-effective="unknown"],:not([data-sage-theme-effective])) .sage-desktop.sage-desktop{.sage-drawer-scrim{background:var(--sage-scrim-drawer)}:is(.sage-modal-frosted-backdrop,.ds1-modal-backdrop){background:var(--sage-scrim)}}}
 :is(:root,:root[data-sage-style]) .sage-desktop.sage-desktop{
 :is(.plugin-drawer,.wf-detail-drawer,.connector-drawer,.inbox-channels-drawer,.sage-side-chat-drawer){position:fixed;top:0;right:0;bottom:0;left:auto;width:400px;max-width:100vw;height:100vh;max-height:100vh;border:0;border-left:1px solid var(--sage-border);border-radius:0;box-shadow:none;background:var(--sage-surface);backdrop-filter:none;overflow-y:auto;overscroll-behavior:contain;z-index:var(--z-drawer);box-sizing:border-box}
 .plugin-drawer[data-uninstall-layer="behind"]{z-index:calc(var(--z-drawer) - 1)}
@@ -96,9 +88,9 @@ export const SAGE_DESKTOP_PLUGIN_DRAWER_CSS: string = `
 .sage-side-chat-drawer{gap:12px;padding:20px}
 .market-topbar{gap:12px;flex-wrap:nowrap;align-items:center;min-height:38px;overflow:visible}
 .market-topbar-actions{flex:1 1 360px;min-width:0;flex-wrap:nowrap;justify-content:flex-end;gap:8px;margin-left:auto;&>input{flex:1 1 180px;min-width:0;max-width:280px;height:28px;min-height:28px;border:0;border-radius:8px;background:var(--sage-raised);padding:0 10px}}
-.ds1-modal-backdrop{position:fixed;inset:0;z-index:var(--z-modal);background:color-mix(in oklab,var(--sage-canvas) 65%,transparent);backdrop-filter:blur(8px)}
+.ds1-modal-backdrop{position:fixed;inset:0;z-index:var(--z-modal);background:var(--sage-scrim);backdrop-filter:blur(8px)}
 .ds1-modal-card{max-height:min(840px,calc(100vh - 48px));overflow-y:auto}
-.sage-modal-frosted-backdrop{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:24px;background:color-mix(in oklab,var(--sage-canvas) 65%,color-mix(in oklab,var(--sage-ink) 14%,transparent));backdrop-filter:blur(8px);box-sizing:border-box;&:has(>.sage-wizard-modal){left:256px;background:color-mix(in oklab,var(--sage-ink) 15%,transparent);backdrop-filter:blur(4px)}}
+.sage-modal-frosted-backdrop{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:24px;background:var(--sage-scrim);backdrop-filter:blur(8px);box-sizing:border-box;&:has(>.sage-wizard-modal){left:256px;background:var(--sage-scrim);backdrop-filter:blur(4px)}}
 .sage-wizard-modal{width:min(660px,calc(100% - 32px));max-height:min(852px,calc(100vh - 48px));border-radius:14px;border:0;box-shadow:0 0 0 1px var(--sage-border),var(--sage-shadow);background:var(--sage-surface);color:var(--sage-ink);display:flex;flex-flow:column;overflow:hidden;box-sizing:border-box}
 .sage-wizard-modal[data-step="1"]{.sage-wizard-modal-head{padding:16px 24px 10px;gap:8px}.sg-page-header{margin-bottom:0}.sage-wizard-modal-body{padding:12px 24px;gap:10px}.sg-card{padding:14px 16px;gap:8px}}
 .sage-wizard-modal[data-step="6"]{width:min(820px,calc(100% - 32px));max-height:min(852px,calc(100vh - 48px))}
@@ -112,8 +104,7 @@ export const SAGE_DESKTOP_PLUGIN_DRAWER_CSS: string = `
 .sg-mcp-preset-card{height:auto;white-space:normal;align-items:flex-start}
 }
 .sage-desktop .sg-mcp-scroll-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-flow:column;gap:12px}
-.sage-excel-diff-backdrop{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:24px;background:color-mix(in oklab,var(--sage-ink) 25%,transparent);backdrop-filter:blur(8px);box-sizing:border-box}
-:root[data-sage-theme-effective="dark"] .sage-excel-diff-backdrop{background:color-mix(in oklab,var(--sage-canvas) 60%,transparent)}
+.sage-excel-diff-backdrop{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:24px;background:var(--sage-scrim);backdrop-filter:blur(8px);box-sizing:border-box}
 .sage-excel-diff-modal{width:min(1060px,calc(100vw - 64px));max-width:min(1060px,calc(100vw - 64px));height:auto;max-height:min(820px,calc(100vh - 48px));border-radius:14px;border:1px solid var(--sage-border);background:var(--sage-surface);overflow:hidden;display:flex;flex-flow:column;box-sizing:border-box}
 .sage-desktop.excel-diff-window[data-embedded="true"]{&.sage-desktop{min-height:0;height:auto;max-height:100%;overflow:hidden;background:var(--sage-surface)}.excel-diff-header,.excel-diff-footer{background:var(--sage-canvas);padding:14px 24px}.excel-diff-redlines{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 20px;background:var(--sage-raised);padding:10px 24px}.excel-diff-redline-banner{padding:0;border-bottom:0}.excel-diff-redline{display:inline-flex;align-items:center;gap:8px;padding:0;border-bottom:0}.excel-diff-body{background:var(--sage-surface);padding:20px 24px}}
 @media (max-width:860px){:root .sage-desktop.sage-desktop .sage-modal-frosted-backdrop:has(>.sage-wizard-modal){left:52px}}

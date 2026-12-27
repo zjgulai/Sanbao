@@ -365,7 +365,7 @@ export function registerPaperTigerWaves70To112(desktopDir: string, cleanups: Arr
     expect(SAGE_DESKTOP_CSS).toContain('width: min(1360px, calc(100% - 56px))')
     expect(SAGE_DESKTOP_CSS).not.toContain('width: min(820px, calc(100% - 64px))')
     expect(SAGE_DESKTOP_CSS).not.toContain('width: min(840px, calc(100% - 64px))')
-    expect(SAGE_DESKTOP_CSS).toContain('grid-template-columns: repeat(auto-fill, minmax(260px, 1fr))')
+    expect(SAGE_DESKTOP_CSS).toContain('grid-template-columns:repeat(auto-fill,minmax(min(268px,100%),1fr))')
     expect(SAGE_DESKTOP_CSS).toContain('font-variant-numeric: tabular-nums')
   })
 

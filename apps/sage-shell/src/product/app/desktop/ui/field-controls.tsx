@@ -1,5 +1,7 @@
 import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react'
 
+import { handleRovingKeyDown } from './atelier-a11y-hooks.js'
+
 interface FieldBase {
   readonly value: string
   readonly onValueChange: (value: string) => void
@@ -71,11 +73,28 @@ export interface ChoiceChipProps {
   readonly onToggle?: () => void
   readonly role?: 'radio' | 'checkbox'
   readonly disabled?: boolean
+  readonly tabIndex?: number
 }
 
 /** BR-04: a single-choice or multi-choice chip. The caller states the role; the chip states
- *  the selected value and never guesses it from its siblings. */
-export function ChoiceChip({ label, selected, onToggle, role = 'checkbox', disabled = false }: ChoiceChipProps): ReactNode {
+ *  the selected value and supports ArrowLeft/ArrowRight/Home/End across enabled sibling chips. */
+export function ChoiceChip({ label, selected, onToggle, role = 'checkbox', disabled = false, tabIndex }: ChoiceChipProps): ReactNode {
   return <button type="button" role={role} aria-checked={selected} disabled={disabled} aria-disabled={disabled || undefined}
-    className={`sg-choice-chip${selected ? ' is-selected' : ''}${disabled ? ' ds1-solid-disabled' : ''}`} onClick={onToggle}>{label}</button>
+    {...(tabIndex === undefined ? {} : { tabIndex })}
+    className={`sg-choice-chip${selected ? ' is-selected' : ''}${disabled ? ' ds1-solid-disabled' : ''}`}
+    onClick={onToggle}
+    onKeyDown={(event) => {
+      if (disabled) return
+      const parent = event.currentTarget.parentElement
+      if (parent === null) return
+      const siblings = Array.from(parent.querySelectorAll<HTMLButtonElement>('.sg-choice-chip:not(:disabled)'))
+      const currentIdx = siblings.indexOf(event.currentTarget)
+      if (currentIdx === -1 || siblings.length <= 1) return
+      handleRovingKeyDown(event, currentIdx, siblings.length, (nextIdx) => {
+        const next = siblings[nextIdx]
+        if (next === undefined) return
+        next.focus()
+        if (role === 'radio') next.click()
+      }, 'horizontal')
+    }}>{label}</button>
 }

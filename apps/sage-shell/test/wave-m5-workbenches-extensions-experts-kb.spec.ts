@@ -297,11 +297,12 @@ describe('Wave M5 (ADR-0696): workbenches, extension failures, experts, and know
       await chrome.waitFor('document.querySelector(\'.inbox-decision-pane\') !== null && document.querySelector(\'button[aria-label^="批准并下一条 "]\') !== null')
       await scanShell('48')
       const titleGeom48 = await chrome.evalJson<{ w: number; h: number }>(`(() => {
-        const title = document.querySelector('.inbox-split-layout .sg-task-row-title') || document.querySelector('.sg-task-row-title');
+        const title = document.querySelector('.inbox-workbench-split .inbox-queue-title') || document.querySelector('.inbox-split-layout .sg-task-row-title') || document.querySelector('.sg-task-row-title');
         const r = title ? title.getBoundingClientRect() : { width: 0, height: 999 };
         return { w: r.width, h: r.height };
       })()`)
-      expect(titleGeom48.w, '48 left card title width').toBeGreaterThanOrEqual(200)
+      // ADR-0726 D3 340px List-Detail left queue sheet (with 6px StatusDot + 24px portrait + padding).
+      expect(titleGeom48.w, '48 left card title width').toBeGreaterThanOrEqual(180)
       expect(titleGeom48.h, '48 left card title height').toBeLessThanOrEqual(46)
       await chrome.evalJson('document.querySelector(\'button[aria-label^="批准并下一条 "]\').click()')
       await chrome.waitFor('document.querySelector(\'[aria-current="page"]\')?.textContent?.includes("收件") && document.body.innerText.includes("今日待拍板已清零") && document.body.innerText.includes("分钟整理时间")')
@@ -468,7 +469,8 @@ describe('Wave M5 (ADR-0696): workbenches, extension failures, experts, and know
       expect(m39b.maxW).toBe('640px')
       expect(m39b.w, '39b modal outer width').toBeGreaterThanOrEqual(639)
       expect(m39b.w, '39b modal outer width').toBeLessThanOrEqual(641)
-      expect(m39b.radius).toBe('14px')
+      // ADR-0727 D2 standardizes 39b ([data-modal-size="640"]) to 16px S4 modal radius.
+      expect(m39b.radius).toBe('16px')
       expect(m39b.hasTree).toBe(true)
       expect(m39b.hasManual).toBe(true)
       expect(m39b.hasVerifyBtn).toBe(true)
@@ -486,9 +488,14 @@ describe('Wave M5 (ADR-0696): workbenches, extension failures, experts, and know
       })()`)
       await chrome.waitFor(`document.querySelector('.knowledge-graph-detail')?.getAttribute('data-selected-node-id') === ${JSON.stringify(clickedId)}`)
 
-      // 42: auth scope honest notice + 53-seat names
+      // 42: auth scope honest notice + InfoPopover six-layer rule + 53-seat names
       await nav('m5-42-kb-auth-scope')
+      await chrome.waitFor('document.querySelector(\'[data-redacted-count="0"]\') !== null')
+      await chrome.evalJson('document.querySelector(\'button[aria-label="查看六层权限不向上冒规则"]\').click()')
       await chrome.waitFor('document.body.innerText.includes("有 1 条你无权查看的依据")')
+      await chrome.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
+      await chrome.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
+      await chrome.waitFor('document.querySelector(".sg-info-popover") === null')
       const p42 = await scanShell('42')
       expect(p42.visibleText).toContain('律衡')
       expect(p42.visibleText).toContain('觅位')

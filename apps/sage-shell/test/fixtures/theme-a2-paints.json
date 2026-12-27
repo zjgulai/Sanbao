@@ -70,12 +70,12 @@
           "opacity": 1
         },
         "success": {
-          "value": "#1f6f50",
+          "value": "#1f7a54",
           "property": "fills",
           "opacity": 1
         },
         "warning": {
-          "value": "#8d520e",
+          "value": "#b46914",
           "property": "fills",
           "opacity": 1
         },
@@ -167,12 +167,12 @@
           "opacity": 1
         },
         "success": {
-          "value": "#1f6f50",
+          "value": "#1f7a54",
           "property": "fills",
           "opacity": 1
         },
         "warning": {
-          "value": "#8d520e",
+          "value": "#b46914",
           "property": "fills",
           "opacity": 1
         },
@@ -269,7 +269,7 @@
           "opacity": 1
         },
         "warning": {
-          "value": "#8a5214",
+          "value": "#b46914",
           "property": "fills",
           "opacity": 1
         },
@@ -361,12 +361,12 @@
           "opacity": 1
         },
         "success": {
-          "value": "#1f6f50",
+          "value": "#1f7a54",
           "property": "fills",
           "opacity": 1
         },
         "warning": {
-          "value": "#8d520e",
+          "value": "#b46914",
           "property": "fills",
           "opacity": 1
         },
@@ -458,12 +458,12 @@
           "opacity": 1
         },
         "success": {
-          "value": "#246e4f",
+          "value": "#1f7a54",
           "property": "fills",
           "opacity": 1
         },
         "warning": {
-          "value": "#8d520e",
+          "value": "#b46914",
           "property": "fills",
           "opacity": 1
         },
@@ -555,12 +555,12 @@
           "opacity": 1
         },
         "success": {
-          "value": "#5bb98c",
+          "value": "#3fb884",
           "property": "fills",
           "opacity": 1
         },
         "warning": {
-          "value": "#e0a458",
+          "value": "#e29a3b",
           "property": "fills",
           "opacity": 1
         },
@@ -652,12 +652,12 @@
           "opacity": 1
         },
         "success": {
-          "value": "#5bb98c",
+          "value": "#3fb884",
           "property": "fills",
           "opacity": 1
         },
         "warning": {
-          "value": "#e0a458",
+          "value": "#e29a3b",
           "property": "fills",
           "opacity": 1
         },
@@ -749,12 +749,12 @@
           "opacity": 1
         },
         "success": {
-          "value": "#66c298",
+          "value": "#3fb884",
           "property": "fills",
           "opacity": 1
         },
         "warning": {
-          "value": "#e5a95c",
+          "value": "#e29a3b",
           "property": "fills",
           "opacity": 1
         },
@@ -846,12 +846,12 @@
           "opacity": 1
         },
         "success": {
-          "value": "#5bb98c",
+          "value": "#3fb884",
           "property": "fills",
           "opacity": 1
         },
         "warning": {
-          "value": "#e0a458",
+          "value": "#e29a3b",
           "property": "fills",
           "opacity": 1
         },
@@ -943,12 +943,12 @@
           "opacity": 1
         },
         "success": {
-          "value": "#5bb98c",
+          "value": "#3fb884",
           "property": "fills",
           "opacity": 1
         },
         "warning": {
-          "value": "#e0a458",
+          "value": "#e29a3b",
           "property": "fills",
           "opacity": 1
         },

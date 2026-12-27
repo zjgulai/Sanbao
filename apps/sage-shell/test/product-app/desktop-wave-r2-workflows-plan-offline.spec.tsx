@@ -110,11 +110,11 @@ describe('Wave R2 Stitch 2.7 alignment (A01-A03, A06, A12)', () => {
       onOpenExternal,
     }))
 
-    const marketTab = [...container.querySelectorAll('[role="tab"]')].find((el) => el.textContent?.includes('市场'))!
+    const marketTab = container.querySelector<HTMLButtonElement>('button[aria-label="前往市场"]')!
     await click(marketTab)
     expect(onOpenMarket).toHaveBeenCalledTimes(1)
 
-    const scheduledBtn = [...container.querySelectorAll('.wf-view-btn')].find((el) => el.textContent === '定期运行')!
+    const scheduledBtn = [...container.querySelectorAll('.wf-sliding-pill .sg-segmented-item')].find((el) => el.textContent === '定期运行')!
     await click(scheduledBtn)
     expect(container.querySelectorAll('.wf-card').length).toBe(1)
     expect(container.querySelector('.wf-card')?.getAttribute('data-workflow-slug')).toBe('listing-localization-beta')
@@ -132,7 +132,7 @@ describe('Wave R2 Stitch 2.7 alignment (A01-A03, A06, A12)', () => {
     })
     expect(container.querySelector('.wf-detail-drawer')).toBeNull()
 
-    const allViewBtn = [...container.querySelectorAll('.wf-view-btn')].find((el) => el.textContent === '全部')!
+    const allViewBtn = [...container.querySelectorAll('.wf-sliding-pill .sg-segmented-item')].find((el) => el.textContent === '全部')!
     await click(allViewBtn)
     await click(container.querySelector('button[aria-label="查看「用户情绪分析」工作流详情"]')!)
     const liveDrawer = container.querySelector('.wf-detail-drawer')!

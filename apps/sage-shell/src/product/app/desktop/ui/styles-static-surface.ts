@@ -51,7 +51,6 @@ export const SAGE_DESKTOP_STATIC_SURFACE_CSS: string = [
 .settings-appearance .appearance-inline-row, .settings-appearance label { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--sage-divider-hairline); font-size: var(--sage-fs-body-sm); }
 .settings-appearance label + label { border-top: 0; }
 .settings-appearance select { width: 200px; flex-shrink: 0; min-height: 36px; height: 36px; padding: 4px 32px 4px 12px; border: 1px solid transparent; border-radius: 6px; background: var(--sage-raised); font-size: var(--sage-fs-body-sm); }
-.settings-appearance .appearance-choice-row { justify-content: flex-end; }
 .settings-observed-group ul { padding: 0; border: 0; border-radius: 0; background: transparent; }
 .settings-observed-row{padding:12px 0;gap:12px;align-items:center}
 .settings-observed-group li + li { border-top: 0; }
@@ -113,7 +112,6 @@ input.sg-toggle-input[type="checkbox"]:checked::after { background: var(--sage-p
 .routing-row select { padding-right: 32px; }
 .shortcuts-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
 .style-card-default-badge { padding: 4px 8px; border-radius: 999px; font-size: var(--sage-fs-xs); font-weight: 500; background: var(--sage-overlay); color: var(--sage-primary); }
-.settings-strategy-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 8px; }
 .settings-strategy-card{align-items:stretch;gap:8px;padding:12px 16px;border:1px solid var(--sage-border);border-radius:10px;background:var(--sage-surface);text-align:left;cursor:pointer;transition:border-color var(--sage-motion),background var(--sage-motion)}
 .settings-strategy-card:hover:not(:disabled) { border-color: var(--sage-brand-border); background: var(--sage-raised); }
 .settings-strategy-card.is-selected { border-color: var(--sage-primary); background: var(--sage-raised); box-shadow: inset 0 0 0 1px var(--sage-primary); }
@@ -133,7 +131,7 @@ input.sg-toggle-input[type="checkbox"]:checked::after { background: var(--sage-p
 .settings-channel-block{gap:12px;margin-top:16px}
 .models-section-head h3,.settings-channel-block h4{margin:0;font-size:var(--sage-fs-body-sm);font-weight:600;color:var(--sage-ink)}
 }`,
-  `@media (max-width: 960px) { .sage-desktop .settings-strategy-grid, .sage-desktop .settings-profile-fields { grid-template-columns: 1fr; } }`,
+  `@media (max-width: 960px) { .sage-desktop .settings-profile-fields { grid-template-columns: 1fr; } }`,
   `.sage-desktop {
 .partition-page .sg-page-header, .partition-page .sg-toolbar { margin-bottom: 0; }
 .sg-badge-brand { border-color: var(--sage-brand-border); color: var(--sage-tag-text); background:color-mix(in oklab,var(--sage-brand) 10%,var(--sage-surface)); }

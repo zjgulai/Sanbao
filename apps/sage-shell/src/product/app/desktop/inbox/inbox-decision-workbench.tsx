@@ -211,6 +211,9 @@ export function InboxDecisionPane({
       <h3>{item.title}</h3>
       <div className="inbox-decision-meta">
         <span className="control-item-badge">{item.workspaceTitle ?? '未关联工作区'}</span>
+        {item.inbox !== undefined
+          ? <span className="control-note">{`${CHANNEL_LABEL[item.inbox.source.channelType] ?? item.inbox.source.channelType} · ${item.inbox.source.senderName}`}</span>
+          : null}
         {updated !== null ? <span className="control-note tnum">{updated}</span> : null}
         {item.acceptanceCandidateCount > 0
           ? <span className="control-item-badge tnum">{`候选成果 ${String(item.acceptanceCandidateCount)} 项`}</span>
@@ -255,10 +258,10 @@ export function InboxDecisionPane({
             {`${CHANNEL_LABEL[item.inbox.source.channelType] ?? item.inbox.source.channelType} · 发送人：${item.inbox.source.senderName}`}
           </p>
           {item.inbox.assignee !== null
-            ? <p className="control-note">{`指派给：${item.inbox.assignee}`}</p>
+            ? <p className="control-note">{`指派给 ${item.inbox.assignee}`}</p>
             : null}
           {item.inbox.delegate !== null
-            ? <p className="control-note">{`交接自：${item.inbox.delegate}${item.inbox.handoverNote ? `（${item.inbox.handoverNote}）` : ''}`}</p>
+            ? <p className="control-note">{`交接自 ${item.inbox.delegate}${item.inbox.handoverNote ? `（${item.inbox.handoverNote}）` : ''}`}</p>
             : null}
         </div>
         : null}

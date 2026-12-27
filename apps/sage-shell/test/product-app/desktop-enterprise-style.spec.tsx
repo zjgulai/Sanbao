@@ -44,7 +44,7 @@ describe('enterprise panes (frames 75-78)', () => {
     const container = mount()
     await click(button(container, '设置项 企业管理'))
     for (const [tabLabel, title] of [['成员与角色', '成员与部门'], ['额度分配', '额度'], ['策略与审计', '策略与审计'], ['离职交接', '办理离职']] as const) {
-      const tab = [...container.querySelectorAll<HTMLButtonElement>('.enterprise-tabs [role="tab"]')]
+      const tab = [...container.querySelectorAll<HTMLButtonElement>('[role="tablist"][aria-label="企业管理分类"] [role="tab"]')]
         .find((el) => el.textContent?.trim() === tabLabel)!
       expect(tab, `tab ${tabLabel}`).toBeDefined()
       await click(tab)
@@ -58,7 +58,7 @@ describe('enterprise panes (frames 75-78)', () => {
   it('names what each enterprise pane is missing rather than showing placeholder rows', async () => {
     const container = mount()
     await click(button(container, '设置项 企业管理'))
-    const tab = [...container.querySelectorAll<HTMLButtonElement>('.enterprise-tabs [role="tab"]')]
+    const tab = [...container.querySelectorAll<HTMLButtonElement>('[role="tablist"][aria-label="企业管理分类"] [role="tab"]')]
       .find((el) => el.textContent?.trim() === '成员与角色')!
     await click(tab)
     const pane = container.querySelector('section[aria-label="成员与部门"]')!
@@ -70,7 +70,7 @@ describe('enterprise panes (frames 75-78)', () => {
   it('says the admin-only gate is also unbuilt instead of pretending to hide', async () => {
     const container = mount()
     await click(button(container, '设置项 企业管理'))
-    const tab = [...container.querySelectorAll<HTMLButtonElement>('.enterprise-tabs [role="tab"]')]
+    const tab = [...container.querySelectorAll<HTMLButtonElement>('[role="tablist"][aria-label="企业管理分类"] [role="tab"]')]
       .find((el) => el.textContent?.trim() === '额度分配')!
     await click(tab)
     expect(container.querySelector('section[aria-label="额度"]')?.textContent).toContain('按部门或成员分配每月使用额度')

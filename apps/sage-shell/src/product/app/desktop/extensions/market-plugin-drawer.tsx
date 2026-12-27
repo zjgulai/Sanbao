@@ -5,7 +5,7 @@
  * Uses the same `.plugin-drawer` contract as `InstalledPluginDetail` (0px radius, zero shadow,
  * flat 1px dividers, solid disabled install state, Escape-to-close).
  */
-import { useEffect, type ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
 
 import type { PluginMarketEntry } from '../../../plugin-market-registry.generated.js'
 import type { ExtensionsRuntimeRead } from './extensions-controller.js'
@@ -17,7 +17,7 @@ import {
   type CardInstallState,
 } from './plugin-market-runtime.js'
 import { describeMarketInstallFailure, sanitizeCapabilityTerm } from './extensions-failure-surfaces.js'
-import { isImeComposing } from '../ui/keyboard-guards.js'
+import { useAtelierFocusTrap } from '../ui/atelier-a11y-hooks.js'
 
 export function MarketPluginDrawer({
   entry,
@@ -36,16 +36,12 @@ export function MarketPluginDrawer({
   readonly onInstall: () => void
   readonly onClose: () => void
 }): ReactNode {
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (!isImeComposing(event) && event.key === 'Escape') {
-        event.preventDefault()
-        onClose()
-      }
-    }
-    document.addEventListener('keydown', onKeyDown)
-    return () => document.removeEventListener('keydown', onKeyDown)
-  }, [onClose])
+  const drawerRef = useRef<HTMLElement | null>(null)
+  useAtelierFocusTrap({
+    open: true,
+    containerRef: drawerRef,
+    onClose,
+  })
 
   const isBrowserSkill = entry.id.includes('browser') || entry.displayName.includes('BrowserSkill')
   const runtimeLine = runtimeFactLine(entry, pluginRuntime)
@@ -68,6 +64,8 @@ export function MarketPluginDrawer({
     <>
       <div className="sage-drawer-scrim" aria-hidden="true" onClick={onClose} />
       <section
+        ref={drawerRef}
+        tabIndex={-1}
         className="plugin-drawer"
         role="dialog"
         aria-modal="true"

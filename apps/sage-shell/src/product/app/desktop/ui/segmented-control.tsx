@@ -1,5 +1,7 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 
+import { handleRovingKeyDown } from './atelier-a11y-hooks.js'
+
 export interface SegmentedOption<T extends string> {
   readonly value: T
   readonly label: string
@@ -58,16 +60,13 @@ export function SegmentedControl<T extends string>({
 
   const move = (event: KeyboardEvent<HTMLButtonElement>, index: number): void => {
     if (disabled) return
-    const step = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1
-      : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 0
-    if (step === 0) return
-    event.preventDefault()
-    const nextIndex = (index + step + options.length) % options.length
-    const next = options[nextIndex]
-    if (next !== undefined) {
-      onChange(next.value)
-      itemRefs.current[nextIndex]?.focus()
-    }
+    handleRovingKeyDown(event, index, options.length, (nextIndex) => {
+      const next = options[nextIndex]
+      if (next !== undefined) {
+        onChange(next.value)
+        itemRefs.current[nextIndex]?.focus()
+      }
+    }, 'both')
   }
 
   const ready = thumb.width > 0

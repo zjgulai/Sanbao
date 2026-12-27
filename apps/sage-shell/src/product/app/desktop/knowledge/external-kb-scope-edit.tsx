@@ -246,7 +246,7 @@ export function ExternalKbScopeEdit({ base, onClose, onSaved, validateRange, rea
     </section>
 
     {expanded
-      ? <p className="kb-scope-notice" role="status" data-scope-expanded="true">扩大范围仅对后续新任务生效 · 扩大范围不影响进行中任务</p>
+      ? <p className="kb-scope-notice" role="status" data-scope-expanded="true">范围已扩大：仅对后续新任务生效，不影响进行中任务。</p>
       : null}
     {note !== '' ? <p className="page-note" role="status">{note}</p> : null}
 

@@ -24,8 +24,8 @@ import {
   type StoreAccessPlanPreviewRead,
   type StoreAccessPlanReceiptSyncDTO,
 } from '../../../../domain/access-plan-contracts.js'
+import { useAtelierFocusTrap } from '../ui/atelier-a11y-hooks.js'
 import { StatusDot } from '../ui/atelier-primitives.js'
-import { isImeComposing } from '../ui/keyboard-guards.js'
 import { describeReasonFamily } from '../ui/reason-copy.js'
 import {
   confirmStoreAccessPlan,
@@ -115,17 +115,13 @@ export function AccessPlanPairingDrawer({
   const [mountResult, setMountResult] = useState<StoreAccessPlanConfirmRead | null>(null)
   const [receiptSync, setReceiptSync] = useState<StoreAccessPlanReceiptSyncDTO | null>(null)
   const lastAutoPulledKeyRef = useRef<string>('')
+  const drawerRef = useRef<HTMLElement | null>(null)
 
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (!isImeComposing(event) && event.key === 'Escape') {
-        event.preventDefault()
-        onClose()
-      }
-    }
-    document.addEventListener('keydown', onKeyDown)
-    return () => document.removeEventListener('keydown', onKeyDown)
-  }, [onClose])
+  useAtelierFocusTrap({
+    open: true,
+    containerRef: drawerRef,
+    onClose,
+  })
 
   const runPreviewPull = useCallback(async (rawTargetCode: string) => {
     const normalized = rawTargetCode.trim().toUpperCase()
@@ -227,6 +223,8 @@ export function AccessPlanPairingDrawer({
     <>
       <div className="sage-drawer-scrim" aria-hidden="true" onClick={onClose} />
       <section
+        ref={drawerRef}
+        tabIndex={-1}
         className="plugin-drawer access-plan-drawer"
         role="dialog"
         aria-modal="true"

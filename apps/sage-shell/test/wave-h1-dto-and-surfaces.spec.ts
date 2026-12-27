@@ -296,6 +296,8 @@ describe('Wave H1: 5 DTO closures + A08f + UI-T17/T18 + 01b + Zone 0 + static su
     expect(keyNode.ownerDocument.body.textContent).toContain('系统钥匙串解封失败 · 已拒绝挂载')
 
     const pagesToCheck = ['工作流', '进行中', '全部任务', '收件', '成果', '专家', '知识中心', '扩展', '自动化'] as const
+    // ADR-0725 D2 (workflows, extensions) and ADR-0727 D1/D2 (experts, knowledge) hide Zone 0 inline noise.
+    const zone0HiddenPages = new Set<string>(['工作流', '专家', '知识中心', '扩展'])
     for (const p of pagesToCheck) {
       const shellNode = mountUi(createElement(DesktopPage, {
         initialPage: p,
@@ -306,7 +308,12 @@ describe('Wave H1: 5 DTO closures + A08f + UI-T17/T18 + 01b + Zone 0 + static su
           capability: { observed: true, agentPresets: [] },
         } as never),
       }))
-      expect(shellNode.querySelector('[data-zone0-status="true"]')).not.toBeNull()
+      const zone0El = shellNode.querySelector('[data-zone0-status="true"]')
+      if (zone0HiddenPages.has(p)) {
+        expect(zone0El, `${p} hides inline Zone 0 per ADR-0725/0727`).toBeNull()
+      } else {
+        expect(zone0El, `${p} exposes Zone 0 status`).not.toBeNull()
+      }
       if (p === '全部任务') {
         expect(shellNode.querySelector('button[aria-label="全部任务"]')?.getAttribute('aria-current')).toBe('page')
       }
@@ -358,8 +365,9 @@ describe('Wave H1: 5 DTO closures + A08f + UI-T17/T18 + 01b + Zone 0 + static su
       onToggleEnabled: () => undefined,
     }))
     expect(ruleDetail.textContent).toContain('正常存成果')
-    expect(ruleDetail.textContent).toContain('触发阈值推收件')
-    expect(ruleDetail.textContent).toContain('样本不足免扣费仅记历史')
+    // ADR-0726 D4 condenses the 2x3 S3 specification summary in AutomationRuleDetail.
+    expect(ruleDetail.textContent).toContain('≥15% 推收件')
+    expect(ruleDetail.textContent).toContain('样本不足免扣费')
     expect(ruleDetail.textContent).toContain('已完成')
 
     const offboardNode = mountUi(createElement(EnterprisePane, { id: 'offboarding' }))

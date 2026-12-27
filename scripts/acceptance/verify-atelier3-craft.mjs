@@ -37,9 +37,9 @@ const REPO_ROOT = fileURLToPath(new URL('../..', import.meta.url))
 const SHELL_ROOT = join(REPO_ROOT, 'apps', 'sage-shell')
 const BUNDLE_PATH = join(SHELL_ROOT, 'lib', 'main', 'desktop-bundle.js')
 const EXPECTED_BROWSER_BIN = '/Applications/ego lite.app/Contents/MacOS/ego lite'
-const DEFAULT_MAX_BUNDLE_BYTES = 3_650_000
+const DEFAULT_MAX_BUNDLE_BYTES = 3_520_000
 const HARD_CAP_BUNDLE_BYTES = 3_650_000
-const DEFAULT_REPORT_PATH = '/private/tmp/sage-design-3-d7/verify-atelier3-craft-report.json'
+const DEFAULT_REPORT_PATH = '/private/tmp/sage-design-3-d8/verify-atelier3-craft-report.json'
 
 const LINE_COUNT_CAPS = Object.freeze([
   { relPath: 'apps/sage-shell/src/main/index.ts', maxLines: 1431 },
@@ -67,7 +67,7 @@ const MODES = ['light', 'dark']
 const EXPECTED_RADIUS_BY_THEME = Object.freeze({
   'fashion-editorial': '12px',
   sage: '14px',
-  'sharp-electric': '18px',
+  'sharp-electric': '16px',
   'comfortable-legible': '12px',
   'minimal-focus': '7px',
 })
@@ -771,6 +771,13 @@ function buildSurfaceTokenAuditExpression(theme, mode, expectedRadius) {
       '--sage-raised',
       '--sage-s4',
       '--sage-s4-border',
+      '--sage-divider-hairline',
+      '--sage-border',
+      '--sage-success',
+      '--sage-warning',
+      '--sage-danger',
+      '--sage-scrim',
+      '--sage-scrim-drawer',
       '--sage-ink',
       '--sage-muted',
       '--sage-faint',
@@ -917,8 +924,59 @@ function buildSurfaceTokenAuditExpression(theme, mode, expectedRadius) {
     const radiusMatch = radius === expectedRadius;
     const themeMatch = activeTheme === ${JSON.stringify(theme)} && activeMode === ${JSON.stringify(mode)};
 
+    const sameRgb = (a, b, tol = 2) => Boolean(a && b
+      && Math.abs(a.r - b.r) <= tol
+      && Math.abs(a.g - b.g) <= tol
+      && Math.abs(a.b - b.b) <= tol);
+    const sameRgba = (a, b, tol = 2, alphaTol = 0.02) => Boolean(sameRgb(a, b, tol)
+      && Math.abs(a.a - b.a) <= alphaTol);
+    const isDark = ${JSON.stringify(mode)} === 'dark';
+    const expectedSuccess = isDark ? { r: 0x3f, g: 0xb8, b: 0x84 } : { r: 0x1f, g: 0x7a, b: 0x54 };
+    const expectedWarning = isDark ? { r: 0xe2, g: 0x9a, b: 0x3b } : { r: 0xb4, g: 0x69, b: 0x14 };
+    const expectedDanger = isDark ? { r: 0xe8, g: 0x6f, b: 0x54 } : { r: 0xb5, g: 0x3d, b: 0x24 };
+    const semanticOk = sameRgb(resolvedRgb['--sage-success'], expectedSuccess)
+      && sameRgb(resolvedRgb['--sage-warning'], expectedWarning)
+      && sameRgb(resolvedRgb['--sage-danger'], expectedDanger);
+    const scrimDrawerOk = isDark
+      ? sameRgba(resolvedRgb['--sage-scrim-drawer'], { r: 11, g: 10, b: 9, a: 0.36 })
+      : true;
+    const scrimOk = isDark
+      ? sameRgba(resolvedRgb['--sage-scrim'], { r: 11, g: 10, b: 9, a: 0.48 })
+      : true;
+    const hairLum = resolvedRgb['--sage-divider-hairline'] ? relLuminance(compositeOver(resolvedRgb['--sage-divider-hairline'], canvasBg)) : -1;
+    const borderLum = resolvedRgb['--sage-border'] ? relLuminance(compositeOver(resolvedRgb['--sage-border'], canvasBg)) : -1;
+    const s4BorderLum = resolvedRgb['--sage-s4-border'] ? relLuminance(compositeOver(resolvedRgb['--sage-s4-border'], canvasBg)) : -1;
+    const borderHierarchyOk = !isDark || (hairLum >= 0 && borderLum > hairLum && s4BorderLum > borderLum);
+    const legacyHexHits = [];
+    for (const styleEl of document.querySelectorAll('style')) {
+      const m = (styleEl.textContent || '').match(/#(?:2e7d5b|b4691e|c43e32)\\b/gi);
+      if (m) legacyHexHits.push(...m);
+    }
+    const desktopEl = document.querySelector('.sage-desktop');
+    const desktopCs = desktopEl ? getComputedStyle(desktopEl) : null;
+    const fontPx = desktopCs ? parseFloat(desktopCs.fontSize) : 0;
+    const lineHeightPx = desktopCs ? parseFloat(desktopCs.lineHeight) : 0;
+    const lineHeightRatio = fontPx > 0 && Number.isFinite(lineHeightPx) ? Number((lineHeightPx / fontPx).toFixed(3)) : null;
+    const comfortableLineHeightOk = ${JSON.stringify(theme)} !== 'comfortable-legible'
+      || (lineHeightRatio !== null && Math.abs(lineHeightRatio - 1.7) <= 0.02);
+    const waveD8Semantic = {
+      pass: semanticOk && scrimDrawerOk && scrimOk && borderHierarchyOk && legacyHexHits.length === 0 && comfortableLineHeightOk,
+      semanticOk,
+      scrimDrawerOk,
+      scrimOk,
+      borderHierarchyOk,
+      borderLuminances: {
+        dividerHairline: Number(hairLum.toFixed(4)),
+        border: Number(borderLum.toFixed(4)),
+        s4Border: Number(s4BorderLum.toFixed(4)),
+      },
+      legacyHexHits: legacyHexHits.slice(0, 10),
+      lineHeightRatio,
+      comfortableLineHeightOk,
+    };
+
     return {
-      pass: themeMatch && radiusMatch && missingTokens.length === 0 && pairFailures.length === 0,
+      pass: themeMatch && radiusMatch && missingTokens.length === 0 && pairFailures.length === 0 && waveD8Semantic.pass,
       theme: activeTheme,
       mode: activeMode,
       radius,
@@ -932,6 +990,7 @@ function buildSurfaceTokenAuditExpression(theme, mode, expectedRadius) {
         S4: rawTokens['--sage-s4'],
         S4Border: rawTokens['--sage-s4-border'],
       },
+      waveD8Semantic,
       missingTokens,
       minTokenContrast: pairResults.length > 0 ? minTokenContrast : null,
       pairCount: pairResults.length,
@@ -977,6 +1036,7 @@ async function main() {
     waveD5: {},
     waveD6: {},
     waveD7: {},
+    waveD8: {},
     collapsed800: {},
     surfaces: [],
     pageErrors: [],
@@ -2960,6 +3020,344 @@ async function main() {
     if (!d7Ds1B5Ok) failures.push(`waveD7:ds1-b5 failed (${JSON.stringify({ checks: d7Ds1B5Checks, auditPass: d7Ds1B5Audit.pass, box: d7Ds1B5Audit.solidBoxInBoxCount })})`)
 
     // ------------------------------------------------------------------
+    // 2f. Wave D8 (ADR-0728): Layer 7 Responsive Sweep, T05 x-large, A11y Focus Trap,
+    //     Roving Tabindex, Hit Targets, Drag Regions, Scroll Containment & Long German Word
+    // ------------------------------------------------------------------
+    const dispatchKey = async (key, code, vk, modifiers = 0) => {
+      await browser.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', modifiers, key, code, windowsVirtualKeyCode: vk })
+      await browser.send('Input.dispatchKeyEvent', { type: 'keyUp', modifiers, key, code, windowsVirtualKeyCode: vk })
+      await new Promise((r) => setTimeout(r, 45))
+    }
+
+    // D8.1 T05 x-large across Home, Workflows, Settings/Billing & 400px Drawer at 1440x900
+    const xLargeCases = [
+      { key: 'home', page: '新任务', scenario: '03c-home-sage', ready: '.home-composer' },
+      { key: 'workflows', page: '工作流', scenario: 'm61-a01-workflows-home', ready: '.workflows-pane' },
+      { key: 'billing', page: '用量与账单', scenario: 'a13b-usage-ledger-refunds', ready: '.usage-page, .u3-kpi-grid' },
+      { key: 'drawer400', page: '扩展', scenario: 'a20c-store-access-plan', ready: '.plugin-drawer' },
+    ]
+    const xLargeResults = {}
+    for (const tc of xLargeCases) {
+      await browser.nav(harnessUrl({ page: tc.page, scenario: tc.scenario, theme: 'fashion-editorial', colorMode: 'light', scale: 'x-large' }), 1440, 900)
+      await browser.waitFor(`document.querySelector(${JSON.stringify(tc.ready)}) !== null`, 10_000).catch(() => {})
+      const xl = await browser.evalJson(`(() => {
+        const root = document.documentElement;
+        const scaleAttr = root.getAttribute('data-sage-text-scale') || '';
+        const overflowX = root.scrollWidth > root.clientWidth + 1;
+        const isVis = (el) => {
+          const cs = getComputedStyle(el);
+          if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+          const r = el.getBoundingClientRect();
+          return r.width > 0 && r.height > 0;
+        };
+        const shortBtns = [];
+        const wrappedBtns = [];
+        for (const btn of document.querySelectorAll('.sage-desktop button:not([hidden])')) {
+          if (!isVis(btn)) continue;
+          if (!btn.matches('.primary-button, .sg-button, .sg-button-secondary, .text-button, .sg-segmented-item, .sg-choice-chip, .plugin-drawer button')) continue;
+          const text = (btn.textContent || '').trim();
+          if (!text || text.length > 16 || text.includes('\\n')) continue;
+          const r = btn.getBoundingClientRect();
+          const cs = getComputedStyle(btn);
+          const lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.4 || 20;
+          if (r.height < 36) shortBtns.push({ text: text.slice(0, 20), h: Math.round(r.height) });
+          if (cs.whiteSpace !== 'nowrap' && r.height > lh * 1.9) wrappedBtns.push({ text: text.slice(0, 20), ws: cs.whiteSpace, h: Math.round(r.height) });
+        }
+        const shortSidebarRows = [];
+        for (const row of document.querySelectorAll('.product-sidebar .sidebar-row')) {
+          if (!isVis(row)) continue;
+          const h = Math.round(row.getBoundingClientRect().height);
+          if (h < 36) shortSidebarRows.push({ text: (row.textContent || '').trim().slice(0, 16), h });
+        }
+        const wrappedTnums = [];
+        const hasBlockChild = (node) => node.querySelector('div, p, br, li, tr, dl, dt, dd, section, header, footer') !== null;
+        for (const el of document.querySelectorAll('.sage-desktop .tnum, .sage-desktop .ds1-num')) {
+          if (!isVis(el) || hasBlockChild(el)) continue;
+          const display = getComputedStyle(el).display;
+          if (display === 'flex' || display === 'grid' || display === 'inline-flex') continue;
+          const text = (el.textContent || '').trim();
+          if (!text || text.length > 24) continue;
+          const lineTops = [];
+          const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null);
+          let tn;
+          while ((tn = walker.nextNode())) {
+            if (!(tn.nodeValue || '').trim()) continue;
+            const range = document.createRange();
+            range.selectNodeContents(tn);
+            for (const rect of range.getClientRects()) {
+              if (rect.width <= 0.5 || rect.height <= 0.5) continue;
+              const top = Math.round(rect.top);
+              if (!lineTops.some((prev) => Math.abs(prev - top) <= 2)) lineTops.push(top);
+            }
+          }
+          if (lineTops.length > 1) wrappedTnums.push(text.slice(0, 20));
+        }
+        return {
+          scaleAttr,
+          overflowX,
+          shortBtnCount: shortBtns.length,
+          shortBtns: shortBtns.slice(0, 8),
+          wrappedBtnCount: wrappedBtns.length,
+          wrappedBtns: wrappedBtns.slice(0, 8),
+          shortSidebarCount: shortSidebarRows.length,
+          shortSidebarRows: shortSidebarRows.slice(0, 8),
+          wrappedTnumCount: wrappedTnums.length,
+          wrappedTnums: wrappedTnums.slice(0, 8),
+        };
+      })()`)
+      const tcOk = xl.scaleAttr === 'x-large' && !xl.overflowX && xl.shortBtnCount === 0 && xl.wrappedBtnCount === 0 && xl.shortSidebarCount === 0 && xl.wrappedTnumCount === 0
+      xLargeResults[tc.key] = { ...xl, pass: tcOk }
+    }
+    const xLargeAllOk = Object.values(xLargeResults).every((v) => v.pass)
+    report.waveD8.xLargeT05 = { pass: xLargeAllOk, cases: xLargeResults }
+    if (!xLargeAllOk) failures.push(`waveD8:xLargeT05 failed (${JSON.stringify(Object.entries(xLargeResults).filter(([, v]) => !v.pass).map(([k, v]) => [k, v]))})`)
+
+    // D8.2 Narrow Breakpoints Sweep: 1024x900 (101, 101b, A04, 98-S5) & 800x900 (104-110, 106, 107-110)
+    await browser.nav(harnessUrl({ page: '新任务', scenario: 'm61-101-narrow-1024-session', theme: 'fashion-editorial', colorMode: 'light' }), 1024, 900)
+    await browser.waitFor('document.querySelector(".product-sidebar") !== null && document.querySelector(".session-main") !== null', 10_000).catch(() => {})
+    const n101Normal = await browser.evalJson(`(() => {
+      const sb = Math.round(document.querySelector('.product-sidebar')?.getBoundingClientRect().width || 0);
+      const main = Math.round(document.querySelector('.session-main')?.getBoundingClientRect().width || 0);
+      return { sb, main, overflowX: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1 };
+    })()`)
+    await browser.evalJson('document.querySelector(".product-sidebar button[aria-label=\\"收起侧栏\\"]")?.click()')
+    await new Promise((r) => setTimeout(r, 220))
+    const n101Collapsed = await browser.evalJson(`(() => {
+      const sb = Math.round(document.querySelector('.product-sidebar')?.getBoundingClientRect().width || 0);
+      const main = Math.round(document.querySelector('.session-main')?.getBoundingClientRect().width || 0);
+      return { sb, main, overflowX: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1 };
+    })()`)
+
+    await browser.nav(harnessUrl({ page: '新任务', scenario: 'A11-companion-browser', stageMode: 'companion-browser', theme: 'fashion-editorial', colorMode: 'light' }), 1024, 900)
+    await browser.waitFor('document.querySelector(".artifact-stage-pane") !== null', 10_000).catch(() => {})
+    const n101b = await browser.evalJson(`(() => {
+      const sb = Math.round(document.querySelector('.product-sidebar')?.getBoundingClientRect().width || 0);
+      const thread = Math.round(document.querySelector('.session-main')?.getBoundingClientRect().width || 0);
+      const stage = Math.round(document.querySelector('.artifact-stage-pane')?.getBoundingClientRect().width || 0);
+      const hasMaxBtn = document.querySelector('button[aria-label="最大化舞台"], button[aria-label="还原舞台"]') !== null;
+      const hasCloseBtn = document.querySelector('.artifact-stage-close-btn') !== null;
+      return { sb, thread, stage, sum: sb + thread + stage, hasMaxBtn, hasCloseBtn, overflowX: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1 };
+    })()`)
+
+    await browser.nav(harnessUrl({ page: '工作流', scenario: 'm61-a04-wf-drawer-1024', theme: 'fashion-editorial', colorMode: 'light' }), 1024, 900)
+    await browser.waitFor('document.querySelector(".wf-detail-drawer") !== null', 10_000).catch(() => {})
+    const nA04 = await browser.evalJson(`(() => {
+      const d = document.querySelector('.wf-detail-drawer');
+      const r = d ? d.getBoundingClientRect() : null;
+      const scrimRaw = getComputedStyle(document.documentElement).getPropertyValue('--sage-scrim-drawer').trim();
+      const am = scrimRaw.match(/rgba?\\([^)]*[\\s,/]([\\d.]+)\\s*\\)/i);
+      const scrimAlpha = am ? parseFloat(am[1]) : null;
+      return {
+        open: d !== null,
+        width: r ? Math.round(r.width) : 0,
+        zIndex: d ? Number(getComputedStyle(d).zIndex) : 0,
+        scrimAlpha,
+        overflowX: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+      };
+    })()`)
+
+    await browser.nav(harnessUrl({ page: '新任务', scenario: 'm61-98-s5-dark-intake-1024', theme: 'fashion-editorial', colorMode: 'dark' }), 1024, 900)
+    await browser.waitFor('document.querySelector(".sage-desktop") !== null', 10_000).catch(() => {})
+    const n98s5 = await browser.evalJson(`({
+      mode: document.documentElement.getAttribute('data-sage-theme-effective') || '',
+      overflowX: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+    })`)
+
+    await browser.nav(harnessUrl({ page: '账号与设置', scenario: 'm4-77-enterprise-policy', theme: 'fashion-editorial', colorMode: 'light' }), 800, 900)
+    await browser.evalJson(`document.querySelector('.sage-desktop')?.setAttribute('data-macos-traffic-lights', 'true')`)
+    await browser.waitFor('document.querySelector(".settings-nav-trigger") !== null', 10_000).catch(() => {})
+    const n106Audit = await browser.evalJson(buildDomAuditExpression({ label: 'waveD8:106-800', checkTrafficLights: true }))
+    const n106 = await browser.evalJson(`(() => {
+      const sb = document.querySelector('.product-sidebar');
+      const sbW = sb ? Math.round(sb.getBoundingClientRect().width) : 0;
+      const sbPadTop = sb ? parseFloat(getComputedStyle(sb).paddingTop) || 0 : 0;
+      const iconBtns = [...document.querySelectorAll('.product-sidebar button')].filter((b) => {
+        const r = b.getBoundingClientRect();
+        return r.width > 0 && r.height > 0;
+      });
+      const unlabeledIcons = iconBtns.filter((b) => {
+        const al = (b.getAttribute('aria-label') || '').trim();
+        const tt = (b.getAttribute('title') || '').trim();
+        return !/[\\u4e00-\\u9fff]/u.test(al) || !/[\\u4e00-\\u9fff]/u.test(tt);
+      }).map((b) => b.getAttribute('aria-label') || b.textContent || 'unnamed');
+      const trig = document.querySelector('.settings-nav-trigger');
+      const trigText = (trig?.textContent || '').trim();
+      const segTabs = [...document.querySelectorAll('.sg-segmented [role="tab"]')];
+      const hasThumb = document.querySelector('.sg-segmented .sg-segmented-thumb') !== null;
+      const tileGrid = document.querySelector('.d7-pg');
+      const gridCols = tileGrid ? getComputedStyle(tileGrid).gridTemplateColumns.trim().split(/\\s+/).length : 0;
+      return {
+        sbW,
+        sbPadTop,
+        iconCount: iconBtns.length,
+        unlabeledIcons,
+        triggerText: trigText,
+        triggerCompactOk: trigText.includes('企业管理') && trigText.includes('▾'),
+        segTabCount: segTabs.length,
+        hasThumb,
+        tileCols: gridCols,
+        overflowX: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+      };
+    })()`)
+
+    await browser.nav(harnessUrl({ page: '新任务', scenario: 'A11-companion-browser', stageMode: 'companion-browser', theme: 'fashion-editorial', colorMode: 'light' }), 800, 900)
+    await browser.evalJson(`document.querySelector('.sage-desktop')?.setAttribute('data-macos-traffic-lights', 'true')`)
+    await browser.waitFor('document.querySelector(".artifact-stage-back-btn") !== null', 10_000).catch(() => {})
+    const n107Audit = await browser.evalJson(buildDomAuditExpression({ label: 'waveD8:107-800', checkTrafficLights: true }))
+    const n107 = await browser.evalJson(`(() => {
+      const sbW = Math.round(document.querySelector('.product-sidebar')?.getBoundingClientRect().width || 0);
+      const stageW = Math.round(document.querySelector('.artifact-stage-pane')?.getBoundingClientRect().width || 0);
+      const backR = document.querySelector('.artifact-stage-back-btn')?.getBoundingClientRect();
+      return {
+        sbW,
+        stageW,
+        backX: backR ? Math.round(backR.x) : -1,
+        trafficLightOverlaps: ${n107Audit.trafficLightOverlaps.length},
+        overflowX: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+      };
+    })()`)
+
+    const narrowOk = Math.abs(n101Normal.sb - 256) <= 2 && Math.abs(n101Normal.main - 768) <= 2 && !n101Normal.overflowX
+      && Math.abs(n101Collapsed.sb - 52) <= 2 && Math.abs(n101Collapsed.main - 972) <= 2 && !n101Collapsed.overflowX
+      && Math.abs(n101b.sb - 52) <= 2 && Math.abs(n101b.thread - 412) <= 2 && Math.abs(n101b.stage - 560) <= 2 && Math.abs(n101b.sum - 1024) <= 2 && n101b.hasMaxBtn && n101b.hasCloseBtn && !n101b.overflowX
+      && nA04.open && Math.abs(nA04.width - 400) <= 2 && nA04.zIndex === 40 && nA04.scrimAlpha !== null && Math.abs(nA04.scrimAlpha - 0.24) <= 0.02 && !nA04.overflowX
+      && n98s5.mode === 'dark' && !n98s5.overflowX
+      && Math.abs(n106.sbW - 52) <= 2 && n106.sbPadTop >= 36 && n106.iconCount >= 12 && n106.unlabeledIcons.length === 0 && n106.triggerCompactOk && n106.segTabCount === 4 && n106.hasThumb && (n106.tileCols === 0 || n106.tileCols === 2) && !n106.overflowX && n106Audit.trafficLightOverlaps.length === 0
+      && Math.abs(n107.sbW - 52) <= 2 && Math.abs(n107.stageW - 748) <= 2 && n107.backX >= 88 && n107.trafficLightOverlaps === 0 && !n107.overflowX
+    report.waveD8.narrowBreakpoints = {
+      pass: narrowOk,
+      n101Normal,
+      n101Collapsed,
+      n101b,
+      nA04,
+      n98s5,
+      n106: { ...n106, tlOverlaps: n106Audit.trafficLightOverlaps.length },
+      n107,
+    }
+    if (!narrowOk) failures.push(`waveD8:narrowBreakpoints failed (${JSON.stringify(report.waveD8.narrowBreakpoints)})`)
+
+    // D8.3 M3 A11y: Focus Trap (z-40 drawer, z-50 Cmd+K, z-80 lockscreen), Roving Tabindex,
+    // Hit Targets (>=28x28), Drag Region, Scroll Containment & Long German Word
+    await browser.nav(harnessUrl({ page: '扩展', scenario: 'a20c-store-access-plan', theme: 'fashion-editorial', colorMode: 'light' }), 1440, 900)
+    await browser.waitFor('document.querySelector(".plugin-drawer") !== null', 10_000).catch(() => {})
+    const trapDrawerLeaks = []
+    for (let i = 0; i < 15; i += 1) {
+      await dispatchKey('Tab', 'Tab', 9, i >= 8 ? 8 : 0)
+      const inDrawer = await browser.evalJson('Boolean(document.activeElement && document.querySelector(".plugin-drawer")?.contains(document.activeElement))')
+      if (!inDrawer) trapDrawerLeaks.push(i)
+    }
+    await dispatchKey('Escape', 'Escape', 27)
+    const drawerClosedOnEsc = await browser.evalJson('document.querySelector(".plugin-drawer") === null')
+
+    await browser.nav(harnessUrl({ page: '新任务', scenario: '03c-home-sage', theme: 'fashion-editorial', colorMode: 'light' }), 1440, 900)
+    await browser.waitFor('document.querySelector(".home-composer") !== null', 10_000).catch(() => {})
+    await browser.evalJson('document.querySelector(".product-sidebar button[aria-label=\\"搜索\\"]")?.focus()')
+    await dispatchKey('k', 'KeyK', 75, 4)
+    await browser.waitFor('document.querySelector("[data-cmdk-palette=\\"true\\"]") !== null', 8_000).catch(() => {})
+    const trapCmdkLeaks = []
+    for (let i = 0; i < 15; i += 1) {
+      await dispatchKey('Tab', 'Tab', 9, i >= 8 ? 8 : 0)
+      const inCmdk = await browser.evalJson('Boolean(document.activeElement && document.querySelector("[data-cmdk-palette=\\"true\\"]")?.contains(document.activeElement))')
+      if (!inCmdk) trapCmdkLeaks.push(i)
+    }
+    await dispatchKey('Escape', 'Escape', 27)
+    const cmdkEscResult = await browser.evalJson(`({
+      closed: document.querySelector('[data-cmdk-palette="true"]') === null,
+      restoredNotBody: Boolean(document.activeElement && document.activeElement !== document.body),
+    })`)
+
+    await browser.nav(harnessUrl({ page: '账号与设置', scenario: 'm4-69-security', theme: 'fashion-editorial', colorMode: 'light' }), 1440, 900)
+    await browser.waitFor('document.querySelector(\'button[aria-label="立即锁定工作台"]\') !== null', 10_000).catch(() => {})
+    await browser.evalJson('document.querySelector(\'button[aria-label="立即锁定工作台"]\')?.click()')
+    await browser.waitFor('document.querySelector(\'[data-workspace-lock="true"]\') !== null', 10_000).catch(() => {})
+    const trapLockLeaks = []
+    for (let i = 0; i < 6; i += 1) {
+      await dispatchKey('Tab', 'Tab', 9, i >= 3 ? 8 : 0)
+      const inLock = await browser.evalJson('Boolean(document.activeElement && document.querySelector(".sage-lockscreen-card")?.contains(document.activeElement))')
+      if (!inLock) trapLockLeaks.push(i)
+    }
+    await dispatchKey('Escape', 'Escape', 27)
+    const lockStillOpenOnEsc = await browser.evalJson('document.querySelector(\'[data-workspace-lock="true"]\') !== null')
+
+    // Roving Tabindex on SegmentedControl (Sliding Pill)
+    await browser.nav(harnessUrl({ page: '账号与设置', scenario: 'm4-77-enterprise-policy', theme: 'fashion-editorial', colorMode: 'light' }), 1440, 900)
+    await browser.waitFor('document.querySelector(".sg-segmented [role=\\"tab\\"]") !== null', 10_000).catch(() => {})
+    await browser.evalJson('document.querySelector(\'.sg-segmented [aria-selected="true"]\')?.focus()')
+    const startIdx = await browser.evalJson('[...document.querySelectorAll(".sg-segmented [role=\\"tab\\"]")].findIndex((el) => el.getAttribute("aria-selected") === "true")')
+    await dispatchKey('ArrowRight', 'ArrowRight', 39)
+    const afterRight = await browser.evalJson('({ idx: [...document.querySelectorAll(".sg-segmented [role=\\"tab\\"]")].findIndex((el) => el.getAttribute("aria-selected") === "true"), focusedMatches: document.activeElement?.getAttribute("aria-selected") === "true" })')
+    await dispatchKey('End', 'End', 35)
+    const afterEnd = await browser.evalJson('({ idx: [...document.querySelectorAll(".sg-segmented [role=\\"tab\\"]")].findIndex((el) => el.getAttribute("aria-selected") === "true"), len: document.querySelectorAll(".sg-segmented [role=\\"tab\\"]").length })')
+    await dispatchKey('Home', 'Home', 36)
+    const afterHome = await browser.evalJson('[...document.querySelectorAll(".sg-segmented [role=\\"tab\\"]")].findIndex((el) => el.getAttribute("aria-selected") === "true")')
+
+    // Hit Targets, Drag Region, Scroll Containment & Long German Word
+    await browser.nav(harnessUrl({ page: '工作流', scenario: 'm61-a01-workflows-home', theme: 'fashion-editorial', colorMode: 'light' }), 1440, 900)
+    await browser.waitFor('document.querySelector(".wf-card, .workflows-pane") !== null', 10_000).catch(() => {})
+    const craftChecks = await browser.evalJson(`(() => {
+      const isVis = (el) => {
+        const cs = getComputedStyle(el);
+        if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && r.height > 0;
+      };
+      const smallHits = [];
+      for (const b of document.querySelectorAll('.icon-button, .sg-info-popover-trigger, .artifact-stage-close-btn, .sg-dialog-close, .md-copy-btn')) {
+        if (!isVis(b)) continue;
+        const r = b.getBoundingClientRect();
+        const al = (b.getAttribute('aria-label') || '').trim();
+        const tt = (b.getAttribute('title') || '').trim();
+        if (r.width < 28 || r.height < 28 || !/[\\u4e00-\\u9fff]/u.test(al) || !/[\\u4e00-\\u9fff]/u.test(tt)) {
+          smallHits.push({ w: Math.round(r.width), h: Math.round(r.height), al, tt });
+        }
+      }
+      const topbars = [...document.querySelectorAll('.sidebar-top, .artifact-stage-topbar, .session-header')].filter(isVis);
+      const dragViolations = [];
+      for (const bar of topbars) {
+        const appRegion = getComputedStyle(bar).webkitAppRegion || getComputedStyle(bar).getPropertyValue('-webkit-app-region').trim();
+        if (appRegion !== 'drag') dragViolations.push({ el: bar.className, region: appRegion });
+        for (const ctrl of bar.querySelectorAll('button, a, input, select')) {
+          if (!isVis(ctrl)) continue;
+          const cr = getComputedStyle(ctrl).webkitAppRegion || getComputedStyle(ctrl).getPropertyValue('-webkit-app-region').trim();
+          if (cr !== 'no-drag') dragViolations.push({ el: ctrl.getAttribute('aria-label') || ctrl.className, region: cr });
+        }
+      }
+      const scrollContainers = [...document.querySelectorAll('.product-surface, .message-scroll, .artifact-stage-body, .settings-pane')].filter(isVis);
+      const scrollIssues = [];
+      for (const sc of scrollContainers) {
+        const cs = getComputedStyle(sc);
+        const ob = cs.overscrollBehavior || '';
+        const sg = cs.scrollbarGutter || '';
+        if (ob !== 'contain' || !sg.includes('stable')) {
+          scrollIssues.push({ cls: sc.className, overscrollBehavior: ob, scrollbarGutter: sg });
+        }
+      }
+      const sampleCard = document.querySelector('.wf-card h3, .wf-card p, .workflows-pane h2');
+      if (sampleCard) sampleCard.textContent = 'Schwanenhals-Wasserkocher-Ersatzfilter';
+      const germanOverflow = document.documentElement.scrollWidth > document.documentElement.clientWidth + 1;
+      return { smallHits, dragViolations, scrollCount: scrollContainers.length, scrollIssues, germanOverflow };
+    })()`)
+
+    const rovingOk = afterRight.idx === startIdx + 1 && afterRight.focusedMatches
+      && afterEnd.idx === afterEnd.len - 1 && afterEnd.len === 4
+      && afterHome === 0
+    const a11yOk = trapDrawerLeaks.length === 0 && drawerClosedOnEsc
+      && trapCmdkLeaks.length === 0 && cmdkEscResult.closed && cmdkEscResult.restoredNotBody
+      && trapLockLeaks.length === 0 && lockStillOpenOnEsc
+      && rovingOk
+      && craftChecks.smallHits.length === 0
+      && craftChecks.dragViolations.length === 0
+      && craftChecks.scrollCount > 0 && craftChecks.scrollIssues.length === 0
+      && !craftChecks.germanOverflow
+    report.waveD8.a11yAndCraft = {
+      pass: a11yOk,
+      focusTrap: { trapDrawerLeaks, drawerClosedOnEsc, trapCmdkLeaks, cmdkEscResult, trapLockLeaks, lockStillOpenOnEsc },
+      roving: { startIdx, afterRight, afterEnd, afterHome, ok: rovingOk },
+      craftChecks,
+    }
+    if (!a11yOk) failures.push(`waveD8:a11yAndCraft failed (${JSON.stringify(report.waveD8.a11yAndCraft)})`)
+
+    // ------------------------------------------------------------------
     // 3. All 5 themes x 2 modes = 10 surfaces sweep
     // ------------------------------------------------------------------
     for (const theme of THEMES) {
@@ -2986,6 +3384,13 @@ async function main() {
           failures.push(`surface:${theme}:${mode} failed (tokenPass=${tokenAudit.pass}, domPass=${domAudit.pass}, radius=${tokenAudit.radius}, tokenFails=${tokenAudit.pairFailures.length}, domContrastFails=${domAudit.contrastFailureCount})`)
         }
       }
+    }
+
+    const semPassCount = report.surfaces.filter((s) => s.tokens?.waveD8Semantic?.pass).length
+    report.waveD8.semanticAndBorders = {
+      pass: semPassCount === report.surfaces.length && report.surfaces.length === 10,
+      passed: semPassCount,
+      total: report.surfaces.length,
     }
 
     report.pageErrors = [...browser.pageErrors]
@@ -3021,6 +3426,8 @@ async function main() {
   console.log(`Wave D6 : 48/48b=${report.waveD6.inbox48And48b?.pass ? 'PASS' : 'FAIL'}, 61=${report.waveD6.notifications61?.pass ? 'PASS' : 'FAIL'}, 55b=${report.waveD6.excelDiff55b?.pass ? 'PASS' : 'FAIL'}, 16c=${report.waveD6.workspace16c?.pass ? 'PASS' : 'FAIL'}, 57=${report.waveD6.automation57?.pass ? 'PASS' : 'FAIL'}, 58=${report.waveD6.automation58?.pass ? 'PASS' : 'FAIL'}, 56=${report.waveD6.automation56?.pass ? 'PASS' : 'FAIL'}, 83b=${report.waveD6.empty83b?.pass ? 'PASS' : 'FAIL'} (ws=${report.waveD6.empty83b?.checks?.whitespacePct ?? '?'}%)`)
   const d7Summary = Object.entries(report.waveD7 ?? {}).map(([k, v]) => `${k}=${v?.pass ? 'PASS' : 'FAIL'}`).join(', ')
   console.log(`Wave D7 : [${d7Summary}]`)
+  const d8Summary = Object.entries(report.waveD8 ?? {}).map(([k, v]) => `${k}=${v?.pass ? 'PASS' : 'FAIL'}`).join(', ')
+  console.log(`Wave D8 : [${d8Summary}]`)
   console.log(`Seals   : ${sealPaletteCheck.pass ? 'PASS' : 'FAIL'} (module=${sealPaletteCheck.coveredCount ?? 0}/53, DOM=${report.corePages.experts?.seals?.renderedSealCount ?? 0}/53)`)
   console.log(`Settings: ${report.corePages.settings?.pass ? 'PASS' : 'FAIL'} (rail=${report.corePages.settings?.rail?.count ?? 0}/12, indicator=${report.corePages.settings?.indicatorOk}, switches=${report.corePages.settings?.switches?.count ?? 0} @ 36x22)`)
   console.log(`800x900 : home=${report.collapsed800.home?.pass ? 'PASS' : 'FAIL'}, settings=${report.collapsed800.settings?.pass ? 'PASS' : 'FAIL'}`)

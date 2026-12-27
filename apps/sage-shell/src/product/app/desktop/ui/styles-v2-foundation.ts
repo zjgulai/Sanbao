@@ -110,16 +110,9 @@ small { font-size: var(--sage-fs-sm); color: var(--sage-muted); }
 .kg-edge-label{fill:var(--sage-faint)}
 .kg-node { cursor: pointer; }
 .kg-node-circle { stroke: var(--sage-surface); stroke-width: 2; }
-.kg-node-market { fill: var(--sage-accent); }
-.kg-node-competitor { fill: var(--sage-focus); }
-.kg-node-regulation { fill: var(--sage-warning); }
-.kg-node-product { fill: var(--sage-success); }
-.kg-node-channel { fill: var(--sage-muted); }
-.kg-node-expert { fill: var(--sage-overlay); stroke: var(--sage-divider); }
 .kg-node-superseded { stroke: var(--sage-border); stroke-dasharray: 3 2; }
 .kg-node-selected { stroke: var(--sage-ink); stroke-width: 3; }
 .kg-node-label { font-size: var(--sage-fs-xs); fill: var(--sage-surface); font-weight: 600; pointer-events: none; }
-.kg-node-matter,.kg-node-expert .kg-node-label{fill:var(--sage-ink)}
 .kg-node-sub{fill:var(--sage-muted);pointer-events:none}
 .knowledge-graph-detail {
 border: 1px solid var(--sage-border-tertiary); border-radius: 14px; padding: 16px; background: var(--sage-surface); max-height: 560px; overflow-y: auto;

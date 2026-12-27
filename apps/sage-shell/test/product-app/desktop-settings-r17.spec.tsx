@@ -138,7 +138,7 @@ describe('R17-A: the settings shell (QDR.P06)', () => {
     expect(nav.textContent).not.toContain('归档管理')
     expect(nav.querySelector('details.settings-nav-fold')).toBeNull()
     click(button(container, '设置项 企业管理'))
-    const tabs = [...container.querySelectorAll<HTMLButtonElement>('.enterprise-tabs [role="tab"]')]
+    const tabs = [...container.querySelectorAll<HTMLButtonElement>('[role="tablist"][aria-label="企业管理分类"] [role="tab"]')]
     expect(tabs.map((tab) => tab.textContent?.trim())).toEqual(['策略与审计', '成员与角色', '额度分配', '离职交接'])
     click(tabs.find((tab) => tab.textContent?.trim() === '成员与角色')!)
     expect(container.querySelector('section[aria-label="成员与部门"]')).not.toBeNull()

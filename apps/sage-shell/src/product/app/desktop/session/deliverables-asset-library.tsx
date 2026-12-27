@@ -457,26 +457,35 @@ export function DeliverablesAssetLibrarySection({
             {...(onViewMatters === undefined ? {} : { secondary: { label: '查看待验收事项', ariaLabel: '查看待验收事项', onClick: onViewMatters } })}
           />
         ) : showCurrentEmpty ? (
-          <AtelierEmptyState
-            surfaceCode="54"
-            icon="file"
-            title="还没有产物资产。"
-            description="任务产出的表格、合规报告与洞察文档会沉淀在这里。"
-            actionLabel="体验示例工作流"
-            actionAriaLabel="体验示例工作流"
-            onAction={() => {
-              if (automationModalContext?.onOpenWorkflow !== undefined) {
-                automationModalContext.onOpenWorkflow('user-sentiment-analysis')
-              } else {
-                void selectScope('all')
-              }
-            }}
-            secondaryAction={{
-              label: '查看跨任务全部',
-              ariaLabel: '查看跨任务全部',
-              onClick: () => { void selectScope('all') },
-            }}
-          />
+          <>
+            <AtelierEmptyState
+              surfaceCode="54"
+              icon="file"
+              title="还没有产物资产。"
+              description="任务产出的表格、合规报告与洞察文档会沉淀在这里。"
+              actionLabel="体验示例工作流"
+              actionAriaLabel="体验示例工作流"
+              onAction={() => {
+                if (automationModalContext?.onOpenWorkflow !== undefined) {
+                  automationModalContext.onOpenWorkflow('user-sentiment-analysis')
+                } else {
+                  void selectScope('all')
+                }
+              }}
+              secondaryAction={{
+                label: '查看跨任务全部',
+                ariaLabel: '查看跨任务全部',
+                onClick: () => { void selectScope('all') },
+              }}
+            />
+            {onViewMatters === undefined ? null : (
+              <div style={{ display: 'flex', justifyContent: 'center', marginTop: '8px' }}>
+                <button type="button" className="text-button" aria-label="查看待验收事项" onClick={onViewMatters}>
+                  查看待验收事项
+                </button>
+              </div>
+            )}
+          </>
         ) : filtered.length === 0
           ? <p className="page-note" role="status">{scope === 'all' && cards.length === 0 ? '跨任务范围内暂无产物资产。' : '当前分类或搜索条件下没有匹配的成果文件。'}</p>
           : <ul className="workspace-list" aria-label="成果资产列表">

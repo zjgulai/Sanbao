@@ -107,7 +107,7 @@ describe('Wave S1 Stitch 2.7 design craft & A3 copy guards', () => {
     expect(container.querySelectorAll('[aria-label="实时效果预览"]')).toHaveLength(1)
 
     const checks: ReadonlyArray<readonly ['sharp-electric' | 'comfortable-legible' | 'minimal-focus', string]> = [
-      ['sharp-electric', '圆角 18px'],
+      ['sharp-electric', '圆角 16px'],
       ['comfortable-legible', '圆角 12px'],
       ['minimal-focus', '圆角 7px'],
     ]
@@ -140,7 +140,7 @@ describe('Wave S1 Stitch 2.7 design craft & A3 copy guards', () => {
     expect(SAGE_MONO_FONT_FAMILY.startsWith('"Cousine"')).toBe(true)
     expect(SAGE_STYLE_FONT_CSS).toContain(`.sage-desktop :is(code, pre, .diff-hunk pre, .edit-draft-field textarea, .edit-draft-diff-body) { font-family: ${SAGE_MONO_FONT_FAMILY}; }`)
     expect(SAGE_STYLE_FONT_CSS).toContain(':root[data-sage-style="minimal-focus"] .sage-desktop :is(.sidebar-badge,')
-    expect(resolveSageStyleTokens('sharp-electric', 'light').radius).toBe('18px')
+    expect(resolveSageStyleTokens('sharp-electric', 'light').radius).toBe('16px')
     expect(resolveSageStyleTokens('comfortable-legible', 'light').radius).toBe('12px')
     expect(resolveSageStyleTokens('minimal-focus', 'light').radius).toBe('7px')
     expect(SAGE_DESKTOP_CRAFT_CSS).toContain(':root[data-sage-style="sharp-electric"] .sage-desktop :is(.sg-field, .sg-select,')

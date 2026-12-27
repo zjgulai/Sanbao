@@ -41,6 +41,7 @@ export function useSessionScrollLock({
   const scrollMemoryRef = useRef<Map<string, { readonly scrollTop: number; readonly anchored: boolean }>>(new Map())
   const activeScrollMatterRef = useRef<string | undefined>(matterRef)
   activeScrollMatterRef.current = matterRef
+  const flushPendingScrollRef = useRef<() => void>(() => undefined)
   const [showScrollBottom, setShowScrollBottom] = useState(false)
   const previousRoles = useRef<string[]>(messages.map((message) => message.role))
 
@@ -87,6 +88,7 @@ export function useSessionScrollLock({
   }, [matterRef])
 
   useLayoutEffect(() => {
+    flushPendingScrollRef.current()
     const node = scroller.current
     if (node === null || anchored.current) return
     const saved = activeScrollMatterRef.current !== undefined
@@ -143,6 +145,13 @@ export function useSessionScrollLock({
       }
     }
 
+    const flushPending = (): void => {
+      if (!pendingTrailing) return
+      pendingTrailing = false
+      flushScroll()
+    }
+    flushPendingScrollRef.current = flushPending
+
     const onScroll = (): void => {
       if (typeof requestAnimationFrame !== 'function') {
         flushScroll()
@@ -155,10 +164,7 @@ export function useSessionScrollLock({
       flushScroll()
       rafId = requestAnimationFrame(() => {
         rafId = null
-        if (pendingTrailing) {
-          pendingTrailing = false
-          flushScroll()
-        }
+        flushPending()
       })
     }
 
@@ -171,6 +177,7 @@ export function useSessionScrollLock({
     return () => {
       node.removeEventListener('scroll', onScroll)
       node.removeEventListener('wheel', onWheel)
+      flushPendingScrollRef.current = () => undefined
       cancelPendingFollow()
       if (rafId !== null && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId)
     }
@@ -217,6 +224,7 @@ export function useSessionScrollLock({
     const end = transcriptEnd.current
     if (node === null || end === null || typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver(() => {
+      flushPendingScrollRef.current()
       if (anchored.current) {
         followIfAnchored(node, end)
         return
@@ -234,6 +242,7 @@ export function useSessionScrollLock({
   }, [])
 
   const preserveScrollBeforeLayout = (): void => {
+    flushPendingScrollRef.current()
     const node = scroller.current
     const end = transcriptEnd.current
     if (node === null || end === null) return

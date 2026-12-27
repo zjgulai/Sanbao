@@ -533,6 +533,7 @@ export function Sidebar({ page, hasActiveMatter, navigate, account, preferences,
                 {visible.map((item) => renderMatterRow(item))}
                 {groupItems.length > TREE_GROUP_VISIBLE
                   ? <button type="button" className="sidebar-tree-more" aria-expanded={expanded}
+                    title={expanded ? '收起' : `展开显示 · 另 ${String(hidden)} 个`}
                     onClick={() => setExpandedGroups((current) => {
                       const next = new Set(current)
                       if (next.has(group.key)) next.delete(group.key); else next.add(group.key)

@@ -6,11 +6,11 @@
  * their own truth. Revocation lists the affected experts/workflows before the destructive
  * confirm, then deletes local credentials first and reports the remote axis honestly.
  */
-import { useEffect, useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 
+import { useAtelierFocusTrap } from '../ui/atelier-a11y-hooks.js'
 import { StatusDot } from '../ui/atelier-primitives.js'
 import { ConfirmDialog } from '../ui/dialog.js'
-import { isImeComposing } from '../ui/keyboard-guards.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 import { reconcileDesktopOperation, retryDesktopOperation } from '../client/external-governance.js'
 import { parseOperationStepReceipts } from '../knowledge/operation-receipts.js'
@@ -104,22 +104,19 @@ export function ConnectorDrawer({
     ? (server.authState === 'revoked' ? 'connector-revoked-401' : 'connector-reauth-required-401')
     : server.state === 'saved-no-tools' ? 'connector-saved-no-tools-manifest' : null
   const selfHealCode = probe !== null && probe.ok ? null : probeFailureCode ?? stateFailureCode
+  const drawerRef = useRef<HTMLElement | null>(null)
   const closeGuard = createDirtyCloseInterceptor({
     isDirty: () => isDirty,
     onCloseImmediate: onClose,
     onPromptDirtyClose: () => setDirtyPromptOpen(true),
   })
 
-  useEffect(() => {
-    if (confirmOpen) return undefined
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (!isImeComposing(event) && event.key === 'Escape') {
-        closeGuard.handleEscapeKey(event)
-      }
-    }
-    document.addEventListener('keydown', onKeyDown)
-    return () => document.removeEventListener('keydown', onKeyDown)
-  }, [confirmOpen, isDirty, onClose])
+  useAtelierFocusTrap({
+    open: !confirmOpen,
+    containerRef: drawerRef,
+    restoreFocus: !confirmOpen,
+    onClose: () => { closeGuard.requestClose() },
+  })
 
   const runProbe = (): void => {
     if (onProbe === undefined) return
@@ -203,7 +200,7 @@ export function ConnectorDrawer({
 
   return <>
     <div className="sage-drawer-scrim" aria-hidden="true" onClick={() => { closeGuard.requestClose() }} />
-    <section className="connector-drawer" role="dialog" aria-modal="true" aria-label="连接详情"
+    <section ref={drawerRef} tabIndex={-1} className="connector-drawer" role="dialog" aria-modal="true" aria-label="连接详情"
       onClick={(e) => { closeGuard.handleBackdropClick(e) }}>
     <section className="connector-drawer-body" aria-label={`${server.serverName} 连接器详情`}>
       <header className="connector-drawer-head">

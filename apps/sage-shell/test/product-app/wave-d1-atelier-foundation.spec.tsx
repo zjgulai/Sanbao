@@ -81,7 +81,7 @@ describe('Wave D1 Atelier 3.0 Foundation (ADR-0721)', () => {
     const expectedRadii: Record<(typeof STYLES_5)[number], string> = {
       'fashion-editorial': '12px',
       sage: '14px',
-      'sharp-electric': '18px',
+      'sharp-electric': '16px',
       'comfortable-legible': '12px',
       'minimal-focus': '7px',
     }
@@ -90,6 +90,9 @@ describe('Wave D1 Atelier 3.0 Foundation (ADR-0721)', () => {
       for (const mode of ['light', 'dark'] as const) {
         const t = resolveSageStyleTokens(style, mode)
         expect(t.radius, `${style}/${mode} radius`).toBe(expectedRadii[style])
+        expect(t.success, `${style}/${mode} success`).toBe(mode === 'light' ? '#1f7a54' : '#3fb884')
+        expect(t.warning, `${style}/${mode} warning`).toBe(mode === 'light' ? '#b46914' : '#e29a3b')
+        expect(t.danger, `${style}/${mode} danger`).toBe(mode === 'light' ? '#b53d24' : '#e86f54')
         for (const key of ['sidebar', 'canvas', 'surface', 'raised', 's4', 's4-border', 'brand-soft', 'skeleton-peak', 'seal-ink'] as const) {
           expect(t[key], `${style}/${mode}.${key}`).toMatch(/^#[0-9a-f]{6}$/iu)
         }

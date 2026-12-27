@@ -46,6 +46,7 @@ import { SessionHistoryBanner } from './session-history-banner.js'
 import { MessageFlagBadge } from './session-message-flag.js'
 import { ReasoningDisclosure, stripInjectedUserContext, UserMessageItem } from './session-message-items.js'
 import type { SideChatLocalController } from './side-chat-local-state.js'
+import { SessionQueuedFollowUpSlots } from './session-queued-followup-slot.js'
 import { SessionReplyActions } from './session-reply-actions.js'
 import { followTargetScrollTop } from './session-scroll.js'
 import type { StreamRenderPhase } from './session-stream-buffer.js'
@@ -164,91 +165,25 @@ export interface SessionMainColumnProps {
 
 export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
   const {
-    scrollerRef,
-    transcriptEndRef,
-    measureDistance,
-    onAnchoredScrollBottom,
-    showScrollBottom,
-    turns,
-    nodes,
-    messages,
-    sessionEdits,
-    userFlagProps,
-    userFlagPropsForRef,
-    flagControls,
-    assistantTurn,
-    assistantFlagged,
-    assistantFlagPending = false,
-    onToggleAssistantFlag,
-    execution,
-    lastTurnEnd,
-    streamBroken,
-    readOnlyOffline = false,
-    onReconnect,
-    streaming,
-    streamingReasoning,
-    streamPhase,
-    pendingSend = null,
-    settlingStale = null,
-    approvals,
-    clarifications,
-    pending,
-    queue,
-    queueKnowledgeScopes = {},
-    toolResults,
-    knowledgeCoverage,
-    plans,
-    onPlansChanged,
-    artifacts,
-    acceptance,
-    onAcceptanceChanged,
-    reviews,
-    onReviewsChanged,
-    matterRef,
-    sessionId,
-    agentPreset,
-    workspace,
-    currentDraft,
-    showCompletedReplyActions,
-    replyMenuOpen,
-    onReplyMenuOpenChange,
-    replyNote,
-    onReplyNote,
-    feedbackRequestId,
-    onFeedbackRequestId,
-    onSideChatChanged,
-    onOpenSideChat,
-    sideChatLocal,
-    onSuggest,
-    onRegenerate,
-    onOpenExternal,
-    onArtifactPreview,
-    onArtifactOpen,
-    onVerifyQueue,
-    onApprovalWithdraw,
-    onGrantRevoke,
-    onPendingChange,
-    onQueueChange,
-    onFailureAction,
-    onRecoverFailurePrompt,
-    onFocusActionDock,
-    onBusinessAction,
-    onApplyContentReview,
-    attachments,
-    onPickAttachments,
-    onStopExecution,
-    workflowIntakeTitle,
-    onDismissWorkflowIntake,
-    usage,
-    onOpenBilling,
-    readoutKnowledge,
-    onOpenConnectors,
-    replyErrorCode,
-    foldReplyProcess = true,
-    memoryHints,
-    newMemoryReceipt = null,
-    compactionInfo = null,
-    onSteerQueued,
+    scrollerRef, transcriptEndRef, measureDistance, onAnchoredScrollBottom, showScrollBottom,
+    turns, nodes, messages, sessionEdits,
+    userFlagProps, userFlagPropsForRef, flagControls,
+    assistantTurn, assistantFlagged, assistantFlagPending = false, onToggleAssistantFlag,
+    execution, lastTurnEnd, streamBroken, readOnlyOffline = false, onReconnect,
+    streaming, streamingReasoning, streamPhase, pendingSend = null, settlingStale = null,
+    approvals, clarifications, pending, queue, queueKnowledgeScopes = {},
+    toolResults, knowledgeCoverage, plans, onPlansChanged,
+    artifacts, acceptance, onAcceptanceChanged, reviews, onReviewsChanged,
+    matterRef, sessionId, agentPreset, workspace, currentDraft,
+    showCompletedReplyActions, replyMenuOpen, onReplyMenuOpenChange,
+    replyNote, onReplyNote, feedbackRequestId, onFeedbackRequestId,
+    onSideChatChanged, onOpenSideChat, sideChatLocal,
+    onSuggest, onRegenerate, onOpenExternal, onArtifactPreview, onArtifactOpen,
+    onVerifyQueue, onApprovalWithdraw, onGrantRevoke, onPendingChange, onQueueChange,
+    onFailureAction, onRecoverFailurePrompt, onFocusActionDock, onBusinessAction, onApplyContentReview,
+    attachments, onPickAttachments, onStopExecution, workflowIntakeTitle, onDismissWorkflowIntake,
+    usage, onOpenBilling, readoutKnowledge, onOpenConnectors,
+    replyErrorCode, foldReplyProcess = true, memoryHints, newMemoryReceipt = null, compactionInfo = null, onSteerQueued,
   } = props
 
   const copy = useDesktopCopy()
@@ -256,14 +191,10 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
   const [toggledReasoningIndices, setToggledReasoningIndices] = useState<ReadonlySet<number>>(() => new Set())
   const isReasoningExpanded = (idx: number): boolean => foldReplyProcess ? toggledReasoningIndices.has(idx) : !toggledReasoningIndices.has(idx)
   const [selectedBranchPosByRef, setSelectedBranchPosByRef] = useState<Readonly<Record<string, number>>>({})
-  const [withdrawnQueueIds, setWithdrawnQueueIds] = useState<ReadonlySet<string>>(() => new Set())
-  const [steeredQueueIds, setSteeredQueueIds] = useState<ReadonlySet<string>>(() => new Set())
   useEffect(() => {
     setExpandedOlderKeys(new Set())
     setToggledReasoningIndices(new Set())
     setSelectedBranchPosByRef({})
-    setWithdrawnQueueIds(new Set())
-    setSteeredQueueIds(new Set())
   }, [matterRef])
   const projectedNodes = useMemo(
     () => projectNodesForSelectedBranches(nodes, sessionEdits, selectedBranchPosByRef),
@@ -521,15 +452,6 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
       : isA07Matter
         ? A07_DEFAULT_COMPACTION_INFO
         : null
-  const realQueuedItems = execution === 'executing' ? queue.occurrences.filter((o) => o.position === 'queued') : []
-  const streamingQueuedFollowUps = execution === 'executing'
-    ? (realQueuedItems.length > 0
-      ? realQueuedItems
-      : isA07Matter && queue.occurrences.length === 0
-        ? [{ queueItemId: 'a07-queued-seed', position: 'queued' as const, preview: '补充对比法国站退货率与德国站差异', truncated: false }]
-        : []
-    ).filter((item) => !withdrawnQueueIds.has(item.queueItemId))
-    : []
   return <><div className="conversation" role="region" aria-label="会话消息" tabIndex={0} ref={scrollerRef}>
     <div className="message-scroll">
       <SessionOfflineBanner
@@ -679,58 +601,15 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
           onRemove: (itemId: string) => onPendingChange({ kind: 'remove', itemId }),
         })}
       />
-      {streamingQueuedFollowUps.map((item) => {
-        const steered = steeredQueueIds.has(item.queueItemId)
-        return (
-          <div
-            key={item.queueItemId}
-            className="dsh-queued-slot"
-            data-queued-followup-slot="true"
-            data-queue-item-id={item.queueItemId}
-            data-steered={steered ? 'true' : 'false'}
-            role="status"
-          >
-            <div className="dsh-queued-main">
-              <span className="dsh-queued-preview">{item.preview}</span>
-              <span className="dsh-queued-meta">
-                {steered ? '已插队 · 将在下一推理步插入' : '排队中 · 本轮完成后自动发送'}
-              </span>
-            </div>
-            <div className="dsh-queued-actions">
-              <button
-                type="button"
-                className="text-button dsh-queued-btn"
-                data-action="steer-followup"
-                aria-label="立即插队发送"
-                title="在下一推理步立即插入执行"
-                disabled={steered}
-                onClick={() => {
-                  setSteeredQueueIds((prev) => new Set(prev).add(item.queueItemId))
-                  onSteerQueued?.({ queueItemId: item.queueItemId, preview: item.preview })
-                }}
-              >
-                立即插队
-              </button>
-              <button
-                type="button"
-                className="text-button dsh-queued-btn"
-                data-action="withdraw-followup"
-                aria-label="撤回排队追问"
-                title="撤回此条排队消息并退回输入框"
-                onClick={() => {
-                  setWithdrawnQueueIds((prev) => new Set(prev).add(item.queueItemId))
-                  if (item.queueItemId !== 'a07-queued-seed') {
-                    void onQueueChange?.({ kind: 'remove', itemId: item.queueItemId })
-                  }
-                  onSuggest?.(item.preview, false)
-                }}
-              >
-                撤回
-              </button>
-            </div>
-          </div>
-        )
-      })}
+      <SessionQueuedFollowUpSlots
+        matterRef={matterRef}
+        execution={execution}
+        isA07Matter={isA07Matter}
+        queue={queue}
+        onSteerQueued={onSteerQueued}
+        onQueueChange={onQueueChange}
+        onSuggest={onSuggest}
+      />
       <ControlItemList label="用户任务排队（范围已冻结）" ariaLabel="队列"
         items={queue.occurrences.map((occurrence) => {
           const integrityUnknown = occurrence.truncated === null

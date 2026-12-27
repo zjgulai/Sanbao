@@ -97,10 +97,13 @@ function formatBillingSwitcherLabel(projection: BillingAccountProjection | null 
 }
 
 function formatWorkflowCardCredits(item: WorkflowCatalogItem): string {
+  if (item.priceLabel.trim() !== '') {
+    return item.priceLabel.replace(/\bcredits\b/giu, 'credits')
+  }
   if (typeof item.unitPrice === 'number') {
     return `${item.unitPrice.toLocaleString('en-US')} credits / 次`
   }
-  return item.priceLabel.replace(/\bcredits\b/giu, 'credits')
+  return ''
 }
 
 /** Stitch 2.7 (`A01–A03`) Workflows directory: 10 canonical scenarios (all listed), focus/platform facets, live Store flow & 400px drawer. */

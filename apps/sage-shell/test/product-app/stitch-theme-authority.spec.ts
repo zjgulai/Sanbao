@@ -87,14 +87,20 @@ const DARK_ROLE_TO_AUTHORITY_KEY: Readonly<Record<string, string>> = Object.free
   'disabled-text': 'faint',
 })
 
-/** ADR-0721 Atelier 3.0 full 59-role authority for default `fashion-editorial` light & dark. */
+/** ADR-0728 (Wave D8) unified semantic status colors pinned across all 10 surfaces. */
+const ADR_0728_SEMANTIC_OVERRIDES: Readonly<Record<SageResolvedTheme, Readonly<Record<string, string>>>> = Object.freeze({
+  light: Object.freeze({ success: '#1f7a54', warning: '#b46914', danger: '#b53d24' }),
+  dark: Object.freeze({ success: '#3fb884', warning: '#e29a3b', danger: '#e86f54' }),
+})
+
+/** ADR-0721 Atelier 3.0 + ADR-0728 semantic full 59-role authority for default `fashion-editorial` light & dark. */
 const ATELIER_30_EDITORIAL_AUTHORITY: Readonly<Record<'fashion-editorial/light' | 'fashion-editorial/dark', Readonly<Record<string, string>>>> = Object.freeze({
   'fashion-editorial/light': Object.freeze({
     canvas: '#fcfbf8', sidebar: '#f3f0ea', surface: '#ffffff', raised: '#efece5', overlay: '#ebe6dc',
     bubble: '#f3f0ea', highlight: '#1c1917', ink: '#1c1917', muted: '#57524b', faint: '#6b655d',
     quaternary: '#756e65', divider: '#e2dcd2', 'divider-hairline': '#efeae1', border: '#eae4da',
     'border-tertiary': '#e2dcd2', 'brand-border': '#b85a3a', brand: '#b85a3a', focus: '#b85a3a',
-    success: '#1f7a54', warning: '#8a5214', danger: '#b53d24', 'success-soft': '#eaf4ee',
+    success: '#1f7a54', warning: '#b46914', danger: '#b53d24', 'success-soft': '#eaf4ee',
     'warning-soft': '#fbf2e3', 'danger-soft': '#f9ecea', action: '#efece5', 'action-hover': '#ebe6dc',
     'action-pressed': '#e2dbd0', 'action-text': '#1c1917', 'brand-action': '#1c1917',
     'brand-action-hover': '#332f2a', 'tag-text': '#9e472a', disabled: '#f1ede5', 'disabled-text': '#6b655d',
@@ -110,7 +116,7 @@ const ATELIER_30_EDITORIAL_AUTHORITY: Readonly<Record<'fashion-editorial/light' 
     bubble: '#0b0a09', highlight: '#f2ede6', ink: '#f2ede6', muted: '#b8b1a6', faint: '#9c9589',
     quaternary: '#8e867b', divider: '#28241f', 'divider-hairline': '#221f1b', border: '#28241f',
     'border-tertiary': '#24201b', 'brand-border': '#e07a57', brand: '#e07a57', focus: '#e07a57',
-    success: '#66c298', warning: '#e5a95c', danger: '#f08a7e', 'success-soft': '#16261e',
+    success: '#3fb884', warning: '#e29a3b', danger: '#e86f54', 'success-soft': '#16261e',
     'warning-soft': '#292014', 'danger-soft': '#2b1817', action: '#f2ede6', 'action-hover': '#e4dfd6',
     'action-pressed': '#d4cdc2', 'action-text': '#141210', 'brand-action': '#e07a57',
     'brand-action-hover': '#e4dfd6', 'tag-text': '#e88b6a', disabled: '#201d19', 'disabled-text': '#8e867b',
@@ -187,7 +193,7 @@ function auditSurface(surface: string): { checked: number; drifts: DriftRow[] } 
       : (alias[role] ?? role)
     if (!declared.has(authorityKey)) continue
 
-    const expected = authority.tokens[authorityKey]
+    const expected = ADR_0728_SEMANTIC_OVERRIDES[mode][role] ?? authority.tokens[authorityKey]
     const actual = resolved[role]
     if (expected === undefined || actual === undefined) {
       throw new Error(

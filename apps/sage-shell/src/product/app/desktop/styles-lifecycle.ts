@@ -38,7 +38,7 @@ export const SAGE_DESKTOP_LIFECYCLE_CSS: string = `
 .team-member-picker{display:grid;gap:4px;max-height:220px;overflow-y:auto;margin:0}
 .team-member-picker legend { padding: 0 8px; font-size: var(--sage-fs-sm); color: var(--sage-faint); }
 .team-member-option{gap:8px;padding:4px 0}
-.team-create-actions, .wizard-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.team-create-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .inbox-channels { display: flex; flex-flow:column; gap: 12px; padding: 16px; }
 .inbox-channels-header{align-items:flex-start}
 .inbox-channels-header h2,.usage-card h2,.automation-runs-head h2, .diagnostics-export h2{font-size:var(--sage-fs-section);font-weight:600;margin:0}
@@ -168,7 +168,6 @@ p { font-size: var(--sage-fs-sm); line-height: 18px; color: var(--sage-muted); }
    are new, so the flat list and the three partition views cannot drift apart visually. */
 .sage-desktop {
 .all-tasks-filters [role="tab"] { display: inline-flex; align-items: center; gap: 8px; }
-.all-tasks-filter-count { min-width: 18px; padding: 0 8px; border-radius: 999px; background: var(--sage-overlay); color: var(--sage-muted); font-size: var(--sage-fs-xs); font-weight: 600; text-align: center; }
 .all-tasks-table {
 width: 100%; border: 1px solid var(--sage-border); border-radius: 10px; border-collapse: separate; border-spacing: 0; overflow: hidden; background: var(--sage-surface);
 th, td { padding: 12px 16px; text-align: start; font-size: var(--sage-fs-body-sm); border-bottom: 1px solid var(--sage-divider-hairline); }

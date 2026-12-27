@@ -151,7 +151,7 @@ describe('Wave D5 Atelier 3.0 Foundation, DSH 5 Closures, and Discovery De-noisi
   it('enforces tri-state avatar radii (999px/8px/6px), single-char translateY(-0.5px) glyph, and named icon-only buttons', () => {
     expect(SAGE_DESKTOP_CSS).toMatch(/\.sidebar-account-avatar[\s\S]*?border-radius:\s*999px\s*!important/u)
     expect(SAGE_DESKTOP_CSS).toMatch(/\.expert-mineral-seal[\s\S]*?border-radius:\s*8px\s*!important/u)
-    expect(SAGE_DESKTOP_CSS).toMatch(/\.extension-org-icon[\s\S]*?border-radius:\s*6px\s*!important/u)
+    expect(SAGE_DESKTOP_CSS).toMatch(/\[data-avatar-kind="app"\][\s\S]*?border-radius:\s*6px\s*!important/u)
     expect(SAGE_DESKTOP_CSS).toContain('transform: translateY(-0.5px)')
 
     const host = render(<ExpertPortrait expertId="CUSTOM-Z" alias="长名专家" />)

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 
 import type { DeterministicCalculatorKind } from '../../../../domain/deterministic-calculators.js'
 import { EXPERT_REGISTRY, type ExpertRecord } from '../../../expert-registry.generated.js'
@@ -10,6 +10,7 @@ import { STORE_CANONICAL_WORKFLOWS } from '../extensions/store-workflow-catalog.
 import { searchDesktop, SEARCH_MATCHED_FIELD_LABELS, type DesktopSearchMatterHit } from '../knowledge/search.js'
 import { SETTINGS_V2_VISIBLE_NAV, type SettingsV2NavItemId } from '../settings/settings-nav-schema.js'
 import type { SettingsPane } from '../settings/settings-view.js'
+import { useAtelierFocusTrap } from './atelier-a11y-hooks.js'
 import { SegmentedControl, type SegmentedOption } from './choice-controls.js'
 import { ExpertPortrait } from './expert-avatar.js'
 import { Icon, type DesktopIconName } from './icons.js'
@@ -74,31 +75,35 @@ export function CommandPaletteModal({
   const dlgRef = useRef<HTMLDivElement | null>(null)
   const inpRef = useRef<HTMLInputElement | null>(null)
   const bodyRef = useRef<HTMLDivElement | null>(null)
-  const st = useRef({ ime: false, done: false, seq: 0, opener: null as HTMLElement | null })
+  const st = useRef({ ime: false, done: false, picked: false, seq: 0 })
+  const catRef = useRef(cat)
+  catRef.current = cat
 
   const close = (): void => {
     if (st.current.done) return
     st.current.done = true
     onClose()
-    ;(st.current.opener?.isConnected ? st.current.opener : (searchTrigger?.current?.isConnected ? searchTrigger.current : null))?.focus()
   }
   const closeRef = useRef(close)
   closeRef.current = close
 
-  useLayoutEffect(() => {
-    const a = document.activeElement
-    if (a instanceof HTMLElement && a !== document.body && a !== document.documentElement && !dlgRef.current?.contains(a)) st.current.opener = a
-    inpRef.current?.focus()
-  }, [])
-
-  useEffect(() => {
-    const onKey = (ev: globalThis.KeyboardEvent): void => {
-      if (ev.key !== 'Escape' || ev.defaultPrevented || st.current.ime || isImeComposing(ev)) return
-      ev.preventDefault(); ev.stopPropagation(); closeRef.current()
-    }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [])
+  useAtelierFocusTrap({
+    open: true,
+    containerRef: dlgRef,
+    initialFocusRef: inpRef,
+    returnFocusRef: searchTrigger,
+    allowEscape: true,
+    onClose: () => closeRef.current(),
+    shouldRestoreFocus: () => !st.current.picked,
+    interceptTab: (ev) => {
+      if (ev.target !== inpRef.current || st.current.ime || isImeComposing(ev)) return false
+      ev.preventDefault()
+      const curIdx = CATS.findIndex((c) => c.value === catRef.current)
+      setCat(CATS[(curIdx + (ev.shiftKey ? -1 : 1) + CATS.length) % CATS.length]!.value)
+      setIdx(0)
+      return true
+    },
+  })
 
   const trimmed = query.trim()
   const q = trimmed.toLowerCase()
@@ -116,7 +121,7 @@ export function CommandPaletteModal({
 
   const groups: (readonly [string, string, readonly Row[]])[] = []
   const blank = !q
-  const pick = (fn: () => void) => () => { st.current.done = true; fn() }
+  const pick = (fn: () => void) => () => { st.current.picked = true; st.current.done = true; fn() }
   const add = (id: string, label: string, items: readonly Row[]) => { if (items.length > 0) groups.push([id, label, items]) }
 
   if (cat === 'all' || cat === 'experts') {
@@ -200,7 +205,7 @@ export function CommandPaletteModal({
             placeholder="搜索 53 位专家、核算器、工作流、任务或设置…" value={query}
             onChange={(ev) => { setQuery(ev.target.value); setIdx(0) }}
             onCompositionStart={() => { st.current.ime = true }} onCompositionEnd={() => { st.current.ime = false }} onKeyDown={onInputKey} />
-          <button type="button" className="cmdk-esc-cap" aria-label="关闭命令面板" onClick={close}><kbd className="sg-kbd">Esc</kbd></button>
+          <button type="button" className="cmdk-esc-cap" aria-label="关闭命令面板" title="关闭命令面板 (Esc)" onClick={close}><kbd className="sg-kbd">Esc</kbd></button>
         </div>
         <div className="cmdk-filter-bar">
           <SegmentedControl label="命令分类" options={CATS} value={cat} onChange={(next) => { setCat(next); setIdx(0) }} />
@@ -232,7 +237,7 @@ export function CommandPaletteModal({
         </div>
         <div className="cmdk-foot">
           <span aria-hidden="true"><kbd className="sg-kbd">↑↓</kbd> 选择 · <kbd className="sg-kbd">↵</kbd> 打开 · <kbd className="sg-kbd">Tab</kbd> 切换分类 · <kbd className="sg-kbd">Esc</kbd> 关闭</span>
-          {onOpenFullSearch ? <button type="button" className="text-button" aria-label="打开完整搜索页" onClick={() => { st.current.done = true; onOpenFullSearch() }}>打开完整搜索页</button> : null}
+          {onOpenFullSearch ? <button type="button" className="text-button" aria-label="打开完整搜索页" onClick={() => { st.current.picked = true; st.current.done = true; onOpenFullSearch() }}>打开完整搜索页</button> : null}
         </div>
       </div>
     </div>

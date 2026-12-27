@@ -16,11 +16,13 @@ import { SAGE_SESSION_CSS } from './session/styles-session.js'
 import { SAGE_SESSION_EDITORIAL_CSS } from './session/styles-session-editorial.js'
 import { SAGE_ATELIER_STAGE_CSS } from './session/styles-atelier-stage.js'
 import { SAGE_WAVE_D6_CSS } from './ui/styles-wave-d6.js'
+import { SAGE_WAVE_D6_PANELS_CSS } from './ui/styles-wave-d6-panels.js'
 import { SAGE_WAVE_D7_EXPERTS_CSS } from './experts/styles-wave-d7-experts.js'
 import { SAGE_WAVE_D7_KNOWLEDGE_CSS } from './knowledge/styles-wave-d7-knowledge.js'
 import { SAGE_WAVE_D7_BILLING_CSS } from './settings/styles-wave-d7-billing.js'
 import { SAGE_WAVE_D7_PERSONAL_CSS } from './settings/styles-wave-d7-personal.js'
 import { SAGE_WAVE_D7_SYSTEM_CSS } from './settings/styles-wave-d7-system.js'
+import { SAGE_WAVE_D8_LAYER7_CSS } from './ui/styles-wave-d8-layer7.js'
 import { SAGE_PREVIEW_PANEL_WIDTH } from '../../contracts.js'
 import { SAGE_FONT_FAMILY } from '../../fonts.js'
 
@@ -231,7 +233,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   .sage-desktop .settings-nav-trigger-current { color: var(--sage-faint); font-weight: 400; font-size: var(--sage-fs-sm); }
   .sage-desktop .settings-nav-panel { display: none; }
   .sage-desktop .settings-nav-panel[data-drawer="open"] { display: flex; flex-direction: column; gap: 12px; position: fixed; top: 0; right: 0; bottom: 0; z-index: 40; width: min(320px, calc(100% - 48px)); padding: 16px; overflow-y: auto; background: var(--sage-sidebar); border-left: 1px solid var(--sage-border); }
-  .sage-desktop .settings-nav-scrim { display: block; position: fixed; inset: 0; z-index: 39; background: color-mix(in oklab, var(--sage-ink) 24%, transparent); }
+  .sage-desktop .settings-nav-scrim { display: block; position: fixed; inset: 0; z-index: 39; background: var(--sage-scrim-drawer); }
   .sage-desktop .settings-nav-close { display: inline-flex; align-self: flex-end; }
 }
 .sage-desktop .settings-nav { min-width: 0; display: flex; flex-direction: column; align-self: start; }
@@ -302,7 +304,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .sg-menu-item:hover:not(:disabled) { background: var(--sage-overlay); }
 .sg-menu-item[data-danger="true"] { color: var(--sage-danger); }
 .sg-menu-item > svg:last-child:not(:first-child) { margin-left: auto; color: var(--sage-faint); }
-.sg-dialog-backdrop { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; background: color-mix(in oklab, var(--sage-canvas) 65%, transparent); backdrop-filter: blur(8px); }
+.sg-dialog-backdrop { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; background: var(--sage-scrim); backdrop-filter: blur(8px); }
 .sg-dialog{position:relative;width:560px;max-width:calc(100vw - 32px);max-height:calc(100dvh - 48px);overflow:auto;padding:24px;gap:12px}
 .sg-dialog.knowledge-dialog, .sg-dialog.automation-dialog { width: auto; }
 .sg-about{min-height:480px;padding:44px 40px 28px}
@@ -435,9 +437,11 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 + `\n` + SAGE_V2_DS1_CSS
 + `\n` + SAGE_ATELIER_STAGE_CSS
 + `\n` + SAGE_WAVE_D6_CSS
++ `\n` + SAGE_WAVE_D6_PANELS_CSS
 + `\n` + SAGE_WAVE_D7_EXPERTS_CSS
 + `\n` + SAGE_WAVE_D7_KNOWLEDGE_CSS
 + `\n` + SAGE_WAVE_D7_BILLING_CSS
 + `\n` + SAGE_WAVE_D7_PERSONAL_CSS
 + `\n` + SAGE_WAVE_D7_SYSTEM_CSS
++ `\n` + SAGE_WAVE_D8_LAYER7_CSS
 + `\n.sage-desktop :is(input, textarea)::placeholder { color: var(--sage-muted); opacity: 1; }`

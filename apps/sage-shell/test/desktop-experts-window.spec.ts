@@ -62,7 +62,8 @@ describe('EP-1 default desktop expert window', () => {
     expect(result.compact.avatar).toEqual({ width: 28, height: 28 })
     expect(result.compact.minHeight).toBe('0px')
     expect(result.compact.traits).toBe(true)
-    expect(result.profile).toEqual({ avatarWidth: 128, traitsPreserved: true, keyboardEntry: true })
+    // ADR-0727 D1 replaces .sg-avatar--128 with 44x44 .expert-mineral-seal in the profile hero.
+    expect(result.profile).toEqual({ avatarWidth: 44, traitsPreserved: true, keyboardEntry: true })
     expect(result.compactMatrix).toHaveLength(38)
     expect(result.compactMatrix.some((row: any) => row.windowWidth === 1920 && row.columns === 3)).toBe(true)
     expect(result.compactMatrix.some((row: any) => row.zoom === 2)).toBe(true)
