@@ -24,8 +24,9 @@ const productVersion = (() => {
 /** ADR-0544 established the shipped renderer budget; ADR-0545 raised it for BR-40; ADR-0547 for X-C04/X-C05; ADR-0591 for CUX-01..04; ADR-0592 for MKB-09.
  *  ADR-0599 temporarily lifted the 5,495,000-byte cap pending Wave 2E/2F completion.
  *  ADR-0608 (Option C, 2026-12-03) shrank SAGE_EXPERT_AVATARS (256x256 WebP) and SAGE_FONT_FILES (Noto Sans SC wght=600 subset),
- *  bringing desktop-bundle.js down from 5,611,505 B to ~3.27 MB and reinstating a 3,600,000-byte hard cap. */
-const MAX_DESKTOP_BUNDLE_BYTES = 3_600_000
+ *  bringing desktop-bundle.js down from 5,611,505 B to ~3.27 MB and reinstating a 3,600,000-byte hard cap.
+ *  ADR-0725 (Wave D5, 2026-12-27) sets the hard cap to 3,650,000 B for the Wave D1–D5 Atelier 3.0 & DSH runtime closures. */
+const MAX_DESKTOP_BUNDLE_BYTES = 3_650_000
 
 async function bundleRenderer(entry, output, exportName, assets, fontAssets) {
   const outFile = join(shellRoot, output)

@@ -379,7 +379,7 @@ export function Sidebar({ page, hasActiveMatter, navigate, account, preferences,
         ? <span className="sidebar-tree-ws-tag">{item.workspaceTitle}</span> : null}
       {stamp === null ? null : <span className="sidebar-tree-time" aria-hidden="true" title={item.updatedAt}>{stamp}</span>}
       {actionable && item.lifecycle === 'active'
-        ? <span className="sidebar-tree-archive" role="button" tabIndex={-1} aria-label={`归档任务 ${item.title}`}
+        ? <span className="sidebar-tree-archive" role="button" tabIndex={-1} aria-label={`归档任务 ${item.title}`} title={`归档任务 ${item.title}`}
             onClick={(event) => {
               event.stopPropagation()
               event.preventDefault()
@@ -498,7 +498,7 @@ export function Sidebar({ page, hasActiveMatter, navigate, account, preferences,
                       onClick={() => onNewInWorkspace(group.key, group.label)}><Icon name="compose" size={16} /></button>
                     : null}
                   {workspaceMutable
-                    ? <button type="button" className="icon-button sidebar-tree-workspace-menu-btn" aria-label={`工作区 ${group.label} 操作`}
+                    ? <button type="button" className="icon-button sidebar-tree-workspace-menu-btn" aria-label={`工作区 ${group.label} 操作`} title={`工作区 ${group.label} 操作`}
                       aria-haspopup="menu" aria-expanded={wsMenu === group.key} data-workspace-menu-key={group.key}
                       onClick={() => {
                         setWsDialogNote('')

@@ -296,7 +296,7 @@ export function InstalledPluginsSection({ projection, query, onOpen, onOpenMarke
     <section className="preset-skills" aria-label="已安装扩展包">
       <div className="extensions-header">
         <p className="page-note extensions-section-label">
-          {`已安装扩展包 · ${String(community.length)} 项${projection.pendingRestartCount > 0 ? `（${String(projection.pendingRestartCount)} 项待重启生效）` : ''}`}
+          {`已安装扩展包 · ${String(community.length)} 项`}
         </p>
         <button type="button" className="text-button" aria-label="前往市场发现更多插件" onClick={onOpenMarket}>
           前往市场发现更多插件

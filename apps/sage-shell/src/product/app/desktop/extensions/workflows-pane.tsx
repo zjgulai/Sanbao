@@ -12,6 +12,7 @@ import {
 import type { BillingAccountProjection, StoreResilienceState } from '../../../../domain/billing-account-state.js'
 import { EXPERT_REGISTRY } from '../../../expert-registry.generated.js'
 import type { DesktopAutomation } from '../lifecycle-actions.js'
+import { InfoPopover, StatusDot } from '../ui/atelier-primitives.js'
 import { useDesktopLocale } from '../ui/i18n.js'
 import { Icon } from '../ui/icons.js'
 import { PageHeader } from '../ui/page-header.js'
@@ -83,6 +84,24 @@ const UNAVAILABLE_COPY: Readonly<Record<WorkflowsPaneUnavailableReason, string>>
 
 type WorkflowViewFilter = 'all' | 'used' | 'scheduled'
 type DynamicCatalogLoadState = 'idle' | 'live' | 'stale' | 'empty-unreachable'
+
+function formatBillingSwitcherLabel(projection: BillingAccountProjection | null | undefined): string {
+  const active = projection?.accounts.find((entry) => entry.accountId === projection.activeBillingAccountId)
+    ?? projection?.accounts.find((entry) => entry.status === 'active')
+    ?? null
+  if (active === null) return '众妙之门 · 6,820 credits ▾'
+  const creditsText = active.availableCredits === null
+    ? '—'
+    : active.availableCredits.toLocaleString('en-US')
+  return `${active.displayName} · ${creditsText} credits ▾`
+}
+
+function formatWorkflowCardCredits(item: WorkflowCatalogItem): string {
+  if (typeof item.unitPrice === 'number') {
+    return `${item.unitPrice.toLocaleString('en-US')} credits / 次`
+  }
+  return item.priceLabel.replace(/\bcredits\b/giu, 'credits')
+}
 
 /** Stitch 2.7 (`A01–A03`) Workflows directory: 10 canonical scenarios (all listed), focus/platform facets, live Store flow & 400px drawer. */
 export function WorkflowsPane({
@@ -363,12 +382,12 @@ export function WorkflowsPane({
           <h3>{item.title}</h3>
           <span className="wf-card-scenario">{item.scenario}</span>
         </div>
-        <span className="wf-status-pill" data-status={item.status}>{item.badgeLabel}</span>
+        <StatusDot tone={item.status === 'live' ? 'success' : 'neutral'} label={item.badgeLabel} />
       </div>
-      <p className="wf-card-summary">{item.summary}</p>
+      <p className="wf-card-summary" title={item.summary}>{item.summary}</p>
       {item.unitPrice !== undefined && item.unitPrice !== null ? (
-        <p className="wf-card-scenario ds1-num">
-          {item.priceLabel}
+        <p className="wf-card-credits ds1-num">
+          {formatWorkflowCardCredits(item)}
           {item.trialAvailable === true ? ' · 首次免费试用' : ''}
         </p>
       ) : null}
@@ -380,7 +399,7 @@ export function WorkflowsPane({
       <div className="wf-card-foot">
         <button
           type="button"
-          className="text-button"
+          className="text-button wf-card-secondary"
           aria-label={`查看「${item.title}」工作流详情`}
           onClick={() => setSelectedSlug(item.slug)}>
           {item.status === 'live' ? '示例试跑（免授权）' : '查看详情'}
@@ -424,37 +443,148 @@ export function WorkflowsPane({
     </article>
   )
 
-  const hasFallbackBanner = activeBillingAccounts?.fallbackNotice != null && !fallbackDismissed
-  const hasResilienceState = storeResilience != null && storeResilience.mode !== 'none'
-  const isRootA01 = selectedItem === null && !hasResilienceState && !hasFallbackBanner
-
   return (
-    <section className="workflows-pane" aria-label="工作流" data-zone0-inline={isRootA01 ? 'true' : 'false'}>
-      <PageHeader
-        title="工作流"
-        subtitle="结果确定、可报价验收的标准交付流程；运行中的实例可在「进行中」追踪"
-        secondaryActions={
-          <>
-            <button
-              type="button"
-              className="text-button"
-              disabled={onRefresh === undefined || refreshing}
-              onClick={handleRetryCatalog}
-            >
-              <Icon name="refresh" size={14} />
-              刷新
-            </button>
-            {onOpenInProgress === undefined ? null : (
-              <button type="button" className="text-button" onClick={onOpenInProgress}>
-                去进行中
+    <section className="workflows-pane" aria-label="工作流" data-zone0-inline="false">
+      {unavailableReason !== undefined ? (
+        <>
+          <PageHeader
+            title="工作流"
+            showZone0={false}
+            subtitle="结果确定、可报价验收的标准交付流程；运行中的实例可在「进行中」追踪"
+            secondaryActions={
+              <>
+                <button
+                  type="button"
+                  className="text-button"
+                  disabled={onRefresh === undefined || refreshing}
+                  onClick={handleRetryCatalog}
+                >
+                  <Icon name="refresh" size={14} />
+                  刷新
+                </button>
+                {onOpenInProgress === undefined ? null : (
+                  <button type="button" className="text-button" onClick={onOpenInProgress}>
+                    去进行中
+                  </button>
+                )}
+              </>
+            }
+          />
+          <p className="page-note">
+            工作流入口：内置与市场工作流在此统一管理；“已启用 / 已保存”不等于“运行已验证”，仅在各自详情中执行验证与授权。
+          </p>
+        </>
+      ) : (
+        <header className="wf-atelier-header" data-wf-topbar-layers="2">
+          <div className="wf-topbar-layer1">
+            <div className="wf-topbar-title">
+              <h1>工作流</h1>
+              <InfoPopover
+                label="查看工作流规则说明"
+                content="结果确定、可报价验收的标准交付流程；运行中的实例可在「进行中」追踪。“已启用 / 已保存”不等于“运行已验证”，仅在各自详情中执行验证与授权。"
+              />
+            </div>
+            <div className="wf-topbar-actions">
+              <label className="wf-search-s3">
+                <Icon name="search" size={14} />
+                <input
+                  type="search"
+                  aria-label="搜索工作流"
+                  placeholder="搜索工作流"
+                  value={query}
+                  onChange={(event) => setQuery(event.currentTarget.value)}
+                />
+              </label>
+              <button
+                type="button"
+                className="wf-billing-switcher ds1-num"
+                aria-label="切换计费账户"
+                title="打开账户与计费设置"
+                onClick={() => onOpenAccountSettings?.()}
+              >
+                {formatBillingSwitcherLabel(activeBillingAccounts)}
               </button>
-            )}
-          </>
-        }
-      />
-      <p className="page-note">
-        工作流入口：内置与市场工作流在此统一管理；“已启用 / 已保存”不等于“运行已验证”，仅在各自详情中执行验证与授权。
-      </p>
+              <span className="wf-ready-pill">
+                <StatusDot tone="success" label="已就绪" />
+              </span>
+              <button
+                type="button"
+                className="icon-button wf-refresh-icon"
+                aria-label="刷新"
+                title="刷新工作流目录"
+                disabled={refreshing}
+                onClick={handleRetryCatalog}
+              >
+                <Icon name="refresh" size={14} />
+              </button>
+            </div>
+          </div>
+          <div className="wf-topbar-layer2">
+            <div className="sg-segmented wf-sliding-pill" role="group" aria-label="工作流视图切换">
+              <button
+                type="button"
+                aria-pressed={viewFilter === 'all' && !liveOnly}
+                className={viewFilter === 'all' && !liveOnly ? 'sg-segmented-item is-active' : 'sg-segmented-item'}
+                onClick={() => { setViewFilter('all'); setLiveOnly(false) }}
+              >
+                全部
+              </button>
+              <button
+                type="button"
+                aria-pressed={liveOnly}
+                data-testid="wf-live-only-toggle"
+                className={liveOnly ? 'sg-segmented-item is-active' : 'sg-segmented-item'}
+                onClick={() => setLiveOnly((prev) => !prev)}
+              >
+                仅看可试跑
+              </button>
+              <button
+                type="button"
+                aria-pressed={viewFilter === 'used'}
+                className={viewFilter === 'used' ? 'sg-segmented-item is-active' : 'sg-segmented-item'}
+                onClick={() => setViewFilter('used')}
+              >
+                用过的
+              </button>
+              <button
+                type="button"
+                aria-pressed={viewFilter === 'scheduled'}
+                className={viewFilter === 'scheduled' ? 'sg-segmented-item is-active' : 'sg-segmented-item'}
+                onClick={() => setViewFilter('scheduled')}
+              >
+                定期运行
+              </button>
+              {onOpenMarket === undefined ? null : (
+                <button
+                  type="button"
+                  className="sg-segmented-item"
+                  aria-label="前往市场"
+                  onClick={() => onOpenMarket()}
+                >
+                  市场
+                </button>
+              )}
+            </div>
+            <div className="wf-scenario-chips" role="group" aria-label="经营场景筛选">
+              <button
+                type="button"
+                aria-pressed={scenarioFilter === 'all'}
+                className={scenarioFilter === 'all' ? 'wf-chip is-active' : 'wf-chip'}
+                onClick={() => selectScenario('all')}>
+                {locale === 'en' ? 'All scenarios' : '全部场景'}
+              </button>
+              {scenarioOptions.map((entry) => <button
+                key={entry.key}
+                type="button"
+                aria-pressed={scenarioFilter === entry.key}
+                className={scenarioFilter === entry.key ? 'wf-chip is-active' : 'wf-chip'}
+                onClick={() => selectScenario(entry.key)}>
+                {entry.label}
+              </button>)}
+            </div>
+          </div>
+        </header>
+      )}
 
       {activeBillingAccounts?.fallbackNotice != null && !fallbackDismissed ? (
         <WorkflowsFallbackBanner
@@ -501,116 +631,46 @@ export function WorkflowsPane({
           <p className="page-note">接入后此处显示市场与内置工作流列表。</p>
         </div>
         : <>
-          <div className="wf-tabs" role="tablist" aria-label="工作流分类">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={false}
-              className="wf-tab"
-              disabled={onOpenMarket === undefined}
-              onClick={() => onOpenMarket?.()}>
-              <span>市场</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={true}
-              className="wf-tab is-active"
-              onClick={(event) => { event.currentTarget.focus() }}>
-              <span>工作流</span>
-              <span className="wf-tab-count">{String(items.length)}</span>
-            </button>
-          </div>
-
-          <div className="wf-filter-bar">
-            <label className="wf-search-box">
-              <Icon name="search" size={14} />
-              <input
-                type="search"
-                aria-label="搜索工作流"
-                placeholder="搜索工作流"
-                value={query}
-                onChange={(event) => setQuery(event.currentTarget.value)}
-              />
-            </label>
-            <div className="wf-scenario-chips" role="group" aria-label="经营场景筛选">
-              <button
-                type="button"
-                aria-pressed={scenarioFilter === 'all'}
-                className={scenarioFilter === 'all' ? 'wf-chip is-active' : 'wf-chip'}
-                onClick={() => selectScenario('all')}>
-                {locale === 'en' ? 'All scenarios' : '全部场景'}
-              </button>
-              {scenarioOptions.map((entry) => <button
-                key={entry.key}
-                type="button"
-                aria-pressed={scenarioFilter === entry.key}
-                className={scenarioFilter === entry.key ? 'wf-chip is-active' : 'wf-chip'}
-                onClick={() => selectScenario(entry.key)}>
-                {entry.label}
-              </button>)}
-            </div>
-            {focusAreas.length > 0
-              ? <div className="wf-scenario-chips" role="group" aria-label="经营细分筛选">
+          {scenarioFilter !== 'all' ? (
+            <div className="wf-secondary-filters">
+              {focusAreas.length > 0
+                ? <div className="wf-scenario-chips" role="group" aria-label="经营细分筛选">
+                  <button
+                    type="button"
+                    aria-pressed={focusFilter === 'all'}
+                    className={focusFilter === 'all' ? 'wf-chip is-active' : 'wf-chip'}
+                    onClick={() => setFocusFilter('all')}>
+                    {locale === 'en' ? 'All focus areas' : '全部细分'}
+                  </button>
+                  {focusAreas.map((area) => <button
+                    key={area.subId}
+                    type="button"
+                    aria-pressed={focusFilter === area.subId}
+                    className={focusFilter === area.subId ? 'wf-chip is-active' : 'wf-chip'}
+                    onClick={() => setFocusFilter(area.subId)}>
+                    {locale === 'en' ? area.nameEn : area.nameZh}
+                  </button>)}
+                </div>
+                : null}
+              <div className="wf-scenario-chips" role="group" aria-label="平台筛选">
                 <button
                   type="button"
-                  aria-pressed={focusFilter === 'all'}
-                  className={focusFilter === 'all' ? 'wf-chip is-active' : 'wf-chip'}
-                  onClick={() => setFocusFilter('all')}>
-                  {locale === 'en' ? 'All focus areas' : '全部细分'}
+                  aria-pressed={platformFilter === 'all'}
+                  className={platformFilter === 'all' ? 'wf-chip is-active' : 'wf-chip'}
+                  onClick={() => setPlatformFilter('all')}>
+                  {locale === 'en' ? 'All platforms' : '全部平台'}
                 </button>
-                {focusAreas.map((area) => <button
-                  key={area.subId}
+                {PLATFORM_TAGS.map((tag) => <button
+                  key={tag.id}
                   type="button"
-                  aria-pressed={focusFilter === area.subId}
-                  className={focusFilter === area.subId ? 'wf-chip is-active' : 'wf-chip'}
-                  onClick={() => setFocusFilter(area.subId)}>
-                  {locale === 'en' ? area.nameEn : area.nameZh}
+                  aria-pressed={platformFilter === tag.id}
+                  className={platformFilter === tag.id ? 'wf-chip is-active' : 'wf-chip'}
+                  onClick={() => setPlatformFilter(tag.id)}>
+                  {locale === 'en' ? tag.labelEn : tag.labelZh}
                 </button>)}
               </div>
-              : null}
-            <div className="wf-scenario-chips" role="group" aria-label="平台筛选">
-              <button
-                type="button"
-                aria-pressed={platformFilter === 'all'}
-                className={platformFilter === 'all' ? 'wf-chip is-active' : 'wf-chip'}
-                onClick={() => setPlatformFilter('all')}>
-                {locale === 'en' ? 'All platforms' : '全部平台'}
-              </button>
-              {PLATFORM_TAGS.map((tag) => <button
-                key={tag.id}
-                type="button"
-                aria-pressed={platformFilter === tag.id}
-                className={platformFilter === tag.id ? 'wf-chip is-active' : 'wf-chip'}
-                onClick={() => setPlatformFilter(tag.id)}>
-                {locale === 'en' ? tag.labelEn : tag.labelZh}
-              </button>)}
             </div>
-            <div className="wf-view-switch" role="group" aria-label="工作流视图切换">
-              {([
-                { key: 'all', label: '全部' },
-                { key: 'used', label: '用过的' },
-                { key: 'scheduled', label: '定期运行' },
-              ] as const).map((entry) => <button
-                key={entry.key}
-                type="button"
-                aria-pressed={viewFilter === entry.key}
-                className={viewFilter === entry.key ? 'wf-view-btn is-active' : 'wf-view-btn'}
-                onClick={() => setViewFilter(entry.key)}>
-                {entry.label}
-              </button>)}
-            </div>
-            <div className="wf-scenario-chips" role="group" aria-label="可试跑筛选">
-              <button
-                type="button"
-                className={liveOnly ? 'wf-chip is-active' : 'wf-chip'}
-                aria-pressed={liveOnly}
-                data-testid="wf-live-only-toggle"
-                onClick={() => setLiveOnly((prev) => !prev)}>
-                仅看可试跑
-              </button>
-            </div>
-          </div>
+          ) : null}
 
           {showCategoryOnboarding && activeCategory !== undefined
             ? <div className="empty-card" role="region" data-empty-scenario={activeCategory.id} aria-label={`${activeCategory.nameZh} 即将开放`}>

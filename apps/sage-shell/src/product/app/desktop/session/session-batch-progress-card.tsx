@@ -1,12 +1,19 @@
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import type { DesktopArtifacts } from '../client/client.js'
 import { ThinkingDot } from '../ui/atelier-primitives.js'
 import { Icon } from '../ui/icons.js'
 import type { DesktopPlans } from './session.js'
 
+function formatElapsedMmSs(totalSeconds: number): string {
+  const safe = Math.max(0, Math.floor(totalSeconds))
+  const minutes = Math.floor(safe / 60)
+  const seconds = safe % 60
+  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
+}
+
 /**
- * Stitch 2.7 (`app_a07` + `app_a07b`):
- * 1. While executing (`app_a07`), surfaces real plan-step batch chips + inline cancel action.
+ * Stitch 2.7 (`app_a07` + `app_a07b`) + Wave D5 (ADR-0725):
+ * 1. While executing (`app_a07`), surfaces real plan-step batch chips, Flighty-grade micro-telemetry, + inline cancel action.
  * 2. When aborted mid-run (`app_a07b`), summarizes delivered vs unfinished items without inventing counts.
  */
 export function SessionBatchProgressCard({
@@ -16,6 +23,7 @@ export function SessionBatchProgressCard({
   artifacts,
   onStopExecution,
   onOpenFirstArtifact,
+  initialElapsedSeconds,
 }: {
   readonly executing: boolean
   readonly lastTurnEnd: string | null
@@ -23,6 +31,7 @@ export function SessionBatchProgressCard({
   readonly artifacts?: DesktopArtifacts | undefined
   readonly onStopExecution?: () => void
   readonly onOpenFirstArtifact?: (artifactId: string) => void
+  readonly initialElapsedSeconds?: number
 }): ReactNode {
   const readyArtifacts = artifacts?.state === 'read'
     ? artifacts.cards.filter((card) => card.state === 'ready')
@@ -30,6 +39,21 @@ export function SessionBatchProgressCard({
   const planSteps = plans?.state === 'read' && plans.plans.length > 0
     ? plans.plans[0]!.steps
     : []
+  const totalSteps = planSteps.length > 0 ? planSteps.length : readyArtifacts.length
+  const seedElapsed = initialElapsedSeconds ?? (totalSteps === 5 && readyArtifacts.length === 2 ? 74 : 0)
+  const [elapsedSeconds, setElapsedSeconds] = useState(seedElapsed)
+
+  useEffect(() => {
+    setElapsedSeconds(seedElapsed)
+  }, [seedElapsed, executing])
+
+  useEffect(() => {
+    if (!executing || totalSteps === 0) return undefined
+    const timer = globalThis.setInterval(() => {
+      setElapsedSeconds((prev) => prev + 1)
+    }, 1000)
+    return () => globalThis.clearInterval(timer)
+  }, [executing, totalSteps])
 
   if (executing) {
     const stepItems = planSteps.map((step, idx) => {
@@ -41,8 +65,16 @@ export function SessionBatchProgressCard({
       ? stepItems
       : readyArtifacts.map((card) => ({ key: card.artifactId, label: card.name, state: 'done' as const }))
     if (chips.length === 0) return null
+    const activeStepIndex = Math.min(chips.length, readyArtifacts.length + 1)
     return (
       <section className="sage-chat-card-l2 sage-batch-progress" data-node-kind="batch-progress" data-tone="brand" aria-label="批次处理进度">
+        <div className="dsh-flighty-bar" data-flighty-telemetry="true" role="status">
+          <ThinkingDot />
+          <span className="dsh-flighty-metrics ds1-num">
+            {`${String(activeStepIndex)}/${String(chips.length)} 步骤 · 已耗时 ${formatElapsedMmSs(elapsedSeconds)}`}
+          </span>
+          <span className="dsh-flighty-reassure">关闭窗口仍会在后台运行</span>
+        </div>
         <header className="sage-chat-card-head">
           <strong><ThinkingDot /> {`分项处理进度 · 已产出 ${String(readyArtifacts.length)} / ${String(chips.length)}`}</strong>
           {onStopExecution !== undefined

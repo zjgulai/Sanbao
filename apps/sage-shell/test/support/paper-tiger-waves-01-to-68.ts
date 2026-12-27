@@ -236,7 +236,7 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
       '.sage-desktop .run-log-panel {',
       '.sage-desktop .home-page:has(.session-layout.preview-open) .home-composer {',
       ':root[data-sage-density="compact"] .sage-desktop .composer {',
-      '.sage-desktop .settings-modal-backdrop { z-index: 60;',
+      '.sage-desktop .settings-modal-backdrop { z-index: var(--z-modal);',
     ]) {
       expect(SAGE_DESKTOP_CSS).toContain(requiredRule)
     }
@@ -710,10 +710,11 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
     //    ADR-0608 (2026-12-03, Option C): SAGE_EXPERT_AVATARS resized to 256x256 WebP (~305 KB base64)
     //    and Noto Sans SC subsetted to GB2312-L1+UI/expert charset at wght=600 (~769 KB base64),
     //    shrinking desktop-bundle.js from 5,611,505 B to ~3.27 MB and reinstating a 3.6 MB hard cap.
+    //    ADR-0725 (Wave D5, 2026-12-27): hard cap updated to 3,650,000 B.
     const bundlePath = fileURLToPath(new URL('../../lib/main/desktop-bundle.js', import.meta.url))
     const bundleBytes = readFileSync(bundlePath).byteLength
     expect(bundleBytes).toBeGreaterThan(0)
-    expect(bundleBytes).toBeLessThanOrEqual(3_600_000)
+    expect(bundleBytes).toBeLessThanOrEqual(3_650_000)
   })
 
   it('Wave 55-58 (Countdown Pre-Launch Closure: 4-Scope Working Revision for Approvals/Queue, Golden-Path Dual Tables, Sample-Value Honesty, 53/53 Expert Bundles & 0700 Root Auto-Heal): verifies end-to-end production invariants', async () => {

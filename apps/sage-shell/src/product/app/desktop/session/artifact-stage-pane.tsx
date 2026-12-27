@@ -336,6 +336,7 @@ export function ArtifactStagePane({
           type="button"
           className="artifact-stage-back-btn"
           aria-label="返回对话"
+          title="返回对话"
           onClick={onClose}
         >
           <Icon name="back" size={14} />

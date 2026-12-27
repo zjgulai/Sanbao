@@ -72,7 +72,7 @@ export function Zone0ToplineControls({
           {state.kind === 'loading' ? '连接中…' : state.kind === 'blocked' ? '连接受限' : '未连接'}
         </button>
       )}
-      <button type="button" className="icon-button" aria-label="通知中心"
+      <button type="button" className="icon-button" aria-label="通知中心" title="通知中心"
         aria-current={page === '通知中心' ? 'page' : undefined}
         onClick={onOpenNotifications}>
         <Icon name="bell" size={16} />
@@ -124,7 +124,7 @@ export function WorkspaceLockModal({
       ? '检测到系统锁屏或休眠，工作台已锁定'
       : '工作台已锁定'
   return (
-    <div className="ds1-modal-backdrop" role="dialog" aria-modal="true" aria-label="工作台已锁定" data-workspace-lock="true">
+    <div className="ds1-modal-backdrop sage-lockscreen-overlay" role="dialog" aria-modal="true" aria-label="工作台已锁定" data-workspace-lock="true">
       <div className="ds1-modal-card is-switch-confirm">
         <div className="models-section-head">
           <h2><Icon name="settings" size={16} /> {headline}</h2>

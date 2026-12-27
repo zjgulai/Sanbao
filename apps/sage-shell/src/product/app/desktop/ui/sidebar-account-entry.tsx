@@ -326,7 +326,7 @@ export function AccountEntry({
       aria-current={currentPage === '账号与设置' ? 'page' : undefined}
       aria-expanded={open} aria-controls={open ? 'sage-account-menu' : undefined}
       onClick={() => { if (open) close(); else { setUsageOpen(false); setOpen(true) } }}>
-      <span className="avatar" aria-hidden="true">{avatarInitial}</span><span><strong>账号与设置</strong><small className="sidebar-credits-num">{footerSummary}</small></span><Icon name="down" size={16} />
+      <span className="avatar sidebar-account-avatar" data-avatar-kind="human" aria-hidden="true">{avatarInitial}</span><span><strong>账号与设置</strong><small className="sidebar-credits-num">{footerSummary}</small></span><Icon name="down" size={16} />
     </button>
     {usageOpen && <div id="usage-popover-dialog" className="small-menu usage-menu" ref={usageDialog} role="dialog" aria-label="实时用量与上下文状态" tabIndex={-1}
       style={{ position: 'fixed', left: 264, bottom: 12, width: 320, maxWidth: 'calc(100vw - 280px)', zIndex: 60 }}>
@@ -340,7 +340,7 @@ export function AccountEntry({
           </div>
           {activeBillingAccount !== null ? <span className="usage-kpi-sub ds1-num">{`${activeBillingAccount.displayName}（${activeBillingAccount.planLabel}）`}</span> : null}
         </div>
-        <button type="button" className="usage-close-btn" aria-label="关闭实时用量浮层" onClick={closeUsage}>
+        <button type="button" className="usage-close-btn" aria-label="关闭实时用量浮层" title="关闭实时用量浮层" onClick={closeUsage}>
           <Icon name="close" size={14} />
         </button>
       </div>
@@ -373,7 +373,7 @@ export function AccountEntry({
     </div>}
     {open && <div className="small-menu account-menu sg-account-menu" id="sage-account-menu" ref={menu} role="menu" aria-label="账号菜单" tabIndex={-1}>
       <div className="sg-account-profile">
-        <span className="avatar sg-account-avatar" aria-hidden="true">{avatarInitial}</span>
+        <span className="avatar sg-account-avatar sidebar-account-avatar" data-avatar-kind="human" aria-hidden="true">{avatarInitial}</span>
         <div>
           <strong>{isSignedInAccount && profileName !== null ? profileName : 'Sage 桌面账号'}</strong>
           <small className="account-menu-status">账号：{identity}{runtime === null ? '' : ` · 服务：${runtime}`}</small>
@@ -512,7 +512,7 @@ export function AccountEntry({
       </button>
     </div>}
     {aboutOpen && <Modal className="sg-about" labelledBy="sage-about-title" onClose={closeAbout} restoreFocus={false}>
-      <button type="button" className="icon-button sg-dialog-close" aria-label="关闭关于 Sage" onClick={closeAbout}>
+      <button type="button" className="icon-button sg-dialog-close" aria-label="关闭关于 Sage" title="关闭关于 Sage" onClick={closeAbout}>
         <Icon name="close" size={18} />
       </button>
       <div className="sg-about-content">

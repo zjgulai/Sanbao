@@ -70,6 +70,7 @@ export function FloatingToast({
           type="button"
           className="sg-toast-close"
           aria-label="关闭提示"
+          title="关闭提示"
           onClick={onDismiss}
         >
           ×

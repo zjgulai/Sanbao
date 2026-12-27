@@ -11,10 +11,12 @@ import {
   type PluginInstallStatusRead,
   type PluginInstallWriteResult,
 } from './extensions-controller.js'
+import { InfoPopover } from '../ui/atelier-primitives.js'
 import { FloatingToast } from '../ui/floating-toast.js'
 import {
   describeMarketInstallFailure,
   isRetiredMarketPlugin,
+  sanitizeCapabilityTerm,
   type MarketInstallErrorState,
 } from './extensions-failure-surfaces.js'
 import { MarketPluginDrawer } from './market-plugin-drawer.js'
@@ -104,8 +106,8 @@ function RegistryPluginCard({ entry, expanded, onToggle, onInspect, pluginRuntim
       <span className="market-badge" data-badge="trust">{TRUST_LABEL[entry.trust]}</span>
       <span className="market-badge" data-badge="origin">{ORIGIN_LABEL[entry.origin]}</span>
     </header>
-    <span className="page-note">{entry.summary}</span>
-    <span className="page-note">{entry.ecomReason}</span>
+    <span className="page-note">{sanitizeCapabilityTerm(entry.summary)}</span>
+    <span className="page-note">{sanitizeCapabilityTerm(entry.ecomReason)}</span>
     <dl className="market-card-facts">
       <div><dt>兼容性</dt><dd data-peer-status={peerStatusTone(entry.peerOk)}>{PEER_STATUS_LABEL[entry.peerOk]}{entry.peerRange !== null ? `（${entry.peerRange}）` : ''}</dd></div>
       {entry.tier === 'preinstalled'
@@ -116,12 +118,12 @@ function RegistryPluginCard({ entry, expanded, onToggle, onInspect, pluginRuntim
       {entry.ownerExpert !== undefined && entry.ownerExpert !== null
         ? <div><dt>归属</dt><dd data-owner-expert={entry.ownerExpert.expertId}>属于专家 {entry.ownerExpert.expertAlias}（{entry.ownerExpert.expertTitle}）</dd></div>
         : null}
-      <div><dt>权限</dt><dd>{entry.permissions}</dd></div>
+      <div><dt>权限</dt><dd>{sanitizeCapabilityTerm(entry.permissions)}</dd></div>
     </dl>
     <details className="sage-tech-detail-flat" data-tech-detail="true">
       <summary>兼容性验证详情</summary>
       <p className="page-note">{entry.name}</p>
-      {entry.peerNote !== null ? <p className="page-note">{entry.peerNote}</p> : null}
+      {entry.peerNote !== null ? <p className="page-note">{sanitizeCapabilityTerm(entry.peerNote)}</p> : null}
     </details>
     <div className="market-card-actions">
       <button type="button" className={offlineReadonly ? 'text-button ds1-solid-disabled' : 'text-button'}
@@ -145,7 +147,7 @@ function RegistryPluginCard({ entry, expanded, onToggle, onInspect, pluginRuntim
       ? <div className="market-card-install" role="note" aria-label={`${entry.displayName} 安装说明`}>
         <p className="page-note">安装规格：<code>{entry.installSpec}</code></p>
         <p className="page-note">权限说明：{entry.permissions}</p>
-        <p className="page-note">安装会写入本地扩展清单并通过完整性校验，当前运行环境不受影响，重启后生效；如安装未完成可在下方查看失败记录并清理。</p>
+        <p className="page-note">安装会写入本地扩展清单并通过完整性校验，当前运行环境不受影响；如安装未完成可在下方查看失败记录并清理。</p>
       </div>
       : null}
   </article>
@@ -257,10 +259,15 @@ export function PluginMarketBoard({ query, category, pluginRuntime, installReade
         : null
 
   return <section aria-label="插件市场">
-    <p className="page-note">仅展示 Sage 官方源的未安装扩展包 · 点击「安装」直接生效，无需二次确认；若涉及内核能力变更将提示「待重启生效」</p>
     <section aria-label="预装插件">
-      <h2>预装 <span>{preinstalled.length}</span></h2>
-      <p className="page-note">随 Sage 自带的预装插件；安装新插件后重启应用生效。</p>
+      <div className="market-section-head">
+        <h2>预装 <span>{preinstalled.length}</span></h2>
+        <InfoPopover
+          label="查看官方源与生效说明"
+          content="仅展示 Sage 官方源 · 配置修改需重启生效；安装无需二次确认。"
+        />
+      </div>
+      <p className="page-note">随 Sage 自带的预装插件。</p>
       {preinstalled.length === 0
         ? <p className="page-note" role="status">没有匹配的预装插件</p>
         : <div className="market-snapshot-grid" role="region" aria-label="预装插件清单">

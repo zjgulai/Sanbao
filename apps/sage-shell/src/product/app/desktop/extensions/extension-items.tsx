@@ -10,7 +10,8 @@ import type { ExtensionEntryView } from './extensions-controller.js'
 import { BUILTIN_MCP_TOOL_SCHEMAS, type McpConnectorToolSpec } from '../../../commerce/overseas-commerce-engine.js'
 import { connectorStateFacts } from './connector-drawer.js'
 import type { DesktopMcpCatalog, DesktopMcpServer } from '../lifecycle-actions.js'
-import { formatPluginVersion, normalizeExtensionDisplayName } from './extensions-failure-surfaces.js'
+import { StatusDot } from '../ui/atelier-primitives.js'
+import { formatPluginVersion, normalizeExtensionDisplayName, sanitizeCapabilityTerm } from './extensions-failure-surfaces.js'
 import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import type { DesktopCopyCatalog } from '../ui/copy-catalog-en.js'
 import { useDesktopCopy } from '../ui/i18n.js'
@@ -73,16 +74,23 @@ interface CardBadge { readonly label: string; readonly badge: 'origin' | 'state'
 /** The one matrix card for every installed-extension row. The 查看详情 button is the single
  *  keyboard-reachable activation, matching the market cards; extra actions (移除) ride in the
  *  same actions row. */
-export function ExtensionCard({ id, title, badges, description, note, facts, onOpen, children }: {
+export function ExtensionCard({ id, title, badges, description, note, facts, metaExtra, onOpen, children }: {
   readonly id: string
   readonly title: string
   readonly badges: readonly CardBadge[]
   readonly description?: string | null
   readonly note?: string | null
   readonly facts?: readonly { readonly label: string; readonly value: string }[]
+  readonly metaExtra?: ReactNode
   readonly onOpen: () => void
   readonly children?: ReactNode
 }): ReactNode {
+  const cleanDescription = description !== undefined && description !== null && description !== ''
+    ? sanitizeCapabilityTerm(description)
+    : null
+  const cleanNote = note !== undefined && note !== null && note !== ''
+    ? sanitizeCapabilityTerm(note)
+    : null
   return <article className="market-snapshot-card extension-card" data-extension-id={id}>
     <header className="market-card-head">
       <strong title={title}>{title}</strong>
@@ -90,13 +98,14 @@ export function ExtensionCard({ id, title, badges, description, note, facts, onO
         {badges.map((badge) => <span key={badge.label} className="market-badge" data-badge={badge.badge}>{badge.label}</span>)}
       </span>
     </header>
-    {description !== undefined && description !== null && description !== ''
-      ? <p className="extension-card-desc" title={description}>{description}</p>
+    {cleanDescription !== null
+      ? <p className="extension-card-desc" title={cleanDescription}>{cleanDescription}</p>
       : null}
-    {note !== undefined && note !== null && note !== '' ? <span className="page-note extension-card-meta">{note}</span> : null}
+    {cleanNote !== null ? <span className="page-note extension-card-meta">{cleanNote}</span> : null}
+    {metaExtra}
     {facts !== undefined && facts.length > 0
       ? <dl className="market-card-facts">
-        {facts.map((fact) => <div key={fact.label}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>)}
+        {facts.map((fact) => <div key={fact.label}><dt>{fact.label}</dt><dd>{sanitizeCapabilityTerm(fact.value)}</dd></div>)}
       </dl>
       : null}
     <div className="market-card-actions">
@@ -134,7 +143,7 @@ function McpToolRows({ tools }: { readonly tools: readonly McpConnectorToolSpec[
   return <ul className="extension-tool-list" aria-label="连接工具列表">
     {tools.map((tool) => <li key={tool.name} className="extension-tool-row" data-tool-name={tool.name}>
       <strong>{tool.name}</strong>
-      <span className="page-note">{tool.description}</span>
+      <span className="page-note">{sanitizeCapabilityTerm(tool.description)}</span>
       <code className="extension-tool-args">{tool.sampleArgs}</code>
     </li>)}
   </ul>
@@ -199,10 +208,10 @@ export function McpServerGrid({ catalog, query, category = 'all', onOpen, onEdit
         const title = server.displayName ?? server.serverName
         const facts = connectorStateFacts(server)
         const kbCount = server.boundKnowledgeBaseIds?.length ?? (server.boundKnowledgeBaseId != null ? 1 : 0)
+        const stateTone = server.state === 'mounted' ? 'success' : server.state === 'saved-no-tools' ? 'danger' : 'warning'
+        const authTone = server.authState === 'authorized' ? 'success' : server.authState === 'reauth_required' ? 'warning' : server.authState === 'revoked' ? 'danger' : 'neutral'
+        const runtimeTone = facts.runtime === '运行已验证' ? 'success' : facts.runtime === '当前不可用' ? 'danger' : facts.runtime === '旧配置运行中 · 待重启生效' ? 'warning' : 'neutral'
         const badges: CardBadge[] = [
-          { label: mcpServerStateLabel(server.state, copy), badge: 'state' },
-          ...(server.authState !== undefined ? [{ label: facts.auth, badge: server.authState === 'authorized' ? 'info' as const : 'state' as const }] : []),
-          ...(server.permissionTier !== undefined ? [{ label: server.permissionTier === 'draft_write' ? '写草稿' : '只读', badge: 'origin' as const }] : []),
           ...(kbCount > 0 ? [{ label: kbCount > 1 ? `已绑知识库 · ${String(kbCount)}` : '已绑知识库', badge: 'info' as const }] : []),
         ]
         const cardFacts: { readonly label: string; readonly value: string }[] = [
@@ -216,6 +225,14 @@ export function McpServerGrid({ catalog, query, category = 'all', onOpen, onEdit
         return <ExtensionCard key={server.id} id={server.id} title={title}
           badges={badges}
           note={`${server.serverName} · ${mcpTransportLabel(server.transport)}`}
+          metaExtra={(
+            <div className="connector-state-dots" aria-label="连接状态">
+              <StatusDot tone={stateTone} label={mcpServerStateLabel(server.state, copy)} />
+              {server.authState !== undefined ? <StatusDot tone={authTone} label={facts.auth} /> : null}
+              <StatusDot tone={runtimeTone} label={facts.runtime} />
+              {server.permissionTier !== undefined ? <StatusDot tone="neutral" label={server.permissionTier === 'draft_write' ? '写草稿' : '只读'} /> : null}
+            </div>
+          )}
           facts={cardFacts}
           onOpen={() => onOpen(server)}>
           {onEdit !== undefined

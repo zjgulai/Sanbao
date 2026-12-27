@@ -16,9 +16,16 @@ import { buildPresetSkillDependencies, type PresetSkillDependencyModel } from '.
 import {
   SKILL_VERIFICATION_LEVELS, verificationBadge, verificationLevelFor, type SkillVerificationLevel,
 } from './preset-skill-verification.js'
+import { EXPERT_REGISTRY } from '../../../expert-registry.generated.js'
 import { SKILL_SOP_BRIEFS } from '../../../experts/expert-skill-bundles.js'
+import { StatusDot } from '../ui/atelier-primitives.js'
+import { ExpertPortrait } from '../ui/expert-avatar.js'
 import { isImeComposing } from '../ui/keyboard-guards.js'
 import { ExtensionCard } from './extension-items.js'
+
+const EXPERT_AVATAR_BY_ID: ReadonlyMap<string, string> = new Map(
+  EXPERT_REGISTRY.experts.map((expert) => [expert.id, expert.avatar]),
+)
 
 export function presetSkillMatchesQuery(skill: PresetSkill, q: string): boolean {
   return q === '' || skill.title.toLowerCase().includes(q) || skill.id.toLowerCase().includes(q)
@@ -75,17 +82,38 @@ export function PresetSkillGroups({
               badges={[
                 { label: '预置', badge: 'origin' },
                 ...(skill.hasSop ? [{ label: '有 SOP', badge: 'info' as const }] : []),
-                ...(skill.hasBody ? [] : [{ label: '仅声明', badge: 'state' as const }]),
-                ...(deps?.blocked === true ? [{ label: '依赖缺失', badge: 'state' as const }] : []),
-                ...(verified === null ? [] : [verified]),
               ]}
               description={skill.summary}
               note={skillMetaLine(skill)}
+              metaExtra={(
+                <div className="preset-skill-seals-row">
+                  <div className="preset-skill-seals" aria-label="归属专家">
+                    {skill.experts.slice(0, 3).map((e) => {
+                      const avatar = EXPERT_AVATAR_BY_ID.get(e.id)
+                      return (
+                        <ExpertPortrait
+                          key={e.id}
+                          expertId={e.id}
+                          alias={e.alias}
+                          {...(avatar === undefined ? {} : { fallbackUrl: avatar })}
+                          size={24}
+                        />
+                      )
+                    })}
+                  </div>
+                  {verified !== null ? (
+                    <span data-skill-verified="L3">
+                      <StatusDot tone="success" label={verified.label} />
+                    </span>
+                  ) : null}
+                  {deps?.blocked === true ? <StatusDot tone="warning" label="依赖缺失" /> : null}
+                </div>
+              )}
               onOpen={() => onOpen(skill)}>
               {onUseSkill !== undefined
                 ? skill.hasBody
                   ? <button type="button" className="text-button" aria-label={`在对话中使用 ${skill.title}`} onClick={() => onUseSkill(skill)}>使用技能</button>
-                  : <button type="button" className="plugin-uninstall-locked" disabled aria-label={`${skill.title} 仅声明，无正文，不能使用`}
+                  : <button type="button" className="plugin-uninstall-locked ds1-solid-disabled" disabled aria-label={`${skill.title} 仅声明，无正文，不能使用`}
                     title="该技能只有声明与 SOP 简报，没有可加载的正文" data-skill-body="declaration-only">仅声明，无正文</button>
                 : null}
               {deps?.blocked === true && onOpenConnectorSetup !== undefined
@@ -161,9 +189,13 @@ export function PresetSkillDetail({ skill, onBack, onUseSkill, dependencies, onO
         <div>
           <strong>{skill.title}</strong>
           <span className="page-note">{skillMetaLine(skill)}</span>
-          {verified === null ? null : <span className="sg-count-badge sg-count-badge-brand" data-skill-verified="L3">{verified.label}</span>}
+          {verified === null ? null : (
+            <span data-skill-verified="L3">
+              <StatusDot tone="success" label={verified.label} />
+            </span>
+          )}
         </div>
-        <button type="button" className="text-button" aria-label="返回技能" onClick={onBack}>返回技能</button>
+        <button type="button" className="text-button" aria-label="返回技能" title="返回技能列表" onClick={onBack}>返回技能</button>
       </header>
       <section className="extension-detail-section" aria-label="技能功能说明">
         <div className="partition-header">
@@ -171,7 +203,7 @@ export function PresetSkillDetail({ skill, onBack, onUseSkill, dependencies, onO
           {onUseSkill !== undefined
             ? skill.hasBody
               ? <button type="button" className="primary-button" aria-label={`在对话中使用 ${skill.title}`} onClick={() => onUseSkill(skill)}>在对话中使用此技能</button>
-              : <button type="button" className="plugin-uninstall-locked" disabled
+              : <button type="button" className="plugin-uninstall-locked ds1-solid-disabled" disabled
                 aria-label={`${skill.title} 仅声明，无正文，不能使用`} data-skill-body="declaration-only"
                 title="该技能只有声明与 SOP 简报，没有可加载的正文">仅声明，无正文</button>
             : null}
@@ -193,11 +225,20 @@ export function PresetSkillDetail({ skill, onBack, onUseSkill, dependencies, onO
       <section className="extension-detail-section" aria-label="使用专家">
         <h2>使用专家 <span>{String(skill.experts.length)}</span></h2>
         <div className="review-experts">
-          {skill.experts.map((e) => (
-            <span key={e.id} className="review-expert" title={`${e.title} · ${e.group}`}>
-              {`${Array.from(e.alias)[0] ?? ''} · ${e.alias}`}
-            </span>
-          ))}
+          {skill.experts.map((e) => {
+            const avatar = EXPERT_AVATAR_BY_ID.get(e.id)
+            return (
+              <span key={e.id} className="review-expert" title={`${e.title} · ${e.group}`}>
+                <ExpertPortrait
+                  expertId={e.id}
+                  alias={e.alias}
+                  {...(avatar === undefined ? {} : { fallbackUrl: avatar })}
+                  size={24}
+                />
+                <span>{`${Array.from(e.alias)[0] ?? ''} · ${e.alias}`}</span>
+              </span>
+            )
+          })}
         </div>
       </section>
       <section className="extension-detail-section" aria-label="SOP 简报">

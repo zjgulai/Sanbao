@@ -39,6 +39,7 @@ export const ROOT_DEPENDENCY_ALLOWLIST = Object.freeze({
 })
 
 export const SHA256_RE = /^[a-f0-9]{64}$/u
+export const MAX_DESKTOP_BUNDLE_BYTES = 3_650_000
 
 export function dependencyViolations(label, dependencies, allowlist) {
   const violations = []
@@ -65,6 +66,13 @@ export function checkBundleFootprint(input) {
   }
   for (const path of input.danglingBinLinks ?? []) {
     violations.push(`dangling .bin symlink: ${path}`)
+  }
+  if (input.desktopBundleBytes !== null && input.desktopBundleBytes !== undefined) {
+    if (typeof input.desktopBundleBytes !== 'number' || input.desktopBundleBytes <= 0) {
+      violations.push(`apps/sage-shell/lib/main/desktop-bundle.js: invalid bundle size ${String(input.desktopBundleBytes)} B`)
+    } else if (input.desktopBundleBytes > MAX_DESKTOP_BUNDLE_BYTES) {
+      violations.push(`apps/sage-shell/lib/main/desktop-bundle.js: ${String(input.desktopBundleBytes)} B exceeds hard cap ${String(MAX_DESKTOP_BUNDLE_BYTES)} B`)
+    }
   }
 
   // DA-10 update feed vs product.json (only when both are present; product.json is the single
@@ -116,6 +124,9 @@ export function checkBundleFootprint(input) {
     : input.zip === null || input.zip === undefined
       ? 'release zip not present locally (bytes/hash check had no zip input)'
       : 'release zip bytes/hash verified against latest-mac.json')
+  notes.push(input.desktopBundleBytes === null || input.desktopBundleBytes === undefined
+    ? 'desktop-bundle.js not present (byte cap check had no input)'
+    : `desktop-bundle.js: ${String(input.desktopBundleBytes)} B / ${String(MAX_DESKTOP_BUNDLE_BYTES)} B cap`)
   return { passed: violations.length === 0, violations, note: notes.join('; ') }
 }
 
@@ -246,6 +257,8 @@ export function collectBundleFootprintFacts(repoRoot) {
     currentVersionZip,
     feedVersionZip,
   })
+  const desktopBundlePath = join(repoRoot, 'apps', 'sage-shell', 'lib', 'main', 'desktop-bundle.js')
+  const desktopBundleBytes = existsSync(desktopBundlePath) ? statSync(desktopBundlePath).size : null
   return {
     appsDependencies: appsPkg.dependencies ?? {},
     appsDevDependencies: appsPkg.devDependencies ?? {},
@@ -253,6 +266,7 @@ export function collectBundleFootprintFacts(repoRoot) {
     trackedMapFiles,
     stagedLibMapFiles,
     danglingBinLinks,
+    desktopBundleBytes,
     productVersion,
     latestMac,
     zip,

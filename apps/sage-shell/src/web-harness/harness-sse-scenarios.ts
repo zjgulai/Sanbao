@@ -69,7 +69,7 @@ export const HARNESS_SCENARIOS: readonly HarnessScenarioMeta[] = [
   { id: 'a08c-missing-spend-roi-fuse', label: '05 · A08c 缺花费显「-」熔断 ROI', defaultPage: '新任务', summary: 'UI-T16 查算分离，adSpend 缺失严格显 -' },
   { id: 'a08d-market-insights-evidence', label: '06 · A08d 四级证据洞察', defaultPage: '新任务', summary: 'UI-T17 四级证据隔离、N=x 与矛盾双栏对照' },
   { id: 's23-content-review-partial', label: '07 · 23 部分覆盖琥珀防误报', defaultPage: '新任务', summary: 'UI-T18 partial + no_known_risk 显「已检查范围内未发现」' },
-  { id: 'a20c-store-access-plan', label: '08 · A20c Store 接入计划抽屉', defaultPage: '扩展', summary: 'ADR-0687 接入计划预览、四态回执与 partial_blocked' },
+  { id: 'a20c-store-access-plan', label: '08 · A20c Store 接入计划抽屉', defaultPage: '扩展', summary: '接入计划预览、四态回执与部分安全锁定' },
   { id: 's83-honest-errors', label: '09 · 83 断连只读与异常诊断', defaultPage: '新任务', summary: 'streamBroken + replyError 诚实异常与可重试恢复' },
   ...H1_SCENARIO_META,
   ...H2_SCENARIO_META,

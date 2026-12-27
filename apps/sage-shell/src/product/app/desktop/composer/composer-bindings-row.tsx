@@ -3,17 +3,18 @@ import type { ExpertRecord } from '../../../expert-registry.generated.js'
 import { resolveExpertToolPolicy } from '../../../experts/expert-tool-policy.js'
 import { ComposerAdvancedPopover } from './composer-advanced-popover.js'
 import { ComposerExpertBinding } from './composer-expert-picker.js'
+import { ComposerRuntimeBar, type DshPermissionPreset } from './composer-runtime-bar.js'
 import type { ModelRoutesController } from '../settings/model-routes.js'
 import type { DesktopContextUsage } from '../session/session-compaction.js'
 import type { DesktopExpertRoster } from '../experts/expert-runtime-state.js'
 
 /**
- * X-C03 (ADR-0546 D5) + UX-W4-2: the default binding row shows the expert binding and its
- * resolved autonomy/tool-policy tier; model, context pressure, cache hit, offloaded images and
- * compaction remain inside the 高级 popover (P-07 single home).
+ * X-C03 (ADR-0546 D5) + UX-W4-2 + Wave D5 (ADR-0725): home pre-session view keeps model and
+ * context inside the 高级 popover; active session view (`sessionColumn`) surfaces the DSH
+ * runtime summary and permission preset micro-badge beside 高级.
  */
 
-export function ComposerBindingsRow({ activeExpert, onPickExpert, expertLocked = false, contextUsage, modelRoutesController, catalogDefault, onConfigureModels, presetRoster, reasoningDepth, onChangeReasoningDepth, companionBrowserOpen, onToggleCompanionBrowser, knowledgeBoundarySummary }: {
+export function ComposerBindingsRow({ activeExpert, onPickExpert, expertLocked = false, contextUsage, modelRoutesController, catalogDefault, onConfigureModels, presetRoster, reasoningDepth, onChangeReasoningDepth, companionBrowserOpen, onToggleCompanionBrowser, knowledgeBoundarySummary, sessionColumn = false, modelLabel, permissionPreset, onChangePermissionPreset }: {
   readonly activeExpert: ExpertRecord | null | undefined
   readonly onPickExpert?: (expert: ExpertRecord | null) => void
   readonly expertLocked?: boolean
@@ -27,6 +28,10 @@ export function ComposerBindingsRow({ activeExpert, onPickExpert, expertLocked =
   readonly companionBrowserOpen?: boolean
   readonly onToggleCompanionBrowser?: (next: boolean) => void
   readonly knowledgeBoundarySummary?: string
+  readonly sessionColumn?: boolean
+  readonly modelLabel?: string
+  readonly permissionPreset?: DshPermissionPreset
+  readonly onChangePermissionPreset?: (next: DshPermissionPreset) => void
 }): ReactNode {
   const expertLabel = activeExpert === null || activeExpert === undefined ? 'Sage 助手（自动）' : activeExpert.alias
   const autonomyPolicy = activeExpert === null || activeExpert === undefined ? null : resolveExpertToolPolicy({ expertId: activeExpert.id })
@@ -40,6 +45,14 @@ export function ComposerBindingsRow({ activeExpert, onPickExpert, expertLocked =
       </span>
       : null}
     <span className="composer-bindings-right">
+      {sessionColumn ? (
+        <ComposerRuntimeBar
+          activeExpert={activeExpert}
+          {...(modelLabel === undefined ? {} : { modelLabel })}
+          {...(permissionPreset === undefined ? {} : { preset: permissionPreset })}
+          {...(onChangePermissionPreset === undefined ? {} : { onChangePreset: onChangePermissionPreset })}
+        />
+      ) : null}
       <ComposerAdvancedPopover contextUsage={contextUsage} modelRoutesController={modelRoutesController}
         {...(catalogDefault !== undefined ? { catalogDefault } : {})}
         {...(onConfigureModels === undefined ? {} : { onConfigureModels })}

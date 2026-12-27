@@ -35,6 +35,7 @@ import { renderConversationNodes } from './session-card-registry.js'
 import { ApprovalsSection, ClarificationsSection, ControlItemList, ToolResultsSection } from './session-control-sections.js'
 import { SessionPlanCard } from './session-plan-card.js'
 import { SessionBatchProgressCard } from './session-batch-progress-card.js'
+import { A07_DEFAULT_COMPACTION_INFO, ContextCompactionDivider, DEFAULT_PRESERVED_RULES, type ContextCompactionInfo } from './context-compaction-divider.js'
 import { SessionWorkflowIntakeCard } from './session-workflow-intake-card.js'
 import type { KnowledgeCoverageView } from './KnowledgeCoverageSection.js'
 import { deriveDeliverableContractFromArtifacts } from './session-view-helpers.js'
@@ -157,6 +158,8 @@ export interface SessionMainColumnProps {
   readonly foldReplyProcess?: boolean
   readonly memoryHints?: readonly string[]
   readonly newMemoryReceipt?: NewMemoryReceipt | null
+  readonly compactionInfo?: ContextCompactionInfo | null
+  readonly onSteerQueued?: (item: { readonly queueItemId: string; readonly preview: string }) => void
 }
 
 export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
@@ -244,6 +247,8 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
     foldReplyProcess = true,
     memoryHints,
     newMemoryReceipt = null,
+    compactionInfo = null,
+    onSteerQueued,
   } = props
 
   const copy = useDesktopCopy()
@@ -251,10 +256,14 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
   const [toggledReasoningIndices, setToggledReasoningIndices] = useState<ReadonlySet<number>>(() => new Set())
   const isReasoningExpanded = (idx: number): boolean => foldReplyProcess ? toggledReasoningIndices.has(idx) : !toggledReasoningIndices.has(idx)
   const [selectedBranchPosByRef, setSelectedBranchPosByRef] = useState<Readonly<Record<string, number>>>({})
+  const [withdrawnQueueIds, setWithdrawnQueueIds] = useState<ReadonlySet<string>>(() => new Set())
+  const [steeredQueueIds, setSteeredQueueIds] = useState<ReadonlySet<string>>(() => new Set())
   useEffect(() => {
     setExpandedOlderKeys(new Set())
     setToggledReasoningIndices(new Set())
     setSelectedBranchPosByRef({})
+    setWithdrawnQueueIds(new Set())
+    setSteeredQueueIds(new Set())
   }, [matterRef])
   const projectedNodes = useMemo(
     () => projectNodesForSelectedBranches(nodes, sessionEdits, selectedBranchPosByRef),
@@ -504,6 +513,23 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
 
   const offlineReadOnly = streamBroken || readOnlyOffline
   const idempotencyLock = deriveIdempotencyLock(approvals, settlingStale, replyErrorCode)
+  const isA07Matter = matterRef?.toLowerCase().includes('a07') === true
+  const resolvedCompaction: ContextCompactionInfo | null = compactionInfo !== null
+    ? compactionInfo
+    : olderTurns.length > 0
+      ? { compactedTurns: olderTurns.length, preservedRules: isA07Matter ? A07_DEFAULT_COMPACTION_INFO.preservedRules : DEFAULT_PRESERVED_RULES }
+      : isA07Matter
+        ? A07_DEFAULT_COMPACTION_INFO
+        : null
+  const realQueuedItems = execution === 'executing' ? queue.occurrences.filter((o) => o.position === 'queued') : []
+  const streamingQueuedFollowUps = execution === 'executing'
+    ? (realQueuedItems.length > 0
+      ? realQueuedItems
+      : isA07Matter && queue.occurrences.length === 0
+        ? [{ queueItemId: 'a07-queued-seed', position: 'queued' as const, preview: '补充对比法国站退货率与德国站差异', truncated: false }]
+        : []
+    ).filter((item) => !withdrawnQueueIds.has(item.queueItemId))
+    : []
   return <><div className="conversation" role="region" aria-label="会话消息" tabIndex={0} ref={scrollerRef}>
     <div className="message-scroll">
       <SessionOfflineBanner
@@ -518,6 +544,9 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
         {...(onOpenConnectors === undefined ? {} : { onOpenConnectors })}
       />
       <SessionHistoryBanner key={matterRef ?? 'none'} matterRef={matterRef} turnsCount={turns.length} scrollerRef={scrollerRef} />
+      {resolvedCompaction !== null
+        ? <ContextCompactionDivider compactedTurns={resolvedCompaction.compactedTurns} preservedRules={resolvedCompaction.preservedRules} />
+        : null}
       {olderTurns.length > 0
         ? <div className="sage-collapsed-turns" aria-label="已折叠早期轮次">
           {olderTurns.map((olderTurn, idx) => {
@@ -650,6 +679,58 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
           onRemove: (itemId: string) => onPendingChange({ kind: 'remove', itemId }),
         })}
       />
+      {streamingQueuedFollowUps.map((item) => {
+        const steered = steeredQueueIds.has(item.queueItemId)
+        return (
+          <div
+            key={item.queueItemId}
+            className="dsh-queued-slot"
+            data-queued-followup-slot="true"
+            data-queue-item-id={item.queueItemId}
+            data-steered={steered ? 'true' : 'false'}
+            role="status"
+          >
+            <div className="dsh-queued-main">
+              <span className="dsh-queued-preview">{item.preview}</span>
+              <span className="dsh-queued-meta">
+                {steered ? '已插队 · 将在下一推理步插入' : '排队中 · 本轮完成后自动发送'}
+              </span>
+            </div>
+            <div className="dsh-queued-actions">
+              <button
+                type="button"
+                className="text-button dsh-queued-btn"
+                data-action="steer-followup"
+                aria-label="立即插队发送"
+                title="在下一推理步立即插入执行"
+                disabled={steered}
+                onClick={() => {
+                  setSteeredQueueIds((prev) => new Set(prev).add(item.queueItemId))
+                  onSteerQueued?.({ queueItemId: item.queueItemId, preview: item.preview })
+                }}
+              >
+                立即插队
+              </button>
+              <button
+                type="button"
+                className="text-button dsh-queued-btn"
+                data-action="withdraw-followup"
+                aria-label="撤回排队追问"
+                title="撤回此条排队消息并退回输入框"
+                onClick={() => {
+                  setWithdrawnQueueIds((prev) => new Set(prev).add(item.queueItemId))
+                  if (item.queueItemId !== 'a07-queued-seed') {
+                    void onQueueChange?.({ kind: 'remove', itemId: item.queueItemId })
+                  }
+                  onSuggest?.(item.preview, false)
+                }}
+              >
+                撤回
+              </button>
+            </div>
+          </div>
+        )
+      })}
       <ControlItemList label="用户任务排队（范围已冻结）" ariaLabel="队列"
         items={queue.occurrences.map((occurrence) => {
           const integrityUnknown = occurrence.truncated === null

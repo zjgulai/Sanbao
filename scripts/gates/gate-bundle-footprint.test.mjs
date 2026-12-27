@@ -9,6 +9,7 @@ import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
 import {
+  MAX_DESKTOP_BUNDLE_BYTES,
   checkBundleFootprint,
   collectBundleFootprintFacts,
   isStrictlyOlderSemver,
@@ -76,6 +77,17 @@ test('缺 product.json version 必判红', () => {
   const result = checkBundleFootprint(withOverrides({ productVersion: null, latestMac: null, zip: null }))
   assert.equal(result.passed, false)
   assert.ok(result.violations.some((line) => line.includes('missing version')))
+})
+
+test('ADR-0725：desktop-bundle.js 字节硬顶 3,650,000 B（精确通过 / 超 1 字节必判红）', () => {
+  assert.equal(MAX_DESKTOP_BUNDLE_BYTES, 3_650_000)
+  const atCap = checkBundleFootprint(withOverrides({ desktopBundleBytes: 3_650_000 }))
+  assert.equal(atCap.passed, true, JSON.stringify(atCap.violations))
+  assert.match(atCap.note, /3650000 B \/ 3650000 B cap/u)
+
+  const overCap = checkBundleFootprint(withOverrides({ desktopBundleBytes: 3_650_001 }))
+  assert.equal(overCap.passed, false)
+  assert.ok(overCap.violations.some((line) => line.includes('3650001 B exceeds hard cap 3650000 B')))
 })
 
 test('P-98：异机/独立 worktree 升版合入后，仅当无当期本地构建且前序归档字节哈希自洽时识别为历史归档；一旦当期 staging/zip 存在或前序归档失配必判红', () => {

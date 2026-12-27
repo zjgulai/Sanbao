@@ -17,6 +17,7 @@ export interface SessionSideChatDrawerProps {
   readonly matterRef?: string
   readonly quotedExcerpt?: string | null
   readonly onAdoptToMain?: (text: string) => void
+  readonly onPromoteToTask?: (summary: string) => void | Promise<void>
   readonly onClose?: () => void
   readonly onChanged?: () => void
   readonly localState?: SideChatLocalController
@@ -29,6 +30,7 @@ export function SessionSideChatDrawer({
   matterRef,
   quotedExcerpt,
   onAdoptToMain,
+  onPromoteToTask,
   onClose,
   onChanged,
   localState,
@@ -52,6 +54,18 @@ export function SessionSideChatDrawer({
   }, [open, onClose])
   if (!open) return null
 
+  const handlePromote = (): void => {
+    const viewed = localState?.read().viewed
+    const latestMessage = viewed?.messages.at(-1)?.text?.trim()
+    const excerpt = quotedExcerpt?.trim()
+    const carriedSummary = (latestMessage !== undefined && latestMessage !== ''
+      ? latestMessage
+      : excerpt !== undefined && excerpt !== ''
+        ? excerpt
+        : '由侧边追问转入的独立任务').slice(0, 600)
+    void onPromoteToTask?.(carriedSummary)
+  }
+
   return <section className="sage-side-chat-drawer side-chat-atelier-drawer"
       ref={drawer}
       onKeyDown={(event) => {
@@ -68,11 +82,23 @@ export function SessionSideChatDrawer({
       data-panel="side-chat">
       <header className="sage-chat-card-head">
         <strong><Icon name="chat" size={14} /> 侧边追问</strong>
-        {onClose === undefined
-          ? null
-          : <button type="button" className="icon-button" aria-label="关闭侧聊抽屉" onClick={onClose}>
-            <Icon name="close" size={14} />
-          </button>}
+        <span className="side-chat-head-actions">
+          <button
+            type="button"
+            className="text-button side-chat-promote-btn"
+            data-action="promote-side-chat"
+            aria-label="转为独立任务"
+            title="将当前侧边追问转为独立任务"
+            onClick={handlePromote}
+          >
+            转为独立任务 ↗
+          </button>
+          {onClose === undefined
+            ? null
+            : <button type="button" className="icon-button" aria-label="关闭侧聊抽屉" title="关闭侧聊抽屉" onClick={onClose}>
+              <Icon name="close" size={14} />
+            </button>}
+        </span>
       </header>
       <p className="control-note">独立支线上下文 · 不污染主任务记录</p>
       {quotedExcerpt !== undefined && quotedExcerpt !== null && quotedExcerpt.trim() !== ''

@@ -59,7 +59,7 @@ export function MultimodalCodeBlock({
         {label && <span className="md-code-lang mm-code-lang">{label}</span>}
         {extraHeader}
         {renderCopyButton ? renderCopyButton(state, () => copy(code)) : (
-          <button type="button" className="text-button md-copy-btn" aria-label={copyAriaLabel} data-copy-state={state} onClick={() => copy(code)}>
+          <button type="button" className="text-button md-copy-btn" aria-label={copyAriaLabel} title={state === 'copied' ? '已复制' : state === 'failed' ? '复制失败' : copyAriaLabel} data-copy-state={state} onClick={() => copy(code)}>
             {state === 'copied' ? '✓ 已复制' : state === 'failed' ? '复制失败' : '复制'}
           </button>
         )}

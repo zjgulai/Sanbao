@@ -23,13 +23,13 @@ describe('renderer payload byte budget', () => {
   it('writes an exact-budget payload atomically', () => {
     const root = fixture()
     const output = join(root, 'desktop-bundle.js')
-    const payload = 'a'.repeat(3_600_000)
+    const payload = 'a'.repeat(3_650_000)
     writeDesktopBundle(output, payload, details)
     expect(readFileSync(output, 'utf8')).toBe(payload)
     expect(readdirSync(root)).toEqual(['desktop-bundle.js'])
   })
 
-  it.each(['a'.repeat(3_600_001), '中'.repeat(1_200_001)])('rejects oversized bytes without replacing an existing bundle', (payload) => {
+  it.each(['a'.repeat(3_650_001), '中'.repeat(1_216_667)])('rejects oversized bytes without replacing an existing bundle', (payload) => {
     const root = fixture()
     const output = join(root, 'desktop-bundle.js')
     const previous = Buffer.from('previous verified bundle')
@@ -42,7 +42,7 @@ describe('renderer payload byte budget', () => {
   it('does not create an output directory for rejected bytes', () => {
     const root = fixture()
     const directory = join(root, 'absent')
-    expect(() => writeDesktopBundle(join(directory, 'desktop-bundle.js'), 'a'.repeat(3_600_001), details)).toThrow(/budget exceeded/)
+    expect(() => writeDesktopBundle(join(directory, 'desktop-bundle.js'), 'a'.repeat(3_650_001), details)).toThrow(/budget exceeded/)
     expect(existsSync(directory)).toBe(false)
   })
 })

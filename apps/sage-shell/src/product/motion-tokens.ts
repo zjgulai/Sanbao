@@ -15,10 +15,38 @@ export const SAGE_MOTION_TOKENS: Readonly<Record<SageMotionTokenName, string>> =
   'tactile-press': '90ms ease-out',
 })
 
+export const SAGE_Z_INDEX_TOKEN_NAMES = Object.freeze([
+  'z-canvas',
+  'z-sticky',
+  'z-composer',
+  'z-action-dock',
+  'z-drawer',
+  'z-modal',
+  'z-portal',
+  'z-toast',
+  'z-lockscreen',
+] as const)
+
+export type SageZIndexTokenName = (typeof SAGE_Z_INDEX_TOKEN_NAMES)[number]
+
+export const SAGE_Z_INDEX_TOKENS: Readonly<Record<SageZIndexTokenName, string>> = Object.freeze({
+  'z-canvas': '0',
+  'z-sticky': '10',
+  'z-composer': '20',
+  'z-action-dock': '30',
+  'z-drawer': '40',
+  'z-modal': '50',
+  'z-portal': '60',
+  'z-toast': '70',
+  'z-lockscreen': '80',
+})
+
 export function renderSageMotionTokenCss(): string {
-  const declarations = SAGE_MOTION_TOKEN_NAMES
-    .map((name) => `  --${name}: ${SAGE_MOTION_TOKENS[name]};`)
-    .join('\n')
+  const declarations = [
+    ...SAGE_MOTION_TOKEN_NAMES.map((name) => `  --${name}: ${SAGE_MOTION_TOKENS[name]};`),
+    ...SAGE_Z_INDEX_TOKEN_NAMES.map((name) => `  --${name}: ${SAGE_Z_INDEX_TOKENS[name]};`),
+    '  --atelier-accent: var(--sage-brand);',
+  ].join('\n')
   const reduced = SAGE_MOTION_TOKEN_NAMES
     .map((name) => `    --${name}: 0.01ms linear;`)
     .join('\n')

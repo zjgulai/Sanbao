@@ -545,7 +545,12 @@ describe('T01 desktop entry and token-only geometry', () => {
     expect(getComputedStyle(node(container, '.composer-toolbar')).minHeight).toBe('37px')
     expect(SAGE_DESKTOP_CSS).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|--[\w-]+\s*:|var\([^)]*,/i)
     const names = ['canvas', 'sidebar', 'surface', 'raised', 'overlay', 'bubble', 'highlight', 'ink', 'muted', 'faint', 'quaternary', 'divider', 'divider-hairline', 'border', 'border-tertiary', 'brand-border', 'brand', 'focus', 'success', 'warning', 'danger', 'success-soft', 'warning-soft', 'danger-soft', 'action', 'action-hover', 'action-pressed', 'action-text', 'brand-action', 'brand-action-hover', 'tag-text', 'disabled', 'disabled-text', 'accent', 'primary', 'primary-text', 'unread', 'unread-text', 'attachment', 'link', 'field-border', 'canvas-tertiary', 's4', 's4-border', 'brand-soft', 'skeleton-peak', 'seal-ink', 'd1', 'd1-soft', 'd2', 'd2-soft', 'd3', 'd3-soft', 'd4', 'd4-soft', 'd5', 'd5-soft', 'd6', 'd6-soft', 'radius', 'shadow', 'shadow-card', 'scrim', 'scrim-drawer', 'spacing', 'motion', 'density-nav-item-padding', 'density-main-padding', 'density-card-padding', 'density-row-gap', 'density-control-min-height', 'fs-xs', 'fs-sm', 'fs-body-sm', 'fs-body', 'fs-section', 'fs-page', 'fs-display']
-    const allowedTokens = new Set([...names.map(name => `sage-${name}`), 'spring-stage', 'spring-pill', 'tactile-press'])
+    const allowedTokens = new Set([
+      ...names.map(name => `sage-${name}`),
+      'spring-stage', 'spring-pill', 'tactile-press',
+      'z-canvas', 'z-sticky', 'z-composer', 'z-action-dock', 'z-drawer', 'z-modal', 'z-portal', 'z-toast', 'z-lockscreen',
+      'atelier-accent',
+    ])
     const tokens = Array.from(SAGE_DESKTOP_CSS.matchAll(/var\(--([\w-]+)\)/g), match => match[1])
     expect(tokens.length).toBeGreaterThan(0)
     for (const token of tokens) expect(allowedTokens.has(token), `unexpected CSS var --${token}`).toBe(true)

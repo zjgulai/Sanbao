@@ -73,7 +73,7 @@ export function ExpertPortrait({
   const src = resolveExpertAvatarUrl(upper, activeStyle, fallbackUrl)
   const [failedSrc, setFailedSrc] = useState<string | null>(null)
   const usable = src !== '' && src !== failedSrc
-  const initial = alias.trim().slice(0, 1) || '专'
+  const initial = Array.from(alias.trim())[0] ?? '专'
   const sealClass = `${className} expert-mineral-seal`
   if (!usable) {
     return (
@@ -81,8 +81,9 @@ export function ExpertPortrait({
         className={`${sealClass} is-fallback`}
         data-seal-domain={String(domain)}
         data-expert-id={upper}
+        data-avatar-kind="expert"
         aria-hidden={decorative ? 'true' : undefined}>
-        {initial}
+        <span className="expert-seal-glyph">{initial}</span>
       </span>
     )
   }
@@ -91,6 +92,7 @@ export function ExpertPortrait({
       className={sealClass}
       data-seal-domain={String(domain)}
       data-expert-id={upper}
+      data-avatar-kind="expert"
       src={src}
       alt={decorative ? '' : alias}
       width={size}

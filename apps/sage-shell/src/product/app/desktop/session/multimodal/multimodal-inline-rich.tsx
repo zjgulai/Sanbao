@@ -1,29 +1,32 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { StatusDot, ThinkingDot } from '../../ui/atelier-primitives.js'
 import { Icon } from '../../ui/icons.js'
+import { PortalFloatingLayer } from '../../ui/portal-layer.js'
 import { dispatchMultimodalStage } from './multimodal-table.js'
 
 export interface InlineCitationMeta { readonly index: number; readonly title: string; readonly excerpt: string; readonly verified?: boolean | undefined; readonly url?: string | undefined }
 
 export function InlineCitationFootnote({ citation, onOpenExternal }: { readonly citation: InlineCitationMeta; readonly onOpenExternal?: ((url: string) => void) | undefined }): ReactNode {
   const [hov, setHov] = useState(false), [pin, setPin] = useState(false), [foc, setFoc] = useState(false)
-  const open = hov || pin || foc, id = useId(), ref = useRef<HTMLSpanElement>(null)
+  const open = hov || pin || foc, id = useId(), ref = useRef<HTMLSpanElement>(null), triggerRef = useRef<HTMLButtonElement>(null), popRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!open) return undefined
     const close = () => { setHov(false); setPin(false); setFoc(false) }
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.isComposing) { e.preventDefault(); close() } }
-    const onOut = (e: Event) => { if (e.target instanceof Node && !ref.current?.contains(e.target)) close() }
+    const onOut = (e: Event) => {
+      if (e.target instanceof Node && !ref.current?.contains(e.target) && !popRef.current?.contains(e.target)) close()
+    }
     document.addEventListener('keydown', onKey); document.addEventListener('pointerdown', onOut)
     return () => { document.removeEventListener('keydown', onKey); document.removeEventListener('pointerdown', onOut) }
   }, [open])
   return (
     <span ref={ref} className="mm-footnote-wrap" onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)}>
-      <button type="button" className="mm-footnote-sup" aria-label={`引用来源 ${citation.index}：${citation.title}`} aria-expanded={open} aria-describedby={open ? id : undefined} onFocus={() => setFoc(true)} onBlur={() => setFoc(false)} onClick={() => setPin((v) => !v)}>{citation.index}</button>
-      {open && <span id={id} role="tooltip" className="mm-footnote-popover">
+      <button ref={triggerRef} type="button" className="mm-footnote-sup" aria-label={`引用来源 ${citation.index}：${citation.title}`} title={`查看引用来源 ${citation.index}：${citation.title}`} aria-expanded={open} aria-describedby={open ? id : undefined} onFocus={() => setFoc(true)} onBlur={() => setFoc(false)} onClick={() => setPin((v) => !v)}>{citation.index}</button>
+      <PortalFloatingLayer anchorRef={triggerRef} floatingRef={popRef} open={open} id={id} role="tooltip" className="mm-footnote-popover" preferredVertical="above" preferredHorizontal="start" onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)}>
         <StatusDot tone={citation.verified === false ? 'warning' : 'success'} label={citation.verified === false ? '待核验' : '已核验'} />
         <strong>{citation.title}</strong><span>{citation.excerpt}</span>
         {citation.url && onOpenExternal && <button type="button" className="md-link md-link-button" onClick={() => onOpenExternal(citation.url!)}>查看原文</button>}
-      </span>}
+      </PortalFloatingLayer>
     </span>
   )
 }

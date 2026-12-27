@@ -11,32 +11,33 @@ const A08G_MARKDOWN = `\`\`\`sage-inline
 {"kind":"tool","label":"已完成德国站 90 天利润与退货核验","status":"done","durationLabel":"0.4s","detail":"样本覆盖 5 款在售商品，缺失广告花费项保持空缺阻断，本次核验未发起任何外部写操作。"}
 \`\`\`
 
-已按德国站实测口径完成利润趋势与成本拆解 [^1]，退货原因与毛利敏感度已交叉核对 [^2]。以下图表支持切换底层数据表，并在右侧舞台展开全宽视图。
+已按德国站实测口径完成利润趋势与成本拆解 [^1]，退货原因与毛利敏感度已交叉核对 [^2]。本期全店总净利 €36,480，主推款 SKU-DE-01 贡献净利 €17,794 / 1,842 台（单件净利 €9.66，不含零误差）。以下图表支持切换底层数据表，并在右侧舞台展开全宽视图。
 
 \`\`\`sage-chart
-{"kind":"line","title":"德国站净毛利率周趋势","subtitle":"近 6 周实测口径","unit":"%","colorVar":"var(--sage-d1)","points":[{"label":"W47","value":24.2,"note":"退货率 4.1%"},{"label":"W48","value":25.1,"note":"促销前基线"},{"label":"W49","value":23.6,"note":"海运附加费上浮"},{"label":"W50","value":26.4,"note":"包装降重 80g"},{"label":"W51","value":27.8,"note":"关键词减损"},{"label":"W52","value":28.5,"note":"当前周"}]}
+{"kind":"line","title":"德国站净毛利率周趋势","subtitle":"近 6 周实测口径 · 全店总净利 €36,480","unit":"%","colorVar":"var(--sage-d1)","points":[{"label":"W47","value":24.2,"note":"退货率 4.1%"},{"label":"W48","value":25.1,"note":"促销前基线"},{"label":"W49","value":23.6,"note":"海运附加费上浮"},{"label":"W50","value":26.4,"note":"包装降重 80g"},{"label":"W51","value":27.8,"note":"关键词减损"},{"label":"W52","value":28.5,"note":"当前周"}]}
 \`\`\`
 
 \`\`\`sage-chart
-{"kind":"waterfall","title":"单件毛利成本拆解（SKU-DE-01）","subtitle":"售价 €31.90 · 含 19% 增值税","unit":"€","steps":[{"label":"售价","delta":31.9,"kind":"start"},{"label":"采购","delta":-7.2},{"label":"头程","delta":-3.4},{"label":"履约","delta":-5.8},{"label":"增值税","delta":-5.1},{"label":"退货预提","delta":-1.3},{"label":"净毛利","delta":9.1,"kind":"total"}]}
+{"kind":"waterfall","title":"单件毛利成本拆解（SKU-DE-01）","subtitle":"售价 €41.50 · 含 19% 增值税 · 主推款 €17,794 / 1,842 台","unit":"€","steps":[{"label":"售价","delta":41.5,"kind":"start"},{"label":"增值税","delta":-6.63},{"label":"平台佣金","delta":-6.23},{"label":"FBA履约","delta":-5.8},{"label":"广告折算","delta":-3.18},{"label":"头程关税","delta":-4.8},{"label":"采购成本","delta":-5.2},{"label":"单件净利","delta":9.66,"kind":"total"}]}
 \`\`\`
 
 \`\`\`sage-table
-{"title":"在售商品 5 列盈利明细","subtitle":"点击列头排序，支持筛选关键词","filterable":true,"wide":true,"columns":[{"key":"sku","label":"商品编码"},{"key":"site","label":"站点"},{"key":"price","label":"售价","numeric":true,"format":"currency","currencyPrefix":"€"},{"key":"margin","label":"净毛利率","numeric":true,"format":"percent","barColorVar":"var(--sage-d2)"},{"key":"units","label":"30 日销量","numeric":true,"format":"number","barColorVar":"var(--sage-d4)"}],"rows":[{"sku":"SKU-DE-01","site":"德国站","price":31.9,"margin":28.5,"units":1420},{"sku":"SKU-DE-02","site":"德国站","price":24.5,"margin":21.3,"units":980},{"sku":"SKU-FR-03","site":"法国站","price":34.0,"margin":30.2,"units":640},{"sku":"SKU-IT-04","site":"意大利站","price":29.9,"margin":18.7,"units":510},{"sku":"SKU-ES-05","site":"西班牙站","price":27.5,"margin":23.9,"units":430}]}
+{"title":"在售商品 5 列盈利明细","subtitle":"全店总净利 €36,480 · 主推款 €17,794 / 1,842 台","filterable":true,"wide":true,"columns":[{"key":"sku","label":"商品编码"},{"key":"site","label":"站点"},{"key":"price","label":"售价","numeric":true,"format":"currency","currencyPrefix":"€"},{"key":"margin","label":"净毛利率","numeric":true,"format":"percent","barColorVar":"var(--sage-d2)"},{"key":"units","label":"30 日销量","numeric":true,"format":"number","barColorVar":"var(--sage-d4)"}],"rows":[{"sku":"SKU-DE-01","site":"德国站","price":41.5,"margin":23.3,"units":1842},{"sku":"SKU-DE-02","site":"德国站","price":24.5,"margin":21.3,"units":980},{"sku":"SKU-FR-03","site":"法国站","price":34.0,"margin":30.2,"units":640},{"sku":"SKU-IT-04","site":"意大利站","price":29.9,"margin":18.7,"units":510},{"sku":"SKU-ES-05","site":"西班牙站","price":27.5,"margin":23.9,"units":430}]}
 \`\`\`
 
 \`\`\`excel
-=ROUND((C2-D2-E2-F2-C2*0.19/1.19)/C2*100, 2)
+=LET(price,41.5,vat,ROUND(price*0.19/1.19,2),fee,ROUND(price*0.15,2),fba,5.8,ads,3.18,freight,4.8,cogs,5.2,price-vat-fee-fba-ads-freight-cogs)
 \`\`\`
 
 \`\`\`python
-def net_margin_pct(price, unit_cost, freight, fulfillment, vat_rate=0.19):
-    vat = price * vat_rate / (1 + vat_rate)
-    return round((price - unit_cost - freight - fulfillment - vat) / price * 100, 2)
+def unit_net_profit(price=41.5, vat_rate=0.19, fee_rate=0.15, fba=5.8, ads=3.18, freight=4.8, cogs=5.2):
+    vat = round(price * vat_rate / (1 + vat_rate), 2)
+    fee = round(price * fee_rate, 2)
+    return round(price - vat - fee - fba - ads - freight - cogs, 2)
 \`\`\`
 
 \`\`\`sage-inline
-{"kind":"file","name":"德国站Q4利润拆解与定价建议.xlsx","sizeLabel":"42.8 KB","kindLabel":"电子表格","previewSummary":"含 5 列盈利明细、成本瀑布参数与敏感度公式，消耗 12 credits。"}
+{"kind":"file","name":"德国站Q4利润拆解与定价建议.xlsx","sizeLabel":"42.8 KB","kindLabel":"电子表格","previewSummary":"全店总净利 €36,480 · 主推款 SKU-DE-01 净利 €17,794 / 1,842 台（单件净利 €9.66，零误差闭合），消耗 12 credits。"}
 \`\`\`
 
 [^1]: 德国站月度结算对账表 | 覆盖 W47–W52 实测入账数据，已扣除 19% 增值税与退货折损。

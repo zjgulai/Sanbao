@@ -28938,6 +28938,46 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0725",
+      "title": "ADR-0725 · Wave D5 Atelier 3.0 底座九层 Z-Index/Portal、DSH 原生五闭环与 Layer 3/5 发现面去噪收口",
+      "status": "accepted（2026-12-27）",
+      "date": "2026-12-27",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "将 desktop-bundle.js 硬帽放宽至 3,650,000 B（零新增运行时依赖），由 motion-tokens.ts 集中发射 9 层 --z-* (0..80) 与 --atelier-accent，新增 ui/portal-layer.tsx (<12px 边缘自动翻转)，统一三态头像圆角 (999px/8px/6px) 与图标按钮中文 aria-label/title，并闭合 A08g 19% VAT 瀑布图 (€9.66) 与无注释 =LET(...) 公式。",
+          "constraints": [
+            "MAX_DESKTOP_BUNDLE_BYTES === 3_650_000 且 desktop-bundle.js <= 3_650_000",
+            "SAGE_DESKTOP_CSS 零 hex/rgb/hsl/gradient/custom-prop-decl/var-fallback"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "落地 DSH 原生运行态 5 项闭环：自动上下文压缩细线、Flighty 3/5 步骤 · 已耗时 01:14 与后台安心文案、活跃会话门控的 ComposerRuntimeBar 与多模态软提示、执行期排队追问槽与 A10a 转为独立任务，并修复 d5-03 停止按钮裁切与进行中批次胶囊对比度。",
+          "constraints": [
+            "desktop-composer.tsx 维持 501..561L，session-view.tsx <= 790L，styles-session.ts === 223L",
+            "Home 预会话 Composer 零回归"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "完成 Layer 3/5 发现面去噪：A01/A01b 2 层顶栏 (95px/10.56%, 零 Zone 0)、A20c 零 ADR-0687/partial_blocked/sha256 泄漏且胶囊 <= 2、A21 browser_snapshot -> 页面结构快照、A18 460px z-50 危险撤销弹窗聚焦取消、A15/45 L3 已验证微点与 24px 矿物印章，并修复占位符与 market-kind 两处 WCAG 2.2 AA 缺口。",
+          "constraints": [
+            "styles-mcp.ts <= 220L",
+            "unnamedARIA === 0"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "新增 wave-d5-atelier-discovery-and-dsh.spec.tsx 并扩展 verify-atelier3-craft.mjs report.waveD5，经 Tier 1 Fast 5-Piece Gate 与 agent-desktop 1.4.1 真实 Electron 三图验收（零 Chrome、零 --headed）后原子提交。",
+          "constraints": [
+            "冻结文件相对 main 0 B diff，静态路由 106/106 守恒",
+            "仅跑 Tier 1 快速五件套，不跑 17 分钟 gate:strict"
+          ]
+        }
+      ]
     }
   ]
 }

@@ -11,6 +11,7 @@ import { reconcileDesktopOperation, retryDesktopOperation } from '../client/exte
 import type { ExtensionEntryView } from './extensions-controller.js'
 import { InstalledPluginDetail, InstalledPluginsSection, type PluginLifecycleAction } from './installed-plugins-section.js'
 import { parseOperationStepReceipts } from '../knowledge/operation-receipts.js'
+import { AtelierSkeleton, InfoPopover } from '../ui/atelier-primitives.js'
 import { FloatingToast } from '../ui/floating-toast.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 import { handleTablistKeyDown } from '../ui/tablist.js'
@@ -21,6 +22,7 @@ import {
   isRetiredMarketPlugin,
   MarketPrelaunchBlank,
   normalizeExtensionDisplayName,
+  sanitizeCapabilityTerm,
 } from './extensions-failure-surfaces.js'
 import {
   fetchMarketV2Page,
@@ -300,11 +302,12 @@ export function UnifiedMarketBoard({
         onClick={() => { setView(id); setNotice(''); setNoticeError(false); setListToastError(null) }}>
         {label}
       </button>)}
+      <InfoPopover
+        label="查看官方源与生效说明"
+        content="仅展示 Sage 官方源 · 配置修改需重启生效；安装无需二次确认。"
+      />
     </div>
 
-    {assetKind === 'plugin' && view === 'installable' ? (
-      <p className="page-note">仅展示 Sage 官方源的未安装扩展包 · 点击「安装」直接生效，无需二次确认；若涉及内核能力变更将提示「待重启生效」</p>
-    ) : null}
     {notice !== '' ? <p className="page-note" role={noticeError ? 'alert' : 'status'}>{notice}</p> : null}
 
     <TabPanel id="market-view-panel" labelledBy={`market-view-tab-${view}`}>
@@ -338,7 +341,17 @@ export function UnifiedMarketBoard({
         </div>
         : null}
 
-      {loading ? <p className="page-note" role="status">正在加载目录条目…</p> : null}
+      {loading ? (
+        <div className="ds1-skeleton-grid" role="status" aria-label="正在加载目录条目">
+          {[0, 1, 2].map((idx) => (
+            <div key={idx} className="ds1-skeleton-card">
+              <AtelierSkeleton className="ds1-skeleton-line is-short" />
+              <AtelierSkeleton className="ds1-skeleton-line" />
+              <AtelierSkeleton className="ds1-skeleton-line is-short" />
+            </div>
+          ))}
+        </div>
+      ) : null}
       {!loading && pageRead?.state === 'unavailable'
         ? <div className="extensions-empty" role="status" data-reason={pageRead.code}>{pageRead.message}</div>
         : null}
@@ -362,7 +375,7 @@ export function UnifiedMarketBoard({
                   {item.peerStatus === 'incompatible' ? <span className="market-badge" data-badge="bad">不兼容</span> : null}
                 </span>
               </header>
-              <p className="extension-card-desc">{item.summary}</p>
+              <p className="extension-card-desc">{sanitizeCapabilityTerm(item.summary)}</p>
               {item.exclusiveOwnerWarning !== null ? <small className="page-note">{item.exclusiveOwnerWarning}</small> : null}
               {blocked ? <small className="page-note" role="note">{`已阻断：${item.blacklistedReason}`}</small> : null}
               {!blocked && !item.installable && item.nonInstallableReason !== null
@@ -393,6 +406,7 @@ export function UnifiedMarketBoard({
       const blocked = inspectedItem.blacklistedReason !== null
       const inlineError = drawerInlineErrors[inspectedItem.id] ?? null
       const disabled = busyAction || already || !inspectedItem.installable
+      const isBrowserSkill = inspectedItem.id.includes('browser') || displayName.includes('BrowserSkill')
       return <>
         <div className="sage-drawer-scrim" aria-hidden="true" onClick={() => setInspectedItem(null)} />
         <section className="plugin-drawer" role="dialog" aria-modal="true"
@@ -403,13 +417,14 @@ export function UnifiedMarketBoard({
               <strong>{displayName}</strong>
               <span className="page-note">{`${TRUST_TEXT[inspectedItem.trust]} · ${inspectedItem.category}${inspectedItem.version !== null ? ` · ${formatPluginVersion(inspectedItem.version)}` : ''}`}</span>
             </div>
-            <button type="button" className="text-button" aria-label="关闭市场条目详情"
+            <button type="button" className="text-button" aria-label="关闭市场条目详情" title="关闭市场条目详情"
               onClick={() => setInspectedItem(null)}>关闭</button>
           </header>
-          <p className="page-note">{inspectedItem.summary}</p>
+          <p className="page-note">{sanitizeCapabilityTerm(inspectedItem.summary)}</p>
           <section aria-label="能力说明与兼容状态">
             <h2>能力与兼容性</h2>
             <dl className="market-card-facts">
+              {isBrowserSkill ? <div><dt>核心能力</dt><dd>页面结构快照</dd></div> : null}
               <div><dt>可信等级</dt><dd>{TRUST_TEXT[inspectedItem.trust]}</dd></div>
               <div><dt>分类</dt><dd>{inspectedItem.category}</dd></div>
               <div><dt>兼容性</dt><dd>{inspectedItem.peerStatus === 'incompatible' ? '不兼容' : '兼容'}</dd></div>

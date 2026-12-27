@@ -2,6 +2,7 @@
  *  Zero infinite CSS @keyframes animations (sage-idle-render productFrames = 0). */
 import type { ReactNode } from 'react'
 import type { BillingFallbackNotice, StoreResilienceState } from '../../../../domain/billing-account-state.js'
+import { AtelierSkeleton } from '../ui/atelier-primitives.js'
 import { StatePanel } from '../ui/state-panel.js'
 
 export function isMarketResilienceMode(state?: StoreResilienceState | null): boolean {
@@ -120,9 +121,9 @@ export function WorkflowsSlowLoadingPanel({
       <div className="ds1-skeleton-grid" aria-hidden="true">
         {[0, 1, 2].map((idx) => (
           <div key={idx} className="ds1-skeleton-card">
-            <div className="ds1-skeleton-line is-short" />
-            <div className="ds1-skeleton-line" />
-            <div className="ds1-skeleton-line is-short" />
+            <AtelierSkeleton className="ds1-skeleton-line is-short" />
+            <AtelierSkeleton className="ds1-skeleton-line" />
+            <AtelierSkeleton className="ds1-skeleton-line is-short" />
           </div>
         ))}
       </div>

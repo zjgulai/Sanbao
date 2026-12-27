@@ -8,6 +8,7 @@
  */
 import { useEffect, useState, type ReactNode } from 'react'
 
+import { StatusDot } from '../ui/atelier-primitives.js'
 import { ConfirmDialog } from '../ui/dialog.js'
 import { isImeComposing } from '../ui/keyboard-guards.js'
 import { explainRefusal } from '../ui/reason-copy.js'
@@ -210,7 +211,7 @@ export function ConnectorDrawer({
           <strong>{title}</strong>
           <span className="page-note">{server.serverName}</span>
         </div>
-        <button type="button" className="text-button" aria-label="返回连接器" onClick={() => { closeGuard.requestClose() }}>返回连接器</button>
+        <button type="button" className="text-button" aria-label="返回连接器" title="返回连接器列表" onClick={() => { closeGuard.requestClose() }}>返回连接器</button>
       </header>
       {dirtyPromptOpen
         ? <div className="sg-dirty-close-bar" role="alert" aria-label={DIRTY_CLOSE_PROMPT_COPY.headline}>
@@ -237,9 +238,9 @@ export function ConnectorDrawer({
           <div><dt>连接器类型</dt><dd>{server.connectorType ?? '未标注'}</dd></div>
           <div><dt>账号标识</dt><dd>{server.accountId ?? '未标注'}</dd></div>
           <div><dt>已核验账号</dt><dd>{dto.verifiedAccountSummary ?? '未知'}</dd></div>
-          <div><dt>配置</dt><dd data-connector-config={dto.configState}>{facts.config}</dd></div>
-          <div><dt>授权</dt><dd data-connector-auth={dto.authState}>{facts.auth}</dd></div>
-          <div><dt>运行</dt><dd data-connector-runtime={server.runtimeState ?? server.state}>{facts.runtime}</dd></div>
+          <div><dt>配置</dt><dd data-connector-config={dto.configState}><StatusDot tone={facts.config === '已保存' ? 'success' : 'warning'} label={facts.config} /></dd></div>
+          <div><dt>授权</dt><dd data-connector-auth={dto.authState}><StatusDot tone={facts.auth === '已授权' ? 'success' : facts.auth === '需重新授权' ? 'warning' : facts.auth === '已撤销' ? 'danger' : 'neutral'} label={facts.auth} /></dd></div>
+          <div><dt>运行</dt><dd data-connector-runtime={server.runtimeState ?? server.state}><StatusDot tone={facts.runtime === '运行已验证' ? 'success' : facts.runtime === '当前不可用' ? 'danger' : facts.runtime === '旧配置运行中 · 待重启生效' ? 'warning' : 'neutral'} label={facts.runtime} /></dd></div>
           <div><dt>权限档位</dt><dd data-permission-tier={dto.permissionTier}>{dto.permissionTier === 'execute' ? '已声明高危执行（未开放）' : dto.permissionTier === 'draft_write' ? '只读 / 写草稿' : '只读'}</dd></div>
         </dl>
         <div className="page-tools">
@@ -318,16 +319,25 @@ export function ConnectorDrawer({
           </dl>
         </details>
         <LifecycleBoundaryLegend />
-        <div className="connector-danger-zone">
-          <p className="page-note">撤销会删除本机授权，并尝试通知远端服务。</p>
-          <button type="button" className="text-button" aria-label={`撤销连接 ${server.serverName}`}
-            disabled={busy} onClick={() => setConfirmOpen(true)}>撤销连接</button>
+        <div className="connector-revoke-row">
+          <button
+            type="button"
+            className="text-button connector-revoke-btn"
+            aria-label={`撤销连接 ${server.serverName}`}
+            title="断开并撤销本机与远端授权"
+            disabled={busy}
+            onClick={() => setConfirmOpen(true)}
+          >
+            断开并撤销授权
+          </button>
         </div>
       </section>
     </section>
 
     {confirmOpen
       ? <ConfirmDialog title="确认撤销此连接？"
+        className="connector-revoke-dialog"
+        backdropClassName="connector-revoke-backdrop"
         message={`撤销前请确认影响面。${impactLine('受影响专家', server.affectedExpertIds)} ${impactLine('受影响工作流', server.affectedWorkflowSlugs)} ${impactLine('关联知识库', server.boundKnowledgeBaseIds)} 确认后立即删除本机授权。`}
         confirmLabel="确认撤销" cancelLabel="取消" variant="danger"
         onConfirm={runRevoke} onCancel={() => setConfirmOpen(false)} />

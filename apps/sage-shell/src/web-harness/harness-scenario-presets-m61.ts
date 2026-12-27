@@ -254,6 +254,46 @@ const BASE_ARTIFACTS = {
   preview: { state: 'closed' },
 } as const
 
+const A07_RUNNING_PLANS = {
+  state: 'read',
+  lastStepRun: null,
+  plans: [{
+    planId: 'plan-m61-a07-running',
+    title: '德国站新品 5 项核验与利润复算',
+    state: 'accepted',
+    steps: [
+      { stepNo: 1, title: '读取德国站 19% VAT 含税定价基线', readiness: 'ready', readinessNote: '已完成' },
+      { stepNo: 2, title: '主图尺寸与白底规范校验', readiness: 'ready', readinessNote: '已完成' },
+      { stepNo: 3, title: '德语医疗禁词与认证标识扫描', readiness: 'ready', readinessNote: '核验中' },
+      { stepNo: 4, title: 'FBA 履约与头程关税成本复算', readiness: 'ready', readinessNote: '排队中' },
+      { stepNo: 5, title: '生成整改清单与本地交付草稿', readiness: 'ready', readinessNote: '排队中' },
+    ],
+  }],
+} as const
+
+const A07_RUNNING_ARTIFACTS = {
+  state: 'read',
+  cards: [
+    {
+      artifactId: 'art-m61-a07-vat',
+      name: '德国站 19% VAT 定价基线.md',
+      kind: 'markdown',
+      bytes: 2180,
+      state: 'ready',
+      preflight: { status: 'passed', summary: 'UTF-8 编码完好，结构校验通过', checks: ['utf8-clean:passed'] },
+    },
+    {
+      artifactId: 'art-m61-a07-image',
+      name: '主图白底规范校验单.md',
+      kind: 'markdown',
+      bytes: 1840,
+      state: 'ready',
+      preflight: { status: 'passed', summary: 'UTF-8 编码完好，结构校验通过', checks: ['utf8-clean:passed'] },
+    },
+  ],
+  preview: { state: 'closed' },
+} as const
+
 const BASE_SESSION_TRANSCRIPT = [
   { role: 'user' as const, text: '核验 SKU-DEMO-01 德国站的毛利空间与主图合规风险。', source: 'history' as const, at: AT_1, attachments: [], messageRef: 'req-m61-u1' },
   { role: 'assistant' as const, text: '已完成基础参数读取：净毛利率 **26.40%**，保本 ROAS **3.79**，无明显包装尺寸超限风险。', source: 'history' as const, at: AT_2, attachments: [] },
@@ -354,8 +394,8 @@ export function buildM61ScenarioWireState(scenarioId: M61ScenarioId): HarnessSce
         ...base,
         execution: 'executing',
         lastTurnEnd: null,
-        plans: BASE_PLANS,
-        artifacts: BASE_ARTIFACTS,
+        plans: A07_RUNNING_PLANS,
+        artifacts: A07_RUNNING_ARTIFACTS,
       }
 
     case 'm61-a07b-session-cancelled':

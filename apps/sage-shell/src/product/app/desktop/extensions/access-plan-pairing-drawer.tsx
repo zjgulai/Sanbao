@@ -1,5 +1,5 @@
 /**
- * AP-T03 (ADR-0687 D2/D3/D4): Embedded《Store 接入计划核验与装配确认单》drawer for「扩展 → 市场」.
+ * AP-T03: Embedded《Store 接入计划核验与装配确认单》drawer for「扩展 → 市场」.
  *
  * Visual & Security invariants:
  * - 100% reuses `.plugin-drawer` geometry & semantic tokens (`var(--sage-*)`), zero CSS gradients,
@@ -24,6 +24,7 @@ import {
   type StoreAccessPlanPreviewRead,
   type StoreAccessPlanReceiptSyncDTO,
 } from '../../../../domain/access-plan-contracts.js'
+import { StatusDot } from '../ui/atelier-primitives.js'
 import { isImeComposing } from '../ui/keyboard-guards.js'
 import { describeReasonFamily } from '../ui/reason-copy.js'
 import {
@@ -242,6 +243,7 @@ export function AccessPlanPairingDrawer({
             type="button"
             className="text-button"
             aria-label="关闭 Store 接入计划抽屉"
+            title="关闭 Store 接入计划抽屉"
             onClick={onClose}
           >
             关闭
@@ -340,15 +342,15 @@ export function AccessPlanPairingDrawer({
                 </div>
               </dl>
               <details className="sage-tech-detail-flat" data-tech-detail="true">
-                <summary>查看冻结摘要校验值</summary>
-                <code className="access-plan-num">{preview.frozenPlanDigest}</code>
+                <summary>校验指纹</summary>
+                <code className="access-plan-num">{preview.frozenPlanDigest.replace(/^sha256:/iu, '')}</code>
               </details>
             </section>
 
             <section aria-label="可直接复用的本地既有组件">
               <div className="access-plan-section-head">
                 <h2>可直接复用的本地既有组件</h2>
-                <span className="access-plan-badge access-plan-num" data-reused-count={String(preview.reusedComponents.length)}>
+                <span className="access-plan-count access-plan-num" data-reused-count={String(preview.reusedComponents.length)}>
                   {`${String(preview.reusedComponents.length)} 项`}
                 </span>
               </div>
@@ -380,7 +382,7 @@ export function AccessPlanPairingDrawer({
             <section aria-label="本次新增挂载的五类归口组件">
               <div className="access-plan-section-head">
                 <h2>本次新增挂载的五类归口组件</h2>
-                <span className="access-plan-badge access-plan-num" data-added-count={String(preview.quotaSummary.addedCount)}>
+                <span className="access-plan-count access-plan-num" data-added-count={String(preview.quotaSummary.addedCount)}>
                   {`${String(preview.quotaSummary.addedCount)} 项`}
                 </span>
               </div>
@@ -499,17 +501,45 @@ export function AccessPlanPairingDrawer({
                 />
                 <span>部分组件未就绪时保留已通过核验的安全组件</span>
               </label>
-              <div className="access-plan-four-state-bar" aria-label="四态回执预期汇总">
-                <span className="access-plan-state-pill" data-item-state="succeeded">{`复用已就绪 ${String(preview.reusedComponents.length)}`}</span>
-                <span className="access-plan-state-pill">{`本次新增 ${String(preview.addedComponents.length + preview.automationSlugs.length)}`}</span>
-                <span className="access-plan-state-pill" data-item-state="pending">待补齐 0</span>
-                <span className="access-plan-state-pill">已跳过 0</span>
-              </div>
-              <div className="access-plan-seven-dims" aria-label="7 维运行就绪门禁">
+              {(() => {
+                const reusedCount = preview.reusedComponents.length
+                const addedCount = preview.addedComponents.length + preview.automationSlugs.length
+                const totalCount = Math.max(1, reusedCount + addedCount)
+                const pct = Math.round((reusedCount / totalCount) * 100)
+                return (
+                  <div className="access-plan-progress-block" aria-label="四态回执预期汇总">
+                    <div
+                      className="access-plan-progress-track"
+                      role="progressbar"
+                      aria-label="预检就绪进度"
+                      aria-valuemin={0}
+                      aria-valuemax={totalCount}
+                      aria-valuenow={reusedCount}
+                    >
+                      <div className="access-plan-progress-fill" data-tone="success" style={{ width: `${String(pct)}%` }} />
+                    </div>
+                    <div className="access-plan-dot-table">
+                      <div className="access-plan-dot-cell" data-item-state="succeeded">
+                        <StatusDot tone="success" label={`复用已就绪 ${String(reusedCount)}`} />
+                      </div>
+                      <div className="access-plan-dot-cell">
+                        <StatusDot tone="neutral" label={`本次新增 ${String(addedCount)}`} />
+                      </div>
+                      <div className="access-plan-dot-cell" data-item-state="pending">
+                        <StatusDot tone="warning" label="待补齐 0" />
+                      </div>
+                      <div className="access-plan-dot-cell">
+                        <StatusDot tone="neutral" label="已跳过 0" />
+                      </div>
+                    </div>
+                  </div>
+                )
+              })()}
+              <div className="access-plan-dot-table" aria-label="7 维运行就绪门禁">
                 {ACCESS_PLAN_SEVEN_DIMENSIONS.map((dimKey) => (
-                  <span key={dimKey} className="access-plan-dim-chip" data-dim-key={dimKey}>
-                    {`${SEVEN_DIM_LABEL[dimKey]} · 待核验`}
-                  </span>
+                  <div key={dimKey} className="access-plan-dot-cell" data-dim-key={dimKey}>
+                    <StatusDot tone="neutral" label={`${SEVEN_DIM_LABEL[dimKey]} · 待核验`} />
+                  </div>
                 ))}
               </div>
             </section>
@@ -536,7 +566,7 @@ export function AccessPlanPairingDrawer({
                 <h2>装配执行与四态回执</h2>
                 <span
                   className="access-plan-badge"
-                  data-overall-state={mountResult.overallState}
+                  data-overall-state={mountResult.overallState === 'partial_blocked' ? 'partial-locked' : mountResult.overallState}
                 >
                   {OVERALL_STATE_LABEL[mountResult.overallState]}
                 </span>
@@ -596,22 +626,48 @@ export function AccessPlanPairingDrawer({
 
             <section aria-label="分项四态回执与 7 维门禁灯">
               <h2>分项四态回执与 7 维门禁结果</h2>
-              <div className="access-plan-four-state-bar" aria-label="四态回执汇总">
-                <span className="access-plan-state-pill" data-item-state="succeeded">
-                  {`复用已就绪 ${String(mountResult.items.filter((i) => i.disposition === 'reused' && i.state === 'succeeded').length)}`}
-                </span>
-                <span className="access-plan-state-pill" data-item-state="succeeded">
-                  {`本次新增 ${String(mountResult.items.filter((i) => i.disposition === 'added' && i.state === 'succeeded').length)}`}
-                </span>
-                <span className="access-plan-state-pill" data-item-state="pending">
-                  {`待补齐 ${String(mountResult.items.filter((i) => i.state !== 'succeeded').length)}`}
-                </span>
-                <span className="access-plan-state-pill">已跳过 0</span>
-              </div>
+              {(() => {
+                const totalItems = Math.max(1, mountResult.items.length)
+                const okItems = mountResult.items.filter((i) => i.state === 'succeeded').length
+                const reusedOk = mountResult.items.filter((i) => i.disposition === 'reused' && i.state === 'succeeded').length
+                const addedOk = mountResult.items.filter((i) => i.disposition === 'added' && i.state === 'succeeded').length
+                const pendingCount = mountResult.items.filter((i) => i.state !== 'succeeded').length
+                const progressPct = Math.round((okItems / totalItems) * 100)
+                const barTone = mountResult.overallState === 'succeeded' ? 'success' : mountResult.overallState === 'failed' ? 'danger' : 'warning'
+                return (
+                  <div className="access-plan-progress-block" aria-label="四态回执汇总">
+                    <div
+                      className="access-plan-progress-track"
+                      role="progressbar"
+                      aria-label="装配就绪进度"
+                      aria-valuemin={0}
+                      aria-valuemax={totalItems}
+                      aria-valuenow={okItems}
+                    >
+                      <div className="access-plan-progress-fill" data-tone={barTone} style={{ width: `${String(progressPct)}%` }} />
+                    </div>
+                    <div className="access-plan-dot-table">
+                      <div className="access-plan-dot-cell" data-item-state="succeeded">
+                        <StatusDot tone="success" label={`复用已就绪 ${String(reusedOk)}`} />
+                      </div>
+                      <div className="access-plan-dot-cell" data-item-state="succeeded">
+                        <StatusDot tone="success" label={`本次新增 ${String(addedOk)}`} />
+                      </div>
+                      <div className="access-plan-dot-cell" data-item-state="pending">
+                        <StatusDot tone={pendingCount > 0 ? 'warning' : 'neutral'} label={`待补齐 ${String(pendingCount)}`} />
+                      </div>
+                      <div className="access-plan-dot-cell">
+                        <StatusDot tone="neutral" label="已跳过 0" />
+                      </div>
+                    </div>
+                  </div>
+                )
+              })()}
               <ul className="access-plan-list">
                 {mountResult.items.map((item) => {
                   const passedCount = countPassedDimensions(item.sevenDim)
                   const view = resolveAccessPlanItemView(item, previewLookup)
+                  const itemTone = item.state === 'succeeded' ? 'success' : item.state === 'failed' ? 'danger' : item.state === 'pending' ? 'warning' : 'neutral'
                   return (
                     <li
                       key={item.slug}
@@ -622,9 +678,7 @@ export function AccessPlanPairingDrawer({
                     >
                       <div className="access-plan-section-head">
                         <strong>{view.displayName}</strong>
-                        <span className="access-plan-state-pill" data-item-state={item.state}>
-                          {ITEM_STATE_LABEL[item.state]}
-                        </span>
+                        <StatusDot tone={itemTone} label={ITEM_STATE_LABEL[item.state]} />
                       </div>
                       <div className="access-plan-meta-line">
                         <span className="page-note">
@@ -632,18 +686,21 @@ export function AccessPlanPairingDrawer({
                         </span>
                         <span className="access-plan-num page-note">{`门禁 ${String(passedCount)}/7`}</span>
                       </div>
-                      <div className="access-plan-seven-dims" aria-label={`${view.displayName} 7 维门禁状态`}>
+                      <div className="access-plan-dot-table" aria-label={`${view.displayName} 7 维门禁状态`}>
                         {ACCESS_PLAN_SEVEN_DIMENSIONS.map((dimKey) => {
                           const ok = item.sevenDim[dimKey]
                           return (
-                            <span
+                            <div
                               key={dimKey}
-                              className="access-plan-dim-chip"
+                              className="access-plan-dot-cell"
                               data-dim-key={dimKey}
                               data-dim-pass={ok ? 'true' : 'false'}
                             >
-                              {`${SEVEN_DIM_LABEL[dimKey]}${ok ? '✓' : '×'}`}
-                            </span>
+                              <StatusDot
+                                tone={ok ? 'success' : 'danger'}
+                                label={`${SEVEN_DIM_LABEL[dimKey]}${ok ? '✓' : '×'}`}
+                              />
+                            </div>
                           )
                         })}
                       </div>

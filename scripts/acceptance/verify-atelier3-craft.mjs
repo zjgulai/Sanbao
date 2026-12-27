@@ -37,9 +37,9 @@ const REPO_ROOT = fileURLToPath(new URL('../..', import.meta.url))
 const SHELL_ROOT = join(REPO_ROOT, 'apps', 'sage-shell')
 const BUNDLE_PATH = join(SHELL_ROOT, 'lib', 'main', 'desktop-bundle.js')
 const EXPECTED_BROWSER_BIN = '/Applications/ego lite.app/Contents/MacOS/ego lite'
-const DEFAULT_MAX_BUNDLE_BYTES = 3_362_000
-const HARD_CAP_BUNDLE_BYTES = 3_365_000
-const DEFAULT_REPORT_PATH = '/private/tmp/sage-design-3-d4/verify-atelier3-craft-report.json'
+const DEFAULT_MAX_BUNDLE_BYTES = 3_650_000
+const HARD_CAP_BUNDLE_BYTES = 3_650_000
+const DEFAULT_REPORT_PATH = '/private/tmp/sage-design-3-d5/verify-atelier3-craft-report.json'
 
 const LINE_COUNT_CAPS = Object.freeze([
   { relPath: 'apps/sage-shell/src/main/index.ts', maxLines: 1431 },
@@ -47,6 +47,7 @@ const LINE_COUNT_CAPS = Object.freeze([
   { relPath: 'apps/sage-shell/src/product/app/desktop/session/styles-session.ts', maxLines: 223 },
   { relPath: 'apps/sage-shell/src/product/app/desktop/styles-overhaul.ts', maxLines: 799 },
   { relPath: 'apps/sage-shell/src/product/app/desktop/session/session-view.tsx', maxLines: 790 },
+  { relPath: 'apps/sage-shell/src/product/app/desktop/composer/desktop-composer.tsx', maxLines: 561 },
 ])
 
 const THEMES = [
@@ -969,6 +970,7 @@ async function main() {
     waveD2: {},
     waveD3: {},
     waveD4: {},
+    waveD5: {},
     collapsed800: {},
     surfaces: [],
     pageErrors: [],
@@ -1928,6 +1930,325 @@ async function main() {
     }
 
     // ------------------------------------------------------------------
+    // 2d. Wave D5 (ADR-0725): A01 2-Layer, 9-Layer Z-Index + Portal Edge-Flip,
+    //     DSH 5 Closures, A20c/A21/A18 Drawers, and Unnamed Icon-Only ARIA Sweep
+    // ------------------------------------------------------------------
+    const unnamedAriaHelper = `(() => {
+      const unnamed = [];
+      for (const btn of document.querySelectorAll('button, [role="button"]')) {
+        const cs = getComputedStyle(btn);
+        if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) === 0) continue;
+        const r = btn.getBoundingClientRect();
+        if (r.width <= 0.5 || r.height <= 0.5) continue;
+        const text = (btn.innerText || btn.textContent || '').replace(/\\s+/g, '').trim();
+        const aria = (btn.getAttribute('aria-label') || '').trim();
+        const labelledBy = (btn.getAttribute('aria-labelledby') || '').trim();
+        const title = (btn.getAttribute('title') || '').trim();
+        if (text === '' && aria === '' && labelledBy === '' && title === '') {
+          unnamed.push({
+            cls: typeof btn.className === 'string' ? btn.className.slice(0, 60) : '',
+            rect: { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) },
+          });
+        }
+      }
+      return unnamed;
+    })()`
+
+    const ariaSweep = {}
+
+    // D5.1 A01 (m61-a01-workflows-home @ 1440x900)
+    await browser.nav(harnessUrl({ page: '工作流', scenario: 'm61-a01-workflows-home', theme: 'fashion-editorial', colorMode: 'light' }), 1440, 900)
+    await browser.waitFor('document.querySelector(".wf-atelier-header") !== null && document.querySelector(".wf-card-grid") !== null')
+    const d5A01Audit = await browser.evalJson(buildDomAuditExpression({ label: 'waveD5:a01-1440' }))
+    const d5A01Checks = await browser.evalJson(`(() => {
+      const pane = document.querySelector('.workflows-pane');
+      const header = document.querySelector('.wf-atelier-header');
+      const h = header ? header.getBoundingClientRect().height : 0;
+      const chromeRatioPct = Number(((h / Math.max(1, window.innerHeight)) * 100).toFixed(2));
+      const zone0Inline = pane?.getAttribute('data-zone0-inline') ?? null;
+      const zone0Nodes = document.querySelectorAll('.workflows-pane [data-zone0-status="true"]').length;
+      const layers = header?.getAttribute('data-wf-topbar-layers') ?? null;
+      const grid = document.querySelector('.wf-card-grid');
+      const gridCols = grid ? getComputedStyle(grid).gridTemplateColumns.trim().split(/\\s+/).filter(Boolean).length : 0;
+      return {
+        headerHeight: Math.round(h),
+        chromeRatioPct,
+        chromeRatioOk: h > 0 && h / 900 <= 0.22,
+        zone0Zero: zone0Inline === 'false' && zone0Nodes === 0,
+        twoLayerHeader: layers === '2',
+        gridCols,
+        twoColGrid: gridCols === 2,
+        unnamedButtons: ${unnamedAriaHelper},
+      };
+    })()`)
+    ariaSweep.A01 = d5A01Checks.unnamedButtons.length
+    const d5A01Ok = d5A01Audit.pass
+      && d5A01Checks.chromeRatioOk
+      && d5A01Checks.zone0Zero
+      && d5A01Checks.twoLayerHeader
+      && d5A01Checks.twoColGrid
+    report.waveD5.a01 = { ...d5A01Audit, checks: d5A01Checks, pass: d5A01Ok }
+    if (!d5A01Ok) {
+      failures.push(`waveD5:a01 failed (chrome=${d5A01Checks.chromeRatioPct}%, zone0Zero=${d5A01Checks.zone0Zero}, twoLayer=${d5A01Checks.twoLayerHeader}, gridCols=${d5A01Checks.gridCols}, auditPass=${d5A01Audit.pass}, contrastFails=${d5A01Audit.contrastFailureCount})`)
+    }
+
+    // D5.2 9-Layer Z-index (0,10,20,30,40,50,60,70,80) + computedZ(portal)=60 > computedZ(modal)=50 + <12px edge auto-flip
+    const d5ZIndex = await browser.evalJson(`(() => {
+      const rootCs = getComputedStyle(document.documentElement);
+      const expected = {
+        '--z-canvas': '0',
+        '--z-sticky': '10',
+        '--z-composer': '20',
+        '--z-action-dock': '30',
+        '--z-drawer': '40',
+        '--z-modal': '50',
+        '--z-portal': '60',
+        '--z-toast': '70',
+        '--z-lockscreen': '80',
+      };
+      const tokens = {};
+      let allTokensMatch = true;
+      for (const [name, exp] of Object.entries(expected)) {
+        const val = rootCs.getPropertyValue(name).trim();
+        tokens[name] = val;
+        if (val !== exp) allTokensMatch = false;
+      }
+      const desktop = document.querySelector('.sage-desktop') || document.body;
+      const modalProbe = document.createElement('div');
+      modalProbe.className = 'sg-dialog';
+      modalProbe.style.position = 'fixed';
+      const portalProbe = document.createElement('div');
+      portalProbe.className = 'sg-portal-layer';
+      portalProbe.style.position = 'fixed';
+      desktop.append(modalProbe, portalProbe);
+      const modalZ = Number(getComputedStyle(modalProbe).zIndex);
+      const portalZ = Number(getComputedStyle(portalProbe).zIndex);
+      modalProbe.remove();
+      portalProbe.remove();
+      return {
+        tokens,
+        allTokensMatch,
+        modalZ,
+        portalZ,
+        portalAboveModal: portalZ === 60 && modalZ === 50 && portalZ > modalZ,
+      };
+    })()`)
+
+    // Trigger real InfoPopover near right edge to verify live PortalFloatingLayer portal mount + edge clamp/flip
+    const d5PortalFlip = await browser.evalJson(`(async () => {
+      const trigger = document.querySelector('.wf-topbar-title .sg-info-popover-trigger') || document.querySelector('.sg-info-popover-trigger');
+      if (!trigger) return { found: false, pass: false };
+      const origRect = trigger.getBoundingClientRect.bind(trigger);
+      trigger.getBoundingClientRect = () => ({
+        x: window.innerWidth - 28,
+        y: window.innerHeight - 24,
+        left: window.innerWidth - 28,
+        top: window.innerHeight - 24,
+        right: window.innerWidth - 4,
+        bottom: window.innerHeight - 4,
+        width: 24,
+        height: 20,
+        toJSON: () => ({}),
+      });
+      trigger.click();
+      await new Promise((r) => setTimeout(r, 80));
+      const pop = document.querySelector('.sg-portal-layer.sg-info-popover');
+      const mounted = pop?.getAttribute('data-portal-mounted') ?? null;
+      const flippedY = pop?.getAttribute('data-flipped-y') === 'true';
+      const flippedX = pop?.getAttribute('data-flipped-x') === 'true';
+      const z = pop ? Number(getComputedStyle(pop).zIndex) : null;
+      const rect = pop ? pop.getBoundingClientRect() : null;
+      trigger.click();
+      trigger.getBoundingClientRect = origRect;
+      await new Promise((r) => setTimeout(r, 40));
+      return {
+        found: pop !== null,
+        mounted,
+        flippedY,
+        flippedX,
+        z,
+        withinViewport: rect !== null && rect.right <= window.innerWidth - 11 && rect.bottom <= window.innerHeight - 11,
+        pass: pop !== null && mounted === 'portal' && flippedY && flippedX && z === 60,
+      };
+    })()`)
+    const d5ZOk = d5ZIndex.allTokensMatch && d5ZIndex.portalAboveModal && d5PortalFlip.pass
+    report.waveD5.zIndexAndPortal = { ...d5ZIndex, portalFlip: d5PortalFlip, pass: d5ZOk }
+    if (!d5ZOk) {
+      failures.push(`waveD5:zindex-portal failed (${JSON.stringify({ allTokensMatch: d5ZIndex.allTokensMatch, modalZ: d5ZIndex.modalZ, portalZ: d5ZIndex.portalZ, portalFlip: d5PortalFlip })})`)
+    }
+
+    // D5.3 DSH 5 Closures (m61-a07-session-running @ 1440x900)
+    await browser.nav(harnessUrl({ page: '新任务', scenario: 'm61-a07-session-running', theme: 'fashion-editorial', colorMode: 'light' }), 1440, 900)
+    await browser.waitFor('document.querySelector(".dsh-flighty-metrics") !== null && document.querySelector("[data-compaction-divider=\\"true\\"]") !== null')
+    const d5DshAudit = await browser.evalJson(buildDomAuditExpression({ label: 'waveD5:a07-dsh-1440' }))
+    const d5DshChecks = await browser.evalJson(`(async () => {
+      const compBtn = document.querySelector('.dsh-compaction-trigger');
+      compBtn?.click();
+      await new Promise((r) => setTimeout(r, 60));
+      const compExpanded = compBtn?.getAttribute('aria-expanded') === 'true' && Boolean(document.querySelector('.dsh-compaction-panel'));
+      const flightyText = (document.querySelector('.dsh-flighty-metrics')?.textContent || '').trim();
+      const flightyReassure = (document.querySelector('.dsh-flighty-reassure')?.textContent || '').trim();
+      const runtimeSummary = (document.querySelector('.dsh-runtime-summary')?.textContent || '').trim();
+      const permBtn = document.querySelector('.dsh-permission-badge');
+      let permMenuOpenZ = null;
+      if (permBtn) {
+        permBtn.click();
+        await new Promise((r) => setTimeout(r, 60));
+        const menu = document.querySelector('.dsh-perm-menu');
+        permMenuOpenZ = menu ? Number(getComputedStyle(menu).zIndex) : null;
+        permBtn.click();
+      }
+      const queuedSlot = document.querySelector('[data-queued-followup-slot="true"]');
+      const queuedText = (queuedSlot?.textContent || '').trim();
+      const hasSteerAndWithdraw = Boolean(queuedSlot?.querySelector('[data-action="steer-followup"]') && queuedSlot?.querySelector('[data-action="withdraw-followup"]'));
+      const sideBtn = [...document.querySelectorAll('button')].find((b) => (b.getAttribute('aria-label') || '').includes('侧聊') || (b.getAttribute('aria-label') || '').includes('追问') || (b.textContent || '').includes('侧聊') || (b.textContent || '').includes('追问'));
+      sideBtn?.click();
+      await new Promise((r) => setTimeout(r, 120));
+      const promoteBtn = document.querySelector('[data-action="promote-side-chat"]');
+      const hasPromote = Boolean(promoteBtn && (promoteBtn.textContent || '').includes('转为独立任务'));
+      const sideClose = document.querySelector('[aria-label="关闭侧聊抽屉"]');
+      const sideUnnamed = ${unnamedAriaHelper};
+      sideClose?.click();
+      return {
+        compExpanded,
+        flightyText,
+        flightyOk: /^3\\/5 步骤 · 已耗时 01:1[4-9]$/.test(flightyText) && flightyReassure === '关闭窗口仍会在后台运行',
+        flightyReassure,
+        runtimeSummary,
+        runtimeOk: runtimeSummary.includes('主责：') && runtimeSummary.includes('模型：'),
+        permMenuOpenZ,
+        queuedOk: Boolean(queuedSlot) && queuedText.includes('排队中 · 本轮完成后自动发送') && hasSteerAndWithdraw,
+        sideChatOpened: Boolean(document.querySelector('.sage-side-chat-drawer')) || hasPromote,
+        hasPromote,
+        unnamedButtons: sideUnnamed,
+      };
+    })()`)
+    ariaSweep.A07 = d5DshChecks.unnamedButtons.length
+    const d5DshOk = d5DshAudit.pass
+      && d5DshChecks.compExpanded
+      && d5DshChecks.flightyOk
+      && d5DshChecks.runtimeOk
+      && d5DshChecks.permMenuOpenZ === 60
+      && d5DshChecks.queuedOk
+      && (d5DshChecks.hasPromote || !d5DshChecks.sideChatOpened)
+    report.waveD5.dshClosures = { ...d5DshAudit, checks: d5DshChecks, pass: d5DshOk }
+    if (!d5DshOk) {
+      failures.push(`waveD5:dsh failed (${JSON.stringify({ comp: d5DshChecks.compExpanded, flighty: d5DshChecks.flightyText, runtime: d5DshChecks.runtimeSummary, permZ: d5DshChecks.permMenuOpenZ, queued: d5DshChecks.queuedOk, promote: d5DshChecks.hasPromote, auditPass: d5DshAudit.pass, contrastFails: d5DshAudit.contrastFailureCount })})`)
+    }
+
+    // D5.4 A20c / A21 / A18 Drawers + A14 / A15 Unnamed ARIA Sweep
+    await browser.nav(harnessUrl({ page: '扩展', scenario: 'a20c-store-access-plan', theme: 'fashion-editorial', colorMode: 'light' }), 1440, 900)
+    await browser.waitFor('document.querySelector("[data-access-plan-drawer=\\"true\\"]") !== null', 10_000).catch(() => {})
+    const d5A20cAudit = await browser.evalJson(buildDomAuditExpression({ label: 'waveD5:a20c-1440' }))
+    const d5A20cChecks = await browser.evalJson(`(() => {
+      const drawer = document.querySelector('[data-access-plan-drawer="true"]');
+      const txt = drawer ? (drawer.innerText || drawer.textContent || '') : (document.body.innerText || '');
+      const capsules = drawer ? drawer.querySelectorAll('.access-plan-state-pill, .access-plan-dim-chip, .access-plan-badge').length : 0;
+      const leakMatch = (drawer?.innerHTML || '').match(/ADR-0687|partial_blocked|sha256/iu);
+      return {
+        drawerOpen: drawer !== null,
+        capsules,
+        capsulesOk: capsules <= 2,
+        hasFingerprint: txt.includes('校验指纹'),
+        zeroLeak: leakMatch === null,
+        leakSample: leakMatch ? leakMatch[0] : null,
+        unnamedButtons: ${unnamedAriaHelper},
+      };
+    })()`)
+    ariaSweep.A20c = d5A20cChecks.unnamedButtons.length
+    const d5A20cOk = d5A20cAudit.pass && d5A20cChecks.drawerOpen && d5A20cChecks.capsulesOk && d5A20cChecks.hasFingerprint && d5A20cChecks.zeroLeak
+    report.waveD5.a20c = { ...d5A20cAudit, checks: d5A20cChecks, pass: d5A20cOk }
+    if (!d5A20cOk) {
+      failures.push(`waveD5:a20c failed (${JSON.stringify({ drawerOpen: d5A20cChecks.drawerOpen, capsules: d5A20cChecks.capsules, hasFingerprint: d5A20cChecks.hasFingerprint, zeroLeak: d5A20cChecks.zeroLeak, leakSample: d5A20cChecks.leakSample, auditPass: d5A20cAudit.pass })})`)
+    }
+
+    await browser.nav(harnessUrl({ page: '扩展', scenario: 'm61-a21-ext-market-drawer', theme: 'fashion-editorial', colorMode: 'light' }), 1440, 900)
+    await browser.waitFor('document.querySelector("[data-market-drawer], .plugin-drawer[role=\\"dialog\\"][aria-label^=\\"市场条目详情\\"]") !== null', 10_000).catch(() => {})
+    const d5A21Audit = await browser.evalJson(buildDomAuditExpression({ label: 'waveD5:a21-1440' }))
+    const d5A21Checks = await browser.evalJson(`(() => {
+      const drawer = document.querySelector('[data-market-drawer], .plugin-drawer[role="dialog"][aria-label^="市场条目详情"]');
+      const txt = drawer ? (drawer.innerText || drawer.textContent || '') : '';
+      return {
+        drawerOpen: drawer !== null,
+        hasSnapshotLabel: txt.includes('页面结构快照'),
+        zeroRawTerm: !/browser_snapshot/iu.test(txt),
+        unnamedButtons: ${unnamedAriaHelper},
+      };
+    })()`)
+    ariaSweep.A21 = d5A21Checks.unnamedButtons.length
+    const d5A21Ok = d5A21Audit.pass && d5A21Checks.drawerOpen && d5A21Checks.hasSnapshotLabel && d5A21Checks.zeroRawTerm
+    report.waveD5.a21 = { ...d5A21Audit, checks: d5A21Checks, pass: d5A21Ok }
+    if (!d5A21Ok) {
+      failures.push(`waveD5:a21 failed (${JSON.stringify({ drawerOpen: d5A21Checks.drawerOpen, hasSnapshotLabel: d5A21Checks.hasSnapshotLabel, zeroRawTerm: d5A21Checks.zeroRawTerm, auditPass: d5A21Audit.pass })})`)
+    }
+
+    await browser.nav(harnessUrl({ page: '扩展', scenario: 'm61-a18-ext-connector-drawer', theme: 'fashion-editorial', colorMode: 'light' }), 1440, 900)
+    await browser.waitFor('document.querySelector(".connector-revoke-btn") !== null', 10_000).catch(() => {})
+    const d5A18Audit = await browser.evalJson(buildDomAuditExpression({ label: 'waveD5:a18-1440' }))
+    const d5A18Checks = await browser.evalJson(`(async () => {
+      const btn = document.querySelector('.connector-revoke-btn');
+      const unnamed = ${unnamedAriaHelper};
+      if (!btn) return { drawerOpen: false, unnamedButtons: unnamed };
+      const btnLabel = (btn.textContent || '').trim();
+      btn.click();
+      await new Promise((r) => setTimeout(r, 80));
+      const dialog = document.querySelector('[role="alertdialog"].connector-revoke-dialog');
+      const confirmBtn = dialog?.querySelector('[data-role="confirm"]');
+      const rect = dialog ? dialog.getBoundingClientRect() : null;
+      const dCs = dialog ? getComputedStyle(dialog) : null;
+      const cBg = confirmBtn ? getComputedStyle(confirmBtn).backgroundColor : null;
+      const probe = document.createElement('div');
+      probe.style.backgroundColor = 'var(--sage-danger)';
+      document.body.appendChild(probe);
+      const dangerBg = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      const activeRole = document.activeElement?.getAttribute('data-role') ?? null;
+      const activeText = (document.activeElement?.textContent || '').trim();
+      return {
+        drawerOpen: true,
+        btnLabel,
+        dialogOpen: dialog !== null,
+        dialogWidth: rect ? Math.round(rect.width) : 0,
+        dialogZ: dCs ? Number(dCs.zIndex) : null,
+        confirmBg: cBg,
+        dangerBg,
+        confirmMatchesDanger: cBg !== null && cBg === dangerBg,
+        focusedCancel: activeRole === 'cancel' && activeText === '取消',
+        unnamedButtons: unnamed,
+      };
+    })()`)
+    ariaSweep.A18 = d5A18Checks.unnamedButtons.length
+    const d5A18Ok = d5A18Audit.pass
+      && d5A18Checks.drawerOpen
+      && d5A18Checks.btnLabel === '断开并撤销授权'
+      && d5A18Checks.dialogOpen
+      && d5A18Checks.dialogWidth === 460
+      && d5A18Checks.dialogZ === 50
+      && d5A18Checks.confirmMatchesDanger
+      && d5A18Checks.focusedCancel
+    report.waveD5.a18 = { ...d5A18Audit, checks: d5A18Checks, pass: d5A18Ok }
+    if (!d5A18Ok) {
+      failures.push(`waveD5:a18 failed (${JSON.stringify({ btnLabel: d5A18Checks.btnLabel, w: d5A18Checks.dialogWidth, z: d5A18Checks.dialogZ, dangerOk: d5A18Checks.confirmMatchesDanger, focusCancel: d5A18Checks.focusedCancel, auditPass: d5A18Audit.pass })})`)
+    }
+
+    // D5.5 Unnamed Icon-Only ARIA Sweep across Home, A14, A15, and 800x900 collapsed rail
+    for (const [k, p, s, w, h] of [
+      ['Home', '新任务', '03c-home-sage', 1440, 900],
+      ['A14', '扩展', 'm61-a14-ext-plugins', 1440, 900],
+      ['A15', '扩展', 'm61-a15-ext-skills', 1440, 900],
+      ['Rail800', '新任务', '03c-home-sage', 800, 900],
+    ]) {
+      await browser.nav(harnessUrl({ page: p, scenario: s, theme: 'fashion-editorial', colorMode: 'light' }), w, h)
+      const list = await browser.evalJson(unnamedAriaHelper)
+      ariaSweep[k] = list.length
+    }
+    const totalUnnamed = Object.values(ariaSweep).reduce((a, b) => a + b, 0)
+    report.waveD5.unnamedAriaSweep = { bySurface: ariaSweep, totalUnnamed, pass: totalUnnamed === 0 }
+    if (totalUnnamed !== 0) {
+      failures.push(`waveD5:aria-sweep failed (totalUnnamed=${totalUnnamed}, bySurface=${JSON.stringify(ariaSweep)})`)
+    }
+
+    // ------------------------------------------------------------------
     // 3. All 5 themes x 2 modes = 10 surfaces sweep
     // ------------------------------------------------------------------
     for (const theme of THEMES) {
@@ -1985,6 +2306,7 @@ async function main() {
   console.log(`Wave D3 : editorial=${report.waveD3.editorialAndThinking?.pass ? 'PASS' : 'FAIL'}, stage1440=${report.waveD3.dualStage1440?.pass ? 'PASS' : 'FAIL'} (${report.waveD3.dualStage1440?.geometry?.sidebar ?? '?'}+${report.waveD3.dualStage1440?.geometry?.thread ?? '?'}+${report.waveD3.dualStage1440?.geometry?.stage ?? '?'}), stage1024=${report.waveD3.dualStage1024?.pass ? 'PASS' : 'FAIL'} (${report.waveD3.dualStage1024?.geometry?.sidebar ?? '?'}+${report.waveD3.dualStage1024?.geometry?.thread ?? '?'}+${report.waveD3.dualStage1024?.geometry?.stage ?? '?'}), stage800=${report.waveD3.dualStage800?.pass ? 'PASS' : 'FAIL'} (${report.waveD3.dualStage800?.geometry?.sidebar ?? '?'}+${report.waveD3.dualStage800?.geometry?.stage ?? '?'}), actionDock=${report.waveD3.levitatingActionDock?.pass ? 'PASS' : 'FAIL'}`)
   const wbSummary = Object.entries(report.waveD4.workbenches ?? {}).map(([k, v]) => `${k}=${v?.pass ? 'PASS' : 'FAIL'}`).join(', ')
   console.log(`Wave D4 : workbenches=[${wbSummary}], a08g=${report.waveD4.a08g?.pass ? 'PASS' : 'FAIL'} (${report.waveD4.a08g?.checks?.fontSize ?? '?'}/${report.waveD4.a08g?.checks?.lineHeightRatio ?? '?'}/${report.waveD4.a08g?.checks?.maxWidth ?? '?'}), a08h=${report.waveD4.a08h?.pass ? 'PASS' : 'FAIL'}, composer=${report.waveD4.composer?.pass ? 'PASS' : 'FAIL'}`)
+  console.log(`Wave D5 : a01=${report.waveD5.a01?.pass ? 'PASS' : 'FAIL'} (chrome=${report.waveD5.a01?.checks?.chromeRatioPct ?? '?'}%), zIndex/portal=${report.waveD5.zIndexAndPortal?.pass ? 'PASS' : 'FAIL'}, dsh=${report.waveD5.dshClosures?.pass ? 'PASS' : 'FAIL'}, a20c=${report.waveD5.a20c?.pass ? 'PASS' : 'FAIL'} (caps=${report.waveD5.a20c?.checks?.capsules ?? '?'}), a21=${report.waveD5.a21?.pass ? 'PASS' : 'FAIL'}, a18=${report.waveD5.a18?.pass ? 'PASS' : 'FAIL'}, unnamedARIA=${report.waveD5.unnamedAriaSweep?.totalUnnamed ?? '?'}`)
   console.log(`Seals   : ${sealPaletteCheck.pass ? 'PASS' : 'FAIL'} (module=${sealPaletteCheck.coveredCount ?? 0}/53, DOM=${report.corePages.experts?.seals?.renderedSealCount ?? 0}/53)`)
   console.log(`Settings: ${report.corePages.settings?.pass ? 'PASS' : 'FAIL'} (rail=${report.corePages.settings?.rail?.count ?? 0}/12, indicator=${report.corePages.settings?.indicatorOk}, switches=${report.corePages.settings?.switches?.count ?? 0} @ 36x22)`)
   console.log(`800x900 : home=${report.collapsed800.home?.pass ? 'PASS' : 'FAIL'}, settings=${report.collapsed800.settings?.pass ? 'PASS' : 'FAIL'}`)

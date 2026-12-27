@@ -16,7 +16,7 @@ import {
   runtimeFactLine,
   type CardInstallState,
 } from './plugin-market-runtime.js'
-import { describeMarketInstallFailure } from './extensions-failure-surfaces.js'
+import { describeMarketInstallFailure, sanitizeCapabilityTerm } from './extensions-failure-surfaces.js'
 import { isImeComposing } from '../ui/keyboard-guards.js'
 
 export function MarketPluginDrawer({
@@ -47,6 +47,7 @@ export function MarketPluginDrawer({
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [onClose])
 
+  const isBrowserSkill = entry.id.includes('browser') || entry.displayName.includes('BrowserSkill')
   const runtimeLine = runtimeFactLine(entry, pluginRuntime)
   const mounted = runtimeEntryFor(entry, pluginRuntime)?.enabled === true
   const busy = installState.kind === 'running'
@@ -85,18 +86,25 @@ export function MarketPluginDrawer({
             type="button"
             className="text-button"
             aria-label="关闭扩展包详情抽屉"
+            title="关闭扩展包详情抽屉"
             onClick={onClose}
           >
             关闭
           </button>
         </header>
 
-        <p className="page-note">{entry.summary}</p>
-        <p className="page-note">{entry.ecomReason}</p>
+        <p className="page-note">{sanitizeCapabilityTerm(entry.summary)}</p>
+        <p className="page-note">{sanitizeCapabilityTerm(entry.ecomReason)}</p>
 
         <section aria-label="兼容性与受控扩展点">
           <h2>兼容性与受控扩展点</h2>
           <dl className="market-card-facts">
+            {isBrowserSkill ? (
+              <div>
+                <dt>核心能力</dt>
+                <dd>页面结构快照</dd>
+              </div>
+            ) : null}
             <div>
               <dt>兼容性</dt>
               <dd>
@@ -110,7 +118,7 @@ export function MarketPluginDrawer({
             </div>
             <div>
               <dt>权限</dt>
-              <dd>{entry.permissions}</dd>
+              <dd>{sanitizeCapabilityTerm(entry.permissions)}</dd>
             </div>
             <div>
               <dt>凭据</dt>

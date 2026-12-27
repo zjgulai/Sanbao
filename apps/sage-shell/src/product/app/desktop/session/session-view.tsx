@@ -738,6 +738,17 @@ export function DesktopSessionView({
               sideChats,
               quotedExcerpt: turnStatusSummary ?? messages.filter((m) => m.role === 'assistant').at(-1)?.text.slice(0, 120) ?? null,
               ...(onSuggest === undefined ? {} : { onAdoptToMain: (text: string) => onSuggest(text, true) }),
+              onPromoteToTask: async (carriedSummary: string) => {
+                if (matterRef !== undefined && matterRef !== '') {
+                  const out = await forkDesktopDraft(carriedSummary, {
+                    sessionId: sessionId !== null && sessionId !== '' ? sessionId : matterRef,
+                    turn: Math.max(0, turnStreams.length - 1),
+                  })
+                  if (out.ok) { setReplyNote('已将侧边追问转为独立任务草稿。'); closeSideChat(); return }
+                }
+                onSuggest?.(carriedSummary, false)
+                closeSideChat()
+              },
               ...(matterRef === undefined ? {} : { matterRef }),
               onClose: closeSideChat,
               ...(onSideChatChanged === undefined ? {} : { onChanged: onSideChatChanged }),

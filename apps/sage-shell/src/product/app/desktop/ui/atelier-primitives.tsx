@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 
 import { Icon } from './icons.js'
+import { PortalFloatingLayer } from './portal-layer.js'
 
 export type StatusDotTone = 'success' | 'warning' | 'danger' | 'neutral'
 
@@ -34,6 +35,7 @@ export function InfoPopover({ content, label = '查看规则说明', className }
   const tooltipId = useId()
   const wrapRef = useRef<HTMLSpanElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
+  const floatingRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (!open) return undefined
@@ -45,7 +47,8 @@ export function InfoPopover({ content, label = '查看规则说明', className }
       triggerRef.current?.focus()
     }
     const onOutside = (event: Event): void => {
-      if (event.target instanceof Node && !wrapRef.current?.contains(event.target)) {
+      if (!(event.target instanceof Node)) return
+      if (!wrapRef.current?.contains(event.target) && !floatingRef.current?.contains(event.target)) {
         setPinned(false)
         setHovered(false)
       }
@@ -72,6 +75,7 @@ export function InfoPopover({ content, label = '查看规则说明', className }
         type="button"
         className="sg-info-popover-trigger"
         aria-label={label}
+        title={label}
         aria-expanded={open}
         aria-haspopup="dialog"
         aria-describedby={open ? tooltipId : undefined}
@@ -86,7 +90,20 @@ export function InfoPopover({ content, label = '查看规则说明', className }
       >
         <Icon name="info" size={14} />
       </button>
-      {open ? <span id={tooltipId} role="tooltip" className="sg-info-popover">{content}</span> : null}
+      <PortalFloatingLayer
+        anchorRef={triggerRef}
+        floatingRef={floatingRef}
+        open={open}
+        id={tooltipId}
+        role="tooltip"
+        className="sg-info-popover"
+        preferredVertical="below"
+        preferredHorizontal="start"
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => setHovered(false)}
+      >
+        {content}
+      </PortalFloatingLayer>
     </span>
   )
 }

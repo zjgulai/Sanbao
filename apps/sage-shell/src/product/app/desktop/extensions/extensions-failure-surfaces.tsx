@@ -53,6 +53,11 @@ export function formatPluginVersion(version: string): string {
   return /^\d/u.test(trimmed) ? `v${trimmed}` : trimmed
 }
 
+/** Wave D5 (ADR-0725): map raw browser-skill capability identifiers to plain Chinese seller labels. */
+export function sanitizeCapabilityTerm(text: string): string {
+  return text.replace(/\b(?:bsk_)?browser_snapshot\b/giu, '页面结构快照')
+}
+
 export function describeMarketInstallFailure(code: string, detail?: string | null): string {
   if (nonEmpty(detail) && detail.trim() !== '') {
     const cleaned = detail.trim()

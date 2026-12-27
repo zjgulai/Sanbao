@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ComposerBindingsRow } from './composer-bindings-row.js'
+import { ComposerMultimodalSoftHint, type DshPermissionPreset } from './composer-runtime-bar.js'
 import { ComposerChipStrip } from './composer-chip-strip.js'
 import { FirstConnectGuide } from './first-connect-guide.js'
 import { ComposerHints } from './composer-hints.js'
@@ -99,8 +100,10 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
   const [slashPlacement, setSlashPlacement] = useState<'above' | 'below'>('above')
   const [slashMaxHeight, setSlashMaxHeight] = useState<number>(320)
   const [reasoningDepth, setReasoningDepth] = useState<'fast' | 'deep'>('fast')
-  const [focused, setFocused] = useState(false)
-  const [imeActive, setImeActive] = useState(false)
+  const [focused, setFocused] = useState(false); const [imeActive, setImeActive] = useState(false)
+  const [permissionPreset, setPermissionPreset] = useState<DshPermissionPreset>('workspace-write-approval')
+  const [multimodalOverride, setMultimodalOverride] = useState(false)
+  const activeModelLabel = multimodalOverride ? '自动' : (catalogDefault !== undefined && catalogDefault.trim() !== '' ? catalogDefault.trim() : '自动')
   const pastes = useComposerFoldedPastes()
   const { mode, pickMode, closeMode, skill, setSkill, plugin, setPlugin } = useComposerModeAndSelections({
     inputSelections, sessionPlanMode, hasSession, focusInput, setNotice, onRefreshState,
@@ -419,9 +422,9 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
         {...(sessionGoal === undefined ? {} : { sessionGoal })}
         kbSelectedItems={kb.selectedItems} onToggleKb={kb.toggleBase}
         hasSession={hasSession} draft={draft} changeDraft={changeDraft} setNotice={setNotice}
-        {...(onRefreshState === undefined ? {} : { onRefreshState })}
-        focusInput={focusInput}
-      />
+        {...(onRefreshState === undefined ? {} : { onRefreshState })} focusInput={focusInput} />
+      <ComposerMultimodalSoftHint attachments={visibleAttachments} activeModelId={activeModelLabel}
+        onRestoreMultimodal={() => { setMultimodalOverride(true); setNotice('已切回多模态模型，当前图片附件已保留。') }} />
       <ComposerPasteChips items={pastes.items} onToggle={pastes.toggle} onRemove={pastes.remove} />
       <textarea ref={inputRef} aria-label="任务输入" placeholder={activeExpert !== undefined && activeExpert !== null ? `回复${activeExpert.alias}，或补充要求…` : '描述你的目标，敲 / 调能力，@ 呼叫专家…'} value={draft}
         onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
@@ -545,14 +548,11 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
       <DownloadsIntakePill matterRef={matterRef} hasSession={hasSession} onRefreshState={onRefreshState} />
       <ComposerPreSendPreviewBar expertAlias={activeExpert?.alias ?? null} skillNames={[...(skill !== null ? [skill.name] : []), ...(inputSelections?.state === 'read' ? inputSelections.selected.filter((s) => s.kind === 'skill' && s.ref !== skill?.name).map((s) => s.ref) : [])]} attachmentCount={visibleAttachments.length} mode={mode} hasDraft={draft.trim() !== ''} knowledgeSummary={kb.knowledgeSummary} strictBlocked={kb.strictBlocked} />
       <ComposerHints contextUsage={contextUsage} localTokenLimits={localTokenLimits ?? null} />
-      <ComposerBindingsRow activeExpert={activeExpert}
-        {...(onPickExpert === undefined ? {} : { onPickExpert })}
-        expertLocked={expertLocked}
-        {...(expertRoster === undefined ? {} : { presetRoster: expertRoster })}
-        contextUsage={contextUsage} modelRoutesController={modelRoutesController}
-        {...(catalogDefault !== undefined ? { catalogDefault } : {})}
-        {...(onConfigureModels === undefined ? {} : { onConfigureModels })}
-        reasoningDepth={reasoningDepth} onChangeReasoningDepth={setReasoningDepth}
+      <ComposerBindingsRow activeExpert={activeExpert} expertLocked={expertLocked} contextUsage={contextUsage} modelRoutesController={modelRoutesController}
+        {...(onPickExpert === undefined ? {} : { onPickExpert })} {...(expertRoster === undefined ? {} : { presetRoster: expertRoster })}
+        {...(catalogDefault !== undefined ? { catalogDefault } : {})} {...(onConfigureModels === undefined ? {} : { onConfigureModels })}
+        reasoningDepth={reasoningDepth} onChangeReasoningDepth={setReasoningDepth} sessionColumn={sessionColumn && (expertLocked || executing || paused)}
+        modelLabel={activeModelLabel} permissionPreset={permissionPreset} onChangePermissionPreset={setPermissionPreset}
         {...(onToggleCompanionBrowser === undefined ? {} : { companionBrowserOpen: companionBrowserOpen === true, onToggleCompanionBrowser })}
         knowledgeBoundarySummary={kb.knowledgeSummary} />
     </div>

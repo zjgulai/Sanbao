@@ -368,8 +368,10 @@ export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, ins
         ? <MarketPrelaunchBlank headingLabel={`市场 · ${enKind}`} />
         : <>
     {storeOffline ? <StoreMarketOfflineBanner onRetry={() => onRetryStore?.()} /> : null}
-    <h1>发现 <span className="market-kind">{enKind}</span></h1>
-    <p className="page-note">{subtitle}</p>
+    <div className="market-heading-row">
+      <h1>发现 <span className="market-kind">{enKind}</span></h1>
+      <p className="page-note market-inline-subtitle">{subtitle}</p>
+    </div>
     <div className="market-filter-row">
       <div className="page-tools" aria-label="市场类别">
         {categories.map((label) => <button key={label} type="button"

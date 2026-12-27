@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 
+import { StatusDot } from '../ui/atelier-primitives.js'
 import { Icon } from '../ui/icons.js'
 import type { PlatformTag } from '../../../../domain/business-scenarios-catalog.js'
 
@@ -116,10 +117,10 @@ export function WorkflowDetailDrawer({
         <h2>{item.title}</h2>
         <div className="wf-drawer-pills">
           <span className="wf-pill">工作流</span>
-          <span className="wf-status-pill" data-status={item.status}>{item.badgeLabel}</span>
+          <StatusDot tone={item.status === 'live' ? 'success' : 'neutral'} label={item.badgeLabel} />
         </div>
       </div>
-      <button type="button" className="wf-drawer-close" aria-label="关闭抽屉" onClick={onClose}>
+      <button type="button" className="wf-drawer-close" aria-label="关闭抽屉" title="关闭工作流详情抽屉" onClick={onClose}>
         <Icon name="close" size={16} />
       </button>
     </div>
@@ -141,6 +142,7 @@ export function WorkflowDetailDrawer({
           <button
             type="button"
             className={copied ? 'sg-button wf-copy-done' : 'sg-button'}
+            title="复制外部 AI 工具接入提示词"
             onClick={copyConnectPrompt}>
             {copied ? '✓ 已复制' : '接入其他 AI 工具'}
           </button>

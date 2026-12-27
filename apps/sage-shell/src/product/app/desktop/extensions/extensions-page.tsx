@@ -7,7 +7,7 @@ import { buildPluginInventoryProjection, type InstalledPluginView } from '../../
 import { presetSkillCatalog, type PresetSkill } from './preset-skills.js'
 import { BUILTIN_MCP_TOOL_SCHEMAS } from '../../../commerce/overseas-commerce-engine.js'
 import { readSessionWindowBag, writeSessionWindowBag } from '../settings/settings-view.js'
-import { PageHeader } from '../ui/page-header.js'
+import { InfoPopover, StatusDot } from '../ui/atelier-primitives.js'
 import { handleTablistKeyDown } from '../ui/tablist.js'
 import { TabPanel } from '../ui/tab-panel.js'
 import { BuiltinConnectorDetail, InstalledEntryDetail, type InstalledExtensionDetail } from './extension-items.js'
@@ -191,10 +191,11 @@ export function ExtensionsPage(props: ExtensionsPageProps = {}): ReactNode {
   }
   const pendingRestartTotal = (pluginProjection?.pendingRestartCount ?? 0)
     + (mcpCatalog?.state === 'read' ? mcpCatalog.servers.filter((s) => s.state === 'saved').length : 0)
-  const tabsRow = <div className="page-tabs" role="tablist" aria-label="扩展类型" onKeyDown={handleTablistKeyDown}>
+  const tabsRow = <div className="page-tabs sg-segmented ext-sliding-pill" role="tablist" aria-label="扩展类型" onKeyDown={handleTablistKeyDown}>
     {EXTENSION_TABS.map((label) => <button key={label} type="button" role="tab" aria-label={label}
       id={`extensions-management-tab-${label}`} aria-controls="extensions-management-panel"
-      aria-selected={tab === label} tabIndex={tab === label ? 0 : -1} className={tab === label ? 'active' : ''}
+      aria-selected={tab === label} tabIndex={tab === label ? 0 : -1}
+      className={tab === label ? 'sg-segmented-item active' : 'sg-segmented-item'}
       onClick={() => {
         setTab(label); if (label !== '市场') setMarketKindState(label)
         setAdding(false); setAddMenuOpen(false); setAddNote(''); setDetail(null); setPluginReceiptNotice(null); setConnectorCategory('all')
@@ -202,9 +203,23 @@ export function ExtensionsPage(props: ExtensionsPageProps = {}): ReactNode {
       {label === '市场' ? null : <span className="extensions-count">{countOf(label)}</span>}</button>)}
   </div>
 
-  const isRootExtList = !market
-    && (kind === '扩展包' || kind === '技能' || kind === '连接器')
-    && detail === null && !adding && !initialReadFailed && !refreshFailed && storeResilience === undefined
+  const extTopbarLayer1 = (
+    <div className="ext-topbar-layer1">
+      <div className="wf-topbar-title">
+        <h1>扩展管理</h1>
+        <InfoPopover
+          label="查看官方源与生效说明"
+          content="仅展示 Sage 官方源 · 配置修改需重启生效；安装无需二次确认。"
+        />
+        <span className="ext-topbar-subtitle">管理本机已安装的扩展包、连接器和技能。</span>
+      </div>
+      <div className="wf-topbar-actions">
+        <span className="wf-ready-pill">
+          <StatusDot tone="success" label="已就绪" />
+        </span>
+      </div>
+    </div>
+  )
 
   if (detail !== null && detail.kind !== 'mcp-server' && detail.kind !== 'plugin' && detail.kind !== 'skill') {
     return <section className="extensions-page" aria-label="扩展详情" data-zone0-inline="false">
@@ -219,8 +234,10 @@ export function ExtensionsPage(props: ExtensionsPageProps = {}): ReactNode {
     const skillsCat = effectiveRead !== null ? effectiveRead.categories.skills : null
     const installedSkills = skillsCat?.state === 'read' ? skillsCat.items : localItems.技能
     return <>
-      <PageHeader title="扩展管理" subtitle="管理本机已安装的扩展包、连接器和技能。" showZone0={false} />
-      <div className="sg-toolbar page-tools extensions-install-row">{tabsRow}</div>
+      <header className="ext-atelier-header" data-ext-topbar-layers="2" data-zone0-inline="false">
+        {extTopbarLayer1}
+        <div className="ext-topbar-layer2">{tabsRow}</div>
+      </header>
       <section className="extensions-page" aria-label="扩展市场" data-zone0-inline="false">
         <ExtensionsMarketView kind={kind} onKind={setMarketKind}
           onBack={() => { setTab(kind); void controller?.refresh(); if (runtimeAvailable) void readPluginInstallStatus().then(setPluginInstallStatus) }}
@@ -238,8 +255,18 @@ export function ExtensionsPage(props: ExtensionsPageProps = {}): ReactNode {
       </section>
     </>
   }
-  return <section className="extensions-page" aria-label="扩展管理" data-zone0-inline={isRootExtList ? 'true' : 'false'}>
-    <PageHeader title="扩展管理" subtitle="管理本机已安装的扩展包、连接器和技能。" />
+  return <section className="extensions-page" aria-label="扩展管理" data-zone0-inline="false">
+    <header className="ext-atelier-header" data-ext-topbar-layers="2">
+      {extTopbarLayer1}
+      <ExtensionsInstallToolbar
+        tabsRow={tabsRow} kind={kind} query={query} setQuery={setQuery} addMenuOpen={addMenuOpen} setAddMenuOpen={setAddMenuOpen}
+        onRefresh={refreshAll} onCreateViaChat={onCreateViaChat}
+        onOpenPluginMarket={() => { setAddNote(''); setMarketKind('扩展包'); setTab('市场') }}
+        onOpenLocalSkillForm={onUseSkill === undefined ? undefined : () => { setLocalFormOpen(true); setLocalSkillPick(null); setLocalSkillNote(''); setAddNote('') }}
+        onFallbackAddNote={() => setAddNote(EXTENSION_ADD_NOTE)}
+        onOpenAddConnector={() => { setEditingMcpServer(null); setAdding(true) }}
+      />
+    </header>
     {returnToSession ? <div className="sg-global-notice first-connect-return-bar" role="status" data-return-to-session="true">
       <span>已就绪 · 点击返回原会话继续执行</span>
       <button type="button" className="text-button" aria-label="返回原会话"
@@ -249,14 +276,6 @@ export function ExtensionsPage(props: ExtensionsPageProps = {}): ReactNode {
       <span>{`有 ${String(pendingRestartTotal)} 项扩展或连接变更待重启生效。`}</span>
       <button type="button" className="text-button" aria-label="立即重启生效" onClick={handleRestartMcpHost}>立即重启生效</button>
     </div> : null}
-    <ExtensionsInstallToolbar
-      tabsRow={tabsRow} kind={kind} query={query} setQuery={setQuery} addMenuOpen={addMenuOpen} setAddMenuOpen={setAddMenuOpen}
-      onRefresh={refreshAll} onCreateViaChat={onCreateViaChat}
-      onOpenPluginMarket={() => { setAddNote(''); setMarketKind('扩展包'); setTab('市场') }}
-      onOpenLocalSkillForm={onUseSkill === undefined ? undefined : () => { setLocalFormOpen(true); setLocalSkillPick(null); setLocalSkillNote(''); setAddNote('') }}
-      onFallbackAddNote={() => setAddNote(EXTENSION_ADD_NOTE)}
-      onOpenAddConnector={() => { setEditingMcpServer(null); setAdding(true) }}
-    />
     <TabPanel id="extensions-management-panel" labelledBy={`extensions-management-tab-${kind}`}>
       {localFormOpen && kind !== '扩展包' ? <LocalExtensionRegisterSection
         kind={kind} localSkillPick={localSkillPick} localSkillNote={localSkillNote} localName={localName}
