@@ -10,6 +10,7 @@ import type { DesktopReadState } from '../session/session-controller.js'
 import type { Page } from '../desktop-home-content.js'
 import { BillingFallbackNoticeBanner, FirstAccountModal } from '../settings/billing-account-modals.js'
 import type { SettingsPane } from '../settings/settings-view.js'
+import { WorkspaceLockModal } from '../settings/workspace-lock-modal.js'
 import { CommandPaletteModal } from './command-palette-modal.js'
 import { Icon } from './icons.js'
 import { explainRefusal } from './reason-copy.js'
@@ -111,34 +112,7 @@ export interface DesktopShellOverlaysProps {
   readonly onOpenFullSearch?: () => void
 }
 
-export function WorkspaceLockModal({
-  reason,
-  onUnlock,
-}: {
-  readonly reason: string | null
-  readonly onUnlock: () => void
-}): ReactNode {
-  const headline = reason === 'idle-timeout'
-    ? '已闲置超过 15 分钟，工作台已自动锁定'
-    : reason === 'system-lock' || reason === 'system-suspend'
-      ? '检测到系统锁屏或休眠，工作台已锁定'
-      : '工作台已锁定'
-  return (
-    <div className="ds1-modal-backdrop sage-lockscreen-overlay" role="dialog" aria-modal="true" aria-label="工作台已锁定" data-workspace-lock="true">
-      <div className="ds1-modal-card is-switch-confirm">
-        <div className="models-section-head">
-          <h2><Icon name="settings" size={16} /> {headline}</h2>
-        </div>
-        <p>锁定期间自动化规则仍在后台按计划执行，未保存的草稿与会话状态已完整保留。</p>
-        <div className="ds1-modal-actions">
-          <button type="button" className="primary-button" aria-label="解锁工作台" onClick={onUnlock}>
-            解锁工作台
-          </button>
-        </div>
-      </div>
-    </div>
-  )
-}
+export { WorkspaceLockModal }
 
 export function DesktopShellOverlays(props: DesktopShellOverlaysProps): ReactNode {
   const {

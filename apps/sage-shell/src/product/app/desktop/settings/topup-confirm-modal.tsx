@@ -56,11 +56,11 @@ export function TopupConfirmModal({
     >
       <header className="knowledge-dialog-header">
         <strong>加购与充值确认</strong>
-        <button type="button" className="icon-button" aria-label="关闭加购确认" onClick={onClose}>
+        <button type="button" className="icon-button" aria-label="关闭加购确认" title="关闭加购确认" onClick={onClose}>
           <Icon name="close" size={16} />
         </button>
       </header>
-      <div className="empty-card">
+      <div className="topup-summary-well">
         {cloudBilling !== undefined && cloudBilling !== null
           ? <dl className="market-card-facts ds1-num">
             <div><dt>当前计费主体</dt><dd>{activeAccount?.displayName ?? (cloudBilling.displayName || '当前云端账户')}</dd></div>

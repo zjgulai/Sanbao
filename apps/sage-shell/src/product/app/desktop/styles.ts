@@ -16,6 +16,11 @@ import { SAGE_SESSION_CSS } from './session/styles-session.js'
 import { SAGE_SESSION_EDITORIAL_CSS } from './session/styles-session-editorial.js'
 import { SAGE_ATELIER_STAGE_CSS } from './session/styles-atelier-stage.js'
 import { SAGE_WAVE_D6_CSS } from './ui/styles-wave-d6.js'
+import { SAGE_WAVE_D7_EXPERTS_CSS } from './experts/styles-wave-d7-experts.js'
+import { SAGE_WAVE_D7_KNOWLEDGE_CSS } from './knowledge/styles-wave-d7-knowledge.js'
+import { SAGE_WAVE_D7_BILLING_CSS } from './settings/styles-wave-d7-billing.js'
+import { SAGE_WAVE_D7_PERSONAL_CSS } from './settings/styles-wave-d7-personal.js'
+import { SAGE_WAVE_D7_SYSTEM_CSS } from './settings/styles-wave-d7-system.js'
 import { SAGE_PREVIEW_PANEL_WIDTH } from '../../contracts.js'
 import { SAGE_FONT_FAMILY } from '../../fonts.js'
 
@@ -214,7 +219,6 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .settings-appearance .appearance-style-block { display: grid; gap: 12px; padding: 0 0 20px; border-bottom: 1px solid var(--sage-divider-hairline); }
 .settings-appearance .appearance-field-label { font-size: var(--sage-fs-body-sm); font-weight: 600; color: var(--sage-ink); }
 .settings-appearance .style-card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; min-width: 0; }
-.settings-appearance .appearance-choice-row { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
 .settings-appearance .appearance-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 .settings-appearance .appearance-actions button[type="submit"] { justify-self: auto; margin-top: 0; }
 }
@@ -330,9 +334,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .experts-group-title .extensions-count { font-size: var(--sage-fs-sm); font-weight: 400; color: var(--sage-faint); }
 .expert-card { cursor: pointer; }
 .sg-avatar{padding:0;border:0;overflow:hidden;flex-shrink:0}
-.sg-avatar--128, .expert-avatar.sg-avatar--128, .expert-avatar-initial--128 { width: 128px; height: 128px; border-radius: 14px; flex-shrink: 0; }
 .expert-avatar-initial{width:100%;height:100%;font-size:34px;font-weight:600;user-select:none}
-.expert-avatar-initial--128 { font-size: 48px; }
 .expert-alias, .sg-employee-name { margin: 0; font-size: var(--sage-fs-body); line-height: 23px; font-weight: 400; color: var(--sage-muted); overflow-wrap: anywhere; }
 .sg-mission{margin:16px 0 12px;font-size:var(--sage-fs-body);line-height:1.65;flex:1;overflow-wrap:anywhere}
 .sg-traits{align-items:flex-start;margin:0 0 16px;min-height:26px}
@@ -433,3 +435,9 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 + `\n` + SAGE_V2_DS1_CSS
 + `\n` + SAGE_ATELIER_STAGE_CSS
 + `\n` + SAGE_WAVE_D6_CSS
++ `\n` + SAGE_WAVE_D7_EXPERTS_CSS
++ `\n` + SAGE_WAVE_D7_KNOWLEDGE_CSS
++ `\n` + SAGE_WAVE_D7_BILLING_CSS
++ `\n` + SAGE_WAVE_D7_PERSONAL_CSS
++ `\n` + SAGE_WAVE_D7_SYSTEM_CSS
++ `\n.sage-desktop :is(input, textarea)::placeholder { color: var(--sage-muted); opacity: 1; }`

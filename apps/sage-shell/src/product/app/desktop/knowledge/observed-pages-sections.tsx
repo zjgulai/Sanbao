@@ -5,8 +5,10 @@ import { createDesktopKnowledgeBase, type DesktopPlaybookRun } from '../client/c
 import type { DesktopKnowledgeBase } from '../client/client-readout-parsers.js'
 import type { DesktopCopyCatalog } from '../ui/copy-catalog-en.js'
 import { Modal } from '../ui/dialog.js'
-import { handleTablistKeyDown } from '../ui/tablist.js'
+import { StatusDot } from '../ui/atelier-primitives.js'
+import { SegmentedControl } from '../ui/segmented-control.js'
 import { explainRefusal } from '../ui/reason-copy.js'
+import type { KnowledgeCategoryFilter } from './knowledge-bases-view.js'
 import type { KnowledgeWorkspaceOption } from './observed-pages.js'
 
 export function knowledgeBaseCardFacts(base: DesktopKnowledgeBase): { readonly label: string, readonly value: string }[] {
@@ -171,10 +173,14 @@ export function AppendKnowledgeCardDialog({ baseId, baseName, onClose, onCreated
 
 export function KnowledgeToolbarAndFacets({
   engineTotalCount,
+  engineLocalCount,
+  engineMcpCount,
   engineEnabledCount,
   knowledgeView,
   onSelectView,
   openedBaseId,
+  categoryFilter,
+  setCategoryFilter,
   filter,
   setFilter,
   filterOpen,
@@ -186,10 +192,14 @@ export function KnowledgeToolbarAndFacets({
   setCitationFacet,
 }: {
   readonly engineTotalCount: number | null
+  readonly engineLocalCount: number | null
+  readonly engineMcpCount: number | null
   readonly engineEnabledCount: number | null
   readonly knowledgeView: '知识库' | '知识图谱' | '授权范围'
   readonly onSelectView: (view: '知识库' | '知识图谱' | '授权范围') => void
   readonly openedBaseId: string | null
+  readonly categoryFilter: KnowledgeCategoryFilter
+  readonly setCategoryFilter: (category: KnowledgeCategoryFilter) => void
   readonly filter: string
   readonly setFilter: (filter: string) => void
   readonly filterOpen: boolean
@@ -200,32 +210,35 @@ export function KnowledgeToolbarAndFacets({
   readonly citationFacet: 'all' | 'enabled' | 'disabled'
   readonly setCitationFacet: (facet: 'all' | 'enabled' | 'disabled') => void
 }): ReactNode {
+  const hasFilters = filter !== '全部工作区' || categoryFilter !== 'all' || citationFacet !== 'all' || kbQuery.trim() !== ''
   return <>
     <div className="kb-engine-bar" aria-label="知识检索引擎概览">
-      <span className="kb-engine-pill">全文与语义混合检索（离线可用）</span>
-      <span className="kb-engine-pill">范围：本地库 + 外部按需查询</span>
+      <StatusDot tone="success" label="全文与语义混合检索（离线可用）" />
+      <span className="kb-engine-sep" aria-hidden="true">·</span>
+      <span className="kb-engine-pill">
+        {engineLocalCount !== null && engineMcpCount !== null
+          ? `本地 ${String(engineLocalCount)} 座 · 外部 ${String(engineMcpCount)} 座${engineMcpCount > 0 ? '（文档数：未知）' : ''}`
+          : '范围：本地库 + 外部按需查询（文档数：未知）'}
+      </span>
       {engineTotalCount !== null && engineEnabledCount !== null
-        ? <span className="kb-engine-pill kb-engine-pill-num">{`共 ${String(engineTotalCount)} 座 · 已开启引用 ${String(engineEnabledCount)} 座`}</span>
+        ? <>
+          <span className="kb-engine-sep" aria-hidden="true">·</span>
+          <span className="kb-engine-pill kb-engine-pill-num">{`共 ${String(engineTotalCount)} 座 · 已开启引用 ${String(engineEnabledCount)} 座`}</span>
+        </>
         : null}
     </div>
     <div className="sg-toolbar knowledge-topbar">
-      <div className="page-tabs" role="tablist" aria-label="知识视图" onKeyDown={handleTablistKeyDown}>
-        <button type="button" role="tab" aria-label="知识库" aria-selected={knowledgeView === '知识库'}
-          id="knowledge-view-tab-list" aria-controls="knowledge-view-panel"
-          tabIndex={knowledgeView === '知识库' ? 0 : -1}
-          className={knowledgeView === '知识库' ? 'active' : ''}
-          onClick={() => onSelectView('知识库')}>知识库</button>
-        <button type="button" role="tab" aria-label="知识图谱" aria-selected={knowledgeView === '知识图谱'}
-          id="knowledge-view-tab-graph" aria-controls="knowledge-view-panel"
-          tabIndex={knowledgeView === '知识图谱' ? 0 : -1}
-          className={knowledgeView === '知识图谱' ? 'active' : ''}
-          onClick={() => onSelectView('知识图谱')}>知识图谱</button>
-        <button type="button" role="tab" aria-label="授权范围" aria-selected={knowledgeView === '授权范围'}
-          id="knowledge-view-tab-auth" aria-controls="knowledge-view-panel"
-          tabIndex={knowledgeView === '授权范围' ? 0 : -1}
-          className={knowledgeView === '授权范围' ? 'active' : ''}
-          onClick={() => onSelectView('授权范围')}>授权范围</button>
-      </div>
+      <SegmentedControl
+        roleMode="tablist"
+        label="知识视图"
+        value={knowledgeView}
+        onChange={onSelectView}
+        options={[
+          { value: '知识库', label: '知识库', id: 'knowledge-view-tab-list', ariaControls: 'knowledge-view-panel', ariaLabel: '知识库' },
+          { value: '知识图谱', label: '知识图谱', id: 'knowledge-view-tab-graph', ariaControls: 'knowledge-view-panel', ariaLabel: '知识图谱' },
+          { value: '授权范围', label: '授权范围', id: 'knowledge-view-tab-auth', ariaControls: 'knowledge-view-panel', ariaLabel: '授权范围' },
+        ]}
+      />
       <div className="knowledge-topbar-tools">
         {knowledgeView === '知识库' && openedBaseId === null
           ? <div className="relative">
@@ -247,15 +260,29 @@ export function KnowledgeToolbarAndFacets({
       </div>
     </div>
     {knowledgeView === '知识库' && openedBaseId === null
-      ? <div className="sg-facet-row" role="group" aria-label="知识库引用状态筛选">
-        {([['all', '全部引用状态'], ['enabled', '引用已开启'], ['disabled', '引用已关闭']] as const).map(([key, label]) => (
-          <button key={key} type="button" className="sg-facet-chip" aria-pressed={citationFacet === key}
-            onClick={() => setCitationFacet(key)}>{label}</button>
-        ))}
-        {filter !== '全部工作区' || citationFacet !== 'all' || kbQuery.trim() !== ''
-          ? <button type="button" className="text-button" aria-label="清空知识库筛选"
-            onClick={() => { setFilter('全部工作区'); setCitationFacet('all'); setKbQuery('') }}>清空筛选</button>
-          : null}
+      ? <div className="kb-category-row">
+        <SegmentedControl<KnowledgeCategoryFilter>
+          label="知识库分类"
+          value={categoryFilter}
+          onChange={setCategoryFilter}
+          options={[
+            { value: 'all', label: '全部', ariaLabel: '分类 全部' },
+            { value: 'personal', label: '我的', ariaLabel: '分类 我的' },
+            { value: 'workspace', label: '工作区', ariaLabel: '分类 工作区' },
+            { value: 'mcp', label: '外部库', ariaLabel: '分类 外部库' },
+            { value: 'sage_pack', label: '官方知识包', ariaLabel: '分类 官方知识包' },
+          ]}
+        />
+        <div className="sg-facet-row" role="group" aria-label="知识库引用状态筛选">
+          {([['all', '全部引用状态'], ['enabled', '引用已开启'], ['disabled', '引用已关闭']] as const).map(([key, label]) => (
+            <button key={key} type="button" className="sg-facet-chip" aria-pressed={citationFacet === key}
+              onClick={() => setCitationFacet(key)}>{label}</button>
+          ))}
+          {hasFilters
+            ? <button type="button" className="text-button" aria-label="清空知识库筛选"
+              onClick={() => { setFilter('全部工作区'); setCategoryFilter('all'); setCitationFacet('all'); setKbQuery('') }}>清空筛选</button>
+            : null}
+        </div>
       </div>
       : null}
   </>

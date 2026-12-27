@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { nonEmpty } from '../../../../base/non-empty.js'
 import { isRecord } from '../../../../base/record.js'
 import { SAGE_SETTINGS_PATH } from '../../../contracts.js'
@@ -178,22 +178,6 @@ export function runExpertSandboxTest(
 
 const SKILL_OPTIONS = ['需求分析', '任务拆解', '方案设计', '数据分析', '文档撰写'] as const
 const TOOL_OPTIONS = ['工作区文件', '知识库检索', '代码执行', '外部连接'] as const
-
-const STEPPER_STYLE: CSSProperties = {
-  display: 'flex',
-  flexWrap: 'wrap',
-  alignItems: 'center',
-  gap: 6,
-  listStyle: 'none',
-  margin: 0,
-  padding: 0,
-}
-
-const BOUNDARY_BLOCK_STYLE: CSSProperties = {
-  borderTop: '1px solid var(--sage-border-tertiary)',
-  paddingTop: 12,
-  marginTop: 12,
-}
 
 function toggle(list: readonly string[], value: string): readonly string[] {
   return list.includes(value) ? list.filter(item => item !== value) : [...list, value]
@@ -390,24 +374,24 @@ function StepFields({
       </>
     case 'sandbox':
       return <div aria-label="发布前沙盒测试验证">
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+        <div>
           <strong>1. 岗位 SOP 职责</strong>
           <p className="sg-help">{nonEmpty(draft.duty.trim()) ? draft.duty : '尚未填写职责描述；请返回第 2 步补全。'}</p>
         </div>
-        <div style={BOUNDARY_BLOCK_STYLE}>
+        <div className="wizard-boundary-block">
           <strong>2. 岗位默认知识库（支持按角色沉淀）</strong>
           <p className="sg-help">{nonEmpty(draft.knowledge.trim()) ? draft.knowledge : '未指定专属范围，将沿用岗位默认知识库（支持按角色沉淀）。'}</p>
         </div>
-        <div style={BOUNDARY_BLOCK_STYLE}>
+        <div className="wizard-boundary-block">
           <strong>3. 声明取用的扩展能力（已声明 ≠ 已加载）</strong>
           <p className="sg-help">
             {`技能：${draft.skills.length > 0 ? draft.skills.join('、') : '未声明'} · 工具与连接：${draft.tools.length > 0 ? draft.tools.join('、') : '未声明'}（已声明 ≠ 已加载）`}
           </p>
         </div>
-        <div style={BOUNDARY_BLOCK_STYLE}>
+        <div className="wizard-boundary-block">
           <strong>第 6 步 · 发布前测试对话验证（沙盒）</strong>
-          <div className="page-tools" style={{ marginTop: 8 }}>
-            <input style={{ flex: '1 1 260px', maxWidth: 'none' }} aria-label="沙盒测试输入"
+          <div className="wizard-sandbox-input-row">
+            <input aria-label="沙盒测试输入"
               placeholder={DEFAULT_SANDBOX_PROMPT}
               value={sandboxPrompt}
               onChange={(e) => setSandboxPrompt(e.currentTarget.value)} />
@@ -416,14 +400,15 @@ function StepFields({
             </button>
           </div>
           {sandboxReply !== null
-            ? <div role="region" aria-label="沙盒测试回复" style={{ ...BOUNDARY_BLOCK_STYLE, background: 'var(--sage-raised)', padding: 12, borderRadius: 10 }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+            ? <div role="region" aria-label="沙盒测试回复" className="wizard-sandbox-reply">
+              <div className="wizard-sandbox-prompt-pillow">{sandboxReply.prompt}</div>
+              <div className="wizard-sandbox-meta">
                 <span className="control-item-badge">
                   {sandboxReply.report.passed ? '沙盒试检通过（仅本地配置校验）' : '沙盒试检未通过'}
                 </span>
                 <span className="sg-help">{sandboxReply.summary}</span>
               </div>
-              <p style={{ marginTop: 8, marginBottom: 8 }}>{sandboxReply.body}</p>
+              <p className="wizard-sandbox-body">{sandboxReply.body}</p>
               <ul className="sg-profile-list" aria-label="规则命中回执">
                 {sandboxReply.report.checks.map((item, position) => <li key={item.id}>
                   <span>{String(position + 1).padStart(2, '0')}</span>
@@ -435,7 +420,7 @@ function StepFields({
                 </li>)}
               </ul>
             </div>
-            : <p className="sg-help" style={{ marginTop: 8 }}>点击「发送沙箱测试」校验 SOP、默认知识库与已声明扩展能力（已声明 ≠ 已加载），并返回结构化回复与规则命中回执。</p>}
+            : <p className="sg-help">点击「发送沙箱测试」校验 SOP、默认知识库与已声明扩展能力（已声明 ≠ 已加载），并返回结构化回复与规则命中回执。</p>}
         </div>
       </div>
     case 'publish':
@@ -676,43 +661,40 @@ export function NewExpertWizardPage({
       ? '已保留在当前页内存（草稿写入未确认）'
       : `已自动保存本地草稿 · 断点可恢复${formatSavedTime(lastSavedAt)}`
 
+  const progressPct = Math.round(((index + 1) / STEPS.length) * 100)
+
   return <div className="sage-modal-frosted-backdrop" onClick={() => onBack?.()}>
     <section role="dialog" aria-modal="true" aria-label="新建专家向导" className="sage-wizard-modal" data-step={String(index + 1)} onClick={(e) => e.stopPropagation()}>
+      <div className="wizard-progress-rail" data-wizard-progress-rail="true" aria-hidden="true">
+        <span className="wizard-progress-fill" style={{ width: `${String(progressPct)}%` }} />
+      </div>
       <div className="sage-wizard-modal-head">
         <PageHeader
           title="新建专家"
           subtitle={`第 ${String(index + 1)} / ${String(STEPS.length)} 步 · ${step.name}`}
+          showZone0={false}
           {...(onBack === undefined ? {} : {
             secondaryActions: <Button variant="ghost" aria-label="返回专家目录" onClick={onBack}>返回专家目录</Button>,
           })}
         />
         <nav aria-label="七步向导进度">
-          <ol aria-label="向导步骤" style={STEPPER_STYLE}>
+          <ol aria-label="向导步骤" className="wizard-stepper">
             {STEPS.map((entry, position) => {
               const state = position < index ? 'done' : position === index ? 'current' : 'pending'
-              return <li key={entry.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }} data-step-state={state}>
-                <button type="button" className="text-button"
+              return <li key={entry.id} className="wizard-step-item" data-step-state={state}>
+                <button type="button" className="wizard-step-btn"
                   aria-current={state === 'current' ? 'step' : undefined}
-                  style={{
-                    padding: '5px 10px',
-                    borderRadius: 999,
-                    border: state === 'current' ? '1px solid var(--sage-primary)' : '1px solid var(--sage-border-tertiary)',
-                    background: state === 'current' ? 'var(--sage-overlay)' : 'var(--sage-surface)',
-                    color: state === 'current' ? 'var(--sage-ink)' : state === 'done' ? 'var(--sage-success)' : 'var(--sage-muted)',
-                    fontWeight: state === 'current' ? 600 : 500,
-                    fontSize: 'var(--sage-fs-sm)',
-                  }}
                   onClick={() => goToStep(position)}>
                   {`${String(position + 1)}. ${entry.name}${state === 'done' ? ' ✓' : ''}`}
                 </button>
-                {position < STEPS.length - 1 ? <span aria-hidden="true" style={{ color: 'var(--sage-faint)' }}>›</span> : null}
+                {position < STEPS.length - 1 ? <span className="wizard-step-sep" aria-hidden="true">›</span> : null}
               </li>
             })}
           </ol>
         </nav>
       </div>
       <div className="sage-wizard-modal-body">
-        <p className="workspace-note" role="status">
+        <p className="wizard-step-note" role="status">
           {createdId !== null
             ? `专家已保存到本地目录：${createdId}。自建专家是目录条目，不授予运行时权限；内置目录仍由构建脚本固定为只读设计目录（未授权生产使用）。`
             : '可在这里走完七步并预览专家草稿；提交会把自建专家写入本地专家目录。内置目录由构建脚本固定为只读设计目录（未授权生产使用）。'}
@@ -738,15 +720,15 @@ export function NewExpertWizardPage({
               <p className="sg-help">1. 岗位 SOP 职责</p>
               <h2>{!nonEmpty(draft.name.trim()) ? '未命名专家' : draft.name}</h2>
               <p>{!nonEmpty(draft.role.trim()) ? '岗位名称待填写' : draft.role}</p>
-              <div style={BOUNDARY_BLOCK_STYLE}>
+              <div className="wizard-boundary-block">
                 <p>{!nonEmpty(draft.duty.trim()) ? '职责描述待填写。' : draft.duty}</p>
               </div>
-              <div style={BOUNDARY_BLOCK_STYLE}>
+              <div className="wizard-boundary-block">
                 <h2>2. 岗位默认知识库（支持按角色沉淀）</h2>
                 <p>{!nonEmpty(draft.knowledge.trim()) ? '未填写' : draft.knowledge}</p>
                 <p className="sg-help">支持按角色沉淀：仅作为该岗位默认知识范围，不混入其他角色目录。</p>
               </div>
-              <div style={BOUNDARY_BLOCK_STYLE}>
+              <div className="wizard-boundary-block">
                 <h2>3. 声明取用的扩展能力（已声明 ≠ 已加载）</h2>
                 <div className="sg-traits" aria-label="预览技能">
                   {draft.skills.length === 0
@@ -764,9 +746,9 @@ export function NewExpertWizardPage({
         </div>
       </div>
       <footer className="sage-wizard-modal-foot">
-        <div className="wizard-actions" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+        <div className="wizard-foot-row">
           <span className="sg-help" role="status" aria-label="草稿自动保存状态" data-draft-save-state={draftSaveState}>{draftStatusText}</span>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div className="wizard-foot-btns">
             <button type="button" className="text-button" aria-label="上一步" disabled={index === 0}
               onClick={() => goToStep(index - 1)}>上一步</button>
             {last

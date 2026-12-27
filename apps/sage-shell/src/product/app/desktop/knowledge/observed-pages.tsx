@@ -8,6 +8,7 @@ import { readDesktopKnowledgeBase, type DesktopAutomation, type DesktopAutomatio
 import { AutomationRunsPanel } from '../automation/automation-runs-panel.js'
 import { useDesktopCopy } from '../ui/i18n.js'
 import { PageHeader } from '../ui/page-header.js'
+import { StatusDot } from '../ui/atelier-primitives.js'
 import { SegmentedControl } from '../ui/segmented-control.js'
 import { TabPanel } from '../ui/tab-panel.js'
 import { explainRefusal } from '../ui/reason-copy.js'
@@ -17,7 +18,7 @@ import { KnowledgeGraphView } from './knowledge-graph-view.js'
 import { KnowledgeBaseDetail, type KnowledgeBaseSessionPick } from './knowledge-base-detail.js'
 import { KnowledgeAuthScopeView } from './knowledge-auth-scope-view.js'
 import { CreateMcpKnowledgeDialog } from './mcp-kb-create-dialog.js'
-import { KnowledgeBasesView, type KnowledgeWorkspaceOption } from './knowledge-bases-view.js'
+import { KnowledgeBasesView, type KnowledgeCategoryFilter, type KnowledgeWorkspaceOption } from './knowledge-bases-view.js'
 import {
   AppendKnowledgeCardDialog,
   AutomationPlaybookCard,
@@ -42,6 +43,7 @@ export function KnowledgePage({ readoutKnowledge, sessionRedactedCount = null, w
   const [kbQuery, setKbQuery] = useState('')
   const [filterOpen, setFilterOpen] = useState(false)
   const [filter, setFilter] = useState<string>('全部工作区')
+  const [categoryFilter, setCategoryFilter] = useState<KnowledgeCategoryFilter>('all')
   const [citationFacet, setCitationFacet] = useState<'all' | 'enabled' | 'disabled'>('all')
   const [creating, setCreating] = useState(false)
   const [creatingMcp, setCreatingMcp] = useState(false)
@@ -92,6 +94,12 @@ export function KnowledgePage({ readoutKnowledge, sessionRedactedCount = null, w
     }
   }
   const engineTotalCount = readoutKnowledge?.state === 'read' ? readoutKnowledge.bases.length : null
+  const engineLocalCount = readoutKnowledge?.state === 'read'
+    ? readoutKnowledge.bases.filter((base) => base.kind !== 'mcp').length
+    : null
+  const engineMcpCount = readoutKnowledge?.state === 'read'
+    ? readoutKnowledge.bases.filter((base) => base.kind === 'mcp').length
+    : null
   const engineEnabledCount = readoutKnowledge?.state === 'read'
     ? readoutKnowledge.bases.filter((base) => base.citationEnabled !== false).length
     : null
@@ -99,9 +107,12 @@ export function KnowledgePage({ readoutKnowledge, sessionRedactedCount = null, w
     <PageHeader
       title="知识中心"
       subtitle="集中管理本机与外部知识库，对话时按需引用。"
-      showZone0={knowledgeView === '知识库' && openedBaseId === null && !creating && !creatingMcp && cardTarget === null}
+      infoTooltip="本地知识库采用 FTS5 全文 + 向量 RRF 混合检索，离线可用；外部 MCP 连接器按需实时查询，未知文档数统一显示「未知」。六层归属权限不向上冒：每座知识库仅归属单一层级，Sage 知识包（官方只读）恒定只读。"
+      infoTooltipLabel="知识检索与权限说明"
+      showZone0={false}
       secondaryActions={<div className="page-tools">
-        <button type="button" className="text-button" aria-label="刷新"
+        <StatusDot tone="success" label="已就绪" className="kb-header-status" />
+        <button type="button" className="text-button" aria-label="刷新" title="刷新知识库列表"
           onClick={() => {
             if (onKnowledgeChanged !== undefined) {
               onKnowledgeChanged()
@@ -111,7 +122,7 @@ export function KnowledgePage({ readoutKnowledge, sessionRedactedCount = null, w
               setTopNote('暂不能在这里刷新。')
             }
           }}>刷新</button>
-        <button type="button" className="text-button" aria-label="问题反馈"
+        <button type="button" className="text-button" aria-label="问题反馈" title="提交知识中心问题反馈"
           onClick={() => {
             void submitDesktopFeedback({ text: '知识中心页面问题反馈' }).then((outcome) => {
               if (outcome.kind === 'accepted') {
@@ -127,18 +138,22 @@ export function KnowledgePage({ readoutKnowledge, sessionRedactedCount = null, w
           }}>问题反馈</button>
         {knowledgeView === '知识库' && openedBaseId === null
           ? <div className="page-tools" aria-label="知识库工具">
-            <button type="button" className="text-button" aria-label="创建外部连接知识库" onClick={() => setCreatingMcp(true)}>+ {copy.knowledge.createMcpButton}</button>
-            <button type="button" className="primary-button" aria-label="创建知识库" onClick={() => setCreating(true)}><Icon name="plus" size={16} />创建知识库</button>
+            <button type="button" className="text-button" aria-label="创建外部连接知识库" title="创建外部连接知识库" onClick={() => setCreatingMcp(true)}>+ {copy.knowledge.createMcpButton}</button>
+            <button type="button" className="primary-button" aria-label="创建知识库" title="创建本地知识库" onClick={() => setCreating(true)}><Icon name="plus" size={16} />创建知识库</button>
           </div>
           : null}
       </div>}
     />
     <KnowledgeToolbarAndFacets
       engineTotalCount={engineTotalCount}
+      engineLocalCount={engineLocalCount}
+      engineMcpCount={engineMcpCount}
       engineEnabledCount={engineEnabledCount}
       knowledgeView={knowledgeView}
       onSelectView={(view) => { setKnowledgeView(view); setTopNote(''); closeBase() }}
       openedBaseId={openedBaseId}
+      categoryFilter={categoryFilter}
+      setCategoryFilter={setCategoryFilter}
       filter={filter}
       setFilter={setFilter}
       filterOpen={filterOpen}
@@ -184,6 +199,7 @@ export function KnowledgePage({ readoutKnowledge, sessionRedactedCount = null, w
           readoutKnowledge={readoutKnowledge}
           query={kbQuery}
           filter={filter}
+          categoryFilter={categoryFilter}
           citationFacet={citationFacet}
           workspaces={workspaces}
           singlePlayer={singlePlayer}

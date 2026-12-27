@@ -39,7 +39,7 @@ const BUNDLE_PATH = join(SHELL_ROOT, 'lib', 'main', 'desktop-bundle.js')
 const EXPECTED_BROWSER_BIN = '/Applications/ego lite.app/Contents/MacOS/ego lite'
 const DEFAULT_MAX_BUNDLE_BYTES = 3_650_000
 const HARD_CAP_BUNDLE_BYTES = 3_650_000
-const DEFAULT_REPORT_PATH = '/private/tmp/sage-design-3-d6/verify-atelier3-craft-report.json'
+const DEFAULT_REPORT_PATH = '/private/tmp/sage-design-3-d7/verify-atelier3-craft-report.json'
 
 const LINE_COUNT_CAPS = Object.freeze([
   { relPath: 'apps/sage-shell/src/main/index.ts', maxLines: 1431 },
@@ -48,6 +48,10 @@ const LINE_COUNT_CAPS = Object.freeze([
   { relPath: 'apps/sage-shell/src/product/app/desktop/styles-overhaul.ts', maxLines: 799 },
   { relPath: 'apps/sage-shell/src/product/app/desktop/session/session-view.tsx', maxLines: 790 },
   { relPath: 'apps/sage-shell/src/product/app/desktop/composer/desktop-composer.tsx', maxLines: 561 },
+  { relPath: 'apps/sage-shell/src/product/app/desktop/settings/settings-view.tsx', maxLines: 420 },
+  { relPath: 'apps/sage-shell/src/product/app/desktop/knowledge/observed-pages.tsx', maxLines: 420 },
+  { relPath: 'apps/sage-shell/src/product/app/desktop/settings/settings-models-pane.tsx', maxLines: 460 },
+  { relPath: 'apps/sage-shell/src/product/app/desktop/styles.ts', maxLines: 520 },
 ])
 
 const THEMES = [
@@ -972,6 +976,7 @@ async function main() {
     waveD4: {},
     waveD5: {},
     waveD6: {},
+    waveD7: {},
     collapsed800: {},
     surfaces: [],
     pageErrors: [],
@@ -2462,6 +2467,499 @@ async function main() {
     }
 
     // ------------------------------------------------------------------
+    // 2f. Wave D7 (ADR-0727): Layer 4 Experts/Knowledge & Layer 6 Billing/Settings
+    // ------------------------------------------------------------------
+    const d7SurfacePass = (audit, extraOk) => audit.pass && extraOk
+
+    // D7.1 Experts 27 (53 seats / 6 domains / zero duplicate char / 3-col grid)
+    await browser.nav(harnessUrl({ page: '专家', scenario: 'streaming-chat', theme: 'fashion-editorial', colorMode: 'light' }), 1440, 900)
+    await browser.waitFor('document.querySelector(".experts-sections") !== null')
+    const d7Exp27Audit = await browser.evalJson(buildDomAuditExpression({ label: 'waveD7:27-experts-1440' }))
+    const d7Exp27Checks = await browser.evalJson(`(() => {
+      const cards = [...document.querySelectorAll('.experts-sections .expert-card[data-expert-id]')];
+      const seen = new Map();
+      for (const c of cards) {
+        const id = (c.getAttribute('data-expert-id') || '').toUpperCase();
+        if (!/^(MGT-\\d{3}|AGT-\\d{3})$/.test(id)) continue;
+        const d = c.querySelector('[data-seal-domain]')?.getAttribute('data-seal-domain');
+        if (!seen.has(id)) seen.set(id, d ? Number(d) : null);
+      }
+      const counts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
+      for (const d of seen.values()) { if (d >= 1 && d <= 6) counts[d] += 1; }
+      const grids = [...document.querySelectorAll('.experts-grid, .experts-sections .sg-grid')].filter((g) => getComputedStyle(g).display.includes('grid'));
+      const gridCols = grids.reduce((best, g) => Math.max(best, getComputedStyle(g).gridTemplateColumns.trim().split(/\\s+/).filter(Boolean).length), 0);
+      const txt = document.querySelector('.experts-sections')?.innerText || '';
+      const zeroDupChar = !/([^\\s])\\s*·\\s*\\1/u.test(txt);
+      return { seatCount: seen.size, counts, gridCols, zeroDupChar, unnamedCount: (${unnamedAriaHelper}).length };
+    })()`)
+    const d7Exp27Ok = d7SurfacePass(
+      d7Exp27Audit,
+      d7Exp27Checks.seatCount === 53
+      && Object.entries(EXPECTED_SEAL_COUNTS).every(([k, exp]) => d7Exp27Checks.counts[Number(k)] === exp)
+      && d7Exp27Checks.gridCols === 3
+      && d7Exp27Checks.zeroDupChar
+      && d7Exp27Checks.unnamedCount === 0,
+    )
+    report.waveD7.experts27 = { ...d7Exp27Audit, checks: d7Exp27Checks, pass: d7Exp27Ok }
+    if (!d7Exp27Ok) failures.push(`waveD7:27 failed (${JSON.stringify({ checks: d7Exp27Checks, auditPass: d7Exp27Audit.pass, box: d7Exp27Audit.solidBoxInBoxCount, contrast: d7Exp27Audit.contrastFailureCount })})`)
+
+    // D7.2 Wizard 32 / 32b (z-50 modal, 660px / Step 6 820px, 3px --sage-brand rail, zero /.sage/experts)
+    await browser.nav(harnessUrl({ page: '专家', scenario: 'm5-32b-wizard-step6-sandbox', theme: 'fashion-editorial', colorMode: 'light' }), 1440, 900)
+    await browser.waitFor('document.querySelector(".sage-wizard-modal") !== null', 10_000).catch(() => {})
+    const d7WizAudit = await browser.evalJson(buildDomAuditExpression({ label: 'waveD7:32b-wizard-1440' }))
+    const d7WizChecks = await browser.evalJson(`(async () => {
+      const modal = document.querySelector('.sage-wizard-modal');
+      if (!modal) return { open: false, unnamedCount: (${unnamedAriaHelper}).length };
+      const step6Width = Math.round(modal.getBoundingClientRect().width);
+      const mCs = getComputedStyle(modal);
+      const scrim = modal.closest('.sage-wizard-backdrop, .sg-dialog-backdrop, [data-wizard-backdrop="true"]') || modal.parentElement;
+      const modalZ = Math.max(Number(mCs.zIndex) || 0, Number(scrim ? getComputedStyle(scrim).zIndex : 0) || 0);
+      const rail = modal.querySelector('[data-wizard-progress-rail="true"]');
+      const railH = rail ? Math.round(rail.getBoundingClientRect().height) : 0;
+      const railFill = rail?.firstElementChild || rail;
+      const probe = document.createElement('div');
+      probe.style.backgroundColor = 'var(--sage-brand)';
+      document.body.appendChild(probe);
+      const brandBg = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      const railColorOk = Boolean(railFill && (getComputedStyle(railFill).backgroundColor === brandBg || (rail && getComputedStyle(rail).backgroundColor === brandBg)));
+      const zeroPathLeak = !/\\/\\.sage\\/experts/u.test(modal.innerText || '');
+      const step1Btn = [...modal.querySelectorAll('button')].find((b) => (b.textContent || '').includes('1. 身份'));
+      let step1Width = null;
+      if (step1Btn) {
+        step1Btn.click();
+        await new Promise((r) => setTimeout(r, 80));
+        step1Width = Math.round(modal.getBoundingClientRect().width);
+      }
+      return { open: true, step6Width, step1Width, modalZ, railH, railColorOk, zeroPathLeak, unnamedCount: (${unnamedAriaHelper}).length };
+    })()`)
+    const d7WizOk = d7SurfacePass(
+      d7WizAudit,
+      d7WizChecks.open
+      && Math.abs(d7WizChecks.step6Width - 820) <= 6
+      && (d7WizChecks.step1Width === null || Math.abs(d7WizChecks.step1Width - 660) <= 6)
+      && d7WizChecks.modalZ === 50
+      && d7WizChecks.railH === 3
+      && d7WizChecks.railColorOk
+      && d7WizChecks.zeroPathLeak
+      && d7WizChecks.unnamedCount === 0,
+    )
+    report.waveD7.wizard32 = { ...d7WizAudit, checks: d7WizChecks, pass: d7WizOk }
+    if (!d7WizOk) failures.push(`waveD7:32b failed (${JSON.stringify({ checks: d7WizChecks, auditPass: d7WizAudit.pass, box: d7WizAudit.solidBoxInBoxCount, contrast: d7WizAudit.contrastFailureCount })})`)
+
+    // D7.3 Knowledge Graph 41 (museum S1 canvas + 100% Chinese aria-label AND title on toolbar/zoom/reset)
+    await browser.nav(harnessUrl({ page: '知识中心', scenario: 'm5-41-kb-graph', theme: 'fashion-editorial', colorMode: 'light' }), 1440, 900)
+    await browser.waitFor('document.querySelector(".knowledge-graph-canvas") !== null', 10_000).catch(() => {})
+    const d7Kg41Audit = await browser.evalJson(buildDomAuditExpression({ label: 'waveD7:41-graph-1440' }))
+    const d7Kg41Checks = await browser.evalJson(`(() => {
+      const canvas = document.querySelector('.knowledge-graph-canvas');
+      if (!canvas) return { found: false, unnamedCount: (${unnamedAriaHelper}).length };
+      const probe = document.createElement('div');
+      probe.style.backgroundColor = 'var(--sage-canvas)';
+      document.body.appendChild(probe);
+      const s1Bg = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      const canvasBg = getComputedStyle(canvas).backgroundColor;
+      const root = canvas.closest('.knowledge-graph-view, .knowledge-graph-shell, [data-knowledge-graph="true"]') || document.querySelector('#knowledge-view-panel') || canvas.parentElement;
+      const toolbarBtns = [...(root?.querySelectorAll('button') || [])].filter((b) => {
+        const lbl = (b.getAttribute('aria-label') || '').trim();
+        return /缩小图谱|重置图谱缩放|放大图谱|新增图谱实体|新增图谱关系|刷新图谱/.test(lbl);
+      });
+      const missingTitle = toolbarBtns.filter((b) => !(b.getAttribute('title') || '').trim() || !(b.getAttribute('aria-label') || '').trim()).map((b) => b.getAttribute('aria-label') || b.textContent);
+      return {
+        found: true,
+        canvasIsS1: canvasBg === s1Bg,
+        canvasBg,
+        s1Bg,
+        toolbarCount: toolbarBtns.length,
+        allHaveAriaAndTitle: toolbarBtns.length >= 6 && missingTitle.length === 0,
+        missingTitle,
+        unnamedCount: (${unnamedAriaHelper}).length,
+      };
+    })()`)
+    const d7Kg41Ok = d7SurfacePass(
+      d7Kg41Audit,
+      d7Kg41Checks.found && d7Kg41Checks.canvasIsS1 && d7Kg41Checks.allHaveAriaAndTitle && d7Kg41Checks.unnamedCount === 0,
+    )
+    report.waveD7.graph41 = { ...d7Kg41Audit, checks: d7Kg41Checks, pass: d7Kg41Ok }
+    if (!d7Kg41Ok) failures.push(`waveD7:41 failed (${JSON.stringify({ checks: d7Kg41Checks, auditPass: d7Kg41Audit.pass, box: d7Kg41Audit.solidBoxInBoxCount, contrast: d7Kg41Audit.contrastFailureCount })})`)
+
+    // D7.4 Knowledge 39 (unknown external doc count shows 未知, not 0)
+    await browser.nav(harnessUrl({ page: '知识中心', scenario: '39b-external-kb-6layer', theme: 'fashion-editorial', colorMode: 'light' }), 1440, 900)
+    await browser.waitFor('document.querySelector(".kb-engine-bar, #knowledge-view-panel") !== null', 10_000).catch(() => {})
+    const d7Kb39Audit = await browser.evalJson(buildDomAuditExpression({ label: 'waveD7:39-kb-1440' }))
+    const d7Kb39Checks = await browser.evalJson(`(() => {
+      const bar = document.querySelector('.kb-engine-bar');
+      const txt = document.body.innerText || '';
+      const hasUnknown = txt.includes('未知');
+      const fakeZeroExt = /外部[^\\n]{0,16}\\b0\\s*(?:篇|条|份)/.test(bar?.textContent || '');
+      return { hasEngineBar: bar !== null, hasUnknown, fakeZeroExt, unnamedCount: (${unnamedAriaHelper}).length };
+    })()`)
+    const d7Kb39Ok = d7SurfacePass(d7Kb39Audit, d7Kb39Checks.hasEngineBar && d7Kb39Checks.hasUnknown && !d7Kb39Checks.fakeZeroExt && d7Kb39Checks.unnamedCount === 0)
+    report.waveD7.kb39 = { ...d7Kb39Audit, checks: d7Kb39Checks, pass: d7Kb39Ok }
+    if (!d7Kb39Ok) failures.push(`waveD7:39 failed (${JSON.stringify({ checks: d7Kb39Checks, auditPass: d7Kb39Audit.pass, box: d7Kb39Audit.solidBoxInBoxCount, contrast: d7Kb39Audit.contrastFailureCount })})`)
+
+    // D7.5 Knowledge 39b (640px z-50 modal with orthogonal 2A & 2B S3 wells)
+    await browser.nav(harnessUrl({ page: '知识中心', scenario: 'm5-39b-kb-dualmode-5state', theme: 'fashion-editorial', colorMode: 'light' }), 1440, 900)
+    await browser.waitFor('document.querySelector("[data-kb-orthogonal-section=\\"ownership\\"]") !== null', 10_000).catch(() => {})
+    const d7Kb39bAudit = await browser.evalJson(buildDomAuditExpression({ label: 'waveD7:39b-kb-modal-1440' }))
+    const d7Kb39bChecks = await browser.evalJson(`(() => {
+      const secA = document.querySelector('[data-kb-orthogonal-section="ownership"]');
+      const secB = document.querySelector('[data-kb-orthogonal-section="scope"]');
+      const dialog = secA?.closest('[role="dialog"], .sg-dialog');
+      const rect = dialog ? dialog.getBoundingClientRect() : null;
+      const backdrop = dialog?.closest('.sg-dialog-backdrop, .knowledge-wide-modal-backdrop') || dialog?.parentElement;
+      const modalZ = Math.max(dialog ? Number(getComputedStyle(dialog).zIndex) || 0 : 0, backdrop ? Number(getComputedStyle(backdrop).zIndex) || 0 : 0);
+      const borderZero = (el) => {
+        if (!el) return false;
+        const cs = getComputedStyle(el);
+        return ['Top', 'Right', 'Bottom', 'Left'].every((s) => parseFloat(cs['border' + s + 'Width']) === 0);
+      };
+      return {
+        open: dialog !== null,
+        width: rect ? Math.round(rect.width) : 0,
+        modalZ,
+        has2A: secA !== null && borderZero(secA),
+        has2B: secB !== null && borderZero(secB),
+        unnamedCount: (${unnamedAriaHelper}).length,
+      };
+    })()`)
+    const d7Kb39bOk = d7SurfacePass(
+      d7Kb39bAudit,
+      d7Kb39bChecks.open && Math.abs(d7Kb39bChecks.width - 640) <= 6 && d7Kb39bChecks.modalZ === 50 && d7Kb39bChecks.has2A && d7Kb39bChecks.has2B && d7Kb39bChecks.unnamedCount === 0,
+    )
+    report.waveD7.kb39b = { ...d7Kb39bAudit, checks: d7Kb39bChecks, pass: d7Kb39bOk }
+    if (!d7Kb39bOk) failures.push(`waveD7:39b failed (${JSON.stringify({ checks: d7Kb39bChecks, auditPass: d7Kb39bAudit.pass, box: d7Kb39bAudit.solidBoxInBoxCount, contrast: d7Kb39bAudit.contrastFailureCount })})`)
+
+    // D7.6 Knowledge 42 (hairline matrix + redacted bar + InfoPopover rule copy)
+    await browser.nav(harnessUrl({ page: '知识中心', scenario: 'm5-42-kb-auth-scope', theme: 'fashion-editorial', colorMode: 'light' }), 1440, 900)
+    await browser.waitFor('document.querySelector("tbody tr[data-auth-base-id]") !== null', 10_000).catch(() => {})
+    const d7Kb42Audit = await browser.evalJson(buildDomAuditExpression({ label: 'waveD7:42-auth-1440' }))
+    const d7Kb42Checks = await browser.evalJson(`(async () => {
+      const rows = document.querySelectorAll('tbody tr[data-auth-base-id]').length;
+      const redactedBar = document.querySelector('[data-redacted-count]');
+      const trigger = document.querySelector('button[aria-label="查看六层权限不向上冒规则"], #knowledge-view-panel .sg-info-popover-trigger');
+      let popHasRedactedRule = false;
+      if (trigger) {
+        trigger.click();
+        await new Promise((r) => setTimeout(r, 80));
+        const pop = document.querySelector('.sg-portal-layer.sg-info-popover, .sg-info-popover');
+        popHasRedactedRule = Boolean(pop && (pop.textContent || '').includes('有 1 条你无权查看的依据'));
+        trigger.click();
+      }
+      return {
+        rows,
+        hasRedactedBar: redactedBar !== null,
+        hasInfo: trigger !== null,
+        hasRedacted: popHasRedactedRule || (document.body.innerText || '').includes('有 1 条你无权查看的依据'),
+        unnamedCount: (${unnamedAriaHelper}).length,
+      };
+    })()`)
+    const d7Kb42Ok = d7SurfacePass(d7Kb42Audit, d7Kb42Checks.rows > 0 && d7Kb42Checks.hasRedactedBar && d7Kb42Checks.hasRedacted && d7Kb42Checks.hasInfo && d7Kb42Checks.unnamedCount === 0)
+    report.waveD7.kb42 = { ...d7Kb42Audit, checks: d7Kb42Checks, pass: d7Kb42Ok }
+    if (!d7Kb42Ok) failures.push(`waveD7:42 failed (${JSON.stringify({ checks: d7Kb42Checks, auditPass: d7Kb42Audit.pass, box: d7Kb42Audit.solidBoxInBoxCount, contrast: d7Kb42Audit.contrastFailureCount })})`)
+
+    // D7.7 Settings 74 (李 pure-circle avatar + zero debug button)
+    await browser.nav(harnessUrl({ page: '账号与设置', scenario: 'm4-74-profile', theme: 'fashion-editorial', colorMode: 'light' }), 1440, 900)
+    await browser.waitFor('document.querySelector(".settings-profile-avatar") !== null', 10_000).catch(() => {})
+    const d7Set74Audit = await browser.evalJson(buildDomAuditExpression({ label: 'waveD7:74-profile-1440' }))
+    const d7Set74Checks = await browser.evalJson(`(() => {
+      const av = document.querySelector('.settings-profile-avatar');
+      const r = av ? getComputedStyle(av).borderRadius : '';
+      const parsedR = parseFloat(r) || 0;
+      const circleOk = parsedR >= 999 || r === '50%';
+      const text = (av?.textContent || '').trim();
+      const zeroDebugBtn = !(document.body.innerText || '').includes('切换未完成登录态演示');
+      return { found: av !== null, text, borderRadius: r, circleOk, zeroDebugBtn, unnamedCount: (${unnamedAriaHelper}).length };
+    })()`)
+    const d7Set74Ok = d7SurfacePass(d7Set74Audit, d7Set74Checks.found && d7Set74Checks.circleOk && d7Set74Checks.text === '李' && d7Set74Checks.zeroDebugBtn && d7Set74Checks.unnamedCount === 0)
+    report.waveD7.profile74 = { ...d7Set74Audit, checks: d7Set74Checks, pass: d7Set74Ok }
+    if (!d7Set74Ok) failures.push(`waveD7:74 failed (${JSON.stringify({ checks: d7Set74Checks, auditPass: d7Set74Audit.pass, box: d7Set74Audit.solidBoxInBoxCount, contrast: d7Set74Audit.contrastFailureCount })})`)
+
+    // D7.8 Settings 68 (5 miniature desktop previews + 12px/14px + Sliding Pill 外观模式)
+    await browser.nav(harnessUrl({ page: '账号与设置', scenario: '68b-appearance-switched', theme: 'fashion-editorial', colorMode: 'light' }), 1440, 900)
+    await browser.waitFor('document.querySelectorAll(".style-card").length === 5', 10_000).catch(() => {})
+    const d7Set68Audit = await browser.evalJson(buildDomAuditExpression({ label: 'waveD7:68-appearance-1440' }))
+    const d7Set68Checks = await browser.evalJson(`(() => {
+      const cards = [...document.querySelectorAll('.style-card')];
+      const minis = document.querySelectorAll('.style-card [data-theme-mini-desktop]').length;
+      const txt = cards.map((c) => c.textContent || '').join(' ');
+      const hasRadii = txt.includes('12px') && txt.includes('14px');
+      const seg = document.querySelector('.sg-segmented[aria-label="外观模式"]');
+      const hasThumb = Boolean(seg?.querySelector('.sg-segmented-thumb'));
+      return { cardCount: cards.length, minis, hasRadii, hasSlidingMode: seg !== null && hasThumb, unnamedCount: (${unnamedAriaHelper}).length };
+    })()`)
+    const d7Set68Ok = d7SurfacePass(d7Set68Audit, d7Set68Checks.cardCount === 5 && d7Set68Checks.minis === 5 && d7Set68Checks.hasRadii && d7Set68Checks.hasSlidingMode && d7Set68Checks.unnamedCount === 0)
+    report.waveD7.appearance68 = { ...d7Set68Audit, checks: d7Set68Checks, pass: d7Set68Ok }
+    if (!d7Set68Ok) failures.push(`waveD7:68 failed (${JSON.stringify({ checks: d7Set68Checks, auditPass: d7Set68Audit.pass, box: d7Set68Audit.solidBoxInBoxCount, contrast: d7Set68Audit.contrastFailureCount })})`)
+
+    // D7.9 Settings 71 (zero opacity-0 + resting opacity 1 on 修改/忘掉)
+    await browser.nav(harnessUrl({ page: '账号与设置', scenario: 'm4-71-memory', theme: 'fashion-editorial', colorMode: 'light' }), 1440, 900)
+    await browser.waitFor('document.querySelector(".settings-pane") !== null', 10_000).catch(() => {})
+    const d7Set71Audit = await browser.evalJson(buildDomAuditExpression({ label: 'waveD7:71-memory-1440' }))
+    const d7Set71Checks = await browser.evalJson(`(() => {
+      const opacityZeroEls = document.querySelectorAll('.opacity-0').length;
+      const actionBtns = [...document.querySelectorAll('.settings-pane button')].filter((b) => /修改|忘掉/.test((b.textContent || '').trim()));
+      const invisibleBtns = actionBtns.filter((b) => parseFloat(getComputedStyle(b).opacity) < 0.999).length;
+      return { opacityZeroEls, actionBtnCount: actionBtns.length, invisibleBtns, unnamedCount: (${unnamedAriaHelper}).length };
+    })()`)
+    const d7Set71Ok = d7SurfacePass(d7Set71Audit, d7Set71Checks.opacityZeroEls === 0 && d7Set71Checks.invisibleBtns === 0 && d7Set71Checks.unnamedCount === 0)
+    report.waveD7.memory71 = { ...d7Set71Audit, checks: d7Set71Checks, pass: d7Set71Ok }
+    if (!d7Set71Ok) failures.push(`waveD7:71 failed (${JSON.stringify({ checks: d7Set71Checks, auditPass: d7Set71Audit.pass, box: d7Set71Audit.solidBoxInBoxCount, contrast: d7Set71Audit.contrastFailureCount })})`)
+
+    // D7.10 Settings 76 (52-char sentence inside InfoPopover (i))
+    await browser.nav(harnessUrl({ page: '账号与设置', scenario: 'm4-76-tools', theme: 'fashion-editorial', colorMode: 'light' }), 1440, 900)
+    await browser.waitFor('document.querySelector(".settings-pane .sg-info-popover-trigger") !== null', 10_000).catch(() => {})
+    const d7Set76Audit = await browser.evalJson(buildDomAuditExpression({ label: 'waveD7:76-tools-1440' }))
+    const d7Set76Checks = await browser.evalJson(`(async () => {
+      const btn = document.querySelector('.settings-pane .sg-info-popover-trigger') || document.querySelector('.sg-page-header .sg-info-popover-trigger');
+      if (!btn) return { hasTrigger: false, hasSentence: false, unnamedCount: (${unnamedAriaHelper}).length };
+      btn.click();
+      await new Promise((r) => setTimeout(r, 80));
+      const pop = document.querySelector('.sg-portal-layer.sg-info-popover, .sg-info-popover');
+      const hasSentence = Boolean(pop && (pop.textContent || '').includes('每次任务按「组织授权 ∩ 专家/工作流声明 ∩ 本次选库边界」实时计算并记入审计账本。'));
+      btn.click();
+      return { hasTrigger: true, hasSentence, unnamedCount: (${unnamedAriaHelper}).length };
+    })()`)
+    const d7Set76Ok = d7SurfacePass(d7Set76Audit, d7Set76Checks.hasTrigger && d7Set76Checks.hasSentence && d7Set76Checks.unnamedCount === 0)
+    report.waveD7.tools76 = { ...d7Set76Audit, checks: d7Set76Checks, pass: d7Set76Ok }
+    if (!d7Set76Ok) failures.push(`waveD7:76 failed (${JSON.stringify({ checks: d7Set76Checks, auditPass: d7Set76Audit.pass, box: d7Set76Audit.solidBoxInBoxCount, contrast: d7Set76Audit.contrastFailureCount })})`)
+
+    // D7.11 Settings 70b (click button[aria-label="添加模型"] -> 520px ±6px z-50 r16px S4 modal)
+    await browser.nav(harnessUrl({ page: '账号与设置', scenario: 'm4-70-models', theme: 'fashion-editorial', colorMode: 'light' }), 1440, 900)
+    await browser.waitFor('document.querySelector(\'button[aria-label="添加模型"]\') !== null', 10_000).catch(() => {})
+    await browser.evalJson('document.querySelector(\'button[aria-label="添加模型"]\')?.click()')
+    await browser.waitFor('document.querySelector(\'[data-modal-70b="true"]\') !== null', 10_000).catch(() => {})
+    await new Promise((r) => setTimeout(r, 380))
+    const d7Set70bAudit = await browser.evalJson(buildDomAuditExpression({ label: 'waveD7:70b-models-1440' }))
+    const d7Set70bChecks = await browser.evalJson(`(() => {
+      const modal = document.querySelector('[data-modal-70b="true"]');
+      if (!modal) return { open: false, unnamedCount: (${unnamedAriaHelper}).length };
+      const rect = modal.getBoundingClientRect();
+      const cs = getComputedStyle(modal);
+      const backdrop = modal.closest('.sg-dialog-backdrop') || modal.parentElement;
+      const modalZ = Math.max(Number(cs.zIndex) || 0, backdrop ? Number(getComputedStyle(backdrop).zIndex) || 0 : 0);
+      const probe = document.createElement('div');
+      probe.style.backgroundColor = 'var(--sage-s4)';
+      document.body.appendChild(probe);
+      const s4Bg = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return {
+        open: true,
+        width: Math.round(rect.width),
+        radius: cs.borderRadius,
+        modalZ,
+        solidS4: cs.backgroundColor === s4Bg,
+        hasKeychain: (modal.textContent || '').includes('仅存于本机系统钥匙串'),
+        hasTestBtn: modal.querySelector('button[aria-label="测试连接"]') !== null,
+        unnamedCount: (${unnamedAriaHelper}).length,
+      };
+    })()`)
+    const d7Set70bOk = d7SurfacePass(
+      d7Set70bAudit,
+      d7Set70bChecks.open
+      && Math.abs(d7Set70bChecks.width - 520) <= 6
+      && d7Set70bChecks.radius === '16px'
+      && d7Set70bChecks.modalZ === 50
+      && d7Set70bChecks.solidS4
+      && d7Set70bChecks.hasKeychain
+      && d7Set70bChecks.hasTestBtn
+      && d7Set70bChecks.unnamedCount === 0,
+    )
+    report.waveD7.models70b = { ...d7Set70bAudit, checks: d7Set70bChecks, pass: d7Set70bOk }
+    if (!d7Set70bOk) failures.push(`waveD7:70b failed (${JSON.stringify({ checks: d7Set70bChecks, auditPass: d7Set70bAudit.pass, box: d7Set70bAudit.solidBoxInBoxCount, contrast: d7Set70bAudit.contrastFailureCount })})`)
+
+    // D7.12 Security 69b (z-80 lockscreen, 440px r16px, Esc & backdrop unskippable, password unlock)
+    await browser.nav(harnessUrl({ page: '账号与设置', scenario: 'm4-69-security', theme: 'fashion-editorial', colorMode: 'light' }), 1440, 900)
+    await browser.waitFor('document.querySelector(\'button[aria-label="立即锁定工作台"]\') !== null', 10_000).catch(() => {})
+    await browser.evalJson('document.querySelector(\'button[aria-label="立即锁定工作台"]\')?.click()')
+    await browser.waitFor('document.querySelector(\'[data-workspace-lock="true"]\') !== null', 10_000).catch(() => {})
+    const d7LockAudit = await browser.evalJson(buildDomAuditExpression({ label: 'waveD7:69b-lock-1440' }))
+    const d7LockPre = await browser.evalJson(`(() => {
+      const overlay = document.querySelector('[data-workspace-lock="true"]');
+      const card = overlay?.querySelector('.sage-lockscreen-card');
+      if (!overlay || !card) return { open: false, unnamedCount: (${unnamedAriaHelper}).length };
+      const rect = card.getBoundingClientRect();
+      return {
+        open: true,
+        zIndex: Number(getComputedStyle(overlay).zIndex),
+        width: Math.round(rect.width),
+        radius: getComputedStyle(card).borderRadius,
+        unnamedCount: (${unnamedAriaHelper}).length,
+      };
+    })()`)
+    let d7LockStillLocked = false
+    let d7LockUnlocked = false
+    if (d7LockPre.open) {
+      await browser.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
+      await browser.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
+      await new Promise((r) => setTimeout(r, 80))
+      await browser.evalJson(`(() => {
+        const bg = document.querySelector('.sage-lockscreen-overlay');
+        bg?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+        return true;
+      })()`)
+      await new Promise((r) => setTimeout(r, 80))
+      d7LockStillLocked = await browser.evalJson('document.querySelector(\'[data-workspace-lock="true"]\') !== null')
+      await browser.evalJson(`(() => {
+        const inp = document.querySelector('input[aria-label="解锁密码"]');
+        if (inp) {
+          const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+          setter.call(inp, 'sage-unlock');
+          inp.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        document.querySelector('button[aria-label="解锁工作台"]')?.click();
+        return true;
+      })()`)
+      await new Promise((r) => setTimeout(r, 120))
+      d7LockUnlocked = await browser.evalJson('document.querySelector(\'[data-workspace-lock="true"]\') === null')
+    }
+    const d7LockChecks = { ...d7LockPre, stillLocked: d7LockStillLocked, unlocked: d7LockUnlocked }
+    const d7LockOk = d7SurfacePass(
+      d7LockAudit,
+      d7LockChecks.open
+      && d7LockChecks.zIndex === 80
+      && Math.abs(d7LockChecks.width - 440) <= 6
+      && d7LockChecks.radius === '16px'
+      && d7LockChecks.stillLocked
+      && d7LockChecks.unlocked
+      && d7LockChecks.unnamedCount === 0,
+    )
+    report.waveD7.lock69b = { ...d7LockAudit, checks: d7LockChecks, pass: d7LockOk }
+    if (!d7LockOk) failures.push(`waveD7:69b failed (${JSON.stringify({ checks: d7LockChecks, auditPass: d7LockAudit.pass, box: d7LockAudit.solidBoxInBoxCount, contrast: d7LockAudit.contrastFailureCount })})`)
+
+    // D7.13 Billing Portals 25, 25b, DS1-A2 (z-60 data-portal-mounted="portal")
+    await browser.nav(harnessUrl({ page: '新任务', scenario: '25-updater-ready-account', theme: 'fashion-editorial', colorMode: 'light' }), 1440, 900)
+    await browser.evalJson('if (!document.querySelector("#sage-account-menu")) document.querySelector(".account-row")?.click()')
+    await browser.waitFor('document.querySelector("#sage-account-menu") !== null', 8_000).catch(() => {})
+    const d7P25Audit = await browser.evalJson(buildDomAuditExpression({ label: 'waveD7:25-portal-1440' }))
+    const d7P25Checks = await browser.evalJson(`(() => {
+      const menu = document.querySelector('#sage-account-menu');
+      const portalEl = menu?.closest('[data-portal-mounted="portal"]') || (menu?.getAttribute('data-portal-mounted') === 'portal' ? menu : null);
+      const av = menu?.querySelector('[data-avatar-kind="human"]') || document.querySelector('.account-row [data-avatar-kind="human"]');
+      const avRadius = av ? getComputedStyle(av).borderRadius : '';
+      return {
+        open: menu !== null,
+        mountedPortal: portalEl !== null,
+        zIndex: portalEl ? Number(getComputedStyle(portalEl).zIndex) : null,
+        humanAvatarCircle: parseFloat(avRadius) >= 999 || avRadius === '50%',
+        unnamedCount: (${unnamedAriaHelper}).length,
+      };
+    })()`)
+    const d7P25Ok = d7SurfacePass(d7P25Audit, d7P25Checks.open && d7P25Checks.mountedPortal && d7P25Checks.zIndex === 60 && d7P25Checks.unnamedCount === 0)
+    report.waveD7.portal25 = { ...d7P25Audit, checks: d7P25Checks, pass: d7P25Ok }
+    if (!d7P25Ok) failures.push(`waveD7:25 failed (${JSON.stringify({ checks: d7P25Checks, auditPass: d7P25Audit.pass })})`)
+
+    await browser.nav(harnessUrl({ page: '新任务', scenario: '25b-usage-context-popover', theme: 'fashion-editorial', colorMode: 'light' }), 1440, 900)
+    await browser.waitFor('document.querySelector("#usage-popover-dialog, #sidebar-usage-panel") !== null', 8_000).catch(() => {})
+    const d7P25bAudit = await browser.evalJson(buildDomAuditExpression({ label: 'waveD7:25b-portal-1440' }))
+    const d7P25bChecks = await browser.evalJson(`(() => {
+      const panel = document.querySelector('#usage-popover-dialog, #sidebar-usage-panel');
+      if (!panel) return { open: false, unnamedCount: (${unnamedAriaHelper}).length };
+      const portalEl = panel.closest('[data-portal-mounted="portal"]') || (panel.getAttribute('data-portal-mounted') === 'portal' ? panel : null);
+      const txt = (panel.innerText || '') + ' ' + (panel.getAttribute('aria-label') || '');
+      const zeroTokenWord = !/token/iu.test(txt);
+      const has22pxTabular = [...panel.querySelectorAll('*')].some((el) => {
+        const cs = getComputedStyle(el);
+        return parseFloat(cs.fontSize) >= 21.5 && cs.fontVariantNumeric.includes('tabular-nums');
+      });
+      const has4pxBar = [...panel.querySelectorAll('*')].some((el) => Math.abs(el.getBoundingClientRect().height - 4) <= 0.6 && el.getBoundingClientRect().width >= 40);
+      return {
+        open: true,
+        mountedPortal: portalEl !== null,
+        zIndex: portalEl ? Number(getComputedStyle(portalEl).zIndex) : null,
+        zeroTokenWord,
+        has22pxTabular,
+        has4pxBar,
+        unnamedCount: (${unnamedAriaHelper}).length,
+      };
+    })()`)
+    const d7P25bOk = d7SurfacePass(d7P25bAudit, d7P25bChecks.open && d7P25bChecks.mountedPortal && d7P25bChecks.zIndex === 60 && d7P25bChecks.zeroTokenWord && d7P25bChecks.has22pxTabular && d7P25bChecks.has4pxBar && d7P25bChecks.unnamedCount === 0)
+    report.waveD7.portal25b = { ...d7P25bAudit, checks: d7P25bChecks, pass: d7P25bOk }
+    if (!d7P25bOk) failures.push(`waveD7:25b failed (${JSON.stringify({ checks: d7P25bChecks, auditPass: d7P25bAudit.pass })})`)
+
+    await browser.nav(harnessUrl({ page: '用量与账单', scenario: 'ds1-a2-account-switcher', theme: 'fashion-editorial', colorMode: 'light' }), 1440, 900)
+    await browser.evalJson('if (!document.querySelector(".ds1-account-popover")) document.querySelector(\'.ds1-account-trigger, [aria-haspopup="listbox"]\')?.click()')
+    await browser.waitFor('document.querySelector(".ds1-account-popover") !== null', 8_000).catch(() => {})
+    const d7Ds1A2Audit = await browser.evalJson(buildDomAuditExpression({ label: 'waveD7:ds1-a2-1440' }))
+    const d7Ds1A2Checks = await browser.evalJson(`(() => {
+      const pop = document.querySelector('.ds1-account-popover');
+      const portalEl = pop?.closest('[data-portal-mounted="portal"]') || (pop?.getAttribute('data-portal-mounted') === 'portal' ? pop : null);
+      return {
+        open: pop !== null,
+        mountedPortal: portalEl !== null,
+        zIndex: portalEl ? Number(getComputedStyle(portalEl).zIndex) : null,
+        unnamedCount: (${unnamedAriaHelper}).length,
+      };
+    })()`)
+    const d7Ds1A2Ok = d7SurfacePass(d7Ds1A2Audit, d7Ds1A2Checks.open && d7Ds1A2Checks.mountedPortal && d7Ds1A2Checks.zIndex === 60 && d7Ds1A2Checks.unnamedCount === 0)
+    report.waveD7.portalDs1A2 = { ...d7Ds1A2Audit, checks: d7Ds1A2Checks, pass: d7Ds1A2Ok }
+    if (!d7Ds1A2Ok) failures.push(`waveD7:ds1-a2 failed (${JSON.stringify({ checks: d7Ds1A2Checks, auditPass: d7Ds1A2Audit.pass })})`)
+
+    // D7.14 Billing A13/65, A13b, 80, DS1-B5 (tabular-nums + lowercase credits + — never 0 + opacity: 1)
+    await browser.nav(harnessUrl({ page: '用量与账单', scenario: '65-topup-credits-modal', theme: 'fashion-editorial', colorMode: 'light' }), 1440, 900)
+    await browser.waitFor('document.querySelector("[data-cloud-ledger-card=\\"true\\"], .topup-confirm-modal") !== null', 8_000).catch(() => {})
+    const d7A13Audit = await browser.evalJson(buildDomAuditExpression({ label: 'waveD7:a13-65-1440' }))
+    const d7A13Checks = await browser.evalJson(`(() => {
+      const txt = document.body.innerText || '';
+      const hasLowerCredits = txt.includes('credits');
+      const zeroUpperCredits = !/\\bCredits\\b/u.test(txt);
+      const modal = document.querySelector('.topup-confirm-modal');
+      const modalW = modal ? Math.round(modal.getBoundingClientRect().width) : null;
+      const tnumCount = [...document.querySelectorAll('.usage-kpi-value, .ds1-num, [data-ledger-available="true"]')].filter((el) => getComputedStyle(el).fontVariantNumeric.includes('tabular-nums')).length;
+      return { hasLowerCredits, zeroUpperCredits, modalW, tnumCount, unnamedCount: (${unnamedAriaHelper}).length };
+    })()`)
+    const d7A13Ok = d7SurfacePass(d7A13Audit, d7A13Checks.hasLowerCredits && d7A13Checks.zeroUpperCredits && d7A13Checks.tnumCount > 0 && d7A13Checks.unnamedCount === 0)
+    report.waveD7.billingA13 = { ...d7A13Audit, checks: d7A13Checks, pass: d7A13Ok }
+    if (!d7A13Ok) failures.push(`waveD7:a13 failed (${JSON.stringify({ checks: d7A13Checks, auditPass: d7A13Audit.pass, box: d7A13Audit.solidBoxInBoxCount })})`)
+
+    await browser.nav(harnessUrl({ page: '用量与账单', scenario: 'a13b-usage-ledger-refunds', theme: 'fashion-editorial', colorMode: 'light' }), 1440, 900)
+    await browser.waitFor('document.querySelector("[data-testid=\\"a13b-refunded\\"]") !== null', 8_000).catch(() => {})
+    const d7A13bAudit = await browser.evalJson(buildDomAuditExpression({ label: 'waveD7:a13b-1440' }))
+    const d7A13bChecks = await browser.evalJson(`(() => {
+      const txt = document.body.innerText || '';
+      const refEl = document.querySelector('[data-testid="a13b-refunded"]');
+      return {
+        hasLowerCredits: txt.includes('credits'),
+        zeroUpperCredits: !/\\bCredits\\b/u.test(txt),
+        hasRefunded: refEl !== null,
+        refundedTabular: Boolean(refEl && getComputedStyle(refEl).fontVariantNumeric.includes('tabular-nums')),
+        unnamedCount: (${unnamedAriaHelper}).length,
+      };
+    })()`)
+    const d7A13bOk = d7SurfacePass(d7A13bAudit, d7A13bChecks.hasLowerCredits && d7A13bChecks.zeroUpperCredits && d7A13bChecks.hasRefunded && d7A13bChecks.unnamedCount === 0)
+    report.waveD7.billingA13b = { ...d7A13bAudit, checks: d7A13bChecks, pass: d7A13bOk }
+    if (!d7A13bOk) failures.push(`waveD7:a13b failed (${JSON.stringify({ checks: d7A13bChecks, auditPass: d7A13bAudit.pass, box: d7A13bAudit.solidBoxInBoxCount })})`)
+
+    await browser.nav(harnessUrl({ page: '账号与设置', scenario: 'm4-80-enterprise-quota', theme: 'fashion-editorial', colorMode: 'light' }), 1440, 900)
+    await browser.waitFor('document.querySelector(".settings-pane") !== null', 8_000).catch(() => {})
+    const d7Quota80Audit = await browser.evalJson(buildDomAuditExpression({ label: 'waveD7:80-quota-1440' }))
+    const d7Quota80Checks = await browser.evalJson(`(() => {
+      const pane = document.querySelector('.settings-pane') || document.body;
+      const txt = pane.innerText || '';
+      const tnumCount = [...pane.querySelectorAll('*')].filter((el) => (el.textContent || '').includes('credits') && getComputedStyle(el).fontVariantNumeric.includes('tabular-nums')).length;
+      return { hasLowerCredits: txt.includes('credits'), zeroUpperCredits: !/\\bCredits\\b/u.test(txt), tnumCount, unnamedCount: (${unnamedAriaHelper}).length };
+    })()`)
+    const d7Quota80Ok = d7SurfacePass(d7Quota80Audit, d7Quota80Checks.hasLowerCredits && d7Quota80Checks.zeroUpperCredits && d7Quota80Checks.tnumCount > 0 && d7Quota80Checks.unnamedCount === 0)
+    report.waveD7.quota80 = { ...d7Quota80Audit, checks: d7Quota80Checks, pass: d7Quota80Ok }
+    if (!d7Quota80Ok) failures.push(`waveD7:80 failed (${JSON.stringify({ checks: d7Quota80Checks, auditPass: d7Quota80Audit.pass, box: d7Quota80Audit.solidBoxInBoxCount })})`)
+
+    await browser.nav(harnessUrl({ page: '用量与账单', scenario: 'ds1-b5-billing-sync-offline', theme: 'fashion-editorial', colorMode: 'light' }), 1440, 900)
+    await browser.waitFor('document.querySelector("[data-ds1-screen=\\"ds1-b5\\"]") !== null', 8_000).catch(() => {})
+    const d7Ds1B5Audit = await browser.evalJson(buildDomAuditExpression({ label: 'waveD7:ds1-b5-1440' }))
+    const d7Ds1B5Checks = await browser.evalJson(`(() => {
+      const kpis = [...document.querySelectorAll('.usage-kpi-value, [data-ledger-available="true"], [data-testid^="a13b-"]')];
+      const hasEmDash = kpis.some((el) => (el.textContent || '').trim() === '—') || (document.body.innerText || '').includes('—');
+      const fakeZero = kpis.some((el) => /^0(?:\\s*credits)?$/i.test((el.textContent || '').trim()));
+      const disabledBtns = [...document.querySelectorAll('button[disabled], button[aria-disabled="true"], .ds1-solid-disabled')];
+      const allSolidOpacity1 = disabledBtns.length > 0 && disabledBtns.every((b) => parseFloat(getComputedStyle(b).opacity) >= 0.999);
+      return { kpiCount: kpis.length, hasEmDash, fakeZero, disabledCount: disabledBtns.length, allSolidOpacity1, unnamedCount: (${unnamedAriaHelper}).length };
+    })()`)
+    const d7Ds1B5Ok = d7SurfacePass(d7Ds1B5Audit, d7Ds1B5Checks.hasEmDash && !d7Ds1B5Checks.fakeZero && d7Ds1B5Checks.allSolidOpacity1 && d7Ds1B5Checks.unnamedCount === 0)
+    report.waveD7.billingDs1B5 = { ...d7Ds1B5Audit, checks: d7Ds1B5Checks, pass: d7Ds1B5Ok }
+    if (!d7Ds1B5Ok) failures.push(`waveD7:ds1-b5 failed (${JSON.stringify({ checks: d7Ds1B5Checks, auditPass: d7Ds1B5Audit.pass, box: d7Ds1B5Audit.solidBoxInBoxCount })})`)
+
+    // ------------------------------------------------------------------
     // 3. All 5 themes x 2 modes = 10 surfaces sweep
     // ------------------------------------------------------------------
     for (const theme of THEMES) {
@@ -2521,6 +3019,8 @@ async function main() {
   console.log(`Wave D4 : workbenches=[${wbSummary}], a08g=${report.waveD4.a08g?.pass ? 'PASS' : 'FAIL'} (${report.waveD4.a08g?.checks?.fontSize ?? '?'}/${report.waveD4.a08g?.checks?.lineHeightRatio ?? '?'}/${report.waveD4.a08g?.checks?.maxWidth ?? '?'}), a08h=${report.waveD4.a08h?.pass ? 'PASS' : 'FAIL'}, composer=${report.waveD4.composer?.pass ? 'PASS' : 'FAIL'}`)
   console.log(`Wave D5 : a01=${report.waveD5.a01?.pass ? 'PASS' : 'FAIL'} (chrome=${report.waveD5.a01?.checks?.chromeRatioPct ?? '?'}%), zIndex/portal=${report.waveD5.zIndexAndPortal?.pass ? 'PASS' : 'FAIL'}, dsh=${report.waveD5.dshClosures?.pass ? 'PASS' : 'FAIL'}, a20c=${report.waveD5.a20c?.pass ? 'PASS' : 'FAIL'} (caps=${report.waveD5.a20c?.checks?.capsules ?? '?'}), a21=${report.waveD5.a21?.pass ? 'PASS' : 'FAIL'}, a18=${report.waveD5.a18?.pass ? 'PASS' : 'FAIL'}, unnamedARIA=${report.waveD5.unnamedAriaSweep?.totalUnnamed ?? '?'}`)
   console.log(`Wave D6 : 48/48b=${report.waveD6.inbox48And48b?.pass ? 'PASS' : 'FAIL'}, 61=${report.waveD6.notifications61?.pass ? 'PASS' : 'FAIL'}, 55b=${report.waveD6.excelDiff55b?.pass ? 'PASS' : 'FAIL'}, 16c=${report.waveD6.workspace16c?.pass ? 'PASS' : 'FAIL'}, 57=${report.waveD6.automation57?.pass ? 'PASS' : 'FAIL'}, 58=${report.waveD6.automation58?.pass ? 'PASS' : 'FAIL'}, 56=${report.waveD6.automation56?.pass ? 'PASS' : 'FAIL'}, 83b=${report.waveD6.empty83b?.pass ? 'PASS' : 'FAIL'} (ws=${report.waveD6.empty83b?.checks?.whitespacePct ?? '?'}%)`)
+  const d7Summary = Object.entries(report.waveD7 ?? {}).map(([k, v]) => `${k}=${v?.pass ? 'PASS' : 'FAIL'}`).join(', ')
+  console.log(`Wave D7 : [${d7Summary}]`)
   console.log(`Seals   : ${sealPaletteCheck.pass ? 'PASS' : 'FAIL'} (module=${sealPaletteCheck.coveredCount ?? 0}/53, DOM=${report.corePages.experts?.seals?.renderedSealCount ?? 0}/53)`)
   console.log(`Settings: ${report.corePages.settings?.pass ? 'PASS' : 'FAIL'} (rail=${report.corePages.settings?.rail?.count ?? 0}/12, indicator=${report.corePages.settings?.indicatorOk}, switches=${report.corePages.settings?.switches?.count ?? 0} @ 36x22)`)
   console.log(`800x900 : home=${report.collapsed800.home?.pass ? 'PASS' : 'FAIL'}, settings=${report.collapsed800.settings?.pass ? 'PASS' : 'FAIL'}`)

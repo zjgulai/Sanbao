@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 
-import { resolveSageStyleTokens } from '../../../theme-tokens.js'
 import { SAGE_TEXT_SCALES, resolveEffectiveDensity, type SageTextScale } from '../../../../appservice/contracts.js'
-import { ChoiceChip } from '../ui/field-controls.js'
 import { SegmentedControl } from '../ui/choice-controls.js'
 import type { DesktopSettingsLeaf } from '../client/client.js'
 import {
@@ -22,6 +20,7 @@ import { isFeatureWired } from '../../../feature-gate.js'
 import { useDesktopCopy } from '../ui/i18n.js'
 import { hydrateSessionWindowBagFromGeneral, readSessionWindowBag, writeSessionWindowBag } from '../session/session-window-bag.js'
 import { AppearanceLivePreview } from './appearance-live-preview.js'
+import { APPEARANCE_STYLE_CARDS, ThemePreviewCards } from './theme-preview-cards.js'
 
 const FIELD_LABELS: Readonly<Record<DevicePreferenceKey, string>> = {
   theme: '颜色模式',
@@ -46,14 +45,6 @@ const FIELD_IDS: Readonly<Record<DevicePreferenceKey, string>> = {
   iconAppearance: 'icon-appearance',
   style: 'style',
 }
-
-const APPEARANCE_STYLE_CARDS = [
-  { value: 'fashion-editorial', label: '时尚 · 编辑', description: '墨黑 + 暖石白 + 朱砂 · Manrope · 编辑拼贴头像 · 圆角 10px' },
-  { value: 'sage', label: '标准 · 稳重', description: 'Sage 蓝 + 冷静灰 · Manrope · 写实头像 · 圆角 14px' },
-  { value: 'sharp-electric', label: '新锐 · 电光', description: '电光紫 + 青柠 · Space Grotesk · 等距体块头像 · 圆角 18px' },
-  { value: 'comfortable-legible', label: '舒适 · 易读', description: '深海青 + 暖纸 · Atkinson Hyperlegible · 平涂插画头像 · 圆角 12px' },
-  { value: 'minimal-focus', label: '极简 · 专注', description: '黑白 + 电光橙 · Geist · 线性符号头像 · 圆角 7px' },
-] as const satisfies ReadonlyArray<{ readonly value: Exclude<DevicePreferenceValues['style'], 'dark'>; readonly label: string; readonly description: string }>
 
 const APPEARANCE_THEME_OPTIONS = [
   { value: 'system', label: '跟随系统' },
@@ -289,106 +280,102 @@ export function AppearancePane({ controller: suppliedController, leaves, setting
     <form onSubmit={save} aria-busy={snapshot.saving}>
       <fieldset disabled={unavailable || snapshot.saving}>
         <legend>本设备设置</legend>
-        <div className="appearance-style-block">
-          <span className="appearance-field-label">主题风格</span>
-          <div className="style-card-grid" role="radiogroup" aria-label="主题风格">
-            {APPEARANCE_STYLE_CARDS.map((card) => {
-              const tokens = effectiveTheme === null ? null : resolveSageStyleTokens(card.value, effectiveTheme)
-              const selected = draft?.style === card.value
-              return <button key={card.value} type="button" role="radio"
-              aria-checked={selected} className={`style-card${selected ? ' is-selected' : ''}`}
-              disabled={unavailable || snapshot.saving}
-              onClick={() => update('style', card.value)}>
-              <span className="style-card-swatch-chip" data-preview-style={card.value} hidden={tokens === null} aria-hidden="true"
-                style={tokens === null ? undefined : { backgroundColor: tokens.canvas, borderColor: tokens.border, borderTopColor: tokens.primary, borderRadius: tokens.radius }}>
-                {tokens === null ? null : <>
-                  <span className="style-card-swatch-bar" style={{ backgroundColor: tokens.primary, borderRadius: tokens.radius }} />
-                  <span className="style-card-swatch-bar" style={{ backgroundColor: tokens.sidebar, borderRadius: tokens.radius }} />
-                  <span className="style-card-swatch-dot" style={{ backgroundColor: tokens.brand }} />
-                </>}
-              </span>
-              <span className="style-card-copy">
-                <span className="style-card-head">
-                  <span className="style-card-name">{card.label}</span>
-                  {card.value === 'fashion-editorial'
-                    ? <span className="style-card-default-badge">默认</span>
-                    : null}
-                </span>
-                <span className="style-card-description">{card.description}</span>
-              </span>
-              {selected ? <span className="style-card-status">使用中</span> : null}
-            </button>
-            })}
-          </div>
+        <div className="appearance-style-block settings-group-block">
+          <span className="settings-group-eyebrow appearance-field-label">主题风格</span>
+          <ThemePreviewCards
+            selectedStyle={draft?.style}
+            effectiveTheme={effectiveTheme}
+            disabled={unavailable || snapshot.saving}
+            onSelect={(style) => update('style', style)}
+          />
         </div>
         {draft !== null && effectiveTheme !== null
           ? <AppearanceLivePreview style={draft.style} effectiveTheme={effectiveTheme} />
           : null}
-        <div className="appearance-inline-row">
-          <span className="appearance-field-label">外观模式</span>
-          <div className="appearance-choice-row" role="radiogroup" aria-label="外观模式">
-            {APPEARANCE_THEME_OPTIONS.map((option) => <ChoiceChip key={option.value} role="radio"
-              label={option.label} selected={draft?.theme === option.value}
-              disabled={unavailable || snapshot.saving}
-              onToggle={() => update('theme', option.value)} />)}
+        <div className="settings-group-block">
+          <span className="settings-group-eyebrow">基础外观</span>
+          <div className="settings-grouped-card">
+            <div className="appearance-inline-row">
+              <span className="appearance-field-label">外观模式</span>
+              <SegmentedControl
+                options={APPEARANCE_THEME_OPTIONS}
+                value={draft?.theme ?? 'system'}
+                disabled={unavailable || snapshot.saving}
+                roleMode="radiogroup"
+                onChange={(value) => update('theme', value)}
+                label="外观模式"
+              />
+            </div>
+            <div className="appearance-inline-row">
+              <span className="appearance-field-label">界面密度</span>
+              <SegmentedControl
+                options={APPEARANCE_DENSITY_OPTIONS}
+                value={draft?.density ?? 'follow'}
+                disabled={unavailable || snapshot.saving}
+                onChange={(value) => update('density', value)}
+                label="界面密度"
+              />
+            </div>
           </div>
         </div>
-        <div className="appearance-inline-row">
-          <span className="appearance-field-label">界面密度</span>
-          <SegmentedControl options={APPEARANCE_DENSITY_OPTIONS} value={draft?.density ?? 'follow'}
-            onChange={(value) => update('density', value)} label="界面密度" />
-        </div>
-        {ADVANCED_PREFERENCE_KEYS.map((key) => {
-          const id = `device-preferences-${FIELD_IDS[key]}`
-          if (key === 'language' && !isFeatureWired('i18n.english-pack')) {
-            return <label key={key} htmlFor={id}>
-              <span>{FIELD_LABELS[key]}</span>
-              <select
-                key={unavailable ? 'lang-unavailable' : 'lang-zh'}
-                id={id}
-                name={key}
-                defaultValue={unavailable ? '' : 'zh'}
-                disabled
-                aria-disabled="true"
-              >
-                {unavailable ? <option value="">暂不可选</option> : null}
-                <option value="zh">跟随系统（简体中文）</option>
-                <option value="en" disabled>English (US)（暂未支持）</option>
-                <option value="de" disabled>Deutsch（暂未支持）</option>
-              </select>
+        <div className="settings-group-block">
+          <span className="settings-group-eyebrow">语言、字体与显示</span>
+          <div className="settings-grouped-card">
+            {ADVANCED_PREFERENCE_KEYS.map((key) => {
+              const id = `device-preferences-${FIELD_IDS[key]}`
+              if (key === 'language' && !isFeatureWired('i18n.english-pack')) {
+                return <label key={key} htmlFor={id} className="settings-appearance-select-row">
+                  <span>{FIELD_LABELS[key]}</span>
+                  <select
+                    key={unavailable ? 'lang-unavailable' : 'lang-zh'}
+                    id={id}
+                    name={key}
+                    className="settings-field-well"
+                    defaultValue={unavailable ? '' : 'zh'}
+                    disabled
+                    aria-disabled="true"
+                  >
+                    {unavailable ? <option value="">暂不可选</option> : null}
+                    <option value="zh">跟随系统（简体中文）</option>
+                    <option value="en" disabled>English (US)（暂未支持）</option>
+                    <option value="de" disabled>Deutsch（暂未支持）</option>
+                  </select>
+                </label>
+              }
+              return <label key={key} htmlFor={id} className="settings-appearance-select-row">
+                <span>{FIELD_LABELS[key]}</span>
+                <select
+                  id={id}
+                  name={key}
+                  className="settings-field-well"
+                  value={draft?.[key] ?? ''}
+                  disabled={unavailable || snapshot.saving}
+                  onChange={event => update(key, event.currentTarget.value)}
+                >
+                  {unavailable ? <option value="">暂不可选</option> : null}
+                  {DEVICE_PREFERENCE_OPTIONS[key].map(value => <option key={value} value={value}>
+                    {OPTION_LABELS[value] ?? value}
+                  </option>)}
+                </select>
+              </label>
+            })}
+            <label htmlFor="device-preferences-reduced-motion" className="settings-appearance-select-row">
+              <span>减少动态效果</span>
+              <input
+                id="device-preferences-reduced-motion"
+                type="checkbox"
+                className="sg-toggle-input"
+                aria-label="减少动态效果"
+                checked={reducedMotion}
+                onChange={(event) => {
+                  const checked = event.currentTarget.checked
+                  setReducedMotion(checked)
+                  writeSessionWindowBag({ reducedMotion: checked })
+                }}
+              />
             </label>
-          }
-          return <label key={key} htmlFor={id}>
-            <span>{FIELD_LABELS[key]}</span>
-            <select
-              id={id}
-              name={key}
-              value={draft?.[key] ?? ''}
-              disabled={unavailable || snapshot.saving}
-              onChange={event => update(key, event.currentTarget.value)}
-            >
-              {unavailable ? <option value="">暂不可选</option> : null}
-              {DEVICE_PREFERENCE_OPTIONS[key].map(value => <option key={value} value={value}>
-                {OPTION_LABELS[value] ?? value}
-              </option>)}
-            </select>
-          </label>
-        })}
-        <label htmlFor="device-preferences-reduced-motion">
-          <span>减少动态效果</span>
-          <input
-            id="device-preferences-reduced-motion"
-            type="checkbox"
-            className="sg-toggle-input"
-            aria-label="减少动态效果"
-            checked={reducedMotion}
-            onChange={(event) => {
-              const checked = event.currentTarget.checked
-              setReducedMotion(checked)
-              writeSessionWindowBag({ reducedMotion: checked })
-            }}
-          />
-        </label>
+          </div>
+        </div>
         <div className="appearance-actions">
           <button type="button" className="text-button" onClick={resetPreview}
             disabled={unavailable || snapshot.saving || !dirtyState}>取消预览</button>
@@ -402,50 +389,55 @@ export function AppearancePane({ controller: suppliedController, leaves, setting
       <summary>风格说明</summary>
       <p className="settings-observed-note">上方五种预置风格（标准 · 稳重、新锐 · 电光、时尚 · 编辑、舒适 · 易读、极简 · 专注）实时预览并保存，明暗由「外观模式」独立控制，其余参数组合继续独立可调。</p>
     </details>
-    <section className="settings-observed-group" aria-label="文字大小与动态字号">
-      <div className="settings-observed-row">
-        <span className="settings-row-text">
-          <strong>文字大小</strong>
-          <small>
-            {textScaleNote !== ''
-              ? textScaleNote
-              : '按 7 级动态字号阶梯同步缩放正文、标题与控件，保留行高呼吸感与不裁切布局。'}
-          </small>
-        </span>
-        <SegmentedControl
-          options={APPEARANCE_TEXT_SCALE_OPTIONS}
-          value={textScale}
-          disabled={settingsSnap?.saving === true}
-          onChange={handleTextScaleChange}
-          label="文字大小"
-        />
+    <div className="settings-group-block">
+      <span className="settings-group-eyebrow">阅读与建议偏好</span>
+      <div className="settings-grouped-card">
+        <section className="settings-grouped-row" aria-label="文字大小与动态字号">
+          <div className="settings-observed-row">
+            <span className="settings-row-text">
+              <strong>文字大小</strong>
+              <small>
+                {textScaleNote !== ''
+                  ? textScaleNote
+                  : '按 7 级动态字号阶梯同步缩放正文、标题与控件，保留行高呼吸感与不裁切布局。'}
+              </small>
+            </span>
+            <SegmentedControl
+              options={APPEARANCE_TEXT_SCALE_OPTIONS}
+              value={textScale}
+              disabled={settingsSnap?.saving === true}
+              onChange={handleTextScaleChange}
+              label="文字大小"
+            />
+          </div>
+        </section>
+        {settings !== undefined
+          ? <section className="settings-grouped-row" aria-label="下一步建议">
+            <div className="settings-observed-row">
+              <span className="settings-row-text">
+                <strong>回复后生成下一步建议</strong>
+                <small>
+                  {settingsSnap?.read.kind === 'read'
+                    ? '每轮完成后生成 2–3 条建议（额外使用少量模型额度），关闭后不再发起请求。'
+                    : '设置尚未加载，暂不可保存建议偏好。'}
+                </small>
+              </span>
+              <input
+                type="checkbox"
+                className="sg-toggle-input"
+                aria-label="回复后生成下一步建议"
+                checked={settingsSnap?.read.kind === 'read' ? settingsSnap.read.value.general.promptSuggestions !== false : false}
+                disabled={settingsSnap === undefined || settingsSnap.read.kind !== 'read' || settingsSnap.saving || settings.saveGeneral === undefined}
+                onChange={(event) => {
+                  const checked = event.currentTarget.checked
+                  void settings.saveGeneral?.({ promptSuggestions: checked })
+                }}
+              />
+            </div>
+          </section>
+          : null}
       </div>
-    </section>
-    {settings !== undefined
-      ? <section className="settings-observed-group" aria-label="下一步建议">
-        <div className="settings-observed-row">
-          <span className="settings-row-text">
-            <strong>回复后生成下一步建议</strong>
-            <small>
-              {settingsSnap?.read.kind === 'read'
-                ? '每轮完成后生成 2–3 条建议（额外使用少量模型额度），关闭后不再发起请求。'
-                : '设置尚未加载，暂不可保存建议偏好。'}
-            </small>
-          </span>
-          <input
-            type="checkbox"
-            className="sg-toggle-input"
-            aria-label="回复后生成下一步建议"
-            checked={settingsSnap?.read.kind === 'read' ? settingsSnap.read.value.general.promptSuggestions !== false : false}
-            disabled={settingsSnap === undefined || settingsSnap.read.kind !== 'read' || settingsSnap.saving || settings.saveGeneral === undefined}
-            onChange={(event) => {
-              const checked = event.currentTarget.checked
-              void settings.saveGeneral?.({ promptSuggestions: checked })
-            }}
-          />
-        </div>
-      </section>
-      : null}
+    </div>
     {leaves !== undefined
       ? <details className="settings-leaves matter-admin-details" aria-label="技术详情：设备配置状态">
         <summary>技术详情：设备配置状态</summary>

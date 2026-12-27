@@ -52,7 +52,7 @@ async function click(el: Element): Promise<void> {
 }
 
 describe('Wave S2A desktop UI & wiring integration', () => {
-  it('1) renders workflow_ref routing badges and 3-way routing footer in AutomationPage', () => {
+  it('1) renders workflow_ref routing badges and 3-way routing footer in AutomationPage', async () => {
     const container = mountElement(createElement(AutomationPage, {
       onBack: () => undefined,
       automation: {
@@ -79,7 +79,9 @@ describe('Wave S2A desktop UI & wiring integration', () => {
       },
     }))
     expect(container.textContent).toContain('待云端通道 · 未扣费')
-    expect(container.querySelector('[data-automation-routing-note="true"]')?.textContent).toContain('结果三路分流')
+    expect(container.querySelector('[data-automation-routing-note="true"]')).toBeNull()
+    await click(container.querySelector<HTMLButtonElement>('.sg-info-popover-trigger')!)
+    expect(document.querySelector('.sg-info-popover')?.textContent).toContain('结果三路分流')
     expect(container.textContent).toContain('新品情感分析定时任务')
   })
 

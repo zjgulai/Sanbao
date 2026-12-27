@@ -1,11 +1,12 @@
 /** Wave U3 (ADR-0715): A13b Usage Ledger & Refunds sub-view under A13 Usage & Billing. */
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   buildUsageLedgerCsv,
   fetchDesktopUsageLedger,
   type UsageLedgerEntryDTO,
   type UsageLedgerSnapshotDTO,
 } from '../client/commerce-closure-parsers.js'
+import { StatusDot } from '../ui/atelier-primitives.js'
 import { Button } from '../ui/button.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 
@@ -149,6 +150,32 @@ export function UsageLedgerRefundsPage({
   const [exportNote, setExportNote] = useState<string | null>(null)
   const [exportBusy, setExportBusy] = useState(false)
   const [refreshBusy, setRefreshBusy] = useState(false)
+  const filterGroupRef = useRef<HTMLDivElement>(null)
+  const filterBtnRefs = useRef<Array<HTMLButtonElement | null>>([])
+  const [pillThumb, setPillThumb] = useState<{ readonly left: number; readonly width: number }>({ left: 0, width: 0 })
+
+  useLayoutEffect(() => {
+    const measure = (): void => {
+      const idx = FILTER_OPTIONS.findIndex((opt) => opt.id === filter)
+      const activeEl = idx >= 0 ? filterBtnRefs.current[idx] : null
+      if (activeEl !== null && activeEl !== undefined && activeEl.offsetWidth > 0) {
+        const nextLeft = activeEl.offsetLeft
+        const nextWidth = activeEl.offsetWidth
+        setPillThumb((prev) => (prev.left === nextLeft && prev.width === nextWidth ? prev : { left: nextLeft, width: nextWidth }))
+      } else {
+        setPillThumb((prev) => (prev.width === 0 ? prev : { left: 0, width: 0 }))
+      }
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined' || filterGroupRef.current === null) return undefined
+    const observer = new ResizeObserver(measure)
+    observer.observe(filterGroupRef.current)
+    const idx = FILTER_OPTIONS.findIndex((opt) => opt.id === filter)
+    const activeEl = idx >= 0 ? filterBtnRefs.current[idx] : null
+    if (activeEl !== null && activeEl !== undefined) observer.observe(activeEl)
+    return () => observer.disconnect()
+  }, [filter])
+  const pillReady = pillThumb.width > 0
 
   const summary = snapshot?.summary ?? null
   const syncReady = !loading && summary !== null && summary.syncComplete
@@ -260,25 +287,39 @@ export function UsageLedgerRefundsPage({
 
       <div className="u3-kpi-grid" aria-label="本期额度汇总" data-sync-ready={syncReady ? 'true' : 'false'}>
         {([
-          ['本期实扣', 'a13b-spent', syncReady ? formatSummaryCredits(summary.spentCredits) : '—'],
-          ['预留中（运行中）', 'a13b-reserved', syncReady ? formatSummaryCredits(summary.reservedCredits) : '—'],
-          ['申诉 / 异常退回', 'a13b-refunded', syncReady ? formatSummaryCredits(summary.refundedCredits, summary.refundedCredits !== null && summary.refundedCredits > 0 ? '+' : '') : '—'],
-          ['共享池可用余额', 'a13b-available', syncReady ? formatSummaryCredits(summary.availableCredits) : '—'],
-        ] as const).map(([label, testId, val]) => (
+          ['本期实扣', 'a13b-spent', syncReady ? formatSummaryCredits(summary.spentCredits) : '—', false],
+          ['预留中（运行中）', 'a13b-reserved', syncReady ? formatSummaryCredits(summary.reservedCredits) : '—', false],
+          ['申诉 / 异常退回', 'a13b-refunded', syncReady ? formatSummaryCredits(summary.refundedCredits, summary.refundedCredits !== null && summary.refundedCredits > 0 ? '+' : '') : '—', syncReady && summary.refundedCredits !== null && summary.refundedCredits > 0],
+          ['共享池可用余额', 'a13b-available', syncReady ? formatSummaryCredits(summary.availableCredits) : '—', false],
+        ] as const).map(([label, testId, val, refundPositive]) => (
           <div key={testId} className="u3-kpi-tile">
             <span>{label}</span>
-            {loading ? <div className="ds1-skeleton-line is-short" aria-label="加载中" /> : <strong className="ds1-num" data-testid={testId}>{val}</strong>}
+            {loading
+              ? <div className="ds1-skeleton-line is-short" aria-label="加载中" />
+              : <strong className="ds1-num" data-testid={testId} data-refund-positive={refundPositive ? 'true' : undefined}>{val}</strong>}
           </div>
         ))}
       </div>
 
-      <div className="u3-filter-bar" role="group" aria-label="流水筛选">
-        <div className="sg-row-actions">
-          {FILTER_OPTIONS.map((opt) => (
+      <div className="u3-filter-bar">
+        <div
+          ref={filterGroupRef}
+          className="sg-segmented u3-filter-segmented"
+          role="group"
+          aria-label="流水筛选"
+          data-sliding-ready={pillReady ? 'true' : undefined}
+        >
+          <span
+            className="sg-segmented-thumb"
+            aria-hidden="true"
+            style={pillReady ? { transform: `translateX(${String(pillThumb.left)}px)`, width: `${String(pillThumb.width)}px` } : { width: 0 }}
+          />
+          {FILTER_OPTIONS.map((opt, index) => (
             <button
               key={opt.id}
+              ref={(node) => { filterBtnRefs.current[index] = node }}
               type="button"
-              className="sg-choice-chip"
+              className={`sg-segmented-item sg-choice-chip${filter === opt.id ? ' is-selected' : ''}`}
               aria-pressed={filter === opt.id}
               onClick={() => setFilter(opt.id)}
             >
@@ -302,7 +343,7 @@ export function UsageLedgerRefundsPage({
           <p className="page-note">当前筛选条件下暂无流水记录。</p>
         </div>
       ) : (
-        <section className="usage-section-card" aria-label="流水明细表">
+        <section className="usage-section-card u3-ledger-sheet" aria-label="流水明细表">
           <table className="usage-table u3-ledger-table">
             <thead>
               <tr>
@@ -324,17 +365,19 @@ export function UsageLedgerRefundsPage({
                     {row.detail !== '' ? <div className="u3-ledger-sub">{row.detail}</div> : null}
                   </td>
                   <td>
-                    <span className="u3-status-pill" data-tone={statusTone(row)}>{row.statusLabel}</span>
+                    <StatusDot tone={statusTone(row)} label={row.statusLabel} />
                   </td>
                   <td className="is-num ds1-num">
-                    <strong>{row.creditsDisplay}</strong>
+                    <strong className={row.kind === 'refund' || row.kind === 'release' ? 'u3-ledger-delta-refund' : undefined}>
+                      {row.creditsDisplay}
+                    </strong>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
           {showLoadMore ? (
-            <div className="sg-row-actions" style={{ justifyContent: 'space-between', marginTop: '10px' }}>
+            <div className="sg-row-actions u3-ledger-foot">
               <span className="page-note">流水较多，当前仅加载前部分记录。</span>
               <Button variant="secondary" busy={loadingMore} busyLabel="加载中…" data-testid="a13b-load-more" disabled={onLoadMore === undefined} onClick={() => { void onLoadMore?.() }}>加载更多流水</Button>
             </div>

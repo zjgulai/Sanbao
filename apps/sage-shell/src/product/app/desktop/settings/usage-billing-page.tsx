@@ -582,16 +582,19 @@ export function UsageBillingPage({ usage, tokens, localTokenLimits, routeMetrics
     {/* T-W1-04 A2 (Stitch A13): the board's one scope sentence. Local ledgers are an estimate —
         the cloud account is the only billing truth, so the page must say so before any number. */}
     <p className="page-note usage-scope-note">本地参考估算 · 实际扣费以云端账户为准</p>
-    <div className="usage-kpi-grid">
+    {showCloudLedgerCard ? (
+      <CloudLedgerKpiCard
+        billing={activeLedgerBilling}
+        account={currentAcct}
+        rateLimited={rateLimitNotice !== null}
+        syncOffline={syncOffline}
+        fallbackSyncedAt={effectiveProjection?.lastSyncedAt}
+        onOpenLedger={() => ledger.setSubView('ledger')}
+      />
+    ) : null}
+    <div className={`usage-kpi-grid${showCloudLedgerCard ? ' is-2' : ''}`}>
       {showCloudLedgerCard
-        ? <CloudLedgerKpiCard
-            billing={activeLedgerBilling}
-            account={currentAcct}
-            rateLimited={rateLimitNotice !== null}
-            syncOffline={syncOffline}
-            fallbackSyncedAt={effectiveProjection?.lastSyncedAt}
-            onOpenLedger={() => ledger.setSubView('ledger')}
-          />
+        ? null
         : usage !== undefined && usage.state === 'read'
           ? <section className="usage-kpi-card" aria-label="本期额度">
             <h2>本期剩余额度</h2>
@@ -599,7 +602,7 @@ export function UsageBillingPage({ usage, tokens, localTokenLimits, routeMetrics
               <strong>{String(usage.plan.remaining)}</strong>
               <span>{`/ ${String(usage.plan.total)} 套餐`}</span>
             </p>
-            {planPct === null ? null : <div className="usage-bar" role="img" aria-label={`套餐剩余 ${String(planPct)}%`}><span style={{ width: `${String(planPct)}%` }} /></div>}
+            {planPct === null ? null : <div className="usage-bar is-slim" role="img" aria-label={`套餐剩余 ${String(planPct)}%`}><span style={{ width: `${String(planPct)}%` }} /></div>}
             <p className="usage-kpi-sub">{`资源包 ${String(usage.resources.remaining)} / ${String(usage.resources.total)}${resourcePct === null ? '' : ` · 更新 ${usage.readAt}`}`}</p>
           </section>
           : <section className="usage-kpi-card" aria-label="今日用量">
@@ -608,7 +611,7 @@ export function UsageBillingPage({ usage, tokens, localTokenLimits, routeMetrics
               <strong>{localTokenLimits?.state === 'read' ? formatCompactCount(localTokenLimits.dailyTokens) : '—'}</strong>
               <span>{localTokenLimits?.state === 'read' && localTokenLimits.dailyTokenLimit !== null ? `/ ${formatCompactCount(localTokenLimits.dailyTokenLimit)}` : '今日累计'}</span>
             </p>
-            {localDailyPct === null ? null : <div className="usage-bar" role="img" aria-label="今日用量进度"><span style={{ width: `${String(localDailyPct)}%` }} /></div>}
+            {localDailyPct === null ? null : <div className="usage-bar is-slim" role="img" aria-label="今日用量进度"><span style={{ width: `${String(localDailyPct)}%` }} /></div>}
             <p className="usage-kpi-sub">{localTokenLimits?.state === 'read' ? '统计来自本机对话记录' : '尚未读取今日用量'}</p>
           </section>}
       <section className="usage-kpi-card" aria-label="本轮对话用量">
@@ -622,7 +625,7 @@ export function UsageBillingPage({ usage, tokens, localTokenLimits, routeMetrics
                 <strong>{tokens.pressureTokens === null ? '—' : String(tokens.pressureTokens)}</strong>
                 {tokens.contextWindow === null ? null : <span>{`/ ${String(tokens.contextWindow)}（上下文窗口）`}</span>}
               </p>
-              {contextRatio === null ? null : <div className="usage-bar" role="img" aria-label={`当前上下文占用 ${String(contextRatio)}%`}><span style={{ width: `${String(contextRatio)}%` }} /></div>}
+              {contextRatio === null ? null : <div className="usage-bar is-slim" role="img" aria-label={`当前上下文占用 ${String(contextRatio)}%`}><span style={{ width: `${String(contextRatio)}%` }} /></div>}
               <p className="usage-kpi-sub" role="status">当前对话窗口的实时占用量，不计入套餐扣费。</p>
             </>}
       </section>

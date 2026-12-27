@@ -11,13 +11,16 @@ import type { DesktopReadoutKnowledge } from '../client/client.js'
 import type { KnowledgeOwnershipScope } from '../../../../domain/evo-contracts.js'
 import type { DesktopCopyCatalog } from '../ui/copy-catalog-en.js'
 import { DESKTOP_COPY } from '../ui/copy-catalog.js'
+import { StatusDot } from '../ui/atelier-primitives.js'
 import { StatePanel } from '../ui/state-panel.js'
 import { ExtensionCard } from '../extensions/extension-items.js'
 import { KB_SCOPE_LABEL, type KnowledgeBaseSessionPick } from './knowledge-base-detail.js'
 import { KnowledgeBaseActions } from './knowledge-base-actions.js'
-import { KnowledgeOwnershipGroups, accessTierText, readableOnly } from './knowledge-ownership-view.js'
+import { KnowledgeOwnershipGroups, accessTierText, ownershipOf, readableOnly } from './knowledge-ownership-view.js'
 import { RepoWikiSection } from './repo-wiki-section.js'
 import { knowledgeBaseCardFacts } from './observed-pages-sections.js'
+
+export type KnowledgeCategoryFilter = 'all' | 'personal' | 'workspace' | 'mcp' | 'sage_pack'
 
 export interface KnowledgeWorkspaceOption {
   readonly workspaceId: string
@@ -30,6 +33,7 @@ export interface KnowledgeBasesViewProps {
   readonly readoutKnowledge: DesktopReadoutKnowledge | undefined
   readonly query: string
   readonly filter: string
+  readonly categoryFilter?: KnowledgeCategoryFilter
   readonly citationFacet: 'all' | 'enabled' | 'disabled'
   readonly workspaces: readonly KnowledgeWorkspaceOption[]
   readonly singlePlayer?: boolean
@@ -47,6 +51,7 @@ export function KnowledgeBasesView({
   readoutKnowledge: slot,
   query,
   filter,
+  categoryFilter = 'all',
   citationFacet,
   workspaces,
   singlePlayer = true,
@@ -81,9 +86,17 @@ export function KnowledgeBasesView({
   const workspaceFiltered = selectedWorkspaceId === null
     ? slot.bases
     : slot.bases.filter((base) => base.scope === 'user' || base.workspaceRefs.includes(selectedWorkspaceId))
-  const citationFiltered = citationFacet === 'all'
+  const categoryFiltered = categoryFilter === 'all'
     ? workspaceFiltered
-    : workspaceFiltered.filter((base) => citationFacet === 'disabled' ? base.citationEnabled === false : base.citationEnabled !== false)
+    : workspaceFiltered.filter((base) => {
+      if (categoryFilter === 'personal') return ownershipOf(base) === 'personal'
+      if (categoryFilter === 'workspace') return base.scope === 'workspace'
+      if (categoryFilter === 'mcp') return base.kind === 'mcp'
+      return ownershipOf(base) === 'sage_pack'
+    })
+  const citationFiltered = citationFacet === 'all'
+    ? categoryFiltered
+    : categoryFiltered.filter((base) => citationFacet === 'disabled' ? base.citationEnabled === false : base.citationEnabled !== false)
   const needle = query.trim().toLowerCase()
   const visibleBases = needle === ''
     ? citationFiltered
@@ -110,11 +123,21 @@ export function KnowledgeBasesView({
             badges={[
               { label: isMcp ? copy.knowledge.kindMcp : copy.knowledge.kindLocal, badge: 'info' },
               { label: KB_SCOPE_LABEL[base.scope] ?? base.scope, badge: 'origin' },
-              { label: accessTierText(base), badge: 'state' },
-              ...(disconnected ? [{ label: copy.knowledge.mcpDisconnected, badge: 'state' as const }] : []),
-              ...(base.citationEnabled === false ? [{ label: '引用关闭态', badge: 'state' as const }] : []),
             ]}
             note={isMcp && base.mcpBinding !== undefined ? `连接器：${base.mcpBinding.mcpServerName}` : base.path}
+            metaExtra={(
+              <div className="kb-row-status" aria-label="同步与引用状态">
+                <StatusDot
+                  tone={disconnected ? 'danger' : isMcp ? 'neutral' : 'success'}
+                  label={disconnected ? copy.knowledge.mcpDisconnected : isMcp ? '按需查询 · 文档数未知' : '已落盘 · 可引用'}
+                />
+                <StatusDot
+                  tone={base.citationEnabled === false ? 'warning' : 'success'}
+                  label={base.citationEnabled === false ? '引用关闭态' : '引用已开启'}
+                />
+                <span className="kb-row-tier">{accessTierText(base)}</span>
+              </div>
+            )}
             facts={knowledgeBaseCardFacts(base)}
             onOpen={() => options.onOpenBase(base.baseId)}>
             {options.onToggleBaseCitation !== undefined

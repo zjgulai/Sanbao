@@ -6,6 +6,7 @@ import { useDesktopCopy } from '../ui/i18n.js'
 import { SHORTCUT_GROUPS, shortcutCommandFor } from './settings-observed.js'
 import { Kbd } from './display.js'
 import { Modal } from '../ui/dialog.js'
+import { StatusDot } from '../ui/atelier-primitives.js'
 import type { ShortcutBinding } from '../../../../appservice/contracts.js'
 
 function formatKeyCombo(event: React.KeyboardEvent): string | null {
@@ -246,6 +247,32 @@ export function ShortcutsPane({ settings }: { readonly settings?: SettingsContro
   const q = query.trim().toLowerCase()
   const total = SHORTCUT_GROUPS.reduce((count, group) => count + group.rows.length, 0)
   const customCount = Object.keys(customShortcuts).filter((k) => customShortcuts[k]).length
+  const normalizeCombo = (keys: readonly string[]): string => keys.join(' + ').trim().toLowerCase()
+  const multiKeyCounts = new Map<string, number>()
+  const groupKeyCounts = new Map<string, number>()
+  const quickLaunchNorm = normalizeCombo(globalQuickLaunch.split(' + '))
+  multiKeyCounts.set(quickLaunchNorm, (multiKeyCounts.get(quickLaunchNorm) ?? 0) + 1)
+  for (const group of SHORTCUT_GROUPS) {
+    for (const row of group.rows) {
+      const shown = customShortcuts[row.label] !== undefined ? customShortcuts[row.label]!.split(' + ') : (row.keys ?? [])
+      if (shown.length === 0) continue
+      const norm = normalizeCombo(shown)
+      const isCustom = customShortcuts[row.label] !== undefined
+      if (shown.length > 1 || isCustom) {
+        multiKeyCounts.set(norm, (multiKeyCounts.get(norm) ?? 0) + 1)
+      }
+      const gKey = `${group.group}::${norm}`
+      groupKeyCounts.set(gKey, (groupKeyCounts.get(gKey) ?? 0) + 1)
+    }
+  }
+  const hasConflict = (groupName: string, shownKeys: readonly string[], isCustom: boolean): boolean => {
+    if (shownKeys.length === 0) return false
+    const norm = normalizeCombo(shownKeys)
+    if ((groupKeyCounts.get(`${groupName}::${norm}`) ?? 0) > 1) return true
+    if ((shownKeys.length > 1 || isCustom) && (multiKeyCounts.get(norm) ?? 0) > 1) return true
+    return false
+  }
+  const quickLaunchConflict = (multiKeyCounts.get(quickLaunchNorm) ?? 0) > 1
   const groups = SHORTCUT_GROUPS
     .map((group) => ({ group: group.group, icon: group.icon, rows: group.rows.filter((row) => row.label.toLowerCase().includes(q) || row.note.toLowerCase().includes(q) || (row.keys ?? []).join(' ').toLowerCase().includes(q)) }))
     .filter((group) => group.rows.length > 0)
@@ -260,106 +287,122 @@ export function ShortcutsPane({ settings }: { readonly settings?: SettingsContro
       <p>{headerNote} 冲突时会提示不会覆盖；中文输入法打字时不会误触发。</p>
       {saveNotice !== null && saveNotice !== '已保存' ? <p className="settings-observed-note" role="status">{saveNotice}</p> : null}
     </header>
-    <section className="settings-observed-group" aria-label="应用快捷键">
-      <h3>应用快捷键</h3>
-      <p className="settings-observed-note">
-        {settings === undefined
-          ? `共 ${total} 条常用操作（只读）。`
-          : `共 ${total} 条常用操作，已自定义 ${customCount} 条。`}
-      </p>
-      <label className="settings-search">
-        <span>搜索快捷键</span>
-        <input type="search" value={query} aria-label="搜索快捷键" placeholder="搜索命令、说明或组合键"
-          onChange={event => setQuery(event.currentTarget.value)} />
-      </label>
-      {groups.length === 0
-        ? <p className="settings-nav-empty">没有找到包含“{q}”的命令、说明或组合键。
-          <button type="button" className="text-button" aria-label="清空搜索" onClick={() => setQuery('')}>清空搜索</button></p>
-        : null}
-    </section>
-    <section className="settings-observed-group settings-observed-card settings-shortcut-card" aria-label="桌面全局快速唤起">
-      <div className="models-section-head">
-        <h3>桌面全局快速唤起</h3>
-        <span className="settings-policy-badge">工作台快捷键偏好</span>
-      </div>
-      <div className="settings-profile-row">
-        <span className="settings-row-text">
-          <strong>在任意窗口上方快速呼出新建任务</strong>
-          <small>默认组合键 Option + Space；系统级后台全局热键注册需随打包客户端桌面授权生效。</small>
-        </span>
-        <button
-          type="button"
-          className="text-button settings-shortcuts-edit"
-          aria-label="修改全局唤起快捷键"
-          disabled={settings?.saveUiSession === undefined}
-          onClick={() => setEditing('__global_quick_launch__')}
-        >
-          <Kbd keys={globalQuickLaunch.split(' + ')} />
-        </button>
+    <section className="settings-group-block" aria-label="应用快捷键">
+      <h3 className="settings-group-eyebrow">应用快捷键</h3>
+      <div className="settings-grouped-card">
+        <div className="settings-grouped-row settings-shortcuts-toolbar">
+          <label className="settings-search">
+            <span>搜索快捷键</span>
+            <input type="search" value={query} aria-label="搜索快捷键" placeholder="搜索命令、说明或组合键"
+              onChange={event => setQuery(event.currentTarget.value)} />
+          </label>
+          <p className="settings-observed-note">
+            {settings === undefined
+              ? `共 ${total} 条常用操作（只读）。`
+              : `共 ${total} 条常用操作，已自定义 ${customCount} 条。`}
+          </p>
+        </div>
+        {groups.length === 0
+          ? <div className="settings-grouped-row">
+            <p className="settings-nav-empty">没有找到包含“{q}”的命令、说明或组合键。
+              <button type="button" className="text-button" aria-label="清空搜索" onClick={() => setQuery('')}>清空搜索</button></p>
+          </div>
+          : null}
       </div>
     </section>
-    <section className="settings-observed-group settings-observed-card settings-shortcut-card" aria-label="发送方式与工作台快捷切换">
-      <h3>发送方式与工作台快捷切换</h3>
-      <div className="settings-profile-row">
-        <span className="settings-row-text">
-          <strong>发送消息方式</strong>
-          <small>选择直接回车发送，或使用组合键避免长文输入误触。</small>
-        </span>
-        <div className="sg-segmented" role="radiogroup" aria-label="发送消息方式">
-          {SEND_SHORTCUT_OPTIONS.map((opt) => {
-            const currentSend = customShortcuts['发送任务'] ?? 'Enter'
-            const checked = currentSend === opt
-            return (
-              <button
-                key={opt}
-                type="button"
-                role="radio"
-                aria-checked={checked}
-                className={`sg-segmented-item${checked ? ' is-selected active' : ''}`}
-                disabled={settings?.saveShortcuts === undefined}
-                onClick={() => { if (settings !== undefined) saveCustomShortcut('发送任务', opt) }}
-              >
-                {`${opt} 发送`}
-              </button>
-            )
-          })}
+    <section className="settings-group-block settings-shortcut-card" aria-label="桌面全局快速唤起">
+      <h3 className="settings-group-eyebrow">桌面全局快速唤起</h3>
+      <div className="settings-grouped-card">
+        <div className="settings-grouped-row settings-profile-row">
+          <span className="settings-row-text">
+            <strong>在任意窗口上方快速呼出新建任务</strong>
+            <small>默认组合键 Option + Space；系统级后台全局热键注册需随打包客户端桌面授权生效。</small>
+          </span>
+          <span className="settings-shortcut-keycell">
+            {quickLaunchConflict ? <StatusDot tone="warning" label="冲突" className="settings-shortcut-conflict" /> : null}
+            <button
+              type="button"
+              className="text-button settings-shortcuts-edit"
+              aria-label="修改全局唤起快捷键"
+              disabled={settings?.saveUiSession === undefined}
+              onClick={() => setEditing('__global_quick_launch__')}
+            >
+              <Kbd keys={globalQuickLaunch.split(' + ')} />
+            </button>
+          </span>
         </div>
       </div>
-      <div className="settings-shortcut-quickref" aria-label="工作台内置快捷操作">
-        <span><Kbd keys={['⌘', '2']} /> 打开「收件」待我决定</span>
-        <span><Kbd keys={['⇧', 'Tab']} /> 切换深度规划模式</span>
-        <span><Kbd keys={['Esc']} /> 暂停或中止当前执行</span>
+    </section>
+    <section className="settings-group-block settings-shortcut-card" aria-label="发送方式与工作台快捷切换">
+      <h3 className="settings-group-eyebrow">发送方式与工作台快捷切换</h3>
+      <div className="settings-grouped-card">
+        <div className="settings-grouped-row settings-profile-row">
+          <span className="settings-row-text">
+            <strong>发送消息方式</strong>
+            <small>选择直接回车发送，或使用组合键避免长文输入误触。</small>
+          </span>
+          <div className="sg-segmented" role="radiogroup" aria-label="发送消息方式">
+            {SEND_SHORTCUT_OPTIONS.map((opt) => {
+              const currentSend = customShortcuts['发送任务'] ?? 'Enter'
+              const checked = currentSend === opt
+              return (
+                <button
+                  key={opt}
+                  type="button"
+                  role="radio"
+                  aria-checked={checked}
+                  className={`sg-segmented-item${checked ? ' is-selected active' : ''}`}
+                  disabled={settings?.saveShortcuts === undefined}
+                  onClick={() => { if (settings !== undefined) saveCustomShortcut('发送任务', opt) }}
+                >
+                  {`${opt} 发送`}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+        <div className="settings-shortcut-quickref" aria-label="工作台内置快捷操作">
+          <span><Kbd keys={['⌘', '2']} /> 打开「收件」待我决定</span>
+          <span><Kbd keys={['⇧', 'Tab']} /> 切换深度规划模式</span>
+          <span><Kbd keys={['Esc']} /> 暂停或中止当前执行</span>
+        </div>
       </div>
     </section>
     <div className="shortcuts-columns">
-    {groups.map((group) => <section className="settings-observed-group" key={group.group} aria-label={group.group}>
-      <h3>{group.group}</h3>
-      <ul>
-        {group.rows.map((row) => {
-          const custom = customShortcuts[row.label]
-          const command = shortcutCommandFor(row.label)
-          const editable = command !== undefined && command !== 'send-message'
-          const shownKeys = custom !== undefined ? custom.split(' + ') : (row.keys ?? [])
-          return <li className="settings-observed-row" key={row.label}>
-            <span className="settings-row-tile" aria-hidden="true"><Icon name={group.icon} size={16} /></span>
-            <span className="settings-row-text">
-              <strong>{row.label}</strong>
-              <small>{row.note}</small>
-            </span>
-            {command === 'send-message'
-              ? <SendShortcutSelect
-                value={customShortcuts['发送任务'] ?? 'Enter'}
-                onChange={(opt) => { if (settings !== undefined) saveCustomShortcut('发送任务', opt) }} />
-              : editable
-                ? <button type="button" className="text-button settings-shortcuts-edit" aria-label={`修改 ${row.label} 快捷键`}
-                  onClick={() => setEditing(row.label)}><Kbd keys={shownKeys} /></button>
-                : <span className="settings-shortcuts-keys"><Kbd keys={shownKeys} /></span>}
-            <span className="settings-observed-state">
-              {command === undefined ? '默认' : settings === undefined ? '只读' : '可改'}
-            </span>
-          </li>
-        })}
-      </ul>
+    {groups.map((group) => <section className="settings-group-block" key={group.group} aria-label={group.group}>
+      <h3 className="settings-group-eyebrow">{group.group}</h3>
+      <div className="settings-grouped-card">
+        <ul>
+          {group.rows.map((row) => {
+            const custom = customShortcuts[row.label]
+            const command = shortcutCommandFor(row.label)
+            const editable = command !== undefined && command !== 'send-message'
+            const shownKeys = custom !== undefined ? custom.split(' + ') : (row.keys ?? [])
+            const conflicted = hasConflict(group.group, shownKeys, custom !== undefined)
+            return <li className="settings-observed-row" key={row.label}>
+              <span className="settings-row-tile" aria-hidden="true"><Icon name={group.icon} size={16} /></span>
+              <span className="settings-row-text">
+                <strong>{row.label}</strong>
+                <small>{row.note}</small>
+              </span>
+              <span className="settings-shortcut-keycell">
+                {conflicted ? <StatusDot tone="warning" label="冲突" className="settings-shortcut-conflict" /> : null}
+                {command === 'send-message'
+                  ? <SendShortcutSelect
+                    value={customShortcuts['发送任务'] ?? 'Enter'}
+                    onChange={(opt) => { if (settings !== undefined) saveCustomShortcut('发送任务', opt) }} />
+                  : editable
+                    ? <button type="button" className="text-button settings-shortcuts-edit" aria-label={`修改 ${row.label} 快捷键`}
+                      onClick={() => setEditing(row.label)}><Kbd keys={shownKeys} /></button>
+                    : <span className="settings-shortcuts-keys"><Kbd keys={shownKeys} /></span>}
+              </span>
+              <span className="settings-observed-state">
+                {command === undefined ? '默认' : settings === undefined ? '只读' : '可改'}
+              </span>
+            </li>
+          })}
+        </ul>
+      </div>
     </section>)}
     </div>
     <div className="settings-shortcuts-reset">

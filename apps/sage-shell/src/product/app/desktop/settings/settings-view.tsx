@@ -285,13 +285,13 @@ function AboutPane({ diagnostics, settings }: {
     </div>
     <p className="page-note">{copy.settings.aboutSubtitle}</p>
     {copiedNote !== '' ? <p className="page-note" role="status">{copiedNote}</p> : null}
-    <ul className="workspace-list" aria-label="版本信息">
-      <li className="matter-row partition-row"><div className="partition-row-main"><strong>版本</strong><small>{diagnostics?.appVersion ?? '未读到'}</small></div></li>
-      <li className="matter-row partition-row"><div className="partition-row-main"><strong>构建</strong><small>{buildLabel}</small></div></li>
+    <ul className="d7-card d7-list" aria-label="版本信息">
+      <li className="d7-row"><div className="partition-row-main"><strong>版本</strong><small className="ds1-num">{diagnostics?.appVersion ?? '未读到'}</small></div></li>
+      <li className="d7-row"><div className="partition-row-main"><strong>构建</strong><small>{buildLabel}</small></div></li>
       {signingLabel === null ? null : (
-        <li className="matter-row partition-row"><div className="partition-row-main"><strong>签名</strong><small>{signingLabel}</small></div></li>
+        <li className="d7-row"><div className="partition-row-main"><strong>签名</strong><small>{signingLabel}</small></div></li>
       )}
-      <li className="matter-row partition-row"><div className="partition-row-main"><strong>数据位置</strong><small>{sanitizeDisplayDataRoot(diagnostics?.dataRoot)}</small></div></li>
+      <li className="d7-row"><div className="partition-row-main"><strong>数据位置</strong><small>{sanitizeDisplayDataRoot(diagnostics?.dataRoot)}</small></div></li>
     </ul>
     {build !== null && !build.notarized ? (
       <p className="page-note">{build.distribution === 'internal'

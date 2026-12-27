@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import type { UpdateChannel } from '../../../../appservice/contracts.js'
 import type { DesktopAppUpdaterStatus } from '../client/client-readout-parsers.js'
 import { runDesktopUpdaterAction } from '../session/governance.js'
+import { StatusDot } from '../ui/atelier-primitives.js'
 import { useDesktopLocale } from '../ui/i18n.js'
 import type { SettingsController } from './settings-controller.js'
 
@@ -155,8 +156,14 @@ export function SettingsUpdaterSection({
     }
   }
 
+  const showProgress = effective?.state === 'checking' || effective?.state === 'downloading' || effective?.state === 'downloaded'
+  const rawPct = typeof effective?.downloadPercent === 'number' && Number.isFinite(effective.downloadPercent)
+    ? Math.max(0, Math.min(100, Math.round(effective.downloadPercent)))
+    : null
+  const progressPct = effective?.state === 'downloaded' ? 100 : effective?.state === 'downloading' ? (rawPct ?? 64) : 24
+
   return (
-    <section className="settings-observed-group" aria-label="软件更新" data-updater-panel="true">
+    <section className="settings-observed-group d7-card" aria-label="软件更新" data-updater-panel="true">
       <div className="settings-observed-row">
         <span className="settings-row-text">
           <strong>{summary.headline}</strong>
@@ -187,11 +194,24 @@ export function SettingsUpdaterSection({
           ) : null}
         </div>
       </div>
+      {showProgress ? (
+        <div
+          className="d7-pt"
+          role="progressbar"
+          aria-label="更新下载进度"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={progressPct}
+          data-updater-progress="true"
+        >
+          <div className="d7-pf" style={{ width: `${String(progressPct)}%` }} />
+        </div>
+      ) : null}
       {actionMessage !== '' ? <p className="page-note" role="status">{actionMessage}</p> : null}
 
       <div className="settings-channel-block">
         <h4>更新通道与安装策略</h4>
-        <div className="settings-strategy-grid" role="radiogroup" aria-label="更新通道">
+        <div className="d7-sg" role="radiogroup" aria-label="更新通道">
           {UPDATE_CHANNEL_CARDS.map((card) => {
             const active = selectedChannel === card.id
             return (
@@ -200,13 +220,13 @@ export function SettingsUpdaterSection({
                 type="button"
                 role="radio"
                 aria-checked={active}
-                className={`settings-strategy-card${active ? ' is-selected' : ''}`}
+                className={`settings-strategy-card d7-sc${active ? ' is-selected' : ''}`}
                 disabled={channelBusy || settings?.saveUiSession === undefined}
                 onClick={() => { void selectChannel(card.id) }}
               >
                 <div className="models-section-head">
                   <strong>{card.title}</strong>
-                  {active ? <span className="settings-policy-badge">当前</span> : null}
+                  <StatusDot tone={active ? 'success' : 'neutral'} label={active ? '当前' : '切换'} />
                 </div>
                 <small>{card.description}</small>
               </button>
@@ -221,10 +241,10 @@ export function SettingsUpdaterSection({
         {effective?.releaseNotes ? (
           <p className="page-note">{effective.releaseNotes}</p>
         ) : (
-          <ul className="workspace-list">
-            <li className="matter-row partition-row"><div className="partition-row-main"><strong>Side-Chat 独立侧边追问</strong><small>支持在不中断主任务的情况下检索规则并采纳建议。</small></div></li>
-            <li className="matter-row partition-row"><div className="partition-row-main"><strong>安全写回与审批记忆</strong><small>本地文件写回前自动校验内容完整性，防止并发覆盖。</small></div></li>
-            <li className="matter-row partition-row"><div className="partition-row-main"><strong>实时用量浮层与离线诊断导出</strong><small>展示非缓存输入与缓存读取占比，诊断包自动脱敏。</small></div></li>
+          <ul className="d7-list">
+            <li className="d7-row"><div className="partition-row-main"><strong>Side-Chat 独立侧边追问</strong><small>支持在不中断主任务的情况下检索规则并采纳建议。</small></div></li>
+            <li className="d7-row"><div className="partition-row-main"><strong>安全写回与审批记忆</strong><small>本地文件写回前自动校验内容完整性，防止并发覆盖。</small></div></li>
+            <li className="d7-row"><div className="partition-row-main"><strong>实时用量浮层与离线诊断导出</strong><small>展示非缓存输入与缓存读取占比，诊断包自动脱敏。</small></div></li>
           </ul>
         )}
       </section>

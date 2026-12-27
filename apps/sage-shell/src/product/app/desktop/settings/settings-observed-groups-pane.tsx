@@ -49,7 +49,7 @@ export function ObservedGroupsPane({ heading, note, groups, settings, onNavigate
       <h2>{heading}</h2>
       <p>{copy}</p>
     </header>
-    {groups.map((group) => <section className="settings-observed-group" key={group.group} aria-label={group.group}>
+    {groups.map((group) => <section className="settings-observed-group settings-observed-card d7-card" key={group.group} aria-label={group.group}>
       <h3>{group.group}</h3>
       <ul>
         {group.rows.map((row) => {

@@ -11,6 +11,7 @@ import { runDesktopUpdaterAction } from '../session/governance.js'
 import { Button } from '../ui/button.js'
 import { Icon } from '../ui/icons.js'
 import { isImeComposing } from '../ui/keyboard-guards.js'
+import { PortalFloatingLayer } from '../ui/portal-layer.js'
 import { StatePanel } from '../ui/state-panel.js'
 
 export const BILLING_ROLE_LABEL: Readonly<Record<BillingAccountEntry['role'], string>> = {
@@ -47,10 +48,41 @@ export function BillingAccountSelector({
   readonly onOpenLedger?: () => void
 }): ReactNode {
   const [open, setOpen] = useState(defaultOpen)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const floatingRef = useRef<HTMLDivElement>(null)
   const active = projection.accounts.find((a) => a.accountId === projection.activeBillingAccountId) ?? null
+  useEffect(() => {
+    if (!open) return undefined
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape' || isImeComposing(event)) return
+      if (document.querySelector('[aria-modal="true"]') !== null) return
+      event.preventDefault()
+      setOpen(false)
+      triggerRef.current?.focus()
+    }
+    const onOutside = (event: Event): void => {
+      if (
+        event.target instanceof Node
+        && !rootRef.current?.contains(event.target)
+        && !floatingRef.current?.contains(event.target)
+      ) {
+        setOpen(false)
+      }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    document.addEventListener('pointerdown', onOutside)
+    document.addEventListener('click', onOutside)
+    return () => {
+      document.removeEventListener('keydown', onKeyDown)
+      document.removeEventListener('pointerdown', onOutside)
+      document.removeEventListener('click', onOutside)
+    }
+  }, [open])
   return (
-    <div className="ds1-account-selector" data-ds1-account-selector="true">
+    <div className="ds1-account-selector" ref={rootRef} data-ds1-account-selector="true">
       <button
+        ref={triggerRef}
         type="button"
         className={`ds1-account-trigger${disabled ? ' ds1-solid-disabled' : ''}`}
         aria-label="切换计费账户"
@@ -70,7 +102,15 @@ export function BillingAccountSelector({
         </span>
         <span>{open ? '收起' : '切换'}</span>
       </button>
-      {open ? (
+      <PortalFloatingLayer
+        anchorRef={triggerRef}
+        floatingRef={floatingRef}
+        open={open}
+        preferredVertical="below"
+        preferredHorizontal="start"
+        gap={6}
+        className="sg-portal-billing-layer"
+      >
         <div className="ds1-account-popover" role="listbox" aria-label="计费账户列表" data-ds1-account-popover="true">
           {projection.accounts.map((acc) => {
             const isSelected = acc.accountId === projection.activeBillingAccountId
@@ -118,7 +158,7 @@ export function BillingAccountSelector({
             </button>
           ) : null}
         </div>
-      ) : null}
+      </PortalFloatingLayer>
     </div>
   )
 }
@@ -578,6 +618,13 @@ export function CloudLedgerKpiCard({
     : rateLimited && billing === null
       ? '—'
       : formatDesktopCreditDisplay(account?.cycleQuotaCredits ?? null)
+  const consumedNum = billing !== null ? Number(String(billing.credits.consumed).replaceAll(',', '')) : Number.NaN
+  const quotaNum = billing !== null && billing.credits.sharedPoolQuota !== null
+    ? Number(String(billing.credits.sharedPoolQuota).replaceAll(',', ''))
+    : (account?.cycleQuotaCredits ?? Number.NaN)
+  const consumedPct = Number.isFinite(consumedNum) && Number.isFinite(quotaNum) && quotaNum > 0
+    ? ((consumedNum / quotaNum) * 100).toFixed(1)
+    : null
   const summary = [
     name,
     kind === 'enterprise' ? '企业账户' : kind === 'personal' ? '个人账户' : null,
@@ -588,21 +635,51 @@ export function CloudLedgerKpiCard({
   ].filter((part): part is string => part !== null && part !== '').join(' · ')
 
   return (
-    <section className="usage-kpi-card ds1-num" aria-label="云端计费账本" data-cloud-ledger-card="true">
-      <h2>云端可用余额</h2>
-      <p className="usage-kpi-value ds1-num">
-        <strong data-ledger-available="true">{available}</strong>
-        <span>credits</span>
-      </p>
-      <p className="usage-kpi-sub ds1-num" data-ledger-breakdown="true">
-        {`本期已消耗 ${consumed} · 预留冻结 ${reserved}${sharedQuota === '—' ? '' : ` · 共享池配额 ${sharedQuota}`}`}
-      </p>
-      {summary !== '' ? <p className="usage-kpi-sub ds1-num" data-ledger-context="true">{summary}</p> : null}
-      {onOpenLedger !== undefined ? (
-        <div className="sg-row-actions">
-          <button type="button" className="text-button" onClick={onOpenLedger}>查看用量详情 →</button>
+    <div className="usage-ledger-strip ds1-num" role="region" aria-label="云端计费账本" data-cloud-ledger-card="true">
+      <div className="usage-ledger-tiles">
+        <section className="usage-kpi-card" aria-label="可用余额">
+          <h2>可用余额</h2>
+          <p className="usage-kpi-value ds1-num">
+            <strong data-ledger-available="true">{available}</strong>
+            <span>credits</span>
+          </p>
+          <p className="usage-kpi-sub ds1-num">
+            {sharedQuota === '—' ? '实际扣费以云端账户为准' : `共享池配额 ${sharedQuota} credits`}
+          </p>
+        </section>
+        <section className="usage-kpi-card" aria-label="本期已用与占比">
+          <h2>本期已用与占比</h2>
+          <p className="usage-kpi-value ds1-num">
+            <strong>{consumed}</strong>
+            <span>{consumedPct === null ? 'credits' : `credits · ${consumedPct}%`}</span>
+          </p>
+          {consumedPct === null ? (
+            <p className="usage-kpi-sub ds1-num">占比暂不可读</p>
+          ) : (
+            <div className="usage-bar is-slim" role="img" aria-label={`本期已用占比 ${consumedPct}%`}>
+              <span style={{ width: `${Math.min(100, Number(consumedPct))}%` }} />
+            </div>
+          )}
+        </section>
+        <section className="usage-kpi-card" aria-label="预留结算中">
+          <h2>预留结算中</h2>
+          <p className="usage-kpi-value ds1-num">
+            <strong>{reserved}</strong>
+            <span>credits</span>
+          </p>
+          <p className="usage-kpi-sub ds1-num" data-ledger-breakdown="true">
+            {`本期已消耗 ${consumed} · 预留冻结 ${reserved}${sharedQuota === '—' ? '' : ` · 共享池配额 ${sharedQuota}`}`}
+          </p>
+        </section>
+      </div>
+      {summary !== '' || onOpenLedger !== undefined ? (
+        <div className="usage-ledger-meta-row">
+          {summary !== '' ? <p className="usage-kpi-sub ds1-num" data-ledger-context="true">{summary}</p> : <span />}
+          {onOpenLedger !== undefined ? (
+            <button type="button" className="text-button" onClick={onOpenLedger}>查看用量详情 →</button>
+          ) : null}
         </div>
       ) : null}
-    </section>
+    </div>
   )
 }

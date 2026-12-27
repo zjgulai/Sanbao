@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import type { DiagnosticBundle } from '../../../../appservice/contracts.js'
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../../contracts.js'
 import { exportScrubbedTrajectoryJsonl } from '../../../models/trajectory-export.js'
+import { StatusDot } from '../ui/atelier-primitives.js'
 import { useDesktopCopy } from '../ui/i18n.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 
@@ -247,9 +248,15 @@ export function DiagnosticsExportSection({ activeSession }: { readonly activeSes
           <button type="button" className="text-button" aria-label="下载脱敏诊断包" onClick={downloadSafeBundle}>下载脱敏诊断包</button>
         </div>
         {copiedNote !== null ? <p className="page-note" role="status">{copiedNote}</p> : null}
-        <ul className="workspace-list" aria-label="诊断检查项">
-          {outcome.bundle.checks.map(check => <li key={check.checkId} className="matter-row partition-row" data-check-state={check.state}>
-            <div className="partition-row-main"><strong>{check.label}</strong><small>{CHECK_STATE_COPY[check.state]}</small></div>
+        <ul className="d7-list" aria-label="诊断检查项">
+          {outcome.bundle.checks.map(check => <li key={check.checkId} className="d7-row" data-check-state={check.state}>
+            <div className="partition-row-main">
+              <strong>{check.label}</strong>
+              <StatusDot
+                tone={check.state === 'pass' ? 'success' : check.state === 'fail' ? 'danger' : 'neutral'}
+                label={CHECK_STATE_COPY[check.state]}
+              />
+            </div>
             <details className="sage-tech-detail-flat" data-tech-detail="true">
               <summary>技术标识</summary>
               <code>{check.checkId}</code>

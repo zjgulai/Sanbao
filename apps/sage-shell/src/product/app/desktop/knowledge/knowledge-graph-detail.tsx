@@ -132,19 +132,19 @@ export function KnowledgeGraphDetailPanel({
     <h3>{entity.title}</h3>
     <p className="kg-detail-meta">{TYPE_LABEL[entity.type]} · {entity.status === 'current' ? '当前有效' : '已被取代'}</p>
     <div className="knowledge-graph-toolbar">
-      <button type="button" className="text-button" aria-label="编辑图谱实体" disabled={busy}
+      <button type="button" className="text-button" aria-label="编辑图谱实体" title={editing ? '取消编辑实体' : '编辑图谱实体'} disabled={busy}
         onClick={() => { if (editing) setEditing(false); else beginEdit() }}>{editing ? '取消编辑' : '编辑实体'}</button>
-      <button type="button" className="text-button" aria-label="添加到关联关系" disabled={busy}
+      <button type="button" className="text-button" aria-label="添加到关联关系" title="添加到关联关系" disabled={busy}
         onClick={() => onStartAddEdge(entity.entityId)}>+ 添加关联</button>
-      <button type="button" className="text-button" aria-label="删除图谱实体" disabled={busy}
+      <button type="button" className="text-button" aria-label="删除图谱实体" title="删除图谱实体" disabled={busy}
         onClick={() => { setConfirmDelete((cur) => !cur); setNotice(null) }}>删除实体</button>
     </div>
     {confirmDelete
       ? <div className="knowledge-graph-filters" role="region" aria-label="删除实体确认">
         <span className="page-note">确认删除实体「{entity.title}」？</span>
-        <button type="button" className="text-button" aria-label="确认删除图谱实体" disabled={busy}
+        <button type="button" className="text-button" aria-label="确认删除图谱实体" title="确认删除图谱实体" disabled={busy}
           onClick={removeEntity}>确认删除实体</button>
-        <button type="button" className="text-button" aria-label="取消删除图谱实体" disabled={busy}
+        <button type="button" className="text-button" aria-label="取消删除图谱实体" title="取消删除图谱实体" disabled={busy}
           onClick={() => setConfirmDelete(false)}>取消</button>
       </div>
       : null}
@@ -161,6 +161,7 @@ export function KnowledgeGraphDetailPanel({
               <li key={index} className={fact.status === 'superseded' ? 'kg-fact-superseded' : ''}>
                 <span>{fact.text}</span>
                 <button type="button" className="text-button" aria-label={`切换事实状态 ${String(index + 1)}`}
+                  title={fact.status === 'current' ? '标记为已失效' : '恢复为当前有效'}
                   disabled={busy} onClick={() => toggleFactStatus(index)}>
                   {fact.status === 'current' ? '标记失效' : '恢复有效'}
                 </button>
@@ -170,7 +171,7 @@ export function KnowledgeGraphDetailPanel({
           : null}
         <input aria-label="新增一条实体事实" placeholder="新增一条核心事实（可选）" value={newFactText} disabled={busy}
           onChange={(event) => setNewFactText(event.currentTarget.value)} />
-        <button type="button" className="text-button" aria-label="保存实体修改"
+        <button type="button" className="text-button" aria-label="保存实体修改" title="保存实体修改"
           disabled={busy || editTitle.trim() === ''} onClick={saveEdit}>保存修改</button>
       </div>
       : <>
@@ -186,21 +187,21 @@ export function KnowledgeGraphDetailPanel({
           </ul>
           : <p className="page-note">暂无事实记录。</p>}
       </>}
-    <div style={{ borderTop: '1px solid var(--sage-border-tertiary)', paddingTop: 10 }}>
+    <div className="kg-detail-section">
       <h4>{`关联节点 · ${String(related.length)}`}</h4>
       {related.length > 0
         ? <ul>{related.map((row) => <li key={row.edgeId}>
           {row.otherId !== undefined && onSelectNode !== undefined
-            ? <button type="button" className="text-button" aria-label={`查看关联节点 ${row.other}`}
+            ? <button type="button" className="text-button" aria-label={`查看关联节点 ${row.other}`} title={`查看关联节点 ${row.other}`}
               onClick={() => onSelectNode(row.otherId!)}>{row.kind} → {row.other}</button>
             : <span>{row.kind} → {row.other}</span>}{' '}
-          <button type="button" className="text-button" aria-label={`解除关系 ${row.kind} ${row.other}`}
+          <button type="button" className="text-button" aria-label={`解除关系 ${row.kind} ${row.other}`} title={`解除关系 ${row.kind} ${row.other}`}
             disabled={busy} onClick={() => removeEdge(row.edgeId)}>解除关系</button>
         </li>)}</ul>
         : <p className="page-note">暂无关联关系。</p>}
     </div>
     {sources.length > 0
-      ? <div style={{ borderTop: '1px solid var(--sage-border-tertiary)', paddingTop: 10 }}><h4>来源</h4><ul>{sources.map((source) => <li key={source}>{source}</li>)}</ul></div>
+      ? <div className="kg-detail-section"><h4>来源</h4><ul>{sources.map((source) => <li key={source}>{source}</li>)}</ul></div>
       : null}
   </>
 }

@@ -3,6 +3,7 @@ import { buildMagpieExportLink } from '../../../models/relay-hub-engine.js'
 import { INSTANCE_CREDENTIAL_NAME, type InstanceCredentialController, type InstanceCredentialRead, type InstanceCredentialSaveOutcome } from './instance-credential.js'
 import type { ModelRouteDraftProfile, ModelRouteRead, ModelRoutesController } from './model-routes.js'
 import type { ModelProviderId } from './settings-models.js'
+import { StatusDot } from '../ui/atelier-primitives.js'
 import { Icon } from '../ui/icons.js'
 import { useDesktopCopy } from '../ui/i18n.js'
 import { isImeComposing } from '../ui/keyboard-guards.js'
@@ -307,7 +308,9 @@ export function ModelRouteRow({
         </button>
         : null}
     </div>
-    <span className={`settings-models-status settings-models-status-${status.tone}`} role="status">{status.label}</span>
+    <span className={`settings-models-status settings-models-status-${status.tone}`} role="status">
+      <StatusDot tone={status.tone === 'ok' ? 'success' : status.tone === 'bad' ? 'danger' : 'warning'} label={status.label} />
+    </span>
     <div className="settings-models-row-actions">
       <button type="button" className="text-button" aria-label={`快捷测试连接 ${row.route}`}
         disabled={testingAny} onClick={onTest}>

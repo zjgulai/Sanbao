@@ -23,6 +23,7 @@ import type { SettingsNavPaneId } from '../settings/settings-nav-schema.js'
 import { Modal } from './dialog.js'
 import { useDesktopCopy, useDesktopLocale } from './i18n.js'
 import { Icon, SageBrandMark } from './icons.js'
+import { PortalFloatingLayer } from './portal-layer.js'
 import { explainRefusal } from './reason-copy.js'
 import type { DesktopMonitorSummary } from './sidebar-usage-entry.js'
 
@@ -166,7 +167,9 @@ export function AccountEntry({
   }
   const root = useRef<HTMLDivElement>(null)
   const menu = useRef<HTMLDivElement>(null)
+  const menuPortal = useRef<HTMLDivElement>(null)
   const usageDialog = useRef<HTMLDivElement>(null)
+  const usagePortal = useRef<HTMLDivElement>(null)
   const opener = useRef<HTMLButtonElement>(null)
   const close = () => { setOpen(false); setAppearanceOpen(false); setUpdateNote(null); opener.current?.focus() }
   const closeUsage = () => { setUsageOpen(false); setUsageNote(''); opener.current?.focus() }
@@ -194,7 +197,16 @@ export function AccountEntry({
       if (menu.current?.contains(document.activeElement)) opener.current?.focus()
     }
     const outside = (event: Event) => {
-      if (event.target instanceof Node && event.target.isConnected && !root.current?.contains(event.target)) { setOpen(false); setAppearanceOpen(false) }
+      if (
+        event.target instanceof Node
+        && event.target.isConnected
+        && !root.current?.contains(event.target)
+        && !menuPortal.current?.contains(event.target)
+        && !menu.current?.contains(event.target)
+      ) {
+        setOpen(false)
+        setAppearanceOpen(false)
+      }
     }
     document.addEventListener('keydown', onKey)
     document.addEventListener('pointerdown', outside)
@@ -207,6 +219,7 @@ export function AccountEntry({
   }, [open])
   useEffect(() => {
     if (!usageOpen) return
+    usageDialog.current?.focus()
     const onKey = (event: globalThis.KeyboardEvent) => {
       if (event.key !== 'Escape' || event.isComposing) return
       if (document.querySelector('[aria-modal="true"]') !== null) return
@@ -216,7 +229,16 @@ export function AccountEntry({
       if (usageDialog.current?.contains(document.activeElement)) opener.current?.focus()
     }
     const outside = (event: Event) => {
-      if (event.target instanceof Node && event.target.isConnected && !root.current?.contains(event.target)) { setUsageOpen(false); setUsageNote('') }
+      if (
+        event.target instanceof Node
+        && event.target.isConnected
+        && !root.current?.contains(event.target)
+        && !usagePortal.current?.contains(event.target)
+        && !usageDialog.current?.contains(event.target)
+      ) {
+        setUsageOpen(false)
+        setUsageNote('')
+      }
     }
     document.addEventListener('keydown', onKey)
     document.addEventListener('pointerdown', outside)
@@ -321,57 +343,93 @@ export function AccountEntry({
     else navigate('账号与设置')
   }
   return <div className="account-root" ref={root} onKeyDown={open ? keys : undefined}
-    onBlur={event => { if (event.relatedTarget !== null && !event.currentTarget.contains(event.relatedTarget)) setOpen(false) }}>
+    onBlur={(event) => {
+      const related = event.relatedTarget
+      if (
+        related !== null
+        && !event.currentTarget.contains(related)
+        && !menuPortal.current?.contains(related)
+        && !menu.current?.contains(related)
+        && !usagePortal.current?.contains(related)
+        && !usageDialog.current?.contains(related)
+      ) {
+        setOpen(false)
+        setAppearanceOpen(false)
+      }
+    }}>
     <button type="button" className={`account-row${currentPage === '账号与设置' ? ' active' : ''}`} ref={opener} aria-label="账号与设置" title="账号与设置" aria-haspopup="menu"
       aria-current={currentPage === '账号与设置' ? 'page' : undefined}
       aria-expanded={open} aria-controls={open ? 'sage-account-menu' : undefined}
       onClick={() => { if (open) close(); else { setUsageOpen(false); setOpen(true) } }}>
       <span className="avatar sidebar-account-avatar" data-avatar-kind="human" aria-hidden="true">{avatarInitial}</span><span><strong>账号与设置</strong><small className="sidebar-credits-num">{footerSummary}</small></span><Icon name="down" size={16} />
     </button>
-    {usageOpen && <div id="usage-popover-dialog" className="small-menu usage-menu" ref={usageDialog} role="dialog" aria-label="实时用量与上下文状态" tabIndex={-1}
-      style={{ position: 'fixed', left: 264, bottom: 12, width: 320, maxWidth: 'calc(100vw - 280px)', zIndex: 60 }}>
-      <div className="usage-menu-head">
-        <div className="usage-menu-head-copy">
-          <div className="usage-menu-title-row">
-            <strong>实时用量与上下文状态</strong>
-            <span className="usage-status-pill" data-state={cycleUsedCredits !== null || monitor?.state === 'read' ? 'ready' : 'idle'}>
-              {cycleUsedCredits !== null || monitor?.state === 'read' ? '在线' : '待连接'}
-            </span>
+    <PortalFloatingLayer
+      anchorRef={opener}
+      floatingRef={usagePortal}
+      open={usageOpen}
+      preferredVertical="above"
+      preferredHorizontal="start"
+      gap={8}
+      className="sg-portal-billing-layer"
+    >
+      <div id="usage-popover-dialog" className="small-menu usage-menu" ref={usageDialog} role="dialog" aria-label="实时用量与上下文状态" tabIndex={-1}>
+        <div className="usage-menu-head">
+          <div className="usage-menu-head-copy">
+            <div className="usage-menu-title-row">
+              <strong>实时用量与上下文状态</strong>
+              <span className="usage-status-pill" data-state={cycleUsedCredits !== null || monitor?.state === 'read' ? 'ready' : 'idle'}>
+                {cycleUsedCredits !== null || monitor?.state === 'read' ? '在线' : '待连接'}
+              </span>
+            </div>
+            {activeBillingAccount !== null ? <span className="usage-kpi-sub ds1-num">{`${activeBillingAccount.displayName}（${activeBillingAccount.planLabel}）`}</span> : null}
           </div>
-          {activeBillingAccount !== null ? <span className="usage-kpi-sub ds1-num">{`${activeBillingAccount.displayName}（${activeBillingAccount.planLabel}）`}</span> : null}
+          <button type="button" className="usage-close-btn" aria-label="关闭实时用量浮层" title="关闭实时用量浮层" onClick={closeUsage}>
+            <Icon name="close" size={14} />
+          </button>
         </div>
-        <button type="button" className="usage-close-btn" aria-label="关闭实时用量浮层" title="关闭实时用量浮层" onClick={closeUsage}>
-          <Icon name="close" size={14} />
-        </button>
-      </div>
-      <div className="usage-metric-box ds1-num">
-        <div className="usage-menu-kv">
-          <span>本期已用</span>
-          <strong>{cycleUsedCredits !== null && cycleQuotaCredits !== null ? `${cycleUsedCredits.toLocaleString('en-US')} / ${cycleQuotaCredits.toLocaleString('en-US')} credits` : '—'}</strong>
-        </div>
-        {cyclePct !== null ? <>
-          <div style={{ height: 6, borderRadius: 999, background: 'var(--sage-overlay)', overflow: 'hidden', margin: '6px 0' }}>
-            <div style={{ height: '100%', width: `${Math.min(100, Number(cyclePct))}%`, borderRadius: 999, background: 'var(--sage-primary)' }} />
+        <div className="usage-pop-summary ds1-num">
+          <span className="usage-metric-label">本期已用</span>
+          <div className="usage-pop-headline">
+            <div>
+              <strong>{cycleUsedCredits !== null && cycleQuotaCredits !== null ? `${cycleUsedCredits.toLocaleString('en-US')} / ${cycleQuotaCredits.toLocaleString('en-US')}` : '—'}</strong>
+              <span className="usage-pop-headline-unit">credits</span>
+            </div>
+            {cyclePct !== null ? <span className="usage-pop-headline-pct">{`${cyclePct}%`}</span> : null}
           </div>
-          <div className="usage-menu-kv"><span>配额占比</span><strong>{`${cyclePct}%`}</strong></div>
-        </> : null}
-      </div>
-      {monitor?.usage !== undefined && monitor.usage !== null ? (
-        <div className="usage-metric-grid ds1-num">
-          <div className="usage-metric-cell"><span className="usage-metric-label">非缓存输入</span><span className="usage-metric-val">{monitor.usage.uncachedInputTokens.toLocaleString('en-US')}</span></div>
-          <div className="usage-metric-cell"><span className="usage-metric-label">模型输出</span><span className="usage-metric-val">{monitor.usage.outputTokens.toLocaleString('en-US')}</span></div>
-          <div className="usage-metric-cell"><span className="usage-metric-label">缓存命中读取</span><span className="usage-metric-val">{monitor.usage.cacheReadTokens === null ? '—' : monitor.usage.cacheReadTokens.toLocaleString('en-US')}</span></div>
-          {ctxTotal !== null ? <div className="usage-metric-cell"><span className="usage-metric-label">上下文占用</span><span className="usage-metric-val">{ctxTotal.toLocaleString('en-US')}{ctxPct !== null ? <span className="usage-metric-val-pct">{` · 系统 ${String(ctxPct.sys)}% / 工具 ${String(ctxPct.tools)}% / 消息 ${String(ctxPct.msg)}%`}</span> : null}</span></div> : null}
+          {cyclePct !== null ? (
+            <div className="usage-pop-track" role="img" aria-label={`本期配额占比 ${cyclePct}%`}>
+              <span className="usage-pop-fill" style={{ width: `${Math.min(100, Number(cyclePct))}%` }} />
+            </div>
+          ) : null}
         </div>
-      ) : null}
-      <div className="usage-actions">
-        <button type="button" className="text-button" aria-label="刷新状态" onClick={() => { monitor?.onRefreshState?.(); setUsageNote('已触发状态刷新。') }}>刷新状态</button>
-        <button type="button" className="text-button" aria-label="查看用量详情" onClick={() => { closeUsage(); requestOpenUsageLedger(); if (onOpenUsage !== undefined) onOpenUsage(); else navigate('用量与账单') }}>查看用量详情 →</button>
-        <button type="button" className="primary-button" aria-label="用量与账单" onClick={() => { closeUsage(); if (onOpenUsage !== undefined) onOpenUsage(); else navigate('用量与账单') }}>打开用量与账单</button>
+        {monitor?.usage !== undefined && monitor.usage !== null ? (
+          <div className="usage-metric-box ds1-num">
+            <div className="usage-metric-grid ds1-num">
+              <div className="usage-metric-cell"><span className="usage-metric-label">非缓存输入</span><span className="usage-metric-val">{monitor.usage.uncachedInputTokens.toLocaleString('en-US')}</span></div>
+              <div className="usage-metric-cell"><span className="usage-metric-label">模型输出</span><span className="usage-metric-val">{monitor.usage.outputTokens.toLocaleString('en-US')}</span></div>
+              <div className="usage-metric-cell"><span className="usage-metric-label">缓存命中读取</span><span className="usage-metric-val">{monitor.usage.cacheReadTokens === null ? '—' : monitor.usage.cacheReadTokens.toLocaleString('en-US')}</span></div>
+              {ctxTotal !== null ? <div className="usage-metric-cell"><span className="usage-metric-label">上下文占用</span><span className="usage-metric-val">{ctxTotal.toLocaleString('en-US')}{ctxPct !== null ? <span className="usage-metric-val-pct">{` · 系统 ${String(ctxPct.sys)}% / 工具 ${String(ctxPct.tools)}% / 消息 ${String(ctxPct.msg)}%`}</span> : null}</span></div> : null}
+            </div>
+          </div>
+        ) : null}
+        <div className="usage-actions">
+          <button type="button" className="text-button" aria-label="刷新状态" onClick={() => { monitor?.onRefreshState?.(); setUsageNote('已触发状态刷新。') }}>刷新状态</button>
+          <button type="button" className="text-button" aria-label="查看用量详情" onClick={() => { closeUsage(); requestOpenUsageLedger(); if (onOpenUsage !== undefined) onOpenUsage(); else navigate('用量与账单') }}>查看用量详情 →</button>
+          <button type="button" className="primary-button" aria-label="用量与账单" onClick={() => { closeUsage(); if (onOpenUsage !== undefined) onOpenUsage(); else navigate('用量与账单') }}>打开用量与账单</button>
+        </div>
+        {usageNote !== '' ? <p className="usage-row" role="status">{usageNote}</p> : null}
       </div>
-      {usageNote !== '' ? <p className="usage-row" role="status">{usageNote}</p> : null}
-    </div>}
-    {open && <div className="small-menu account-menu sg-account-menu" id="sage-account-menu" ref={menu} role="menu" aria-label="账号菜单" tabIndex={-1}>
+    </PortalFloatingLayer>
+    <PortalFloatingLayer
+      anchorRef={opener}
+      floatingRef={menuPortal}
+      open={open}
+      preferredVertical="above"
+      preferredHorizontal="start"
+      gap={8}
+      className="sg-portal-billing-layer"
+    >
+      <div className="small-menu account-menu sg-account-menu" id="sage-account-menu" ref={menu} role="menu" aria-label="账号菜单" tabIndex={-1} onKeyDown={keys}>
       <div className="sg-account-profile">
         <span className="avatar sg-account-avatar sidebar-account-avatar" data-avatar-kind="human" aria-hidden="true">{avatarInitial}</span>
         <div>
@@ -510,7 +568,8 @@ export function AccountEntry({
       <button type="button" role="menuitem" className="sg-menu-item" aria-label="账号与设置页" onClick={() => { close(); navigate('账号与设置') }}>
         <Icon name="settings" size={18} />账号与设置<kbd className="sidebar-kbd">⌘,</kbd>
       </button>
-    </div>}
+      </div>
+    </PortalFloatingLayer>
     {aboutOpen && <Modal className="sg-about" labelledBy="sage-about-title" onClose={closeAbout} restoreFocus={false}>
       <button type="button" className="icon-button sg-dialog-close" aria-label="关闭关于 Sage" title="关闭关于 Sage" onClick={closeAbout}>
         <Icon name="close" size={18} />

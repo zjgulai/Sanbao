@@ -5,10 +5,11 @@ import {
   type ModelRoutingStrategy,
   type StageModelKey,
 } from '../../../../appservice/contracts.js'
+import { StatusDot } from '../ui/atelier-primitives.js'
 import type { ModelRouteRead } from './model-routes.js'
 import type { SettingsController } from './settings-controller.js'
 
-const STRATEGY_CARDS: readonly {
+const PRIMARY_STRATEGY_CARDS: readonly {
   readonly id: ModelRoutingStrategy
   readonly title: string
   readonly badge?: string
@@ -16,8 +17,7 @@ const STRATEGY_CARDS: readonly {
 }[] = [
   {
     id: 'balanced',
-    title: '平衡路由',
-    badge: '推荐',
+    title: '平衡路由 · 推荐',
     description: '日常问答用轻量模型，复杂调研自动切换深度推理。',
   },
   {
@@ -25,12 +25,17 @@ const STRATEGY_CARDS: readonly {
     title: '深度优先',
     description: '优先调用旗舰推理模型，确保高复杂度研究质量。',
   },
-  {
-    id: 'fast',
-    title: '极速省额',
-    description: '优先使用低延迟模型，降低单次额度消耗。',
-  },
 ]
+
+const SECONDARY_STRATEGY_CARD: {
+  readonly id: ModelRoutingStrategy
+  readonly title: string
+  readonly description: string
+} = {
+  id: 'fast',
+  title: '极速省额',
+  description: '优先使用低延迟模型，降低单次额度消耗。',
+}
 
 const STAGE_ROWS: readonly {
   readonly key: StageModelKey
@@ -112,32 +117,53 @@ export function ModelStrategySection({
 
   return (
     <>
-      <section className="settings-observed-group settings-observed-card" aria-label="默认路由策略">
+      <section className="settings-observed-group settings-observed-card d7-card" aria-label="默认路由策略">
         <div className="models-section-head">
           <h3>默认路由策略</h3>
           <span className="usage-kpi-sub">本机调度偏好</span>
         </div>
-        <div className="settings-strategy-grid" role="radiogroup" aria-label="默认路由策略选择">
-          {STRATEGY_CARDS.map((card) => {
-            const selected = activeStrategy === card.id
-            return (
-              <button
-                key={card.id}
-                type="button"
-                role="radio"
-                aria-checked={selected}
-                className={`settings-strategy-card${selected ? ' is-selected' : ''}`}
-                disabled={!canSaveSession}
-                onClick={() => { void saveStrategy(card.id) }}
-              >
-                <div className="models-section-head">
-                  <strong>{card.title}</strong>
-                  {card.badge !== undefined ? <span className="settings-policy-badge">{card.badge}</span> : null}
-                </div>
-                <small>{card.description}</small>
-              </button>
-            )
-          })}
+        <div role="radiogroup" aria-label="默认路由策略选择">
+          <div className="d7-sg">
+            {PRIMARY_STRATEGY_CARDS.map((card) => {
+              const selected = activeStrategy === card.id
+              return (
+                <button
+                  key={card.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  className={`settings-strategy-card d7-sc${selected ? ' is-selected' : ''}`}
+                  disabled={!canSaveSession}
+                  onClick={() => { void saveStrategy(card.id) }}
+                >
+                  <div className="models-section-head">
+                    <strong>{card.title}</strong>
+                    <StatusDot tone={selected ? 'success' : 'neutral'} label={selected ? '当前使用' : '切换'} />
+                  </div>
+                  <small>{card.description}</small>
+                </button>
+              )
+            })}
+          </div>
+          <div className="d7-sr">
+            <button
+              type="button"
+              role="radio"
+              aria-checked={activeStrategy === SECONDARY_STRATEGY_CARD.id}
+              className={`settings-strategy-card d7-sc2${activeStrategy === SECONDARY_STRATEGY_CARD.id ? ' is-selected' : ''}`}
+              disabled={!canSaveSession}
+              onClick={() => { void saveStrategy(SECONDARY_STRATEGY_CARD.id) }}
+            >
+              <span className="d7-sc2c">
+                <strong>{SECONDARY_STRATEGY_CARD.title}</strong>
+                <small>{SECONDARY_STRATEGY_CARD.description}</small>
+              </span>
+              <StatusDot
+                tone={activeStrategy === SECONDARY_STRATEGY_CARD.id ? 'success' : 'neutral'}
+                label={activeStrategy === SECONDARY_STRATEGY_CARD.id ? '当前使用' : '备选'}
+              />
+            </button>
+          </div>
         </div>
       </section>
 

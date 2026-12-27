@@ -8,7 +8,6 @@ import { ModelStrategySection } from './settings-model-strategy-section.js'
 import type { SettingsController } from './settings-controller.js'
 import { parseBatchModelInput, parseMagpieImportPayload, RELAY_HUB_PRESETS, type RelayHubPreset, recordRelayFailure } from '../../../models/relay-hub-engine.js'
 
-import { Icon } from '../ui/icons.js'
 import { ConfirmDialog } from '../ui/dialog.js'
 import { type InstanceCredentialController } from './instance-credential.js'
 import {
@@ -363,14 +362,15 @@ export function ModelsPane({ credential, modelRoutes, routeMetrics, routing, set
         ? null
         : <button type="button" className="text-button" aria-label="前往扩展"
             onClick={() => onNavigatePage('扩展')}>前往扩展</button>}
-      <button type="button" className="primary-button" aria-label="添加模型"
-        onClick={() => { setProvider(defaultProvider); setPanel(null); setNotice(null); setFormOpen(true) }}><Icon name="plus" size={16} />添加模型</button>
+      <button type="button" className="primary-button d7-btn" aria-label="添加模型"
+        onClick={() => { setProvider(defaultProvider); setPanel(null); setNotice(null); setFormOpen(true) }}>+ 添加模型</button>
     </header>
+    <ModelStrategySection {...(settings === undefined ? {} : { settings })} routes={routes} />
     {routes !== null && routes.length > 0 && modelRoutes !== undefined
       ? <DefaultModelSection routes={routes} activeKey={activeDefaultModel} busy={busy} onSelect={applyDefaultModel} />
       : null}
     {routes !== null && routes.length > 0
-      ? <ul className="settings-models-list" aria-label="已配置模型">
+      ? <ul className="settings-models-list d7-card" aria-label="已配置模型">
         {routes.map(row => <ModelRouteRow
           key={row.route}
           row={row}
@@ -405,7 +405,6 @@ export function ModelsPane({ credential, modelRoutes, routeMetrics, routing, set
       </div>
       : null}
     <RoutingSection {...(routing === undefined ? {} : { routing })} {...(modelRoutes === undefined ? {} : { modelRoutes })} />
-    <ModelStrategySection {...(settings === undefined ? {} : { settings })} routes={routes} />
     {credential !== undefined ? <InstanceCredentialCard controller={credential} /> : null}
     <EmbeddingConfigCard initialConfig={runtimeCapabilities?.state === 'read' ? runtimeCapabilities.embeddingConfig : undefined} />
     <RouteMetricsSection {...(routeMetrics === undefined ? {} : { routeMetrics })} />

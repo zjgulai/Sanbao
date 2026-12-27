@@ -11,6 +11,7 @@ import { useState, type ReactNode } from 'react'
 import type { KnowledgeOwnershipScope } from '../../../../domain/evo-contracts.js'
 import type { DesktopKnowledgeBase, DesktopReadoutKnowledge } from '../client/client.js'
 import { EXPERT_REGISTRY } from '../../../expert-registry.generated.js'
+import { InfoPopover, StatusDot, type StatusDotTone } from '../ui/atelier-primitives.js'
 import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import type { DesktopCopyCatalog } from '../ui/copy-catalog-en.js'
 import { useDesktopCopy } from '../ui/i18n.js'
@@ -25,6 +26,17 @@ const OWNERSHIP_LAYERS: readonly KnowledgeOwnershipScope[] = [
   'company',
   'sage_pack',
 ]
+
+function externalStatusTone(base: DesktopKnowledgeBase): StatusDotTone {
+  const binding = base.mcpBinding
+  if (binding === undefined) return 'warning'
+  if (binding.connectorRemoved === true) return 'danger'
+  const state = binding.sourceRange?.validationState
+  if (state === 'verified') return 'success'
+  if (state === 'inaccessible' || state === 'stale') return 'danger'
+  if (state === 'unsupported') return 'warning'
+  return 'neutral'
+}
 
 function expertDisplayLabel(expertId: string, fallbackDisplay: string): string {
   const expert = EXPERT_REGISTRY.experts.find((entry) => entry.id === expertId || entry.alias === expertId)
@@ -99,18 +111,38 @@ export function KnowledgeAuthScopeView({
   }
 
   return <div className="kb-auth-view" aria-label="知识库授权范围">
-    <div className="kb-auth-notice" role="region" aria-label="权限隔离规则提示">
-      <p className="kb-auth-notice-text">
-        六层归属权限不向上冒：每座知识库仅归属单一层级，组织成员不会自动继承业务域或经营场景权限；交集命中无权资料时仅提示「有 1 条你无权查看的依据」，绝不透出正文片段。
-      </p>
+    <div className="kb-auth-header-bar" role="region" aria-label="权限隔离规则提示">
+      <div className="kb-auth-header-title">
+        <strong>六层归属权限矩阵</strong>
+        <InfoPopover
+          label="查看六层权限不向上冒规则"
+          content="六层归属权限不向上冒：每座知识库仅归属单一层级，组织成员不会自动继承业务域或经营场景权限；交集命中无权资料时仅提示「有 1 条你无权查看的依据」，绝不透出正文片段。"
+        />
+      </div>
       {bases.length > 0 && onToggleAllCitations !== undefined
         ? <button type="button" className="text-button"
           aria-label={allCitationPaused ? '恢复全部引用' : '暂停全部引用'}
+          title={allCitationPaused ? '恢复全部引用' : '暂停全部引用'}
           disabled={bulkBusy}
           onClick={() => { void runBulkToggle() }}>
           {bulkBusy ? '正在更新…' : allCitationPaused ? '恢复全部引用' : '暂停全部引用'}
         </button>
         : null}
+    </div>
+
+    <div className="kb-auth-redacted-bar" role="status">
+      <StatusDot
+        tone={sessionRedactedCount !== null && sessionRedactedCount > 0 ? 'warning' : 'neutral'}
+        label={sessionRedactedCount !== null && sessionRedactedCount > 0
+          ? <span data-redacted-count={String(sessionRedactedCount)}>
+            {sessionRedactedCount === 1
+              ? '有 1 条你无权查看的依据（当前会话命中 1 条无权查看的依据，仅报计数，绝不透出正文）。'
+              : `已拦截，有 ${String(sessionRedactedCount)} 条你无权查看的依据（当前会话命中 ${String(sessionRedactedCount)} 条无权查看的依据，仅报计数，绝不透出正文）。`}
+          </span>
+          : sessionRedactedCount === 0
+            ? <span data-redacted-count="0">当前会话未命中你无权查看的依据（0 条拦截）。</span>
+            : <span data-redacted-count="inactive">当前未在活动会话中，暂无本次会话拦截计数。</span>}
+      />
     </div>
 
     {bases.length === 0
@@ -152,10 +184,7 @@ export function KnowledgeAuthScopeView({
               return <tr key={base.baseId} data-auth-base-id={base.baseId} data-ownership-layer={layer}>
                 <td>
                   <strong>{base.name}</strong>
-                  <div className="kb-auth-chips">
-                    <span className="market-badge" data-badge="origin">{OWNERSHIP_LABELS[layer]}</span>
-                    <span className="market-badge" data-badge="info">{isMcp ? copy.knowledge.kindMcp : copy.knowledge.kindLocal}</span>
-                  </div>
+                  <span className="kb-auth-meta-line">{`${OWNERSHIP_LABELS[layer]} · ${isMcp ? copy.knowledge.kindMcp : copy.knowledge.kindLocal}`}</span>
                 </td>
                 <td className="kb-auth-num" {...(isMcp ? { 'data-document-count': 'unknown' } : {})}>
                   {isMcp ? '未知' : `${String(base.documentCount)} 条`}
@@ -172,12 +201,13 @@ export function KnowledgeAuthScopeView({
                     </div>}
                 </td>
                 <td>
-                  <div className="kb-auth-chips">
-                    <span className="market-badge" data-badge="state">{accessTierText(base)}</span>
-                    <span className="market-badge" data-badge={citationEnabled ? 'info' : 'state'}>
-                      {citationEnabled ? '对话自动引用' : '引用关闭态'}
-                    </span>
-                    {externalStatus === null ? null : <span className="market-badge" data-badge="state">{externalStatus}</span>}
+                  <div className="kb-auth-status-stack">
+                    <StatusDot
+                      tone={citationEnabled ? 'success' : 'warning'}
+                      label={citationEnabled ? '对话自动引用' : '引用关闭态'}
+                    />
+                    <span className="kb-auth-tier-text">{accessTierText(base)}</span>
+                    {externalStatus === null ? null : <StatusDot tone={externalStatusTone(base)} label={externalStatus} />}
                   </div>
                 </td>
                 <td className="kb-auth-num">{base.updatedAt}</td>
@@ -186,12 +216,14 @@ export function KnowledgeAuthScopeView({
                     {onToggleBaseCitation !== undefined
                       ? <button type="button" className="text-button"
                         aria-label={`${citationEnabled ? '暂停引用' : '开启引用'} ${base.name}`}
+                        title={`${citationEnabled ? '暂停引用' : '开启引用'} ${base.name}`}
                         onClick={() => onToggleBaseCitation(base.baseId, !citationEnabled)}>
                         {citationEnabled ? '暂停引用' : '开启引用'}
                       </button>
                       : null}
                     <button type="button" className="text-button"
                       aria-label={`查看授权详情 ${base.name}`}
+                      title={`查看授权详情 ${base.name}`}
                       onClick={() => onOpenBase(base.baseId)}>查看详情</button>
                   </div>
                 </td>
@@ -219,13 +251,6 @@ export function KnowledgeAuthScopeView({
         <p className="page-note kb-auth-num">
           {`对话自动引用已开启 ${String(enabledCount)} 座 · 引用关闭态 ${String(disabledCount)} 座`}
         </p>
-        {sessionRedactedCount !== null && sessionRedactedCount > 0
-          ? <p className="page-note" data-redacted-count={String(sessionRedactedCount)}>
-            {`已拦截，有 ${String(sessionRedactedCount)} 条你无权查看的依据（当前会话命中 ${String(sessionRedactedCount)} 条无权查看的依据，仅报计数，绝不透出正文）。`}
-          </p>
-          : sessionRedactedCount === 0
-            ? <p className="page-note" data-redacted-count="0">当前会话未命中你无权查看的依据（0 条拦截）。</p>
-            : <p className="page-note" data-redacted-count="inactive">当前未在活动会话中，暂无本次会话拦截计数。</p>}
         {attentionBases.length === 0
           ? <p className="page-note">当前未发现连接断开或待重新校验的外部知识库。</p>
           : <ul className="kb-auth-attention-list">
@@ -233,6 +258,7 @@ export function KnowledgeAuthScopeView({
               <li key={base.baseId}>
                 <span>{`${base.name}（${externalRangeStatusText(base, copy) ?? '待核查'}）`}</span>
                 <button type="button" className="text-button" aria-label={`核查异常知识库 ${base.name}`}
+                  title={`核查异常知识库 ${base.name}`}
                   onClick={() => onOpenBase(base.baseId)}>去核查</button>
               </li>
             ))}

@@ -29017,6 +29017,42 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0727",
+      "title": "ADR-0727 · Wave D7 Atelier 3.0 Layer 4 专家/知识中心与 Layer 6 计费/设置精修收口",
+      "status": "accepted（2026-12-27）",
+      "date": "2026-12-27",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "修复 desktop-wave-s2a-backend-wiring.spec.tsx:82 对齐 InfoPopover，完成专家 27/28/32/32b/33 与 SAGE_WAVE_D7_EXPERTS_CSS（11,171 B 压缩态）。",
+          "constraints": [
+            "53 席/6 域/3 列网格零叠字，32b 660px/820px 且零 /.sage/experts 泄漏"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "完成知识中心 39/39b/41/42 与 SAGE_WAVE_D7_KNOWLEDGE_CSS（8,416 B 压缩态），observed-pages.tsx 维持 341L <= 420L。",
+          "constraints": [
+            "外部未知文档数严格显示 未知，41 工具栏 100% 具备中文 aria-label 与 title"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "将 25/25b/DS1-A2 浮层迁入 PortalFloatingLayer (z-60) 并修复聚焦/点外关闭，完成 A13/A13b/65/DS1-B5 与 SAGE_WAVE_D7_BILLING_CSS（5,018 B 压缩态）。",
+          "constraints": [
+            "25b 零 token 字样，DS1-B5 显示 — 且禁用态 opacity === 1"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "完成个人/系统设置 74/68/75/71/72/70b/76/69b/73/78/77-81、styles.ts 挂载与全局 placeholder 对比度修复，5 份 D7 CSS 累计压缩省下 26,956 B，使 desktop-bundle.js = 3,488,239 B <= 3,490,000 B。",
+          "constraints": [
+            "verify-atelier3-craft.mjs 19/19 waveD7 + 10/10 主题全绿，冻结文件 0 B diff，零 Google Chrome.app"
+          ]
+        }
+      ]
     }
   ]
 }

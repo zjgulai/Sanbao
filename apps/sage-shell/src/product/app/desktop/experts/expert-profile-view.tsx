@@ -49,25 +49,8 @@ const COLLAB_EDGE_LABELS: Readonly<Record<GraphComputedEdgeKind, string>> = {
   'executed-collaborates': '实测协同',
 }
 
-/** 33: canonical 53-seat collaborator partner IDs matching Stitch 2.7 (`律·律衡 / 听·听澜 / 译·译境 / 知·知量`). */
+/** 33: canonical 53-seat collaborator partner IDs matching Stitch 2.7 (律衡 / 听澜 / 译境 / 知量). */
 const CANONICAL_PARTNER_IDS = ['AGT-043', 'AGT-006', 'AGT-028', 'AGT-016'] as const
-
-const FLAT_SECTION_STYLE = {
-  borderTop: '1px solid var(--sage-border-tertiary)',
-  paddingTop: 14,
-  marginTop: 14,
-} as const
-
-const AVATAR_CHAR_STYLE = {
-  width: 28,
-  height: 28,
-  display: 'inline-flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  fontSize: 'var(--sage-fs-sm)',
-  fontWeight: 600,
-  flexShrink: 0,
-} as const
 
 const PARTITION_LABELS: Readonly<Record<'action' | 'in-progress' | 'acceptance', string>> = {
   action: '收件待办',
@@ -252,7 +235,7 @@ export function ExpertProfileView({
             <div className="sg-divider" />
             <ul className="sg-profile-list" aria-label="协作网络同事">
               {peers.map((peer) => <li key={peer.id} data-collaborator-id={peer.id}>
-                <span className="expert-avatar-initial expert-mineral-seal" data-seal-domain={String(resolveExpertSealDomain(peer.id))} style={AVATAR_CHAR_STYLE} aria-hidden="true">{peer.alias.slice(0, 1)}</span>
+                <span className="sg-collab-seal-avatar expert-mineral-seal is-fallback" data-seal-domain={String(resolveExpertSealDomain(peer.id))} data-avatar-kind="expert" aria-hidden="true"><span className="expert-seal-glyph">{Array.from(peer.alias.trim())[0] ?? '专'}</span></span>
                 <div><strong>{`${peer.alias} · ${peer.title}`}</strong><p>{KIND_LABEL[peer.roleKind]}</p></div>
                 <button type="button" className="text-button" aria-label={`切换到 ${peer.alias} 的资料`}
                   onClick={() => onSelectPeer(peer.id)}>资料</button>
@@ -263,8 +246,8 @@ export function ExpertProfileView({
         : <>
       <section className="sg-profile-hero" aria-label={`${expert.alias} 资料概览`}>
         {customIds.has(expert.id)
-          ? <span className="expert-avatar-initial expert-avatar-initial--128 expert-mineral-seal" data-seal-domain={String(resolveExpertSealDomain(expert.id))} aria-hidden="true">{expert.alias.slice(0, 1)}</span>
-          : <img className="expert-avatar sg-avatar--128 expert-mineral-seal" data-seal-domain={String(resolveExpertSealDomain(expert.id))} src={resolveExpertAvatarUrl(expert.id, activeStyle, expert.avatar)} alt={expert.alias} width={128} height={128} />}
+          ? <span className="expert-avatar-initial expert-mineral-seal is-fallback" data-seal-domain={String(resolveExpertSealDomain(expert.id))} data-avatar-kind="expert" aria-hidden="true"><span className="expert-seal-glyph">{Array.from(expert.alias.trim())[0] ?? '专'}</span></span>
+          : <img className="expert-avatar expert-mineral-seal" data-seal-domain={String(resolveExpertSealDomain(expert.id))} data-avatar-kind="expert" src={resolveExpertAvatarUrl(expert.id, activeStyle, expert.avatar)} alt={expert.alias} width={44} height={44} />}
         <div className="sg-profile-identity">
           <p className="sg-profile-kicker">{customIds.has(expert.id) ? '自建专家' : KIND_LABEL[expert.roleKind]}{expert.group === null || customIds.has(expert.id) ? '' : ` · ${expert.group}`}</p>
           <span className="sg-tag expert-runtime-tag" data-runtime-state={expertRuntimeState(expert.id, expertRoster)}>{EXPERT_RUNTIME_LABEL[expertRuntimeState(expert.id, expertRoster)]}</span>
@@ -360,7 +343,7 @@ export function ExpertProfileView({
           </dl>
         </section>
         {presetMetric !== null && presetMetric.turns > 0
-          ? <section className="expert-metrics-strip" aria-label="运行指标" style={FLAT_SECTION_STYLE}>
+          ? <section className="expert-metrics-strip" aria-label="运行指标">
             <h2>运行指标</h2>
             <dl className="expert-metrics-grid">
               <div><dt>运行轮次</dt><dd>{String(presetMetric.turns)}</dd></div>
@@ -371,9 +354,9 @@ export function ExpertProfileView({
             </dl>
           </section>
           : null}
-        <section aria-label="专家三元组装边界" data-expert-assembly="three-part" style={FLAT_SECTION_STYLE}>
+        <section className="sg-profile-assembly-card" aria-label="专家三元组装边界" data-expert-assembly="three-part">
           <p className="sg-help">专家三元组装边界：岗位 SOP 职责 + 岗位默认知识库（解绑不删库）+ 声明取用的扩展能力（已选择 ≠ 已加载）。</p>
-          <div data-assembly-boundary="sop" style={FLAT_SECTION_STYLE}>
+          <div className="sg-assembly-part" data-assembly-boundary="sop">
             <h2>1. 岗位 SOP 职责</h2>
             <p>{expert.mission}</p>
             <ul className="sg-profile-list">
@@ -382,7 +365,7 @@ export function ExpertProfileView({
               <li><span>03</span><div><strong>形成便于继续推进的结果</strong><p>用结论、备选方案和下一步清单组织交付内容。</p></div></li>
             </ul>
           </div>
-          <div data-assembly-boundary="kb" style={FLAT_SECTION_STYLE}>
+          <div className="sg-assembly-part" data-assembly-boundary="kb">
             <h2>2. 岗位默认知识库</h2>
             <p className="sg-help">解绑不删库 · 运行时与组织授权取交集；支持按角色持续沉淀。</p>
             {EXPERT_PRESET_BUNDLES[expert.id] !== undefined
@@ -392,7 +375,7 @@ export function ExpertProfileView({
               ? <p>{customEntry?.knowledge}</p>
               : null}
           </div>
-          <div data-assembly-boundary="ext" style={FLAT_SECTION_STYLE}>
+          <div className="sg-assembly-part" data-assembly-boundary="ext">
             <h2>3. 声明取用的扩展能力</h2>
             <p className="sg-help">已选择 ≠ 已加载（按需加载）{EXPERT_PRESET_BUNDLES[expert.id] !== undefined ? ` · Preset ${EXPERT_PRESET_BUNDLES[expert.id]!.presetId} · 技能 ${String(coreSkillCount)} 项（有正文 ${String(coreSkillBodyCount)} 项）` : ''}</p>
             {EXPERT_PRESET_BUNDLES[expert.id] !== undefined
@@ -442,14 +425,17 @@ export function ExpertProfileView({
               : null}
           </div>
           {canonicalPartners.length > 0
-            ? <div data-collaborator-network="overview" style={FLAT_SECTION_STYLE}>
+            ? <div className="sg-collab-section" data-collaborator-network="overview">
               <h2>协作网络</h2>
               <p className="sg-help">常驻协同专家（来自 53 席注册表）；实测交接记录请切换至「协作网络」页签查看。</p>
-              <ul className="sg-profile-list" aria-label="常驻协作专家">
+              <ul className="sg-collab-seal-row" aria-label="常驻协作专家">
                 {canonicalPartners.map((partner) => (
-                  <li key={partner.id} data-collaborator-id={partner.id}>
-                    <span className="expert-avatar-initial expert-mineral-seal" data-seal-domain={String(resolveExpertSealDomain(partner.id))} style={AVATAR_CHAR_STYLE} aria-hidden="true">{partner.alias.slice(0, 1)}</span>
-                    <div><strong>{`${partner.alias} · ${partner.title}`}</strong><p>{partner.group ?? KIND_LABEL[partner.roleKind]}</p></div>
+                  <li key={partner.id} className="sg-collab-seal-item" data-collaborator-id={partner.id}>
+                    <span className="sg-collab-seal-avatar expert-mineral-seal is-fallback" data-seal-domain={String(resolveExpertSealDomain(partner.id))} data-avatar-kind="expert" aria-hidden="true"><span className="expert-seal-glyph">{Array.from(partner.alias.trim())[0] ?? '专'}</span></span>
+                    <div className="sg-collab-seal-meta">
+                      <strong>{partner.alias}</strong>
+                      <small>{partner.title}</small>
+                    </div>
                     <button type="button" className="text-button" aria-label={`切换到 ${partner.alias} 的资料`}
                       onClick={() => onSelectPeer(partner.id)}>资料</button>
                   </li>

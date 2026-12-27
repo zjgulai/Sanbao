@@ -2,6 +2,7 @@ import { useRef, useState, type ReactNode } from 'react'
 
 import { sanitizeDisplayDataRoot } from '../../../../domain/security-display.js'
 import type { DesktopReadoutDiagnostics } from '../client/client.js'
+import { StatusDot } from '../ui/atelier-primitives.js'
 import { useDesktopCopy } from '../ui/i18n.js'
 import { DiagnosticsExportSection, type DiagnosticsTrajectoryInput } from './diagnostics-export-section.js'
 import { RecentRefusalsSection } from './recent-refusals-section.js'
@@ -45,12 +46,12 @@ export function DiagnosticsPane({
     { id: 'calc', label: '离线核算引擎', ok: true, note: '四大跨境确定性核算器就绪' },
   ]
   const displayVersion = diagnostics?.appVersion ?? '未读到'
-  const signingNote = diagnostics?.build?.notarized ? 'Apple 公证最新正式版' : summarizeBuildPosture(diagnostics)
+  const signingNote = diagnostics?.build?.notarized ? '已通过 Apple 公证' : summarizeBuildPosture(diagnostics)
   return (
     <section className="settings-pane" aria-label={copy.settings.diagnosticsTitle}>
       <h1>{copy.settings.diagnosticsTitle}</h1>
       <p className="page-note">{copy.settings.diagnosticsSubtitle}</p>
-      <section className="settings-observed-group settings-observed-card" aria-label="客户端构建概览">
+      <section className="settings-observed-group settings-observed-card d7-card" aria-label="客户端构建概览">
         <div className="settings-profile-row">
           <span className="settings-row-text">
             <strong>{`Sage v${displayVersion}`}</strong>
@@ -61,7 +62,7 @@ export function DiagnosticsPane({
             : null}
         </div>
       </section>
-      <section className="settings-observed-group settings-observed-card" aria-label="本机运行环境健康自检">
+      <section className="settings-observed-group settings-observed-card d7-card" aria-label="本机运行环境健康自检">
         <div className="models-section-head">
           <h3>本机运行环境健康自检</h3>
           <button type="button" className="text-button" aria-label="重新检测运行环境" onClick={() => setCheckedAt(new Date().toISOString().slice(11, 19))}>
@@ -69,19 +70,19 @@ export function DiagnosticsPane({
           </button>
         </div>
         {checkedAt !== null ? <p className="page-note ds1-num" role="status">{`已完成复检（${checkedAt}）。`}</p> : null}
-        <ul className="workspace-list" aria-label="环境自检列表">
+        <ul className="d7-list" aria-label="环境自检列表">
           {checks.map((item) => (
-            <li key={item.id} className="matter-row partition-row">
+            <li key={item.id} className="d7-row">
               <div className="partition-row-main">
                 <strong>{item.label}</strong>
                 <small>{item.note}</small>
               </div>
-              <span className="settings-policy-badge">{item.ok ? '正常' : '待核验'}</span>
+              <StatusDot tone={item.ok ? 'success' : 'warning'} label={item.ok ? '正常' : '待核验'} />
             </li>
           ))}
         </ul>
       </section>
-      <div ref={exportHostRef} className="diagnostics-export-host">
+      <div ref={exportHostRef} className="diagnostics-export-host d7-card">
         <DiagnosticsExportSection {...(activeSession === undefined ? {} : { activeSession })} />
         <div className="diagnostics-reverify-row">
           <button
@@ -96,15 +97,20 @@ export function DiagnosticsPane({
         </div>
       </div>
       {/* ADR-0491 D5: runtime identifiers are support detail, not the first thing on the pane. */}
-      <details className="settings-observed-group">
+      <details className="settings-observed-group d7-card">
         <summary>技术详情：运行环境</summary>
-        <ul className="workspace-list" aria-label="诊断读数">
-          <li className="matter-row partition-row"><div className="partition-row-main"><strong>内核版本</strong><small>{diagnostics?.harnessVersion ?? '未读到'}</small></div></li>
-          <li className="matter-row partition-row"><div className="partition-row-main"><strong>配置版本</strong><small>{diagnostics?.profileGeneration ?? '未读到'}</small></div></li>
-          <li className="matter-row partition-row"><div className="partition-row-main"><strong>清单校验</strong><small>{diagnostics?.manifestSha256Short ?? '未读到'}</small></div></li>
+        <ul className="d7-list" aria-label="诊断读数">
+          <li className="d7-row"><div className="partition-row-main"><strong>内核版本</strong><small>{diagnostics?.harnessVersion ?? '未读到'}</small></div></li>
+          <li className="d7-row"><div className="partition-row-main"><strong>配置版本</strong><small>{diagnostics?.profileGeneration ?? '未读到'}</small></div></li>
+          <li className="d7-row"><div className="partition-row-main"><strong>清单校验</strong><small>{diagnostics?.manifestSha256Short ?? '未读到'}</small></div></li>
         </ul>
       </details>
       <RecentRefusalsSection />
+      <p className="d7-fn">
+        {diagnostics?.build?.signingMode === 'developer-id'
+          ? `签名说明：Developer ID · ${signingNote}`
+          : `签名说明：公开发行包采用 Developer ID 签名并经 Apple 公证；当前构建为 ${signingNote}`}
+      </p>
     </section>
   )
 }

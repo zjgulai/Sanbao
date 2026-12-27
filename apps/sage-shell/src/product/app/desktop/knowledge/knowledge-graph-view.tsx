@@ -5,6 +5,7 @@
  *  come from `fetchKnowledgeGraph()` — nothing is fabricated in the view. */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
+import { resolveExpertSealDomain, type ExpertSealDomainId } from '../../../experts/expert-seal-palette.js'
 import {
   fetchKnowledgeGraph,
   postKnowledgeGraph,
@@ -19,6 +20,10 @@ import { KnowledgeGraphDetailPanel } from './knowledge-graph-detail.js'
 const TYPE_LABEL: Record<GraphEntityType, string> = {
   market: '市场', competitor: '竞品', regulation: '法规',
   product: '产品', channel: '渠道', matter: '任务',
+}
+const TYPE_DOMAIN: Record<GraphEntityType, ExpertSealDomainId> = {
+  matter: 1, product: 2, regulation: 3,
+  market: 4, competitor: 5, channel: 6,
 }
 const EDGE_LABEL: Record<GraphEdgeKind, string> = {
   'belongs-to': '属于', 'requires': '要求', 'plans-enter': '计划进入',
@@ -49,6 +54,7 @@ interface PlacedNode {
   readonly y: number
   readonly family: 'business' | 'expert'
   readonly type: GraphEntityType | 'expert'
+  readonly domain: ExpertSealDomainId
   readonly status: 'current' | 'superseded'
 }
 
@@ -78,7 +84,7 @@ function layout(graph: Extract<DesktopKnowledgeGraph, { state: 'read' }>, includ
         sub: `${TYPE_LABEL[entity.type]}${entity.status === 'superseded' ? ' · 已被取代' : ''}`,
         x: clusterX + Math.cos(inner) * radius,
         y: clusterY + Math.sin(inner) * radius,
-        family: 'business', type: entity.type, status: entity.status,
+        family: 'business', type: entity.type, domain: TYPE_DOMAIN[entity.type], status: entity.status,
       })
     })
   })
@@ -96,7 +102,7 @@ function layout(graph: Extract<DesktopKnowledgeGraph, { state: 'read' }>, includ
       id: node.nodeId, label: node.alias, sub: `${node.title}${node.origin === 'custom' ? ' · 自建' : ''}`,
       x: EXPERT_CX + Math.cos(angle) * rx,
       y: EXPERT_CY + Math.sin(angle) * ry,
-      family: 'expert', type: 'expert', status: 'current',
+      family: 'expert', type: 'expert', domain: resolveExpertSealDomain(node.expertId), status: 'current',
     })
   })
   return nodes
@@ -207,7 +213,7 @@ export function KnowledgeGraphView(): ReactNode {
   if (graph.state === 'unavailable') {
     return <section className="knowledge-graph" aria-label="知识图谱">
       <p className="page-note" role="alert" data-reason={graph.code}>知识图谱暂时读不出来。</p>
-      <button type="button" className="text-button" onClick={load}>重试</button>
+      <button type="button" className="text-button" title="重试读取知识图谱" onClick={load}>重试</button>
     </section>
   }
 
@@ -249,15 +255,15 @@ export function KnowledgeGraphView(): ReactNode {
       <input aria-label="搜索实体" placeholder="搜索实体，如“WEEE”" value={query}
         onChange={(event) => setQuery(event.target.value)} />
       <span className="knowledge-graph-count">{total} 个实体</span>
-      <button type="button" className="text-button" aria-label="缩小图谱"
+      <button type="button" className="text-button" aria-label="缩小图谱" title="缩小图谱"
         disabled={zoom <= 0.75} onClick={() => setZoom((z) => Math.max(0.75, Math.round((z - 0.25) * 100) / 100))}>−</button>
-      <button type="button" className="text-button" aria-label="重置图谱缩放"
+      <button type="button" className="text-button" aria-label="重置图谱缩放" title="重置图谱缩放"
         onClick={() => setZoom(1)}>{`${String(Math.round(zoom * 100))}%`}</button>
-      <button type="button" className="text-button" aria-label="放大图谱"
+      <button type="button" className="text-button" aria-label="放大图谱" title="放大图谱"
         disabled={zoom >= 1.75} onClick={() => setZoom((z) => Math.min(1.75, Math.round((z + 0.25) * 100) / 100))}>＋</button>
-      <button type="button" className="text-button" aria-label="新增图谱实体"
+      <button type="button" className="text-button" aria-label="新增图谱实体" title="新增图谱实体"
         onClick={() => { setCreatingOpen((open) => !open); setCreateNotice(null) }}>{creatingOpen ? '取消新增' : '+ 新增实体'}</button>
-      <button type="button" className="text-button" aria-label="新增图谱关系"
+      <button type="button" className="text-button" aria-label="新增图谱关系" title="新增图谱关系"
         disabled={graph.entities.length < 2}
         onClick={() => {
           const first = graph.entities[0]?.entityId ?? ''
@@ -267,7 +273,7 @@ export function KnowledgeGraphView(): ReactNode {
           setEdgeNotice(null)
           setEdgeOpen((open) => !open)
         }}>{edgeOpen ? '取消关系' : '+ 关联关系'}</button>
-      <button type="button" className="text-button" aria-label="刷新图谱" onClick={load}>刷新</button>
+      <button type="button" className="text-button" aria-label="刷新图谱" title="刷新图谱" onClick={load}>刷新</button>
     </div>
     {creatingOpen
       ? <div className="knowledge-graph-filters" role="region" aria-label="新增图谱实体表单">
@@ -279,7 +285,7 @@ export function KnowledgeGraphView(): ReactNode {
           onChange={(event) => setNewEntityTitle(event.currentTarget.value)} />
         <input aria-label="新增实体事实" placeholder="可选：核心事实描述" value={newEntityFact} disabled={createBusy}
           onChange={(event) => setNewEntityFact(event.currentTarget.value)} />
-        <button type="button" className="text-button" aria-label="保存图谱实体"
+        <button type="button" className="text-button" aria-label="保存图谱实体" title="保存图谱实体"
           disabled={createBusy || newEntityTitle.trim() === ''}
           onClick={() => {
             setCreateBusy(true)
@@ -321,7 +327,7 @@ export function KnowledgeGraphView(): ReactNode {
           <option value="">选择终点实体</option>
           {graph.entities.map((entity) => <option key={entity.entityId} value={entity.entityId}>{entity.title}</option>)}
         </select>
-        <button type="button" className="text-button" aria-label="保存图谱关系"
+        <button type="button" className="text-button" aria-label="保存图谱关系" title="保存图谱关系"
           disabled={edgeBusy || edgeFromId === '' || edgeToId === ''}
           onClick={() => {
             setEdgeBusy(true)
@@ -356,9 +362,19 @@ export function KnowledgeGraphView(): ReactNode {
       <button type="button" aria-pressed={includeSuperseded} className={includeSuperseded ? 'active' : ''}
         onClick={() => setIncludeSuperseded((value) => !value)}>包含已被取代的事实</button>
     </div>
+    <div className="knowledge-graph-legend" aria-label="图谱矿物色图例">
+      {(Object.keys(TYPE_LABEL) as GraphEntityType[]).map((type) => (
+        <span key={type} className="knowledge-graph-legend-item">
+          <span className="knowledge-graph-legend-dot" data-seal-domain={String(TYPE_DOMAIN[type])} aria-hidden="true" />
+          <span>{TYPE_LABEL[type]}</span>
+        </span>
+      ))}
+    </div>
     <div className="knowledge-graph-body">
       <div className="knowledge-graph-canvas">
         <svg viewBox={`${String(viewX)} ${String(viewY)} ${String(viewW)} ${String(viewH)}`} role="img" aria-label={`知识图谱：${total} 个实体，${edgeTotal} 条关系`}>
+          <text x={BUSINESS_CX} y={28} className="kg-canvas-kicker" textAnchor="middle">业务实体</text>
+          <text x={EXPERT_CX} y={28} className="kg-canvas-kicker" textAnchor="middle">专家协作网络</text>
           {businessEdges.map((edge) => {
             const from = nodeById.get(edge.fromId)
             const to = nodeById.get(edge.toId)
@@ -381,18 +397,25 @@ export function KnowledgeGraphView(): ReactNode {
           })}
           {placed.filter((node) => node.family === 'business' ? visibleIds.has(node.id) : true).map((node) => {
             const isSelected = selected?.family === node.family && (selected.family === 'business' ? selected.entity.entityId === node.id : selected.node.nodeId === node.id)
+            const nodeW = node.family === 'expert' ? 54 : 76
+            const nodeH = node.family === 'expert' ? 28 : 34
             return <g key={node.id} className="kg-node" role="button" tabIndex={0}
               aria-pressed={isSelected}
               data-node-id={node.id}
+              data-seal-domain={String(node.domain)}
               aria-label={`${node.label}（${node.sub}）`}
               onClick={() => pickNode(node)}
               onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); pickNode(node) } }}>
-              <circle cx={node.x} cy={node.y} r={node.family === 'expert' ? 13 : 17}
-                className={`kg-node-circle kg-node-${node.family === 'expert' ? 'expert' : node.type}${node.status === 'superseded' ? ' kg-node-superseded' : ''}${isSelected ? ' kg-node-selected' : ''}`} />
-              <text x={node.x} y={node.y + (node.family === 'expert' ? 4 : 5)} className="kg-node-label" textAnchor="middle">
+              {isSelected
+                ? <rect x={node.x - nodeW / 2 - 4} y={node.y - nodeH / 2 - 4} width={nodeW + 8} height={nodeH + 8} rx={11} ry={11} className="kg-node-ring" />
+                : null}
+              <rect x={node.x - nodeW / 2} y={node.y - nodeH / 2} width={nodeW} height={nodeH} rx={8} ry={8}
+                data-seal-domain={String(node.domain)}
+                className={`kg-node-circle${node.status === 'superseded' ? ' kg-node-superseded' : ''}${isSelected ? ' kg-node-selected' : ''}`} />
+              <text x={node.x} y={node.y + 4} data-seal-domain={String(node.domain)} className="kg-node-label" textAnchor="middle">
                 {node.family === 'expert' ? node.label.slice(0, 2) : node.label.slice(0, 4)}
               </text>
-              <text x={node.x} y={node.y + 30} className="kg-node-sub" textAnchor="middle">{node.label.length > 8 ? `${node.label.slice(0, 8)}…` : node.label}</text>
+              <text x={node.x} y={node.y + (node.family === 'expert' ? 26 : 30)} className="kg-node-sub" textAnchor="middle">{node.label.length > 8 ? `${node.label.slice(0, 8)}…` : node.label}</text>
             </g>
           })}
         </svg>
@@ -421,11 +444,11 @@ export function KnowledgeGraphView(): ReactNode {
               <h3>{selectedDetail.node.alias}</h3>
               <p className="kg-detail-meta">{selectedDetail.node.title} · {selectedDetail.node.origin === 'builtin' ? '内置专家' : '自建专家'}</p>
               <p className="page-note">专家节点由注册表与自建目录物化；协作关系按 flow runs 与审核报告在 90 天窗口内读时计算。</p>
-              <div style={{ borderTop: '1px solid var(--sage-border-tertiary)', paddingTop: 10 }}>
+              <div className="kg-detail-section">
                 <h4>{`关联节点 · ${String(selectedDetail.links.length)}`}</h4>
                 {selectedDetail.links.length > 0
                   ? <ul>{selectedDetail.links.map((row, index) => <li key={index}>
-                    <button type="button" className="text-button" aria-label={`查看关联节点 ${row.other}`}
+                    <button type="button" className="text-button" aria-label={`查看关联节点 ${row.other}`} title={`查看关联节点 ${row.other}`}
                       onClick={() => focusNodeById(row.otherId)}>
                       {row.kind} → {row.other}{row.count > 1 ? `（${row.count} 次）` : ''}
                     </button>

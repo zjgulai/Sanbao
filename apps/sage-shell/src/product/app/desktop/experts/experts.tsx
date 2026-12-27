@@ -1,4 +1,4 @@
-import { resolveExpertSealDomain } from '../../../experts/expert-seal-palette.js'
+import { resolveExpertSealDomain, type ExpertSealDomainId } from '../../../experts/expert-seal-palette.js'
 import { EXPERT_PRESET_BUNDLES } from '../../../experts/expert-skill-bundles.js'
 import type { ExpertDeliverableWorkflow } from '../../../commerce/overseas-commerce-engine.js'
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
@@ -21,7 +21,18 @@ import {
 import { useDesktopCopy, useDesktopLocale } from '../ui/i18n.js'
 import { Icon } from '../ui/icons.js'
 import { isImeComposing } from '../ui/keyboard-guards.js'
+import { StatusDot } from '../ui/atelier-primitives.js'
 import { PageHeader } from '../ui/page-header.js'
+import { SegmentedControl } from '../ui/segmented-control.js'
+
+const SEAL_DOMAIN_FILTERS: readonly { readonly id: ExpertSealDomainId; readonly label: string }[] = [
+  { id: 1, label: 'D1 枢机' },
+  { id: 2, label: 'D2 格物' },
+  { id: 3, label: 'D3 通济' },
+  { id: 4, label: 'D4 远航' },
+  { id: 5, label: 'D5 守正' },
+  { id: 6, label: 'D6 灵枢' },
+]
 
 export interface ExpertsPageProps {
   /** Option B: clicking 对话 on an expert card or profile view pre-fills the composer draft and
@@ -88,14 +99,18 @@ function ExpertCard({
       <div className="sg-identity">
         <button type="button" className="sg-avatar expert-directory-avatar expert-mineral-seal"
           data-seal-domain={sealDomain}
+          data-avatar-kind="expert"
           aria-label={`查看${expert.alias}资料`}
           onClick={() => onSelect(expert.id)}>
           {custom
-            ? <span className="expert-avatar-initial expert-mineral-seal" data-seal-domain={sealDomain} aria-hidden="true">{expert.alias.slice(0, 1)}</span>
-            : <img className="expert-avatar expert-mineral-seal" data-seal-domain={sealDomain} src={resolveExpertAvatarUrl(expert.id, activeStyle, expert.avatar)} alt="" width={32} height={32} decoding="async" />}
+            ? <span className="expert-avatar-initial expert-mineral-seal is-fallback" data-seal-domain={sealDomain} data-avatar-kind="expert" aria-hidden="true"><span className="expert-seal-glyph">{Array.from(expert.alias.trim())[0] ?? '专'}</span></span>
+            : <img className="expert-avatar expert-mineral-seal" data-seal-domain={sealDomain} data-avatar-kind="expert" src={resolveExpertAvatarUrl(expert.id, activeStyle, expert.avatar)} alt="" width={32} height={32} decoding="async" />}
         </button>
         <div className="sg-identity-text">
-          <h3 className="expert-role-heading">{expert.alias}</h3>
+          <div className="expert-card-head-row">
+            <h3 className="expert-role-heading">{expert.alias}</h3>
+            <span className="expert-domain-dot" data-domain-dot={sealDomain} data-seal-domain={sealDomain} aria-hidden="true" />
+          </div>
           <span className="expert-role-caption expert-alias sg-employee-name">{expert.title}</span>
           <span className="expert-title sg-sr-only">{custom ? '自建专家' : KIND_LABEL[expert.roleKind]} · {expert.title}</span>
         </div>
@@ -128,8 +143,10 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
   const copy = useDesktopCopy()
   const activeStyle = useActiveSageStyle()
   const [query, setQuery] = useState('')
+  const [directoryView, setDirectoryView] = useState<'recommended' | 'all' | 'custom'>('recommended')
   const [kind, setKind] = useState<'all' | ExpertRecord['roleKind'] | 'custom'>('all')
   const [domain, setDomain] = useState('all')
+  const [sealDomainFilter, setSealDomainFilter] = useState<'all' | ExpertSealDomainId>('all')
   const [scenarioFilter, setScenarioFilter] = useState<'all' | BusinessScenarioId>('all')
   const [scenarioOpen, setScenarioOpen] = useState(false)
   const [teamCount, setTeamCount] = useState(0)
@@ -241,6 +258,7 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
   }, [])
   const experts = kindPool.filter(expert => {
     if (domain !== 'all' && !(isRegistryDomainExpert(expert) && expert.group === domain)) return false
+    if (sealDomainFilter !== 'all' && resolveExpertSealDomain(expert.id) !== sealDomainFilter) return false
     if (scenarioFilter !== 'all' && !listScenariosForExpert(expert.id).some((entry) => entry.category.id === scenarioFilter)) {
       return false
     }
@@ -259,9 +277,9 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
       ? [...acc, { label, members: [expert] }]
       : acc.map((section) => section.label === label ? { ...section, members: [...section.members, expert] } : section)
   }, [])
-  const filtering = query.trim() !== '' || kind !== 'all' || domain !== 'all' || scenarioFilter !== 'all'
+  const filtering = query.trim() !== '' || kind !== 'all' || domain !== 'all' || sealDomainFilter !== 'all' || scenarioFilter !== 'all'
   const activeBusinessProfile = businessProfile === undefined ? loadedBusinessProfile : businessProfile
-  const recommendedExperts = activeBusinessProfile === null || filtering
+  const recommendedExperts = directoryView !== 'recommended' || activeBusinessProfile === null || filtering
     ? []
     : recommendExpertsForProfile(activeBusinessProfile, directoryExperts.filter((expert) => !customIds.has(expert.id)))
   const filterNames = locale === 'en'
@@ -316,9 +334,12 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
         count={`内置专家 ${builtinTotal}${customExperts.length === 0 ? '' : ` · 自建 ${customExperts.length}`}`}
         subtitle={copy.experts.directorySubtitle}
         subtitleId="expert-catalogue-note"
+        infoTooltip={`内置 ${String(builtinTotal)} 席为设计目录，按职责分组且不代表运行时授权。自建专家（USR-*）仅保存在本机专家目录，与内置注册表互不影响。`}
+        infoTooltipLabel="专家目录说明"
         className="experts-header"
-        showZone0={true}
+        showZone0={false}
         secondaryActions={<div className="experts-header-actions" ref={createRootRef}>
+          <StatusDot tone="success" label="已就绪" />
           <label className="experts-search sg-input-wrap">
             <span className="sg-sr-only">搜索专家</span>
             <Icon name="search" size={16} />
@@ -355,11 +376,54 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
         </div>}
       />
       <div className="experts-tabs-row">
+        <SegmentedControl
+          className="experts-segmented"
+          label="专家视图切换"
+          value={directoryView}
+          options={[
+            { value: 'recommended', label: '推荐置顶', ariaLabel: '推荐置顶' },
+            { value: 'all', label: `全部 ${String(builtinTotal)} 席`, ariaLabel: `全部 ${String(builtinTotal)} 席` },
+            { value: 'custom', label: '我的自建', ariaLabel: '我的自建' },
+          ]}
+          onChange={(next) => {
+            setDirectoryView(next)
+            setDomain('all')
+            setSealDomainFilter('all')
+            setKind(next === 'custom' ? 'custom' : 'all')
+          }}
+        />
+        <div className="experts-domain-dots" role="group" aria-label="按六域印记筛选">
+          <button
+            type="button"
+            className="experts-domain-dot-btn"
+            aria-pressed={sealDomainFilter === 'all'}
+            onClick={() => setSealDomainFilter('all')}>
+            全部
+          </button>
+          {SEAL_DOMAIN_FILTERS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className="experts-domain-dot-btn"
+              aria-pressed={sealDomainFilter === item.id}
+              onClick={() => setSealDomainFilter(sealDomainFilter === item.id ? 'all' : item.id)}>
+              <span className="expert-domain-dot" data-seal-domain={String(item.id)} aria-hidden="true" />
+              <span>{item.label}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="experts-subfilters">
         <div className="experts-filters sg-tabs" role="group" aria-label="专家类别">
           {filters.map(filter => <button key={filter.kind} type="button" className="experts-filter-tab"
             aria-label={filter.label}
             aria-pressed={kind === filter.kind}
-            onClick={() => { setKind(filter.kind); if (filter.kind === 'MGT' || filter.kind === 'custom') setDomain('all') }}>
+            onClick={() => {
+              setKind(filter.kind)
+              if (filter.kind === 'custom') setDirectoryView('custom')
+              else if (directoryView === 'custom') setDirectoryView('all')
+              if (filter.kind === 'MGT' || filter.kind === 'custom') setDomain('all')
+            }}>
             <span>{filter.name}</span>
             <span className="experts-filter-count">{filter.count}</span>
           </button>)}
@@ -432,7 +496,7 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
           <h3>没有匹配的专家</h3>
           <p>试试其他名称、岗位或使命。</p>
           <button type="button" className="text-button sg-button-secondary"
-            aria-label="清空搜索" onClick={() => { setQuery(''); setKind('all'); setDomain('all'); setScenarioFilter('all') }}>清空搜索</button>
+            aria-label="清空搜索" onClick={() => { setQuery(''); setKind('all'); setDirectoryView('recommended'); setDomain('all'); setSealDomainFilter('all'); setScenarioFilter('all') }}>清空搜索</button>
         </div>
         : <div className="experts-sections" aria-label="专家目录">
           {recommendedExperts.length > 0

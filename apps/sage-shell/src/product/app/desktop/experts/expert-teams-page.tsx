@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { resolveExpertSealDomain } from '../../../experts/expert-seal-palette.js'
 import { EXPERT_REGISTRY, type ExpertRecord } from '../../../expert-registry.generated.js'
 import { fetchCustomExperts, fetchExpertTeams, postExpertDirectory, type CustomExpertEntry, type ExpertTeamEntry } from './expert-directory.js'
 import { fetchKnowledgeGraph, type DesktopKnowledgeGraph } from '../knowledge/graph-directory.js'
@@ -20,6 +21,7 @@ import { PageHeader } from '../ui/page-header.js'
  *  状态——那会是一条假的关系。 */
 
 const UNGROUPED_LABEL = '管理身份（不属于单一经营域）'
+const SIGNATURE_TEAM_CHAIN_IDS = ['AGT-007', 'AGT-006', 'AGT-043', 'AGT-003'] as const
 
 function groupsOf(experts: readonly ExpertRecord[]): { readonly name: string, readonly members: readonly ExpertRecord[] }[] {
   const order: string[] = []
@@ -60,6 +62,14 @@ export function ExpertTeamsPage({
   const [memberIds, setMemberIds] = useState<readonly string[]>([])
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
+  const [enabledMap, setEnabledMap] = useState<Readonly<Record<string, boolean>>>({})
+  const isTeamEnabled = (key: string): boolean => enabledMap[key] !== false
+  const toggleTeamEnabled = (key: string) => {
+    setEnabledMap((prev) => ({ ...prev, [key]: prev[key] === false }))
+  }
+  const signatureChain = SIGNATURE_TEAM_CHAIN_IDS
+    .map((id) => EXPERT_REGISTRY.experts.find((entry) => entry.id === id))
+    .filter((entry): entry is ExpertRecord => entry !== undefined)
 
   const reload = async () => {
     const [teams, experts] = await Promise.all([fetchExpertTeams(), fetchCustomExperts()])
@@ -210,19 +220,39 @@ export function ExpertTeamsPage({
 
   const formOpen = createOpen || editingTeamId !== null
 
-  return <section className="welcome-content partition-page" aria-label="专家团队">
+  return <section className="welcome-content partition-page team-page-root" aria-label="专家团队">
     <PageHeader
       title="专家团队"
-      subtitle={`按经营域分组的内置专家，共 ${String(total)} 位（管理身份 ${String(managers)} · 岗位专家 ${String(agents)}）。`}
+      subtitle={`设计目录 · 共 ${String(total)} 位内置专家（管理身份 ${String(managers)} · 岗位专家 ${String(agents)}），不代表权限。`}
+      infoTooltip="分组来自注册表的组织事实，不代表权限、在岗状态或已交办任务。自建团队保存在本机专家目录，与内置分组互不影响。"
+      infoTooltipLabel="专家团队说明"
+      showZone0={false}
       {...(onBack === undefined ? {} : {
         secondaryActions: <Button variant="ghost" aria-label="返回专家目录" onClick={onBack}>返回专家目录</Button>,
       })}
     />
-    <p className="workspace-note" role="status">
-      目录为设计目录：分组来自注册表的组织事实，不代表权限、在岗状态或已交办任务。自建团队保存在本机，与内置分组互不影响。
-    </p>
+    {signatureChain.length === 0 ? null : (
+      <section className="team-chain-banner" aria-label="典型协作编排链">
+        <div className="team-chain-track">
+          {signatureChain.map((member, idx) => (
+            <span key={member.id} className="team-chain-node">
+              <span
+                className="team-chain-seal expert-mineral-seal is-fallback"
+                data-seal-domain={String(resolveExpertSealDomain(member.id))}
+                data-avatar-kind="expert"
+                aria-hidden="true">
+                <span className="expert-seal-glyph">{Array.from(member.alias.trim())[0] ?? '专'}</span>
+              </span>
+              <span>{member.alias}</span>
+              {idx < signatureChain.length - 1 ? <span className="team-chain-arrow" aria-hidden="true">→</span> : null}
+            </span>
+          ))}
+        </div>
+        <span className="team-chain-caption">多专家接力编排示意 · 望 → 听 → 律 → 明</span>
+      </section>
+    )}
     {notice === null ? null : <p className="workspace-note" role="status">{notice}</p>}
-    <section className="usage-card" aria-label="自建团队">
+    <section className="team-section-card" aria-label="自建团队">
       <div className="team-create-head">
         <h2>自建团队</h2>
         <button type="button" className="text-button" aria-expanded={formOpen}
@@ -243,7 +273,19 @@ export function ExpertTeamsPage({
             const open = openGroup === team.teamId
             const leadRef = team.memberRefs[0]
             const leadName = leadRef === undefined ? null : memberDisplayName(leadRef)
+            const enabled = isTeamEnabled(team.teamId)
             return <li key={team.teamId} className="matter-row partition-row team-row">
+              <div className="team-seal-stack" aria-hidden="true">
+                {team.memberRefs.slice(0, 4).map((ref) => (
+                  <span
+                    key={ref}
+                    className="team-stack-seal expert-mineral-seal is-fallback"
+                    data-seal-domain={String(resolveExpertSealDomain(ref))}
+                    data-avatar-kind="expert">
+                    <span className="expert-seal-glyph">{Array.from(memberDisplayName(ref).trim())[0] ?? '专'}</span>
+                  </span>
+                ))}
+              </div>
               <div className="partition-row-main">
                 <strong>{team.name}</strong>
                 <small>
@@ -252,20 +294,36 @@ export function ExpertTeamsPage({
                     : `${String(team.memberRefs.length)} 位成员 · 主责：${leadName}`}
                 </small>
               </div>
-              <button type="button" className="text-button" aria-label={`展开 ${team.name}`} aria-expanded={open}
-                onClick={() => setOpenGroup(open ? null : team.teamId)}>{open ? '收起' : '展开'}</button>
-              <button type="button" className="text-button" disabled={busy} aria-label={`编辑团队 ${team.name}`}
-                onClick={() => startEditTeam(team)}>编辑</button>
-              {onStartTeamChat === undefined
-                ? null
-                : <button type="button" className="text-button" aria-label={`与团队 ${team.name} 对话`}
-                  onClick={() => onStartTeamChat(team)}>发起会话</button>}
-              {onConvertTeamToPlaybook === undefined
-                ? null
-                : <button type="button" className="text-button" aria-label={`将团队 ${team.name} 转为协作流程`}
-                  onClick={() => onConvertTeamToPlaybook(team, team.memberRefs.map((ref) => ({ id: ref, ...memberLabel(ref) })))}>转为协作流程</button>}
-              <button type="button" className="text-button" disabled={busy} aria-label={`删除团队 ${team.name}`}
-                onClick={() => { void removeTeam(team.teamId) }}>删除</button>
+              <div className="team-row-actions">
+                <button
+                  type="button"
+                  role="switch"
+                  className={`switch-pill${enabled ? ' active' : ''}`}
+                  aria-checked={enabled}
+                  aria-label={`启用团队 ${team.name}`}
+                  title={enabled ? `暂停 ${team.name}` : `启用 ${team.name}`}
+                  onClick={() => toggleTeamEnabled(team.teamId)}
+                />
+                <button type="button" className="team-edit-flow-btn" disabled={busy}
+                  aria-label={onConvertTeamToPlaybook !== undefined ? `将团队 ${team.name} 转为协作流程` : `编辑编排 ${team.name}`}
+                  onClick={() => {
+                    if (onConvertTeamToPlaybook !== undefined) {
+                      onConvertTeamToPlaybook(team, team.memberRefs.map((ref) => ({ id: ref, ...memberLabel(ref) })))
+                    } else {
+                      startEditTeam(team)
+                    }
+                  }}>编辑编排</button>
+                <button type="button" className="text-button" aria-label={`展开 ${team.name}`} aria-expanded={open}
+                  onClick={() => setOpenGroup(open ? null : team.teamId)}>{open ? '收起' : '展开'}</button>
+                <button type="button" className="text-button" disabled={busy} aria-label={`编辑团队 ${team.name}`}
+                  onClick={() => startEditTeam(team)}>编辑</button>
+                {onStartTeamChat === undefined
+                  ? null
+                  : <button type="button" className="text-button" aria-label={`与团队 ${team.name} 对话`}
+                    onClick={() => onStartTeamChat(team)}>发起会话</button>}
+                <button type="button" className="text-button" disabled={busy} aria-label={`删除团队 ${team.name}`}
+                  onClick={() => { void removeTeam(team.teamId) }}>删除</button>
+              </div>
               {open
                 ? <ul className="workspace-list team-members" aria-label={`${team.name} 成员`}>
                   {team.memberRefs.map((ref, idx) => {
@@ -327,31 +385,72 @@ export function ExpertTeamsPage({
         </div>
         : null}
     </section>
-    <ul className="workspace-list partition-list" aria-label="专家分组">
-      {groups.map(group => {
-        const open = openGroup === group.name
-        return <li key={group.name} className="matter-row partition-row team-row">
-          <div className="partition-row-main">
-            <strong>{group.name}</strong>
-            <small>{`${String(group.members.length)} 位`}</small>
-          </div>
-          <button type="button" className="text-button" aria-label={`展开 ${group.name}`} aria-expanded={open}
-            onClick={() => setOpenGroup(open ? null : group.name)}>{open ? '收起' : '展开'}</button>
-          {open
-            ? <ul className="workspace-list team-members" aria-label={`${group.name} 成员`}>
-              {group.members.map(member => <li key={member.id} className="matter-row">
-                <ExpertPortrait expertId={member.id} alias={member.alias} fallbackUrl={member.avatar} size={20} />
-                <span>{member.title}</span>
-                <small>{member.alias}</small>
-                {onOpenExpert === undefined
-                  ? null
-                  : <button type="button" className="text-button" aria-label={`查看 ${member.alias} 资料`} onClick={() => onOpenExpert(member)}>资料</button>}
-              </li>)}
-            </ul>
-            : null}
-        </li>
-      })}
-    </ul>
+    <section className="team-section-card" aria-label="内置经营域分组">
+      <ul className="workspace-list partition-list" aria-label="专家分组">
+        {groups.map(group => {
+          const open = openGroup === group.name
+          const enabled = isTeamEnabled(group.name)
+          return <li key={group.name} className="matter-row partition-row team-row">
+            <div className="team-seal-stack" aria-hidden="true">
+              {group.members.slice(0, 4).map((member) => (
+                <span
+                  key={member.id}
+                  className="team-stack-seal expert-mineral-seal is-fallback"
+                  data-seal-domain={String(resolveExpertSealDomain(member.id))}
+                  data-avatar-kind="expert">
+                  <span className="expert-seal-glyph">{Array.from(member.alias.trim())[0] ?? '专'}</span>
+                </span>
+              ))}
+            </div>
+            <div className="partition-row-main">
+              <strong>{group.name}</strong>
+              <small>{`${String(group.members.length)} 位`}</small>
+            </div>
+            <div className="team-row-actions">
+              <button
+                type="button"
+                role="switch"
+                className={`switch-pill${enabled ? ' active' : ''}`}
+                aria-checked={enabled}
+                aria-label={`启用分组 ${group.name}`}
+                title={enabled ? `暂停 ${group.name}` : `启用 ${group.name}`}
+                onClick={() => toggleTeamEnabled(group.name)}
+              />
+              <button type="button" className="team-edit-flow-btn"
+                aria-label={`编辑编排 ${group.name}`}
+                onClick={() => {
+                  const seedTeam: ExpertTeamEntry = {
+                    teamId: `BUILTIN-${group.name}`,
+                    name: group.name,
+                    memberRefs: group.members.map((member) => member.id),
+                    createdAt: '',
+                    updatedAt: '',
+                  }
+                  if (onConvertTeamToPlaybook !== undefined) {
+                    onConvertTeamToPlaybook(seedTeam, group.members.map((member) => ({ id: member.id, title: member.title, alias: member.alias })))
+                  } else {
+                    setOpenGroup(open ? null : group.name)
+                  }
+                }}>编辑编排</button>
+              <button type="button" className="text-button" aria-label={`展开 ${group.name}`} aria-expanded={open}
+                onClick={() => setOpenGroup(open ? null : group.name)}>{open ? '收起' : '展开'}</button>
+            </div>
+            {open
+              ? <ul className="workspace-list team-members" aria-label={`${group.name} 成员`}>
+                {group.members.map(member => <li key={member.id} className="matter-row">
+                  <ExpertPortrait expertId={member.id} alias={member.alias} fallbackUrl={member.avatar} size={20} />
+                  <span>{member.title}</span>
+                  <small>{member.alias}</small>
+                  {onOpenExpert === undefined
+                    ? null
+                    : <button type="button" className="text-button" aria-label={`查看 ${member.alias} 资料`} onClick={() => onOpenExpert(member)}>资料</button>}
+                </li>)}
+              </ul>
+              : null}
+          </li>
+        })}
+      </ul>
+    </section>
   </section>
 }
 

@@ -13,6 +13,7 @@ import { encodeQrMatrix, encodeQrPathData } from '../../../qr-encoder.js'
 import { createDesktopKnowledgeBase, type DesktopReadoutDiagnostics } from '../client/client.js'
 import type { SessionControlResult } from '../session/session-controls.js'
 import type { DesktopApprovalGrant } from '../session/session.js'
+import { StatusDot } from '../ui/atelier-primitives.js'
 import { FeatureGateNotice } from '../ui/feature-gate-banner.js'
 import { Switch } from '../ui/field-controls.js'
 import { useDesktopCopy } from '../ui/i18n.js'
@@ -347,16 +348,22 @@ export function SettingsSandboxCompanionsSection({
         </section>
         : null}
 
-      <section className="settings-observed-group settings-observed-card" aria-label="数据目录归属与启动保护">
+      <section className="settings-observed-group settings-observed-card d7-card" aria-label="数据目录归属与启动保护">
         <div className="models-section-head">
           <h3>数据目录归属与启动保护</h3>
-          <span className="settings-policy-badge" data-seal-state={diagnostics?.rootSealSummary?.state ?? (diagnostics?.dataRoot ? 'sealed' : 'pending')}>
-            {diagnostics?.rootSealSummary?.state === 'sealed' || (diagnostics?.rootSealSummary?.state === undefined && (diagnostics?.dataRoot ?? '') !== '') ? '仅本机可读 · 已安全保护' : '待核验'}
+          <span data-seal-state={diagnostics?.rootSealSummary?.state ?? (diagnostics?.dataRoot ? 'sealed' : 'pending')}>
+            <StatusDot
+              tone={diagnostics?.rootSealSummary?.state === 'sealed' || (diagnostics?.rootSealSummary?.state === undefined && (diagnostics?.dataRoot ?? '') !== '') ? 'success' : 'warning'}
+              label={diagnostics?.rootSealSummary?.state === 'sealed' || (diagnostics?.rootSealSummary?.state === undefined && (diagnostics?.dataRoot ?? '') !== '') ? '仅本机可读 · 已安全保护' : '待核验'}
+            />
           </span>
         </div>
         <p className="page-note">
           当前数据目录绑定本机安全存储与当前账号，跨账号或越权写入会被启动保护拦截。
         </p>
+        <div className="d7-pw ds1-num">
+          {sanitizeDisplayDataRoot(diagnostics?.rootSealSummary?.displayRootPath ?? diagnostics?.dataRoot)}
+        </div>
         <details className="matter-admin-details" data-owner-receipt="true" data-tech-detail="true">
           <summary>查看归属回执</summary>
           <p className="page-note">
@@ -368,21 +375,21 @@ export function SettingsSandboxCompanionsSection({
         </details>
       </section>
 
-      <section className="settings-observed-group settings-observed-card" aria-label="高风险操作与会话保护">
+      <section className="settings-observed-group settings-observed-card d7-card" aria-label="高风险操作与会话保护">
         <div className="models-section-head">
           <h3>高风险操作与会话保护</h3>
           <button
             type="button"
-            className="text-button"
+            className="text-button d7-lt"
             aria-label="立即锁定工作台"
             disabled={onLockWorkspace === undefined}
-            title={onLockWorkspace === undefined ? '当前仅预览，接入主窗口后可锁定工作台' : '立即锁定工作台，后台自动化继续运行'}
+            title={onLockWorkspace === undefined ? '当前仅预览，接入主窗口后可锁定工作区' : '立即锁定工作区，后台自动化继续运行'}
             onClick={() => onLockWorkspace?.()}
           >
-            立即锁定工作台
+            立即锁定工作区
           </button>
         </div>
-        <ul>
+        <ul className="d7-sl">
           <li className="settings-observed-row">
             <span className="settings-row-text">
               <strong>外部发布与付费动作需生物识别复核</strong>
@@ -430,10 +437,10 @@ export function SettingsSandboxCompanionsSection({
         {protectNote !== '' ? <p className="page-note" role="status">{protectNote}</p> : null}
       </section>
 
-      <section className="settings-observed-group settings-observed-card" aria-label="多端登录设备">
+      <section className="settings-observed-group settings-observed-card d7-card" aria-label="多端登录设备">
         <div className="models-section-head">
           <h3>已登录设备</h3>
-          <span className="settings-policy-badge">当前设备</span>
+          <StatusDot tone="success" label="当前设备 · 在线" />
         </div>
         <p className="page-note">
           当前桌面版本仅追踪本机单设备会话与一次性手机配对审批码；跨设备远程下线能力随云端账户同步服务一并开放。
