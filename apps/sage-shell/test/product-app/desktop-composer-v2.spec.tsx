@@ -162,7 +162,7 @@ describe('composer v2 expert entry and picker', () => {
   it('opens the roster from the 专家 chip, picks an expert into chip + binding + placeholder', async () => {
     const container = await mountOverFetch(preSessionPayload())
     const input = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="任务输入"]')!
-    expect(input.placeholder).toBe('描述你想完成的任务…')
+    expect(input.placeholder).toBe('描述你的目标，敲 / 调能力，@ 呼叫专家…')
 
     await click(composerControl(container, '专家'))
     const menu = container.querySelector<HTMLElement>('[role="menu"][aria-label="选择主责专家"]')

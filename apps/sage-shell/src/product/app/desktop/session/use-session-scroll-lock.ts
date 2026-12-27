@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
-import { distanceFromTranscriptEnd, followDecision, followTargetScrollTop, isExplicitSend, nextAnchorState } from './session-scroll.js'
+import { distanceFromTranscriptEnd, followDecision, followTargetScrollTop, isExplicitSend } from './session-scroll.js'
 import { readGeneralToggle } from '../settings/settings-view.js'
+import { DEFAULT_SCROLL_UNLOCK_THRESHOLD_PX } from './stream-frame-coalescer.js'
 
 export interface UseSessionScrollLockInput {
   readonly matterRef?: string | undefined
@@ -126,15 +127,15 @@ export function useSessionScrollLock({
       const scrolledUp = currentTop < lastScrollTopRef.current - 2
       lastScrollTopRef.current = currentTop
       const dist = measure(node, end).distancePx
-      if (scrolledUp && dist > 8) {
+      if (scrolledUp && dist > DEFAULT_SCROLL_UNLOCK_THRESHOLD_PX) {
         yieldLockUpward()
         return
       }
       if (Date.now() < returningBottomUntilRef.current && !scrolledUp) return
-      const isAnchored = nextAnchorState(anchored.current, dist)
+      const isAnchored = dist <= DEFAULT_SCROLL_UNLOCK_THRESHOLD_PX
       anchored.current = isAnchored
       lockedScrollTopRef.current = isAnchored ? null : currentTop
-      const nextShow = !isAnchored && dist > 80
+      const nextShow = !isAnchored && dist > DEFAULT_SCROLL_UNLOCK_THRESHOLD_PX
       setShowScrollBottom((prev) => (prev === nextShow ? prev : nextShow))
       const key = activeScrollMatterRef.current
       if (key !== undefined) {
@@ -237,7 +238,7 @@ export function useSessionScrollLock({
     const end = transcriptEnd.current
     if (node === null || end === null) return
     const dist = measure(node, end).distancePx
-    if (dist > 24 || !anchored.current) {
+    if (dist > DEFAULT_SCROLL_UNLOCK_THRESHOLD_PX || !anchored.current) {
       anchored.current = false
       lockedScrollTopRef.current = node.scrollTop
       lastScrollTopRef.current = node.scrollTop

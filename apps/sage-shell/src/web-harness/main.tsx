@@ -213,7 +213,7 @@ function HarnessShell(): ReactNode {
     }
   }, [urlState.scenario, urlState.stageMode, replayNonce])
 
-  const desktopKey = `${urlState.scenario}:${String(navResetNonce)}:${String(replayNonce)}`
+  const desktopKey = `${urlState.scenario}:${urlState.d4Scene ?? ''}:${String(navResetNonce)}:${String(replayNonce)}`
 
   const g = globalThis as {
     __SAGE_STAGE_MODE__?: string

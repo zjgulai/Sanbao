@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { isRecord } from '../../../../base/record.js'
 import { createDesktopKnowledgeBase } from '../client/client.js'
 import { postMemory } from '../settings/memory-directory.js'
@@ -67,20 +67,65 @@ export function SessionReplyActions({
   readonly onFeedbackRequestId: (requestId: string | null) => void
 }): ReactNode {
   const sideChatBusy = sideChatLocal?.read().busyKey != null
+  const [copied, setCopied] = useState(false)
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(() => () => { if (copyTimerRef.current !== null) clearTimeout(copyTimerRef.current) }, [])
+  const triggerFollowUp = () => {
+    const quoteText = `> 引用回复：${text.slice(0, 120)}\n\n请基于上述结论补充确定性核算与可执行交付物：`
+    if (onSuggest !== undefined) onSuggest(quoteText, true)
+    onNote('已将该条回复作为引用上下文填入输入框。')
+  }
+  const saveReplyToKnowledgeBase = () => {
+    void (async () => {
+      const targetBaseId = defaultKnowledgeBaseId !== undefined && defaultKnowledgeBaseId !== null && defaultKnowledgeBaseId.trim() !== ''
+        ? defaultKnowledgeBaseId.trim()
+        : await resolveDefaultKnowledgeBaseId()
+      if (targetBaseId === null) {
+        onNote(explainRefusal('写入知识库未完成', 'knowledge-store-unavailable'))
+        return
+      }
+      const out = await createDesktopKnowledgeBase({
+        kind: 'note-append',
+        baseId: targetBaseId,
+        title: summarizeNoteTitle(text, matterRef),
+        content: text.trim().slice(0, 8000) || '会话回复记录',
+      })
+      onNote(out.ok ? '已写入知识库条目。' : explainRefusal('写入知识库未完成', out.code ?? 'knowledge-store-unavailable'))
+    })()
+  }
+  const markCopied = () => {
+    setCopied(true)
+    if (copyTimerRef.current !== null) clearTimeout(copyTimerRef.current)
+    copyTimerRef.current = setTimeout(() => { setCopied(false); copyTimerRef.current = null }, 1800)
+  }
   return <>
     <div className="reply-actions" role="group" aria-label="回复操作" data-solid-controls="true">
       <button type="button" className="icon-button" aria-label="复制回复"
+        data-copy-state={copied ? 'copied' : undefined}
         onClick={() => {
           const writeText = typeof navigator !== 'undefined' ? navigator.clipboard?.writeText : undefined
           if (typeof writeText === 'function') {
             void writeText.call(navigator.clipboard, text).then(
-              () => onNote('已复制回复内容到剪贴板。'),
+              () => { markCopied(); onNote('已复制回复内容到剪贴板。') },
               () => onNote('回复复制入口已记录；剪贴板写入未授权。'),
             )
           } else {
             onNote('回复复制入口已记录；本环境未提供系统剪贴板写入接口。')
           }
-        }}><Icon name="copy" size={16} /><span className="icon-button-text">复制</span></button>
+        }}>
+        {copied ? <span className="icon-button-text">✓ 已复制</span> : <><Icon name="copy" size={16} /><span className="icon-button-text">复制</span></>}
+      </button>
+      {onRegenerate === undefined ? null : (
+        <button type="button" className="icon-button" aria-label="重新生成回复" onClick={onRegenerate}>
+          <Icon name="refresh" size={16} /><span className="icon-button-text">重新生成</span>
+        </button>
+      )}
+      <button type="button" className="icon-button" aria-label="追问此回复" onClick={triggerFollowUp}>
+        <Icon name="chat" size={16} /><span className="icon-button-text">追问</span>
+      </button>
+      <button type="button" className="icon-button" aria-label="存为成果" onClick={saveReplyToKnowledgeBase}>
+        <Icon name="file" size={16} /><span className="icon-button-text">存为成果</span>
+      </button>
       <button type="button" className="icon-button" aria-label="评价回复"
         onClick={() => {
           void submitDesktopFeedback({ text: `评价回复：${text.slice(0, 120) || '空回复'}` }).then((outcome) => {
@@ -119,11 +164,6 @@ export function SessionReplyActions({
             }
           }).finally(() => { sideChatLocal?.update(state => ({ ...state, busyKey: null })) })
         }}><Icon name="fork" size={16} /></button>
-      {onRegenerate === undefined ? null : (
-        <button type="button" className="icon-button" aria-label="重新生成回复" onClick={onRegenerate}>
-          <Icon name="refresh" size={16} /><span className="icon-button-text">重新生成</span>
-        </button>
-      )}
       <div className="reply-more-wrap">
         <button type="button" className="icon-button" aria-label="更多回复操作"
           aria-expanded={menuOpen}
@@ -148,9 +188,7 @@ export function SessionReplyActions({
             }}>反馈此回复</button>
             <button type="button" role="menuitem" aria-label="引用此回复追问" onClick={() => {
               onMenuOpenChange(false)
-              const quoteText = `> 引用回复：${text.slice(0, 120)}\n\n请基于上述结论补充确定性核算与可执行交付物：`
-              if (onSuggest !== undefined) onSuggest(quoteText, true)
-              onNote('已将该条回复作为引用上下文填入输入框。')
+              triggerFollowUp()
             }}>引用此回复追问</button>
             <button type="button" role="menuitem" aria-label="存为知识卡" onClick={() => {
               onMenuOpenChange(false)
@@ -160,22 +198,7 @@ export function SessionReplyActions({
             }}>存为知识卡</button>
             <button type="button" role="menuitem" aria-label="写入知识库条目" onClick={() => {
               onMenuOpenChange(false)
-              void (async () => {
-                const targetBaseId = defaultKnowledgeBaseId !== undefined && defaultKnowledgeBaseId !== null && defaultKnowledgeBaseId.trim() !== ''
-                  ? defaultKnowledgeBaseId.trim()
-                  : await resolveDefaultKnowledgeBaseId()
-                if (targetBaseId === null) {
-                  onNote(explainRefusal('写入知识库未完成', 'knowledge-store-unavailable'))
-                  return
-                }
-                const out = await createDesktopKnowledgeBase({
-                  kind: 'note-append',
-                  baseId: targetBaseId,
-                  title: summarizeNoteTitle(text, matterRef),
-                  content: text.trim().slice(0, 8000) || '会话回复记录',
-                })
-                onNote(out.ok ? '已写入知识库条目。' : explainRefusal('写入知识库未完成', out.code ?? 'knowledge-store-unavailable'))
-              })()
+              saveReplyToKnowledgeBase()
             }}>写入知识库条目</button>
             <button type="button" role="menuitem" aria-label="固定到个人记忆" onClick={() => {
               onMenuOpenChange(false)

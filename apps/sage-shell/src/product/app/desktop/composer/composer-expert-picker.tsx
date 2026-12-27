@@ -188,7 +188,7 @@ export function ComposerExpertEntry({ current, onPick, onPickTeam, open, onOpenC
       aria-expanded={locked ? undefined : activeOpen}
       aria-controls={activeOpen ? 'composer-expert-menu' : undefined} ref={opener}
       onClick={() => { if (locked) return; if (activeOpen) close(); else { setQuery(''); onOpenChange(true) } }}>
-      <Icon name="expert" size={16} />专家
+      @ 专家
     </button>
     {activeOpen && <div id="composer-expert-menu"><ExpertMenu current={current} experts={experts} teams={teams} loading={loading} error={error} onRetry={retry}
       query={query} setQuery={setQuery} onPick={onPick} onPickTeam={onPickTeam} onClose={close} menuRef={menu} presetRoster={presetRoster} /></div>}

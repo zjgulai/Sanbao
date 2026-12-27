@@ -28898,6 +28898,46 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0724",
+      "title": "ADR-0724 · Wave D4 Atelier 3.0 实时舞台五大工作台、多模态原语、输入岛十态与 WCAG AA 工艺收口",
+      "status": "accepted（2026-12-27）",
+      "date": "2026-12-27",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "新增 session/stage/artifact-stage-adapters.tsx 将 A08f/A08e/A08c/A08d/23 五大工作台接入 840px 右侧舞台（0 处 查看执行台账），统一 A08f 与 verify-appui-closure.mjs P0-03 缺参占位为字面量 —，完成商务与申诉凭证全小写 credits 及去机器腔收口。",
+          "constraints": [
+            "1440×900 展开几何精确为 52+548+840（±1px）且 overflowX === false",
+            "A08e 实色禁用 opacity === 1，src/product/ 零命中禁用机器腔文案"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "新增 session/multimodal/ 六大多模态原语并在 markdown.tsx 裁剪 8 个低频/非电商 highlight.js 语法（保留 14 个语法与 liquid/excel/formula 别名），零 <linearGradient>/<radialGradient>。",
+          "constraints": [
+            "multimodal-charts.tsx 磁盘实测 src=6,326 B、transformSync min_utf8=3,779 B、build(bundle:false) min_utf8=3,792 B",
+            "代码块支持竖排行号、Excel 公式 大小写保持与 1.8s ✓ 已复制反馈，视觉审图 ①/② 徽标锚定框体左上角零遮字"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "新增 composer/composer-paste-and-drop.tsx 落地 >1,500 字粘贴折叠芯片、拖拽覆盖层、IME 回车保护与运行态 停止 胶囊，保持 stream-frame-coalescer.ts 与回复四动作，并在 web-harness/harness-d4-scenarios.ts 挂载隔离的 a08g/a08h 场景。",
+          "constraints": [
+            "占位符精确为 描述你的目标，敲 / 调能力，@ 呼叫专家…，>24px 上滚自动解除吸底跟随",
+            "harness-d4-scenarios.ts 不进入 Electron desktop-bundle.js"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "经无损 CSS 归并将压缩 CSS 压降至 404,921 B、desktop-bundle.js 压降至 3,353,324 B（<= 3,362,000 B），修复 4 处真实 WCAG 2.2 AA 对比度缺口并在 verify-atelier3-craft.mjs 增加 oklab 解析、SVG 渐变门禁与 CDP 聚焦剪贴板校验，完成 wave-d4 单测、无头 Ego Lite 10/10 表面与 agent-desktop 1.4.1 真实 Electron 三图验收。",
+          "constraints": [
+            "src/main/index.ts === 1431L、styles-session.ts === 223L、page.tsx <= 750L（742L）、session-view.tsx <= 790L（758L）、styles-overhaul.ts > 450 && < 800（452L）",
+            "20 份冻结文件相对 main 保持 0 B diff，106/106 静态路由守恒，零仓内机器绝对路径"
+          ]
+        }
+      ]
     }
   ]
 }

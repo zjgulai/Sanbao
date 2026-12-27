@@ -1,5 +1,5 @@
 import { ArtifactPreviewControls, ArtifactRail } from './session-artifact-rail.js'
-import { stabilizeInFlightMarkdownTable } from './stream-frame-coalescer.js'
+import { stabilizeInFlightMarkdownStream } from './stream-frame-coalescer.js'
 import { useSessionScrollLock } from './use-session-scroll-lock.js'
 import { useSessionPreviewLayout } from './use-session-preview-layout.js'
 import { SessionTitleEdit } from './session-title-edit.js'
@@ -533,6 +533,18 @@ export function DesktopSessionView({
     : null
   const workflowDoneCount = workflowSteps === null ? 0 : workflowSteps.filter((s) => s.state === 'done').length
 
+  const quoteClosure = useMemo(() => resolveQuoteClosureContexts({
+    quote: activeQuote, quoteInput: activeQuoteInput, quoteAccountId: activeQuoteAccountId, activeBillingAccountId, availableCredits,
+    ...(activeBillingAccountLabel !== undefined ? { activeBillingAccountLabel } : {}),
+    ...(usage !== undefined ? { usage } : {}),
+    ...(cachedInputFilenames !== undefined ? { cachedFiles: cachedInputFilenames } : {}),
+    ...(onQuoteUpdated !== undefined ? { onQuoteUpdated } : {}),
+    ...(onRunStarted !== undefined ? { onRunStarted } : {}),
+    ...(onRefreshBilling !== undefined ? { onRefreshBilling } : {}),
+    ...(onSwitchPersonalAccount !== undefined ? { onSwitchAccount: onSwitchPersonalAccount } : {}),
+  }), [activeQuote, activeQuoteInput, activeQuoteAccountId, activeBillingAccountId, activeBillingAccountLabel, availableCredits, usage, cachedInputFilenames, onQuoteUpdated, onRunStarted, onRefreshBilling, onSwitchPersonalAccount])
+  const showQuoteBanner = billingQuoteBlock !== null || quoteClosure.expiredContext !== null || quoteClosure.topupResumeContext !== null
+
   const focusActionDock = () => {
     const dock = document.querySelector<HTMLElement>('.sage-action-dock')
     if (dock === null) return
@@ -571,46 +583,12 @@ export function DesktopSessionView({
           : null}
       </div>
     ) : null}
-    {(() => {
-      const closure = resolveQuoteClosureContexts({
-        quote: activeQuote,
-        quoteInput: activeQuoteInput,
-        quoteAccountId: activeQuoteAccountId,
-        activeBillingAccountId,
-        ...(activeBillingAccountLabel !== undefined ? { activeBillingAccountLabel } : {}),
-        availableCredits,
-        ...(usage !== undefined ? { usage } : {}),
-        ...(cachedInputFilenames !== undefined ? { cachedFiles: cachedInputFilenames } : {}),
-        ...(onQuoteUpdated !== undefined ? { onQuoteUpdated } : {}),
-        ...(onRunStarted !== undefined ? { onRunStarted } : {}),
-        ...(onRefreshBilling !== undefined ? { onRefreshBilling } : {}),
-        ...(onSwitchPersonalAccount !== undefined ? { onSwitchAccount: onSwitchPersonalAccount } : {}),
-      })
-      if (billingQuoteBlock === null && closure.expiredContext === null && closure.topupResumeContext === null) return null
-      return (
-        <div className="ds1-quote-banner">
-          <SessionQuoteCard
-            title={billingQuoteBlock?.workflowTitle ?? activeQuote?.workflow ?? '工作流报价'}
-            deliverableSummary={billingQuoteBlock?.workflowTitle ?? activeQuote?.summary ?? ''}
-            basisSummary="计费账户报价校验"
-            quoteBlockContext={billingQuoteBlock}
-            expiredContext={closure.expiredContext}
-            topupResumeContext={closure.topupResumeContext}
-            onNotifyAdmin={() => {
-              if (onNotifyAdmin !== undefined) {
-                onNotifyAdmin()
-                return
-              }
-              if (billingQuoteBlock === null) return
-              void copyAdminReminderText(buildQuoteAdminReminder(billingQuoteBlock)).then(setReplyNote)
-            }}
-            {...(onOpenBilling === undefined ? {} : { onOpenBilling })}
-            {...(onSwitchPersonalAccount === undefined ? {} : { onSwitchPersonal: onSwitchPersonalAccount })}
-            {...(onOpenWebsiteCredits === undefined ? {} : { onOpenWebsiteCredits })}
-          />
-        </div>
-      )
-    })()}
+    {showQuoteBanner ? <div className="ds1-quote-banner">
+      <SessionQuoteCard title={billingQuoteBlock?.workflowTitle ?? activeQuote?.workflow ?? '工作流报价'} deliverableSummary={billingQuoteBlock?.workflowTitle ?? activeQuote?.summary ?? ''} basisSummary="计费账户报价校验"
+        quoteBlockContext={billingQuoteBlock} expiredContext={quoteClosure.expiredContext} topupResumeContext={quoteClosure.topupResumeContext}
+        onNotifyAdmin={() => { if (onNotifyAdmin !== undefined) { onNotifyAdmin(); return } if (billingQuoteBlock !== null) void copyAdminReminderText(buildQuoteAdminReminder(billingQuoteBlock)).then(setReplyNote) }}
+        {...(onOpenBilling === undefined ? {} : { onOpenBilling })} {...(onSwitchPersonalAccount === undefined ? {} : { onSwitchPersonal: onSwitchPersonalAccount })} {...(onOpenWebsiteCredits === undefined ? {} : { onOpenWebsiteCredits })} />
+    </div> : null}
     {previewActive ? <div ref={previewToolbar} className="session-preview-toolbar">
       <ArtifactPreviewControls artifacts={artifacts} onArtifactClose={onArtifactClose} onArtifactFullscreen={onArtifactFullscreen} onArtifactWindow={onArtifactWindow} />
     </div> : null}
@@ -638,7 +616,7 @@ export function DesktopSessionView({
           streamBroken={streamBroken}
           readOnlyOffline={readOnlyOffline}
           {...(onReconnect === undefined ? {} : { onReconnect })}
-          streaming={streaming === null ? streaming : stabilizeInFlightMarkdownTable(streaming)}
+          streaming={streaming === null ? streaming : stabilizeInFlightMarkdownStream(streaming)}
           streamingReasoning={streamingReasoning}
           streamPhase={streamPhase}
           foldReplyProcess={foldReplyProcess}
@@ -728,7 +706,7 @@ export function DesktopSessionView({
           : null}
       </div>
       {stage.open
-        ? <SessionArtifactStageHost stage={stage} artifacts={artifacts} subRuns={subRuns} sessionId={sessionId} matterRef={matterRef} execution={execution} companionBrowserEnabled={companionBrowserEnabled === true} companionInitialUrl={companionInitialUrl} onSuggest={onSuggest} onArtifactOpen={onArtifactOpen} onArtifactClose={onArtifactClose} onArtifactFullscreen={onArtifactFullscreen} onArtifactWindow={onArtifactWindow} onObserve={onObserve} observeBusy={observeBusy} />
+        ? <SessionArtifactStageHost stage={stage} artifacts={artifacts} subRuns={subRuns} sessionId={sessionId} matterRef={matterRef} execution={execution} companionBrowserEnabled={companionBrowserEnabled === true} companionInitialUrl={companionInitialUrl} toolResults={toolResults} {...(reviews === undefined ? {} : { reviews })} {...(onBusinessAction === undefined ? {} : { onBusinessAction })} {...(onApplyContentReview === undefined ? {} : { onApplyContentReview })} onSuggest={onSuggest} onArtifactOpen={onArtifactOpen} onArtifactClose={onArtifactClose} onArtifactFullscreen={onArtifactFullscreen} onArtifactWindow={onArtifactWindow} onObserve={onObserve} observeBusy={observeBusy} />
         : railVisible
           ? <ArtifactRail title={title} {...(turnProcess === undefined ? {} : { turnProcess })} turnStatusSummary={turnStatusSummary}
           {...(workflowSteps === null ? {} : { workflowProgress: <SessionWorkflowProgressRail steps={workflowSteps} /> })}

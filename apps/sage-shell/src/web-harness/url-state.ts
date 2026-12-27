@@ -40,6 +40,7 @@ export type HarnessOverlayMode = 'off' | 'onion' | 'diff'
 export type HarnessOverlayOpacity = 25 | 50 | 75
 
 export type HarnessStageMode = '' | 'companion-browser' | 'parallel-subruns' | 'artifact'
+import type { HarnessD4Scene } from './harness-d4-scenarios.js'
 
 export const HARNESS_OVERLAY_OPACITIES: readonly HarnessOverlayOpacity[] = [25, 50, 75]
 
@@ -77,6 +78,7 @@ export interface HarnessUrlState {
   readonly opacity: HarnessOverlayOpacity
   readonly refScreen: string
   readonly stageMode?: HarnessStageMode
+  readonly d4Scene?: HarnessD4Scene
 }
 
 export const HARNESS_THEMES: ReadonlyArray<{ readonly id: HarnessThemeStyle; readonly label: string }> = [
@@ -186,6 +188,7 @@ export const DEFAULT_HARNESS_URL_STATE: HarnessUrlState = {
   opacity: 50,
   refScreen: '',
   stageMode: '',
+  d4Scene: '',
 }
 
 const THEME_SET = new Set<string>(HARNESS_THEMES.map((item) => item.id))
@@ -226,6 +229,10 @@ export function readHarnessUrlState(search: string): HarnessUrlState {
   const stageMode: HarnessStageMode = stageModeRaw === 'companion-browser' || stageModeRaw === 'parallel-subruns' || stageModeRaw === 'artifact'
     ? stageModeRaw
     : ''
+  const d4Raw = params.get('d4Scene')
+  const d4Scene: HarnessD4Scene = d4Raw === 'a08g' || d4Raw === 'a08h'
+    ? d4Raw
+    : (scenarioRaw === 'a08g' || scenarioRaw === 'a08h' ? scenarioRaw : '')
 
   const overlay: HarnessOverlayMode = overlayRaw === 'onion' || overlayRaw === 'diff' ? overlayRaw : 'off'
   const opacityNum = opacityRaw === null ? Number.NaN : Number(opacityRaw)
@@ -261,6 +268,7 @@ export function readHarnessUrlState(search: string): HarnessUrlState {
     opacity,
     refScreen,
     stageMode,
+    d4Scene,
   }
 }
 
@@ -281,6 +289,7 @@ export function serializeHarnessUrlState(state: HarnessUrlState, baseHref: strin
   if (state.opacity !== DEFAULT_HARNESS_URL_STATE.opacity) params.set('opacity', String(state.opacity))
   if (state.refScreen !== DEFAULT_HARNESS_URL_STATE.refScreen) params.set('refScreen', state.refScreen)
   if (state.stageMode !== undefined && state.stageMode !== '') params.set('stageMode', state.stageMode)
+  if (state.d4Scene !== undefined && state.d4Scene !== '') params.set('d4Scene', state.d4Scene)
   url.search = params.toString()
   return url.toString()
 }

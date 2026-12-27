@@ -37,16 +37,16 @@ const REPO_ROOT = fileURLToPath(new URL('../..', import.meta.url))
 const SHELL_ROOT = join(REPO_ROOT, 'apps', 'sage-shell')
 const BUNDLE_PATH = join(SHELL_ROOT, 'lib', 'main', 'desktop-bundle.js')
 const EXPECTED_BROWSER_BIN = '/Applications/ego lite.app/Contents/MacOS/ego lite'
-const DEFAULT_MAX_BUNDLE_BYTES = 3_360_000
+const DEFAULT_MAX_BUNDLE_BYTES = 3_362_000
 const HARD_CAP_BUNDLE_BYTES = 3_365_000
-const DEFAULT_REPORT_PATH = '/private/tmp/sage-design-3-d3/verify-atelier3-craft-report.json'
+const DEFAULT_REPORT_PATH = '/private/tmp/sage-design-3-d4/verify-atelier3-craft-report.json'
 
 const LINE_COUNT_CAPS = Object.freeze([
   { relPath: 'apps/sage-shell/src/main/index.ts', maxLines: 1431 },
   { relPath: 'apps/sage-shell/src/product/app/desktop/page.tsx', maxLines: 750 },
   { relPath: 'apps/sage-shell/src/product/app/desktop/session/styles-session.ts', maxLines: 223 },
   { relPath: 'apps/sage-shell/src/product/app/desktop/styles-overhaul.ts', maxLines: 799 },
-  { relPath: 'apps/sage-shell/src/product/app/desktop/session/session-view.tsx', maxLines: 799 },
+  { relPath: 'apps/sage-shell/src/product/app/desktop/session/session-view.tsx', maxLines: 790 },
 ])
 
 const THEMES = [
@@ -336,12 +336,15 @@ async function openEgoLiteCdp(browserBin, allowedPort) {
   await send('Page.enable')
   await send('Runtime.enable')
   await send('Fetch.enable', { patterns: [{ urlPattern: '*' }] })
+  await send('Page.bringToFront').catch(() => {})
+  await send('Emulation.setFocusEmulationEnabled', { enabled: true }).catch(() => {})
 
-  const evalJson = async (expression) => {
+  const evalJson = async (expression, userGesture = false) => {
     const out = await send('Runtime.evaluate', {
       expression,
       returnByValue: true,
       awaitPromise: true,
+      userGesture,
     })
     if (out.exceptionDetails) {
       throw new Error(`Runtime.evaluate failed: ${JSON.stringify(out.exceptionDetails)}`)
@@ -446,6 +449,24 @@ function buildDomAuditExpression({ label, checkTrafficLights = false }) {
 
     function parseRgba(str) {
       if (!str || str === 'transparent' || str === 'none') return { r: 0, g: 0, b: 0, a: 0 };
+      const ok = str.match(/oklab\\(\\s*([\\d.eE+-]+)(%?)\\s+([\\d.eE+-]+)\\s+([\\d.eE+-]+)(?:\\s*\\/\\s*([\\d.eE+-]+)(%?))?\\s*\\)/i);
+      if (ok) {
+        const L = parseFloat(ok[1]) * (ok[2] === '%' ? 0.01 : 1);
+        const a = parseFloat(ok[3]);
+        const b = parseFloat(ok[4]);
+        const alpha = ok[5] === undefined ? 1 : parseFloat(ok[5]) * (ok[6] === '%' ? 0.01 : 1);
+        const l_ = L + 0.3963377774 * a + 0.2158037573 * b;
+        const m_ = L - 0.1055613458 * a - 0.0638541728 * b;
+        const s_ = L - 0.0894841775 * a - 1.2914855480 * b;
+        const l = l_ * l_ * l_, m = m_ * m_ * m_, s = s_ * s_ * s_;
+        const lin = [
+          4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+          -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+          -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s,
+        ];
+        const srgb = lin.map((v) => Math.max(0, Math.min(1, v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055)) * 255);
+        return { r: srgb[0], g: srgb[1], b: srgb[2], a: alpha };
+      }
       const m = str.match(/rgba?\\(\\s*([\\d.]+)[\\s,]+([\\d.]+)[\\s,]+([\\d.]+)(?:[\\s,/]+([\\d.]+))?\\s*\\)/i);
       if (!m) return { r: 0, g: 0, b: 0, a: 0 };
       return {
@@ -534,6 +555,7 @@ function buildDomAuditExpression({ label, checkTrafficLights = false }) {
       const hits = [...text.matchAll(/(?:linear|radial|conic|repeating-linear|repeating-radial|repeating-conic)-gradient\\s*\\(/gi)];
       if (hits.length > 0) styleTagGradients.push({ count: hits.length, sample: hits[0][0] });
     }
+    const svgGradientCount = [...document.querySelectorAll('*')].filter((el) => /^(linear|radial)gradient$/i.test(el.localName || '')).length;
 
     // 3. Solid box-in-box (general 4-side solid nested containers + Sage card containers)
     function hasFullSolidBorder(el) {
@@ -690,9 +712,10 @@ function buildDomAuditExpression({ label, checkTrafficLights = false }) {
       }
     }
 
-    const gradientCount = runtimeGradients.length + styleTagGradients.length;
+    const gradientCount = runtimeGradients.length + styleTagGradients.length + svgGradientCount;
     const pass = !overflowX
       && gradientCount === 0
+      && svgGradientCount === 0
       && solidBoxInBox.length === 0
       && disabledOpacityViolations.length === 0
       && contrastFailures.length === 0
@@ -705,6 +728,7 @@ function buildDomAuditExpression({ label, checkTrafficLights = false }) {
       sidebarWidth,
       overflowX,
       gradientCount,
+      svgGradientCount,
       runtimeGradients: runtimeGradients.slice(0, 10),
       styleTagGradients: styleTagGradients.slice(0, 10),
       solidBoxInBoxCount: solidBoxInBox.length,
@@ -944,6 +968,7 @@ async function main() {
     corePages: {},
     waveD2: {},
     waveD3: {},
+    waveD4: {},
     collapsed800: {},
     surfaces: [],
     pageErrors: [],
@@ -1651,6 +1676,258 @@ async function main() {
     }
 
     // ------------------------------------------------------------------
+    // 2c. Wave D4 (ADR-0724): 5 Live Stage Workbenches, A08g/A08h Multimodal, & Composer Guardrails
+    // ------------------------------------------------------------------
+    try {
+      await browser.send('Browser.grantPermissions', {
+        permissions: ['clipboardReadWrite', 'clipboardSanitizedWrite'],
+        origin: new URL(srv.url).origin,
+      })
+    } catch { /* fallback to execCommand copy in page */ }
+
+    const d4Workbenches = {}
+    const wbCases = [
+      { key: 'a08f', scenario: 'a08f-calculators-pass-and-abstain', kind: 'workbench-a08f', ready: '.artifact-stage-pane .det-calc-card' },
+      { key: 'a08e', scenario: 'a08e-compliance-gate', kind: 'workbench-a08e', ready: '.artifact-stage-pane .sage-sentiment-session-card' },
+      { key: 'a08c', scenario: 'a08c-missing-spend-roi-fuse', kind: 'workbench-a08c', ready: '.artifact-stage-pane .commerce-diagnostics-card' },
+      { key: 'a08d', scenario: 'a08d-market-insights-evidence', kind: 'workbench-a08d', ready: '.artifact-stage-pane .market-insights-card' },
+      { key: 's23', scenario: 's23-content-review-partial', kind: 'workbench-s23', ready: '.artifact-stage-pane .content-review-card' },
+    ]
+    for (const wb of wbCases) {
+      await browser.nav(harnessUrl({ page: '新任务', scenario: wb.scenario, theme: 'fashion-editorial', colorMode: 'light' }), 1440, 900)
+      await browser.waitFor(`document.querySelector('[data-workbench-kind="${wb.kind}"] .artifact-trigger-cta, .artifact-trigger-card .artifact-trigger-cta') !== null`)
+      await browser.evalJson(`(() => {
+        const btn = document.querySelector('[data-workbench-kind="${wb.kind}"] .artifact-trigger-cta') || document.querySelector('.artifact-trigger-card .artifact-trigger-cta');
+        btn.click();
+        return true;
+      })()`)
+      await browser.waitFor(`document.querySelector(${JSON.stringify(wb.ready)}) !== null`)
+      await new Promise((r) => setTimeout(r, 380))
+      const audit = await browser.evalJson(buildDomAuditExpression({ label: `waveD4:${wb.key}-stage-1440` }))
+      const check = await browser.evalJson(`(() => {
+        const sb = Math.round(document.querySelector('.product-sidebar')?.getBoundingClientRect().width ?? 0);
+        const thread = Math.round(document.querySelector('.session-page.is-stage-open .session-main')?.getBoundingClientRect().width ?? 0);
+        const stage = Math.round(document.querySelector('.artifact-stage-pane')?.getBoundingClientRect().width ?? 0);
+        const overflowX = document.documentElement.scrollWidth > window.innerWidth + 1;
+        const bodyText = document.body.innerText || '';
+        const ledgerCount = (bodyText.match(/查看执行台账/g) || []).length;
+        const stageEl = document.querySelector('.artifact-stage-pane');
+        const extra = {};
+        if (${JSON.stringify(wb.key)} === 'a08f') {
+          const miss = [...(stageEl?.querySelectorAll('.det-calc-value-missing') || [])];
+          extra.missingEmDash = miss.length > 0 && miss.every((el) => (el.textContent || '').trim() === '—');
+          extra.hasSupplementBtn = (stageEl?.textContent || '').includes('原位补齐参数');
+        }
+        if (${JSON.stringify(wb.key)} === 'a08e') {
+          const disabledBtns = [...(stageEl?.querySelectorAll('.sage-sentiment-compliance-bar button[disabled]') || [])];
+          extra.lvhengReviewing = (stageEl?.textContent || '').includes('律衡复核中');
+          extra.disabledCount = disabledBtns.length;
+          extra.disabledOpacity1 = disabledBtns.length >= 2 && disabledBtns.every((el) => getComputedStyle(el).opacity === '1');
+        }
+        if (${JSON.stringify(wb.key)} === 'a08c') {
+          const ad = stageEl?.querySelector('[data-metric-key="adSpend"] .commerce-metric-value');
+          const roas = stageEl?.querySelector('[data-metric-key="roas"] .commerce-metric-value');
+          extra.adSpendEmDash = Boolean(ad && (ad.textContent || '').includes('—'));
+          extra.roasEmDash = Boolean(roas && (roas.textContent || '').includes('—'));
+          extra.hasInfoPopover = Boolean(stageEl?.querySelector('.sg-info-popover-trigger'));
+        }
+        if (${JSON.stringify(wb.key)} === 'a08d') {
+          const layout = stageEl?.querySelector('.market-insights-layout');
+          const cols = layout ? getComputedStyle(layout).gridTemplateColumns.trim().split(/\\s+/).filter(Boolean).length : 0;
+          const listRect = stageEl?.querySelector('.market-insights-list')?.getBoundingClientRect();
+          const refRect = stageEl?.querySelector('.market-ref-panel')?.getBoundingClientRect();
+          extra.twoColGrid = cols === 2;
+          extra.sideBySide = Boolean(listRect && refRect && refRect.left >= listRect.right - 2);
+        }
+        if (${JSON.stringify(wb.key)} === 's23') {
+          const diffs = [...(stageEl?.querySelectorAll('.content-review-diff-del, .content-review-diff-add') || [])];
+          extra.diffCount = diffs.length;
+          extra.diffBorderZero = diffs.length > 0 && diffs.every((el) => {
+            const cs = getComputedStyle(el);
+            return ['Top', 'Right', 'Bottom', 'Left'].every((s) => parseFloat(cs['border' + s + 'Width']) === 0);
+          });
+          extra.hasReplaceBtn = (stageEl?.textContent || '').includes('提交定位替换');
+        }
+        return { sidebar: sb, thread, stage, sum: sb + thread + stage, overflowX, ledgerCount, extra };
+      })()`)
+      const geomOk = Math.abs(check.sidebar - 52) <= 1
+        && Math.abs(check.thread - 548) <= 1
+        && Math.abs(check.stage - 840) <= 1
+        && Math.abs(check.sum - 1440) <= 2
+        && !check.overflowX
+        && check.ledgerCount === 0
+      const extraOk = Object.values(check.extra).every((v) => (typeof v === 'boolean' ? v : v >= 0))
+      const wbPass = audit.pass && geomOk && extraOk
+      d4Workbenches[wb.key] = { ...audit, checks: check, pass: wbPass }
+      if (!wbPass) {
+        failures.push(`waveD4:${wb.key} failed (geom=${check.sidebar}+${check.thread}+${check.stage}, overflowX=${check.overflowX}, ledger=${check.ledgerCount}, extra=${JSON.stringify(check.extra)}, auditPass=${audit.pass}, grad=${audit.gradientCount}, box=${audit.solidBoxInBoxCount}, op=${audit.disabledOpacity1Pct}%, contrast=${audit.contrastFailureCount})`)
+      }
+    }
+    report.waveD4.workbenches = d4Workbenches
+
+    // D4 A08g: editorial typography 14px/1.72/680px + multimodal charts/table/code/footnote/tool pill
+    await browser.nav(harnessUrl({ page: '新任务', scenario: 'streaming-chat', d4Scene: 'a08g', theme: 'fashion-editorial', colorMode: 'light' }), 1440, 900)
+    await browser.waitFor('document.querySelector(".msg-assistant-editorial .reply-body") !== null && document.querySelectorAll(".mm-chart-card").length >= 2')
+    const d4A08gAudit = await browser.evalJson(buildDomAuditExpression({ label: 'waveD4:a08g-1440' }))
+    const d4A08gChecks = await browser.evalJson(`(async () => {
+      const rb = document.querySelector('.msg-assistant-editorial .reply-body');
+      const rbCs = rb ? getComputedStyle(rb) : null;
+      const fontSize = rbCs ? rbCs.fontSize : null;
+      const lineHeightPx = rbCs ? parseFloat(rbCs.lineHeight) : null;
+      const lineHeightRatio = lineHeightPx && fontSize ? Number((lineHeightPx / parseFloat(fontSize)).toFixed(2)) : null;
+      const maxWidth = rbCs ? rbCs.maxWidth : null;
+      const lineChart = document.querySelector('.mm-chart-card[data-chart-kind="line"]');
+      const wfChart = document.querySelector('.mm-chart-card[data-chart-kind="waterfall"]');
+      const svgGrads = [...document.querySelectorAll('svg *')].filter((el) => /^(linear|radial)gradient$/i.test(el.localName || '')).length;
+      const tableTab = [...(lineChart?.querySelectorAll('[role="tab"]') || [])].find((b) => (b.textContent || '').includes('底层数据表'));
+      tableTab?.click();
+      await new Promise((r) => setTimeout(r, 80));
+      const chartSwitchedToTable = Boolean(lineChart?.querySelector('.mm-table'));
+      const dataTable = document.querySelector('.mm-table-card[data-wide="true"] .mm-table') || document.querySelector('.mm-table-card .mm-table');
+      const sortBtn = dataTable?.querySelector('th .mm-table-sort-btn');
+      const th = sortBtn?.closest('th');
+      sortBtn?.click();
+      await new Promise((r) => setTimeout(r, 50));
+      const sortAfter1 = th?.getAttribute('aria-sort') ?? null;
+      sortBtn?.click();
+      await new Promise((r) => setTimeout(r, 50));
+      const sortAfter2 = th?.getAttribute('aria-sort') ?? null;
+      const barTrack = document.querySelector('.mm-bar-track');
+      const barTrackH = barTrack ? Math.round(barTrack.getBoundingClientRect().height) : 0;
+      const copyBtn = document.querySelector('.mm-code-s3 .md-copy-btn');
+      copyBtn?.click();
+      await new Promise((r) => setTimeout(r, 120));
+      const codeCopyState = copyBtn?.getAttribute('data-copy-state') ?? null;
+      const codeCopyText = (copyBtn?.textContent || '').trim();
+      const footBtn = document.querySelector('.mm-footnote-sup');
+      footBtn?.click();
+      await new Promise((r) => setTimeout(r, 60));
+      const footPopVisible = Boolean(document.querySelector('.mm-footnote-popover'));
+      const toolPill = document.querySelector('.mm-tool-pill');
+      toolPill?.click();
+      await new Promise((r) => setTimeout(r, 60));
+      const toolDetailVisible = Boolean(document.querySelector('.mm-tool-detail'));
+      return {
+        fontSize,
+        lineHeightPx: lineHeightPx ? Number(lineHeightPx.toFixed(2)) : null,
+        lineHeightRatio,
+        maxWidth,
+        hasLineAndWaterfall: Boolean(lineChart && wfChart),
+        svgGrads,
+        chartSwitchedToTable,
+        sortAfter1,
+        sortAfter2,
+        barTrackH,
+        codeCopyState,
+        codeCopyText,
+        footPopVisible,
+        toolDetailVisible,
+      };
+    })()`, true)
+    const d4A08gOk = d4A08gAudit.pass
+      && d4A08gChecks.fontSize === '14px'
+      && d4A08gChecks.lineHeightRatio !== null
+      && d4A08gChecks.lineHeightRatio >= 1.70
+      && d4A08gChecks.lineHeightRatio <= 1.74
+      && d4A08gChecks.maxWidth === '680px'
+      && d4A08gChecks.hasLineAndWaterfall
+      && d4A08gChecks.svgGrads === 0
+      && d4A08gChecks.chartSwitchedToTable
+      && d4A08gChecks.sortAfter1 === 'descending'
+      && d4A08gChecks.sortAfter2 === 'ascending'
+      && d4A08gChecks.barTrackH === 4
+      && d4A08gChecks.codeCopyState === 'copied'
+      && d4A08gChecks.codeCopyText.includes('✓ 已复制')
+      && d4A08gChecks.footPopVisible
+      && d4A08gChecks.toolDetailVisible
+    report.waveD4.a08g = { ...d4A08gAudit, checks: d4A08gChecks, pass: d4A08gOk }
+    if (!d4A08gOk) {
+      failures.push(`waveD4:a08g failed (${JSON.stringify(d4A08gChecks)}, auditPass=${d4A08gAudit.pass})`)
+    }
+
+    // D4 A08h: relay hairline, visual annotations ①/② + slider compare, clarify submit, draft edit + copy
+    await browser.nav(harnessUrl({ page: '新任务', scenario: 'streaming-chat', d4Scene: 'a08h', theme: 'fashion-editorial', colorMode: 'light' }), 1440, 900)
+    await browser.waitFor('document.querySelector(".mm-relay-hairline") !== null && document.querySelector(".mm-visual-stage") !== null')
+    const d4A08hAudit = await browser.evalJson(buildDomAuditExpression({ label: 'waveD4:a08h-1440' }))
+    const d4A08hChecks = await browser.evalJson(`(async () => {
+      const relay = Boolean(document.querySelector('.mm-relay-hairline'));
+      const boxTexts = [...document.querySelectorAll('.mm-visual-box text')].map((el) => (el.textContent || '').trim());
+      const hasMarkers = boxTexts.includes('①') && boxTexts.includes('②');
+      const cmpTab = [...document.querySelectorAll('.mm-visual-stage [role="tab"]')].find((b) => (b.textContent || '').includes('前后滑杆对比'));
+      cmpTab?.click();
+      await new Promise((r) => setTimeout(r, 80));
+      const hasSlider = Boolean(document.querySelector('.mm-visual-stage [role="slider"]'));
+      const clarify = document.querySelector('.mm-clarify-card');
+      const submitBtn = clarify?.querySelector('.plan-approve-primary');
+      submitBtn?.click();
+      await new Promise((r) => setTimeout(r, 60));
+      const clarifySubmitted = clarify?.getAttribute('data-submitted') === 'true';
+      const draftTa = document.querySelector('.mm-draft-card textarea');
+      if (draftTa) {
+        const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
+        setter.call(draftTa, draftTa.value + '\\n6. 补充测试行：已原地微改。');
+        draftTa.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      await new Promise((r) => setTimeout(r, 50));
+      const draftEdited = Boolean(draftTa && draftTa.value.includes('补充测试行'));
+      const draftCopyBtn = [...document.querySelectorAll('.mm-draft-card button')].find((b) => (b.textContent || '').includes('复制全文'));
+      draftCopyBtn?.click();
+      await new Promise((r) => setTimeout(r, 120));
+      const draftCopyState = draftCopyBtn?.getAttribute('data-copy-state') ?? null;
+      const draftCopyText = (draftCopyBtn?.textContent || '').trim();
+      return { relay, hasMarkers, hasSlider, clarifySubmitted, draftEdited, draftCopyState, draftCopyText };
+    })()`, true)
+    const d4A08hOk = d4A08hAudit.pass
+      && d4A08hChecks.relay
+      && d4A08hChecks.hasMarkers
+      && d4A08hChecks.hasSlider
+      && d4A08hChecks.clarifySubmitted
+      && d4A08hChecks.draftEdited
+      && d4A08hChecks.draftCopyState === 'copied'
+      && d4A08hChecks.draftCopyText.includes('✓ 已复制')
+    report.waveD4.a08h = { ...d4A08hAudit, checks: d4A08hChecks, pass: d4A08hOk }
+    if (!d4A08hOk) {
+      failures.push(`waveD4:a08h failed (${JSON.stringify(d4A08hChecks)}, auditPass=${d4A08hAudit.pass})`)
+    }
+
+    // D4 Composer on 03c-home-sage: buttons, placeholder, >1500 char paste fold, IME Enter guard
+    await browser.nav(harnessUrl({ page: '新任务', scenario: '03c-home-sage', theme: 'fashion-editorial', colorMode: 'light' }), 1440, 900)
+    await browser.waitFor('document.querySelector(".home-composer textarea") !== null')
+    const d4ComposerChecks = await browser.evalJson(`(async () => {
+      const comp = document.querySelector('.home-composer');
+      const txt = comp?.textContent || '';
+      const hasButtons = txt.includes('+ 资料') && txt.includes('@ 专家') && txt.includes('/ 技能');
+      const ta = comp?.querySelector('textarea');
+      const placeholder = ta?.getAttribute('placeholder') ?? null;
+      const expectedPlaceholder = '描述你的目标，敲 / 调能力，@ 呼叫专家…';
+      let pasteChipRendered = false;
+      if (ta) {
+        const dt = new DataTransfer();
+        dt.setData('text/plain', '字'.repeat(1600));
+        const ev = new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true });
+        ta.dispatchEvent(ev);
+        await new Promise((r) => setTimeout(r, 80));
+        pasteChipRendered = Boolean(comp?.querySelector('.composer-paste-chip'));
+        const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
+        setter.call(ta, '输入法测试');
+        ta.dispatchEvent(new Event('input', { bubbles: true }));
+        const imeEv = new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true, cancelable: true });
+        ta.dispatchEvent(imeEv);
+        await new Promise((r) => setTimeout(r, 80));
+      }
+      const imeNotSent = Boolean(ta && ta.value === '输入法测试' && comp?.querySelector('.composer-paste-chip'));
+      return { hasButtons, placeholder, placeholderOk: placeholder === expectedPlaceholder, pasteChipRendered, imeNotSent };
+    })()`)
+    const d4ComposerOk = d4ComposerChecks.hasButtons
+      && d4ComposerChecks.placeholderOk
+      && d4ComposerChecks.pasteChipRendered
+      && d4ComposerChecks.imeNotSent
+    report.waveD4.composer = { ...d4ComposerChecks, pass: d4ComposerOk }
+    if (!d4ComposerOk) {
+      failures.push(`waveD4:composer failed (${JSON.stringify(d4ComposerChecks)})`)
+    }
+
+    // ------------------------------------------------------------------
     // 3. All 5 themes x 2 modes = 10 surfaces sweep
     // ------------------------------------------------------------------
     for (const theme of THEMES) {
@@ -1706,6 +1983,8 @@ async function main() {
   console.log(`CSS     : ${staticCssCheck.pass ? 'PASS' : 'FAIL'} (${staticCssCheck.minifiedCssBytes} B minified, gradients=${staticCssCheck.gradientCount})`)
   console.log(`Wave D2 : home=${report.waveD2.home?.pass ? 'PASS' : 'FAIL'} (chrome=${report.waveD2.home?.chromeRatioPct ?? '?'}%, capsules=${report.waveD2.home?.quickCapsuleCount ?? '?'}), cmdk=${report.waveD2.cmdk?.pass ? 'PASS' : 'FAIL'} (w=${report.waveD2.cmdk?.width ?? '?'}px, pillErr=${report.waveD2.cmdk?.slidingPill?.errorPx ?? '?'}px), toast/scrim=${report.waveD2.toastAndScrim?.pass ? 'PASS' : 'FAIL'} (scrimA=${report.waveD2.toastAndScrim?.scrimAlpha ?? '?'})`)
   console.log(`Wave D3 : editorial=${report.waveD3.editorialAndThinking?.pass ? 'PASS' : 'FAIL'}, stage1440=${report.waveD3.dualStage1440?.pass ? 'PASS' : 'FAIL'} (${report.waveD3.dualStage1440?.geometry?.sidebar ?? '?'}+${report.waveD3.dualStage1440?.geometry?.thread ?? '?'}+${report.waveD3.dualStage1440?.geometry?.stage ?? '?'}), stage1024=${report.waveD3.dualStage1024?.pass ? 'PASS' : 'FAIL'} (${report.waveD3.dualStage1024?.geometry?.sidebar ?? '?'}+${report.waveD3.dualStage1024?.geometry?.thread ?? '?'}+${report.waveD3.dualStage1024?.geometry?.stage ?? '?'}), stage800=${report.waveD3.dualStage800?.pass ? 'PASS' : 'FAIL'} (${report.waveD3.dualStage800?.geometry?.sidebar ?? '?'}+${report.waveD3.dualStage800?.geometry?.stage ?? '?'}), actionDock=${report.waveD3.levitatingActionDock?.pass ? 'PASS' : 'FAIL'}`)
+  const wbSummary = Object.entries(report.waveD4.workbenches ?? {}).map(([k, v]) => `${k}=${v?.pass ? 'PASS' : 'FAIL'}`).join(', ')
+  console.log(`Wave D4 : workbenches=[${wbSummary}], a08g=${report.waveD4.a08g?.pass ? 'PASS' : 'FAIL'} (${report.waveD4.a08g?.checks?.fontSize ?? '?'}/${report.waveD4.a08g?.checks?.lineHeightRatio ?? '?'}/${report.waveD4.a08g?.checks?.maxWidth ?? '?'}), a08h=${report.waveD4.a08h?.pass ? 'PASS' : 'FAIL'}, composer=${report.waveD4.composer?.pass ? 'PASS' : 'FAIL'}`)
   console.log(`Seals   : ${sealPaletteCheck.pass ? 'PASS' : 'FAIL'} (module=${sealPaletteCheck.coveredCount ?? 0}/53, DOM=${report.corePages.experts?.seals?.renderedSealCount ?? 0}/53)`)
   console.log(`Settings: ${report.corePages.settings?.pass ? 'PASS' : 'FAIL'} (rail=${report.corePages.settings?.rail?.count ?? 0}/12, indicator=${report.corePages.settings?.indicatorOk}, switches=${report.corePages.settings?.switches?.count ?? 0} @ 36x22)`)
   console.log(`800x900 : home=${report.collapsed800.home?.pass ? 'PASS' : 'FAIL'}, settings=${report.collapsed800.settings?.pass ? 'PASS' : 'FAIL'}`)

@@ -3,16 +3,7 @@
  * using existing `--sage-*` semantic variables and zero shadows on ordinary cards).
  */
 export const SAGE_DESKTOP_MCP_CSS: string = `
-.sage-desktop {
-:is(.connector-drawer-head,.wf-drawer-spec-row){border-bottom:1px solid var(--sage-border-tertiary);align-items:flex-start}
-:is(.wf-tab,.wf-drawer-close,.wf-drawer-spec-toggle){cursor:pointer;background:transparent}
-:is(.sg-mcp-preset-card,.sg-mcp-advanced,.sg-mcp-probe-card,.wf-drawer-upcoming){border-radius:10px;padding:12px}
-:is(.sg-mcp-cred-badge,.sg-mcp-tool-chip){background:var(--sage-raised);border:1px solid var(--sage-border-tertiary);padding:4px 8px}
-:is(.sg-mcp-kv-row,.sg-mcp-footer,.wf-empty-search,.mcp-a18b-head,.mcp-a18b-steps-head){align-items:center;gap:8px}
-:is(.sg-mcp-banner,.sg-mcp-advanced,.wf-tab-count,.wf-view-switch){background:var(--sage-raised)}
-:is(.sg-mcp-v2,.workflows-pane,.sg-mcp-preset-card,.sg-mcp-kv-list,.sg-mcp-probe-card,.connector-drawer,.connector-drawer-body){flex-direction:column;display:flex}
-:is(.sg-mcp-banner,.connector-drawer-head,.connector-danger-zone){justify-content:space-between;display:flex;gap:12px}
-:is(.sg-mcp-preset-desc,.sg-mcp-probe-meta,.sg-approval-tier-note){font-size:var(--sage-fs-sm);color:var(--sage-muted)}
+.sage-desktop {.connector-drawer-head,.wf-drawer-spec-row{border-bottom:1px solid var(--sage-border-tertiary);align-items:flex-start}.wf-tab,.wf-drawer-close,.wf-drawer-spec-toggle{cursor:pointer;background:transparent}.sg-mcp-preset-card,.sg-mcp-advanced,.sg-mcp-probe-card,.wf-drawer-upcoming{border-radius:10px;padding:12px}.sg-mcp-cred-badge,.sg-mcp-tool-chip{background:var(--sage-raised);border:1px solid var(--sage-border-tertiary);padding:4px 8px}.sg-mcp-kv-row,.sg-mcp-footer,.wf-empty-search,.mcp-a18b-head,.mcp-a18b-steps-head{align-items:center;gap:8px}.sg-mcp-banner,.sg-mcp-advanced,.wf-tab-count,.wf-view-switch{background:var(--sage-raised)}.sg-mcp-v2,.workflows-pane,.sg-mcp-preset-card,.sg-mcp-kv-list,.sg-mcp-probe-card,.connector-drawer,.connector-drawer-body{flex-direction:column;display:flex}.sg-mcp-banner,.connector-drawer-head,.connector-danger-zone{justify-content:space-between;display:flex;gap:12px}.sg-mcp-preset-desc,.sg-mcp-probe-meta,.sg-approval-tier-note{font-size:var(--sage-fs-sm);color:var(--sage-muted)}
 .sg-mcp-v2{gap:12px}
 .sg-mcp-v2 > .sg-segmented { align-self: flex-start; border-radius: 999px; }
 .sg-mcp-v2 > .sg-segmented .sg-segmented-item { border-radius: 999px; padding: 0 16px; }
@@ -37,27 +28,18 @@ export const SAGE_DESKTOP_MCP_CSS: string = `
 .sg-mcp-tool-chip{border-radius:6px;color:var(--sage-ink);font-size:var(--sage-fs-xs)}
 .sg-mcp-footer{display:flex;justify-content:flex-end;flex-wrap:wrap;padding-top:12px;border-top:1px solid var(--sage-divider)}
 .sg-approval-tier-note{margin:4px 0 0}
-.connector-drawer{position:fixed;top:0;right:0;bottom:0;z-index:45;width:min(400px,calc(100% - 24px));overflow-y:auto;overscroll-behavior:contain;padding:24px;background:var(--sage-surface);border-left:1px solid var(--sage-border);border-radius:0;box-shadow:none;color:var(--sage-ink)}
+.connector-drawer{padding:24px;color:var(--sage-ink)}
 .connector-drawer-body{gap:16px;min-width:0}
 .connector-drawer-head{padding-bottom:12px}
-.connector-drawer-head > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.connector-drawer-body > section { display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--sage-border-tertiary); }
+.connector-drawer-head > div { display: flex; flex-flow:column; gap: 4px; min-width: 0; }
+.connector-drawer-body > section { display: flex; flex-flow:column; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--sage-border-tertiary); }
 .connector-drawer-body > section:last-child { border-bottom: 0; padding-bottom: 0; }
 .connector-drawer h2 { font-size: var(--sage-fs-section); color: var(--sage-ink); }
 .connector-danger-zone{align-items:center;margin-top:24px;padding-top:12px;border-top:1px solid var(--sage-border-tertiary)}
 }
 @media (max-width: 1024px) { .sage-desktop .connector-drawer { width: min(400px, calc(100% - 48px)); } }
-.sage-desktop {
-:is(.wf-filter-bar,.wf-card,.wf-card-head,.wf-drawer-head,.wf-drawer-price-row,.wf-drawer-spec-toggle,.wf-drawer-spec-row,.mcp-a18b-head,.mcp-a18b-steps-head,.sg-dirty-close-bar){display:flex;justify-content:space-between}
-:is(.sage-store-section,.sage-store-appeal,.store-deliverables-library,.workflow-cadence,.wf-card-head-copy,.wf-empty-search,.wf-detail-drawer,.wf-drawer-head-copy,.wf-drawer-pricing,.wf-drawer-actions,.wf-drawer-upcoming,.wf-drawer-spec-body,.mcp-a18b-steps,.mcp-a18b-step-row,.sage-effective-toolset-inspector,.sage-connector-self-heal-card){flex-direction:column;display:flex}
-:is(.wf-search-box,.wf-card,.wf-pill,.sage-effective-toolset-inspector,.sage-connector-self-heal-card){background:var(--sage-surface);border:1px solid var(--sage-border)}
-:is(.wf-chip,.wf-view-switch,.wf-disabled-cta,.wf-empty-search,.wf-drawer-pricing,.wf-drawer-connect-box){border:1px solid var(--sage-border-tertiary)}
-:is(.wf-tab,.wf-search-box,.wf-view-switch,.wf-drawer-close,.wf-drawer-upcoming-title){align-items:center;display:inline-flex}
-:is(.wf-tabs,.wf-drawer-head,.mcp-a18b-head){border-bottom:1px solid var(--sage-border-tertiary)}
-:is(.mcp-a18b-rebind-warn,.mcp-a18b-step-row,.sg-dirty-close-bar){color:var(--sage-ink);font-size:var(--sage-fs-sm);padding:8px 12px}
-.sage-store-appeal{border-top:1px solid var(--sage-border-tertiary)}
-:is(.wf-drawer-pricing,.mcp-a18b-steps,.sg-dirty-close-bar){background:var(--sage-raised);border-radius:10px}
-:is(.wf-filter-bar,.wf-scenario-chips,.wf-drawer-pills,.sg-dirty-close-bar){align-items:center;flex-wrap:wrap}
+.sage-desktop {.wf-filter-bar,.wf-card,.wf-card-head,.wf-drawer-head,.wf-drawer-price-row,.wf-drawer-spec-toggle,.wf-drawer-spec-row,.mcp-a18b-head,.mcp-a18b-steps-head,.sg-dirty-close-bar{display:flex;justify-content:space-between}.sage-store-section,.sage-store-appeal,.store-deliverables-library,.workflow-cadence,.wf-card-head-copy,.wf-empty-search,.wf-detail-drawer,.wf-drawer-head-copy,.wf-drawer-pricing,.wf-drawer-actions,.wf-drawer-upcoming,.wf-drawer-spec-body,.mcp-a18b-steps,.mcp-a18b-step-row,.sage-effective-toolset-inspector,.sage-connector-self-heal-card{flex-direction:column;display:flex}.wf-search-box,.wf-card,.wf-pill,.sage-effective-toolset-inspector,.sage-connector-self-heal-card{background:var(--sage-surface);border:1px solid var(--sage-border)}.wf-chip,.wf-view-switch,.wf-disabled-cta,.wf-empty-search,.wf-drawer-pricing,.wf-drawer-connect-box{border:1px solid var(--sage-border-tertiary)}.wf-tab,.wf-search-box,.wf-view-switch,.wf-drawer-close,.wf-drawer-upcoming-title{align-items:center;display:inline-flex}.wf-tabs,.wf-drawer-head,.mcp-a18b-head{border-bottom:1px solid var(--sage-border-tertiary)}.mcp-a18b-rebind-warn,.mcp-a18b-step-row,.sg-dirty-close-bar{color:var(--sage-ink);font-size:var(--sage-fs-sm);padding:8px 12px}
+.sage-store-appeal{border-top:1px solid var(--sage-border-tertiary)}.wf-drawer-pricing,.mcp-a18b-steps,.sg-dirty-close-bar{background:var(--sage-raised);border-radius:10px}.wf-filter-bar,.wf-scenario-chips,.wf-drawer-pills,.sg-dirty-close-bar{align-items:center;flex-wrap:wrap}
 .sage-store-section{gap:12px}
 .sage-store-appeal{gap:8px;padding-top:12px}
 .store-deliverables-library{gap:12px}
@@ -78,7 +60,7 @@ export const SAGE_DESKTOP_MCP_CSS: string = `
 .wf-view-btn { padding: 4px 10px; border: 0; border-radius: 6px; background: transparent; color: var(--sage-muted); font-family: inherit; font-size: var(--sage-fs-sm); cursor: pointer; }
 .wf-view-btn.is-active { background: var(--sage-surface); color: var(--sage-ink); font-weight: 500; }
 .wf-card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
-.wf-card{flex-direction:column;gap:14px;min-height:152px;padding:16px;border-radius:10px}
+.wf-card{flex-flow:column;gap:14px;min-height:152px;padding:16px;border-radius:10px}
 .wf-card.is-active { border-color: var(--sage-ink); }
 .wf-card-head{align-items:flex-start;gap:8px}
 .wf-card-head-copy{gap:4px;min-width:0}
@@ -92,7 +74,7 @@ export const SAGE_DESKTOP_MCP_CSS: string = `
 .wf-empty-search{justify-content:center;padding:32px 24px;border-radius:10px;background:var(--sage-surface);text-align:center}
 .wf-empty-search h3 { margin: 0; font-size: var(--sage-fs-section); color: var(--sage-ink); }
 .wf-empty-search p { margin: 0; font-size: var(--sage-fs-body-sm); color: var(--sage-muted); }
-.wf-detail-drawer{position:fixed;top:0;right:0;bottom:0;z-index:45;width:min(400px,calc(100% - 24px));gap:16px;overflow-y:auto;overscroll-behavior:contain;padding:24px;background:var(--sage-surface);border-left:1px solid var(--sage-border);border-radius:0;box-shadow:none;color:var(--sage-ink)}
+.wf-detail-drawer{gap:16px;padding:24px;color:var(--sage-ink)}
 .wf-drawer-head{align-items:flex-start;gap:12px;padding-bottom:12px}
 .wf-drawer-head-copy{gap:6px;min-width:0}
 .wf-drawer-head-copy h2 { margin: 0; font-size: var(--sage-fs-page); line-height: 28px; color: var(--sage-ink); }

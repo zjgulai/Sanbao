@@ -5,6 +5,7 @@ import {
   validateAppealImageFile,
   type AppealSupplementAttachmentDTO,
 } from '../client/commerce-closure-parsers.js'
+import { StatusDot } from '../ui/atelier-primitives.js'
 import { Button } from '../ui/button.js'
 import { isImeComposing } from '../ui/keyboard-guards.js'
 
@@ -122,11 +123,11 @@ export function AppealSupplementModal({
         onClick={(event) => event.stopPropagation()}
       >
         <div>
-          <h2>补充申诉材料</h2>
+          <h2><StatusDot tone="warning" /> 补充申诉材料</h2>
           <p className="ds1-num">{`申诉单 ${appealNumber} · ${deadlineLabel}`}</p>
         </div>
 
-        <div className="u3-appeal-locked" aria-label="已提交申诉主张">
+        <div className="u3-appeal-locked voucher-finance-well" aria-label="已提交申诉主张">
           <span className="u3-ledger-sub">已提交申诉主张（不可重复发起，支持补充举证）</span>
           <p>{originalClaim}</p>
         </div>

@@ -5,18 +5,12 @@
  * solid disabled block with opacity pinned to 1.
  */
 export const SAGE_DESKTOP_PLUGIN_DRAWER_CSS: string = `
-.sage-desktop {
-:is(.plugin-drawer-head,.plugin-uninstall-impact-row){display:flex;border-bottom:1px solid var(--sage-border-tertiary);gap:12px}
-:is(.plugin-drawer-foot,.plugin-uninstall-modal-foot){border-top:1px solid var(--sage-border-tertiary);justify-content:flex-end}
-:is(.access-plan-item-row,.access-plan-sync-bar){justify-content:space-between;background:var(--sage-raised);border-radius:6px}
-:is(.plugin-drawer-head,.plugin-uninstall-modal-head,.plugin-uninstall-impact-row){justify-content:space-between;align-items:flex-start}
-:is(.plugin-drawer-step-head,.plugin-drawer-foot,.access-plan-code-row,.access-plan-section-head,.access-plan-item-row,.access-plan-checkbox-row,.access-plan-sync-bar,.access-plan-meta-line){display:flex;align-items:center;gap:8px}
-:is(.plugin-drawer-body,.plugin-uninstall-impact,.plugin-drawer-step,.access-plan-notice,.access-plan-bucket-groups,.access-plan-bucket,.access-plan-list,.access-plan-receipt-card){flex-direction:column;display:flex}
-.plugin-drawer { position: fixed; top: 0; right: 0; bottom: 0; z-index: 45; width: min(400px, calc(100% - 24px)); display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; padding: 24px; background: var(--sage-surface); border-left: 1px solid var(--sage-border); border-radius: 0; box-shadow: none; color: var(--sage-ink); }
+.sage-desktop {.plugin-drawer-head,.plugin-uninstall-impact-row{display:flex;border-bottom:1px solid var(--sage-border-tertiary);gap:12px}.plugin-drawer-foot,.plugin-uninstall-modal-foot{border-top:1px solid var(--sage-border-tertiary);justify-content:flex-end}.access-plan-item-row,.access-plan-sync-bar{justify-content:space-between;background:var(--sage-raised);border-radius:6px}.plugin-drawer-head,.plugin-uninstall-modal-head,.plugin-uninstall-impact-row{justify-content:space-between;align-items:flex-start}.plugin-drawer-step-head,.plugin-drawer-foot,.access-plan-code-row,.access-plan-section-head,.access-plan-item-row,.access-plan-checkbox-row,.access-plan-sync-bar,.access-plan-meta-line{display:flex;align-items:center;gap:8px}.plugin-drawer-body,.plugin-uninstall-impact,.plugin-drawer-step,.access-plan-notice,.access-plan-bucket-groups,.access-plan-bucket,.access-plan-list,.access-plan-receipt-card{flex-flow:column;display:flex}
+.plugin-drawer{display:flex;flex-flow:column;padding:24px;color:var(--sage-ink)}
 .plugin-drawer-body{gap:16px;min-width:0}
 .plugin-drawer-head{padding-bottom:12px}
-.plugin-drawer-head > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.plugin-drawer-body > section { display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--sage-border-tertiary); }
+.plugin-drawer-head > div { display: flex; flex-flow:column; gap: 4px; min-width: 0; }
+.plugin-drawer-body > section { display: flex; flex-flow:column; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--sage-border-tertiary); }
 .plugin-drawer-body > section:last-child { border-bottom: 0; padding-bottom: 0; }
 .plugin-drawer h2 { font-size: var(--sage-fs-section); color: var(--sage-ink); }
 .plugin-drawer h3 { font-size: var(--sage-fs-body-sm); color: var(--sage-ink); }
@@ -45,12 +39,12 @@ export const SAGE_DESKTOP_PLUGIN_DRAWER_CSS: string = `
 .access-plan-four-state-bar { display: flex; flex-wrap: wrap; gap: 6px; }
 .access-plan-list{list-style:none;margin:0;padding:0;gap:6px}
 .access-plan-item-row{padding:6px 8px;border:0}
-.access-plan-item-row > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.access-plan-item-row > div { display: flex; flex-flow:column; gap: 2px; min-width: 0; }
 .access-plan-item-row strong { font-size: var(--sage-fs-body-sm); color: var(--sage-ink); overflow-wrap: anywhere; }
 .access-plan-version { font-size: var(--sage-fs-xs); color: var(--sage-muted); font-weight: 500; flex-shrink: 0; font-variant-numeric: tabular-nums; }
 .access-plan-checkbox-row{cursor:pointer}
 .access-plan-sync-bar{padding:8px 10px;border:0}
-.access-plan-sync-bar > div { display: flex; flex-direction: column; gap: 2px; }
+.access-plan-sync-bar > div { display: flex; flex-flow:column; gap: 2px; }
 .access-plan-receipt-card{gap:6px;padding:8px 0;border:0;border-bottom:1px solid var(--sage-divider-hairline);border-radius:0;background:transparent}
 .access-plan-receipt-card:last-child { border-bottom: 0; }
 .access-plan-section-head,.access-plan-meta-line{justify-content:space-between}
@@ -63,8 +57,7 @@ export const SAGE_DESKTOP_PLUGIN_DRAWER_CSS: string = `
 .access-plan-dim-chip[data-dim-pass="true"] { background: var(--sage-success-soft); color: var(--sage-success); }
 .access-plan-badge[data-overall-state="failed"],.access-plan-dim-chip[data-dim-pass="false"]{background:var(--sage-danger-soft);color:var(--sage-danger)}
 }
-:root .sage-desktop.sage-desktop .sage-drawer-scrim { position: fixed; inset: 0; z-index: 44; background: color-mix(in oklab, var(--sage-ink) 25%, transparent); }
-:root .sage-desktop.sage-desktop {
+:root .sage-desktop.sage-desktop .sage-drawer-scrim { position: fixed; inset: 0; z-index: 44; background: color-mix(in oklab, var(--sage-ink) 25%, transparent);
 .plugin-drawer[data-uninstall-layer="behind"] { z-index: 41; }
 }
 .sage-desktop {
@@ -72,97 +65,49 @@ export const SAGE_DESKTOP_PLUGIN_DRAWER_CSS: string = `
 .plugin-uninstall-mode-btn { min-height: 28px; padding: 4px 12px; border-radius: 999px; font-size: var(--sage-fs-xs); font-weight: 500; color: var(--sage-muted); background: transparent; white-space: nowrap; }
 .plugin-uninstall-mode-btn[aria-pressed="true"] { background: var(--sage-ink); color: var(--sage-surface); }
 .plugin-uninstall-modal-wrap { position: fixed; inset: 0; z-index: 46; display: flex; align-items: center; justify-content: center; padding: 24px; }
-.plugin-uninstall-modal { width: min(480px, 100%); padding: 24px; border-radius: 14px; border: 0; box-shadow: 0 0 0 1px var(--sage-border), var(--sage-shadow); background: var(--sage-surface); color: var(--sage-ink); display: flex; flex-direction: column; gap: 16px; }
+.plugin-uninstall-modal { width: min(480px, 100%); padding: 24px; border-radius: 14px; border: 0; box-shadow: 0 0 0 1px var(--sage-border), var(--sage-shadow); background: var(--sage-surface); color: var(--sage-ink); display: flex; flex-flow:column; gap: 16px; }
 .plugin-uninstall-modal-head{display:flex;gap:12px}
-.plugin-uninstall-modal-head > div { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.plugin-uninstall-modal-head > div { display: flex; flex-flow:column; gap: 6px; min-width: 0; }
 .plugin-uninstall-modal-head h3 { font-size: var(--sage-fs-section); font-weight: 600; color: var(--sage-ink); margin: 0; }
 .plugin-uninstall-danger-badge { align-self: flex-start; padding: 2px 10px; border-radius: 999px; background: var(--sage-danger-soft); color: var(--sage-danger); font-size: var(--sage-fs-xs); font-weight: 600; white-space: nowrap; }
-.plugin-uninstall-impact-rows { display: flex; flex-direction: column; border-top: 1px solid var(--sage-border-tertiary); border-bottom: 1px solid var(--sage-border-tertiary); }
+.plugin-uninstall-impact-rows { display: flex; flex-flow:column; border-top: 1px solid var(--sage-border-tertiary); border-bottom: 1px solid var(--sage-border-tertiary); }
 .plugin-uninstall-impact-row{padding:12px 0;font-size:var(--sage-fs-body-sm);color:var(--sage-ink)}
 .plugin-uninstall-impact-row:last-child { border-bottom: 0; }
 .plugin-uninstall-impact-label { color: var(--sage-faint); font-size: var(--sage-fs-sm); flex-shrink: 0; }
 .plugin-uninstall-modal-foot{display:flex;align-items:center;gap:8px;padding-top:24px}
 }
-:root[data-sage-theme-effective="dark"] .sage-desktop.sage-desktop .sage-drawer-scrim { background: color-mix(in oklab, var(--sage-canvas) 60%, transparent); }
-@media (prefers-color-scheme: dark) {
-  :root[data-sage-theme-effective="unknown"] .sage-desktop.sage-desktop .sage-drawer-scrim,
-  :root:not([data-sage-theme-effective]) .sage-desktop.sage-desktop .sage-drawer-scrim { background: color-mix(in oklab, var(--sage-canvas) 60%, transparent); }
+:root[data-sage-theme-effective="dark"] .sage-desktop.sage-desktop{.sage-drawer-scrim,.sage-modal-frosted-backdrop{background:color-mix(in oklab,var(--sage-canvas) 60%,transparent)}.ds1-modal-backdrop{background:color-mix(in oklab,var(--sage-canvas) 70%,transparent)}}
+@media (prefers-color-scheme:dark){:root:is([data-sage-theme-effective="unknown"],:not([data-sage-theme-effective])) .sage-desktop.sage-desktop{.sage-drawer-scrim,.sage-modal-frosted-backdrop{background:color-mix(in oklab,var(--sage-canvas) 60%,transparent)}.ds1-modal-backdrop{background:color-mix(in oklab,var(--sage-canvas) 70%,transparent)}}}
+:is(:root,:root[data-sage-style]) .sage-desktop.sage-desktop{
+:is(.plugin-drawer,.wf-detail-drawer,.connector-drawer,.inbox-channels-drawer,.sage-side-chat-drawer){position:fixed;top:0;right:0;bottom:0;left:auto;width:400px;max-width:100vw;height:100vh;max-height:100vh;border:0;border-left:1px solid var(--sage-border);border-radius:0;box-shadow:none;background:var(--sage-surface);backdrop-filter:none;overflow-y:auto;overscroll-behavior:contain;z-index:45;box-sizing:border-box}
+.plugin-drawer[data-uninstall-layer="behind"]{z-index:41}
+.mcp-form.sage-mcp-modal{width:min(680px,calc(100vw - 48px));max-height:min(840px,calc(100vh - 48px));border-radius:14px;border:0;box-shadow:0 0 0 1px var(--sage-border),var(--sage-shadow);background:var(--sage-surface);display:flex;flex-flow:column;gap:0;padding:0;overflow:hidden;box-sizing:border-box}
 }
-:root .sage-desktop.sage-desktop :is(.plugin-drawer, .wf-detail-drawer, .connector-drawer, .inbox-channels-drawer, .sage-side-chat-drawer),
-:root[data-sage-style] .sage-desktop.sage-desktop :is(.plugin-drawer, .wf-detail-drawer, .connector-drawer, .inbox-channels-drawer, .sage-side-chat-drawer) {
-  position: fixed; top: 0; right: 0; bottom: 0; left: auto;
-  width: 400px; max-width: 100vw; height: 100vh; max-height: 100vh;
-  border: 0; border-left: 1px solid var(--sage-border); border-radius: 0;
-  box-shadow: none; background: var(--sage-surface);
-  backdrop-filter: none; -webkit-backdrop-filter: none;
-  overflow-y: auto; overscroll-behavior: contain; z-index: 45; box-sizing: border-box;
+:root .sage-desktop.sage-desktop{
+.inbox-channels-drawer,.sage-side-chat-drawer{display:flex;flex-flow:column;gap:16px;padding:24px;color:var(--sage-ink)}
+.sage-side-chat-drawer{gap:12px;padding:20px}
+.market-topbar{gap:12px;flex-wrap:wrap;overflow:visible}
+.market-topbar-actions{flex:1 1 360px;min-width:0;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-left:auto;&>input{flex:1 1 220px;min-width:0;max-width:320px}}
+.ds1-modal-backdrop{position:fixed;inset:0;z-index:60;background:color-mix(in oklab,var(--sage-canvas) 65%,transparent);backdrop-filter:blur(8px)}
+.ds1-modal-card{max-height:min(840px,calc(100vh - 48px));overflow-y:auto}
+.sage-modal-frosted-backdrop{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:24px;background:color-mix(in oklab,var(--sage-canvas) 65%,color-mix(in oklab,var(--sage-ink) 14%,transparent));backdrop-filter:blur(8px);box-sizing:border-box;&:has(>.sage-wizard-modal){left:256px;background:color-mix(in oklab,var(--sage-ink) 15%,transparent);backdrop-filter:blur(4px)}}
+.sage-wizard-modal{width:min(660px,calc(100% - 32px));max-height:min(852px,calc(100vh - 48px));border-radius:14px;border:0;box-shadow:0 0 0 1px var(--sage-border),var(--sage-shadow);background:var(--sage-surface);color:var(--sage-ink);display:flex;flex-flow:column;overflow:hidden;box-sizing:border-box}
+.sage-wizard-modal[data-step="1"]{.sage-wizard-modal-head{padding:16px 24px 10px;gap:8px}.sg-page-header{margin-bottom:0}.sage-wizard-modal-body{padding:12px 24px;gap:10px}.sg-card{padding:14px 16px;gap:8px}}
+.sage-wizard-modal[data-step="6"]{width:min(820px,calc(100% - 32px));max-height:min(852px,calc(100vh - 48px))}
+.sage-wizard-modal .sg-card{border:0;background:var(--sage-canvas)}
+.sage-wizard-preview-details{border-top:1px solid var(--sage-divider-hairline);padding-top:8px;&>summary{cursor:pointer;font-size:var(--sage-fs-sm);color:var(--sage-muted);padding:4px 0}}
+.sage-wizard-modal-head{flex:none;padding:20px 24px 12px;border-bottom:1px solid var(--sage-divider-hairline);display:flex;flex-flow:column;gap:10px}
+.sage-wizard-modal-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:16px 24px;display:flex;flex-flow:column;gap:14px;& .sg-profile-layout{grid-template-columns:1fr;gap:12px}}
+.sage-wizard-modal-foot{flex:none;padding:12px 24px 20px;border-top:1px solid var(--sage-divider-hairline);background:var(--sage-surface);display:flex;flex-flow:column;gap:8px}
+.sage-mcp-modal{.mcp-form-header{flex:none;padding:20px 24px 12px}>.sg-mcp-v2{flex:1 1 auto;min-height:0;gap:0;overflow:hidden}.sg-mcp-scroll-body{padding:16px 24px;>.sg-mcp-v2{max-height:none;overflow:visible;padding-right:0}}.sg-mcp-footer{flex:none;padding:12px 24px 20px;background:var(--sage-surface)}}
+.mcp-a18b-step-row{border:0;border-bottom:1px solid var(--sage-divider-hairline);border-left:2px solid var(--sage-border);border-radius:0;background:transparent;padding:8px 12px}
+.sg-mcp-preset-card{height:auto;white-space:normal;align-items:flex-start}
 }
-:root .sage-desktop.sage-desktop .plugin-drawer[data-uninstall-layer="behind"],
-:root[data-sage-style] .sage-desktop.sage-desktop .plugin-drawer[data-uninstall-layer="behind"] { z-index: 41; }
-:root .sage-desktop.sage-desktop {
-.inbox-channels-drawer { display: flex; flex-direction: column; gap: 16px; padding: 24px; color: var(--sage-ink); }
-.sage-side-chat-drawer { display: flex; flex-direction: column; gap: 12px; padding: 20px; color: var(--sage-ink); }
-.market-topbar { gap: 12px; flex-wrap: wrap; overflow: visible; }
-.market-topbar-actions { flex: 1 1 360px; min-width: 0; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-left: auto; }
-.market-topbar-actions > input { flex: 1 1 220px; min-width: 0; max-width: 320px; }
-.ds1-modal-backdrop { position: fixed; inset: 0; z-index: 60; background: color-mix(in oklab, var(--sage-canvas) 65%, transparent); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
-}
-:root[data-sage-theme-effective="dark"] .sage-desktop.sage-desktop .ds1-modal-backdrop { background: color-mix(in oklab, var(--sage-canvas) 70%, transparent); }
-@media (prefers-color-scheme: dark) {
-  :root[data-sage-theme-effective="unknown"] .sage-desktop.sage-desktop .ds1-modal-backdrop,
-  :root:not([data-sage-theme-effective]) .sage-desktop.sage-desktop .ds1-modal-backdrop { background: color-mix(in oklab, var(--sage-canvas) 70%, transparent); }
-}
-:root .sage-desktop.sage-desktop {
-.ds1-modal-card { max-height: min(840px, calc(100vh - 48px)); overflow-y: auto; }
-.sage-modal-frosted-backdrop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 24px; background: color-mix(in oklab, var(--sage-canvas) 65%, color-mix(in oklab, var(--sage-ink) 14%, transparent)); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); box-sizing: border-box; }
-.sage-modal-frosted-backdrop:has(> .sage-wizard-modal) { left: 256px; background: color-mix(in oklab, var(--sage-ink) 15%, transparent); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
-}
-:root[data-sage-theme-effective="dark"] .sage-desktop.sage-desktop .sage-modal-frosted-backdrop { background: color-mix(in oklab, var(--sage-canvas) 65%, transparent); }
-@media (prefers-color-scheme: dark) {
-  :root[data-sage-theme-effective="unknown"] .sage-desktop.sage-desktop .sage-modal-frosted-backdrop,
-  :root:not([data-sage-theme-effective]) .sage-desktop.sage-desktop .sage-modal-frosted-backdrop { background: color-mix(in oklab, var(--sage-canvas) 65%, transparent); }
-}
-:root .sage-desktop.sage-desktop {
-.sage-wizard-modal { width: min(660px, calc(100% - 32px)); max-height: min(852px, calc(100vh - 48px)); border-radius: 14px; border: 0; box-shadow: 0 0 0 1px var(--sage-border), var(--sage-shadow); background: var(--sage-surface); color: var(--sage-ink); display: flex; flex-direction: column; overflow: hidden; box-sizing: border-box; }
-.sage-wizard-modal[data-step="1"] .sage-wizard-modal-head { padding: 16px 24px 10px; gap: 8px; }
-.sage-wizard-modal[data-step="1"] .sg-page-header { margin-bottom: 0; }
-.sage-wizard-modal[data-step="1"] .sage-wizard-modal-body { padding: 12px 24px; gap: 10px; }
-.sage-wizard-modal[data-step="1"] .sg-card { padding: 14px 16px; gap: 8px; }
-.sage-wizard-modal[data-step="6"] { width: min(820px, calc(100% - 32px)); max-height: min(852px, calc(100vh - 48px)); }
-.sage-wizard-modal .sg-card { border: 0; background: var(--sage-canvas); }
-.sage-wizard-preview-details { border-top: 1px solid var(--sage-divider-hairline); padding-top: 8px; }
-.sage-wizard-preview-details > summary { cursor: pointer; font-size: var(--sage-fs-sm); color: var(--sage-muted); padding: 4px 0; }
-.sage-wizard-modal-head { flex: none; padding: 20px 24px 12px; border-bottom: 1px solid var(--sage-divider-hairline); display: flex; flex-direction: column; gap: 10px; }
-.sage-wizard-modal-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px 24px; display: flex; flex-direction: column; gap: 14px; }
-.sage-wizard-modal-body .sg-profile-layout { grid-template-columns: 1fr; gap: 12px; }
-.sage-wizard-modal-foot { flex: none; padding: 12px 24px 20px; border-top: 1px solid var(--sage-divider-hairline); background: var(--sage-surface); display: flex; flex-direction: column; gap: 8px; }
-}
-:root .sage-desktop.sage-desktop .mcp-form.sage-mcp-modal,
-:root[data-sage-style] .sage-desktop.sage-desktop .mcp-form.sage-mcp-modal { width: min(680px, calc(100vw - 48px)); max-height: min(840px, calc(100vh - 48px)); border-radius: 14px; border: 0; box-shadow: 0 0 0 1px var(--sage-border), var(--sage-shadow); background: var(--sage-surface); display: flex; flex-direction: column; gap: 0; padding: 0; overflow: hidden; box-sizing: border-box; }
-:root .sage-desktop.sage-desktop {
-.sage-mcp-modal > .mcp-form-header { flex: none; padding: 20px 24px 12px; }
-.sage-mcp-modal > .sg-mcp-v2 { flex: 1 1 auto; min-height: 0; gap: 0; overflow: hidden; }
-}
-.sage-desktop {
-.sg-mcp-scroll-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 12px; }
-}
-:root .sage-desktop.sage-desktop {
-.sage-mcp-modal .sg-mcp-scroll-body { padding: 16px 24px; }
-.sage-mcp-modal .sg-mcp-scroll-body > .sg-mcp-v2 { max-height: none; overflow: visible; padding-right: 0; }
-.sage-mcp-modal .sg-mcp-footer { flex: none; padding: 12px 24px 20px; background: var(--sage-surface); }
-.mcp-a18b-step-row { border: 0; border-bottom: 1px solid var(--sage-divider-hairline); border-left: 2px solid var(--sage-border); border-radius: 0; background: transparent; padding: 8px 12px; }
-.sg-mcp-preset-card { height: auto; white-space: normal; align-items: flex-start; }
-}
-.sage-excel-diff-backdrop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 24px; background: color-mix(in oklab, var(--sage-ink) 25%, transparent); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); box-sizing: border-box; }
-:root[data-sage-theme-effective="dark"] .sage-excel-diff-backdrop { background: color-mix(in oklab, var(--sage-canvas) 60%, transparent); }
-.sage-excel-diff-modal { width: min(1060px, calc(100vw - 64px)); max-width: min(1060px, calc(100vw - 64px)); height: auto; max-height: min(820px, calc(100vh - 48px)); border-radius: 14px; border: 1px solid var(--sage-border); background: var(--sage-surface); overflow: hidden; display: flex; flex-direction: column; box-sizing: border-box; }
-.sage-desktop.sage-desktop.excel-diff-window[data-embedded="true"] { min-height: 0; height: auto; max-height: 100%; overflow: hidden; background: var(--sage-surface); }
-.sage-desktop.excel-diff-window[data-embedded="true"] .excel-diff-header { background: var(--sage-canvas); padding: 14px 24px; }
-.sage-desktop.excel-diff-window[data-embedded="true"] .excel-diff-redlines { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; background: var(--sage-raised); padding: 10px 24px; }
-.sage-desktop.excel-diff-window[data-embedded="true"] .excel-diff-redline-banner { padding: 0; border-bottom: 0; }
-.sage-desktop.excel-diff-window[data-embedded="true"] .excel-diff-redline { display: inline-flex; align-items: center; gap: 8px; padding: 0; border-bottom: 0; }
-.sage-desktop.excel-diff-window[data-embedded="true"] .excel-diff-body { background: var(--sage-surface); padding: 20px 24px; }
-.sage-desktop.excel-diff-window[data-embedded="true"] .excel-diff-footer { background: var(--sage-canvas); padding: 14px 24px; }
-@media (max-width: 860px) { :root .sage-desktop.sage-desktop .sage-modal-frosted-backdrop:has(> .sage-wizard-modal) { left: 52px; } }
-@media (max-width: 1024px) { :root .sage-desktop.sage-desktop :is(.plugin-drawer, .wf-detail-drawer, .connector-drawer, .inbox-channels-drawer, .sage-side-chat-drawer) { width: min(400px, 100vw); } }
+.sage-desktop .sg-mcp-scroll-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-flow:column;gap:12px}
+.sage-excel-diff-backdrop{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:24px;background:color-mix(in oklab,var(--sage-ink) 25%,transparent);backdrop-filter:blur(8px);box-sizing:border-box}
+:root[data-sage-theme-effective="dark"] .sage-excel-diff-backdrop{background:color-mix(in oklab,var(--sage-canvas) 60%,transparent)}
+.sage-excel-diff-modal{width:min(1060px,calc(100vw - 64px));max-width:min(1060px,calc(100vw - 64px));height:auto;max-height:min(820px,calc(100vh - 48px));border-radius:14px;border:1px solid var(--sage-border);background:var(--sage-surface);overflow:hidden;display:flex;flex-flow:column;box-sizing:border-box}
+.sage-desktop.excel-diff-window[data-embedded="true"]{&.sage-desktop{min-height:0;height:auto;max-height:100%;overflow:hidden;background:var(--sage-surface)}.excel-diff-header,.excel-diff-footer{background:var(--sage-canvas);padding:14px 24px}.excel-diff-redlines{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 20px;background:var(--sage-raised);padding:10px 24px}.excel-diff-redline-banner{padding:0;border-bottom:0}.excel-diff-redline{display:inline-flex;align-items:center;gap:8px;padding:0;border-bottom:0}.excel-diff-body{background:var(--sage-surface);padding:20px 24px}}
+@media (max-width:860px){:root .sage-desktop.sage-desktop .sage-modal-frosted-backdrop:has(>.sage-wizard-modal){left:52px}}
+@media (max-width:1024px){:root .sage-desktop.sage-desktop :is(.plugin-drawer,.wf-detail-drawer,.connector-drawer,.inbox-channels-drawer,.sage-side-chat-drawer){width:min(400px,100vw)}}
 `

@@ -257,7 +257,7 @@ export const UserMessageItem = memo(function UserMessageItem({
   return <div className="user-message msg-user-pillow" {...(messageRef === null ? {} : { 'data-message-ref': messageRef })}>
     <span>{bubbleText}</span>
     {record !== null && versionCount > 1
-      ? <div className="user-message-version-nav" aria-label={`历史版本「${excerpt}」`}>
+      ? <div className="user-message-version-nav" aria-label={`历史版本「${excerpt}」`} data-solid-controls="true">
         <button type="button" className="text-button" aria-label={`上一个版本「${excerpt}」`} disabled={busy || position === 0}
           onClick={() => {
             const nextPos = position - 1
@@ -286,7 +286,7 @@ export const UserMessageItem = memo(function UserMessageItem({
         {memoryRecallFailed ? '记忆召回失败：本机索引不可用' : `本次召回记忆 ${String(memoryRecallCount)} 条`}
       </div>
       : null}
-    {(messageRef !== null && (!editing || onToggleFlag !== undefined)) || flagged ? <div className="user-message-actions">
+    {(messageRef !== null && (!editing || onToggleFlag !== undefined)) || flagged ? <div className="user-message-actions" data-solid-controls="true">
       {messageRef !== null && !editing
         ? <button type="button" className="text-button" aria-label={`编辑消息「${excerpt}」`} disabled={busy} onClick={() => {
           const initial = stripInjectedUserContext(latestVersion?.text ?? text).displayUserText

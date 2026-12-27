@@ -118,7 +118,7 @@ runCheck('P0-02', 'A08e 3 tiers / 3 deliverables / 5 experts / solid-disabled / 
   return `tiers=3 deliverables=3 experts=${expertCount} solid-disabled=true ledger=0`
 })
 
-runCheck('P0-03', 'A08f 4/4 calculators / abstain "-" / symmetric border-t / 0 "演示剧本 · "', () => {
+runCheck('P0-03', 'A08f 4/4 calculators / abstain "—" / symmetric border-t / 0 "演示剧本 · "', () => {
   const calc = readText('apps/sage-shell/src/product/app/desktop/session/DeterministicCalculatorCard.tsx')
   const css = readText('apps/sage-shell/src/product/app/desktop/session/styles-session.ts')
   const kinds = [
@@ -130,12 +130,12 @@ runCheck('P0-03', 'A08f 4/4 calculators / abstain "-" / symmetric border-t / 0 "
   for (const kind of kinds) {
     assertCond(calc.includes(`case '${kind}':`), `A08f missing calculator branch ${kind}`)
   }
-  assertCond(calc.includes('det-calc-value-missing">-<'), 'A08f missing abstain "-" value')
+  assertCond(calc.includes('det-calc-value-missing">—<'), 'A08f missing abstain "—" value')
   assertCond(/\.det-calc-card \.det-calc-actions\s*\{[^}]*border-top:\s*1px solid/u.test(css), 'A08f footer missing symmetric border-top')
   const allSrcFiles = walkTsFiles(join(repoRoot, 'apps/sage-shell/src'))
   const demoHits = allSrcFiles.filter((f) => readFileSync(f, 'utf8').includes('演示剧本 · '))
   assertCond(demoHits.length === 0, `Found forbidden "演示剧本 · " in ${demoHits.join(', ')}`)
-  return `calculators=4/4 abstain="-" footerBorderTop=true demoScriptHits=0`
+  return `calculators=4/4 abstain="—" footerBorderTop=true demoScriptHits=0`
 })
 
 runCheck('P0-04', '0 .shell-topline & screen 70 focus({ preventScroll: true })', () => {

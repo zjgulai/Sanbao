@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 
 import type { ContentReviewReportDTO, ReviewProposal } from '../../../../domain/evo-contracts.js'
 import { isReviewFullyClear, reviewOperationState } from '../../../../domain/evo-contracts.js'
+import { SegmentedControl, type SegmentedOption } from '../ui/segmented-control.js'
 import { applyProposalsByOccurrence, type OccurrenceDocument } from './content-review-apply.js'
 
 const COVERAGE_LABEL = { complete: '完整覆盖', partial: '部分覆盖', none: '未覆盖' } as const
@@ -100,12 +101,13 @@ export interface ContentReviewComplianceGate {
   readonly onReplaceSafe?: () => void
 }
 
-export function ContentReviewCard({ report, onApplyAll, baselineDocument, title = '内容审核报告', complianceGate }: {
+export function ContentReviewCard({ report, onApplyAll, baselineDocument, title = '内容审核报告', complianceGate, inStage }: {
   readonly report: ContentReviewReportDTO
   readonly onApplyAll?: (report: ContentReviewReportDTO) => Promise<ContentReviewReportDTO | null>
   readonly baselineDocument?: OccurrenceDocument
   readonly title?: string
   readonly complianceGate?: ContentReviewComplianceGate
+  readonly inStage?: boolean | undefined
 }): ReactNode {
   const [local, setLocal] = useState<ContentReviewReportDTO | null>(null)
   const [busy, setBusy] = useState(false)
@@ -199,7 +201,15 @@ export function ContentReviewCard({ report, onApplyAll, baselineDocument, title 
     })
   }
 
-  return <article className="content-review-card" data-review-operation={operation} data-review-clear={fullyClear ? 'true' : 'false'}>
+  const categoryOptions = useMemo<ReadonlyArray<SegmentedOption<'all' | ReviewProposalCategory>>>(
+    () => REVIEW_CATEGORY_TABS.map((tab) => ({
+      value: tab.id,
+      label: `${tab.label} ${String(tab.id === 'all' ? effective.proposals.length : categoryCounts[tab.id])}`,
+    })),
+    [effective.proposals.length, categoryCounts],
+  )
+
+  return <article className="content-review-card" data-review-operation={operation} data-review-clear={fullyClear ? 'true' : 'false'} data-in-stage={inStage ? 'true' : undefined}>
     <div className="content-review-meta" aria-label="审核元数据">
       <span>{`覆盖：${COVERAGE_LABEL[effective.coverageState]}`}</span>
       <span className={fullyClear ? 'content-review-risk content-review-risk-clear' : partialClear ? 'content-review-risk content-review-risk-warning' : 'content-review-risk'}
@@ -254,24 +264,14 @@ export function ContentReviewCard({ report, onApplyAll, baselineDocument, title 
         </details>
         : null}
       {effective.proposals.length > 0
-        ? <div className="content-review-tabs" role="tablist" aria-label="审核维度筛选">
-          {REVIEW_CATEGORY_TABS.map((tab) => {
-            const count = tab.id === 'all' ? effective.proposals.length : categoryCounts[tab.id]
-            const selected = activeCategory === tab.id
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                className={selected ? 'sg-choice-chip is-selected' : 'sg-choice-chip'}
-                onClick={() => setActiveCategory(tab.id)}
-              >
-                {`${tab.label} ${String(count)}`}
-              </button>
-            )
-          })}
-        </div>
+        ? <SegmentedControl
+          className="content-review-tabs"
+          options={categoryOptions}
+          value={activeCategory}
+          onChange={setActiveCategory}
+          label="审核维度筛选"
+          roleMode="tablist"
+        />
         : null}
       {effective.proposals.length === 0
         ? <p className="content-review-empty">本报告没有改写建议。</p>
@@ -306,7 +306,7 @@ export function ContentReviewCard({ report, onApplyAll, baselineDocument, title 
                 <div className="content-review-proposal-actions">
                   <button
                     type="button"
-                    className="text-button"
+                    className="primary-button"
                     aria-label={`提交定位替换 ${proposal.proposalId}`}
                     disabled={busy || ignored || onApplyAll === undefined || operation === 'awaiting_revision_receipt'}
                     onClick={() => { void submitSubset([proposal]) }}

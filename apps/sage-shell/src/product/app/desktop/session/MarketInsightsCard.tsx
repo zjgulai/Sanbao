@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 
 import type { EvidenceOccurrenceRef, MarketInsightItemDTO } from '../../../../domain/evo-contracts.js'
+import { StatusDot, type StatusDotTone } from '../ui/atelier-primitives.js'
 
 /**
  * UI-T17 (T-W3-02, Stitch A08d / 98-S3 / 109): market insight four-level evidence isolation.
@@ -16,7 +17,7 @@ import type { EvidenceOccurrenceRef, MarketInsightItemDTO } from '../../../../do
  * failing silently.
  */
 
-const EVIDENCE_TONE: Readonly<Record<MarketInsightItemDTO['evidenceLevel'], string>> = {
+const EVIDENCE_TONE: Readonly<Record<MarketInsightItemDTO['evidenceLevel'], StatusDotTone>> = {
   high_confidence: 'success',
   supported_by_cases: 'neutral',
   speculative: 'warning',
@@ -44,13 +45,14 @@ export interface MarketInsightsCardProps {
   readonly items: readonly MarketInsightItemDTO[]
   /** Documents whose full text is loaded in the current view; absent = every ref is locatable. */
   readonly visibleDocIds?: ReadonlySet<string>
+  readonly inStage?: boolean | undefined
   readonly onOpenDocument?: (docId: string) => void
   readonly onOpenDocumentRef?: (ref: EvidenceOccurrenceRef) => void
   readonly onLocateSource?: (ref: EvidenceOccurrenceRef, ordinal: number) => void
   readonly title?: string
 }
 
-export function MarketInsightsCard({ items, visibleDocIds, onOpenDocument, onOpenDocumentRef, onLocateSource, title = '市场洞察' }: MarketInsightsCardProps): ReactNode {
+export function MarketInsightsCard({ items, visibleDocIds, inStage, onOpenDocument, onOpenDocumentRef, onLocateSource, title = '市场洞察' }: MarketInsightsCardProps): ReactNode {
   const [highlighted, setHighlighted] = useState<string | null>(null)
   const refNodes = useRef(new Map<string, HTMLElement>())
 
@@ -77,7 +79,7 @@ export function MarketInsightsCard({ items, visibleDocIds, onOpenDocument, onOpe
     onLocateSource?.(ref, n)
   }
 
-  return <section className="market-insights-card" data-node-kind="market-insights" aria-label="市场洞察">
+  return <section className="market-insights-card" data-node-kind="market-insights" data-in-stage={inStage ? 'true' : undefined} aria-label="市场洞察">
     <header className="market-insights-head">
       <strong>{title}</strong>
       <span className="market-insights-hint">点击引用标签，右侧参考源定位高亮</span>
@@ -91,7 +93,9 @@ export function MarketInsightsCard({ items, visibleDocIds, onOpenDocument, onOpe
             data-evidence-level={item.evidenceLevel}
             data-tone={tone}>
             <div className="market-insight-head">
-              <span className="market-evidence-badge" data-tone={tone}>{evidenceLabel(item)}</span>
+              <span className="market-evidence-badge" data-tone={tone}>
+                <StatusDot tone={tone} label={evidenceLabel(item)} />
+              </span>
             </div>
             <p className="market-insight-claim">{item.claimText}</p>
             {item.evidenceLevel === 'speculative'

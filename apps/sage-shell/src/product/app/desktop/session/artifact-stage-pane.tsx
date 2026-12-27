@@ -1,17 +1,49 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
-import type { DesktopArtifacts } from '../client/client.js'
+import type { ContentReviewReportDTO, DiagnosticAction } from '../../../../domain/evo-contracts.js'
+import type { DesktopArtifacts, DesktopReviews } from '../client/client.js'
 import type { DesktopSubRuns } from '../lifecycle-actions.js'
 import { StatusDot, type StatusDotTone } from '../ui/atelier-primitives.js'
 import { Icon } from '../ui/icons.js'
 import { SegmentedControl, type SegmentedOption } from '../ui/segmented-control.js'
 import type { DesktopObserveOutcome } from './run-log.js'
+import type { DesktopToolResults } from './session.js'
 import { ArtifactPreviewControls } from './session-artifact-rail.js'
 import { SessionCompanionBrowserPanel } from './session-companion-browser.js'
 import { artifactKindLabel } from './session-copy.js'
 import { SessionParallelSubRunsCard } from './session-parallel-subruns.js'
+import {
+  isWorkbenchStageKind,
+  renderStageAdapterContent,
+  resolveStageAdapterHeader,
+  type WorkbenchStageKind,
+  type WorkbenchStagePayload,
+} from './stage/artifact-stage-adapters.js'
 
-export type ArtifactStageKind = 'companion-browser' | 'parallel-subruns' | 'artifact'
+export type { WorkbenchStagePayload }
+
+export type ArtifactStageKind =
+  | 'companion-browser'
+  | 'parallel-subruns'
+  | 'artifact'
+  | 'workbench-a08f'
+  | 'workbench-a08e'
+  | 'workbench-a08c'
+  | 'workbench-a08d'
+  | 'workbench-s23'
+  | 'multimodal-stage'
+
+const STAGE_KINDS: ReadonlySet<string> = new Set<ArtifactStageKind>([
+  'companion-browser',
+  'parallel-subruns',
+  'artifact',
+  'workbench-a08f',
+  'workbench-a08e',
+  'workbench-a08c',
+  'workbench-a08d',
+  'workbench-s23',
+  'multimodal-stage',
+])
 
 export interface ArtifactStageRequest {
   readonly kind: ArtifactStageKind
@@ -21,6 +53,10 @@ export interface ArtifactStageRequest {
   readonly artifactId?: string | undefined
   readonly view?: string | undefined
   readonly triggerEl?: HTMLElement | null | undefined
+  readonly payload?: WorkbenchStagePayload | undefined
+  readonly customBody?: ReactNode | undefined
+  readonly customActions?: ReactNode | undefined
+  readonly customViewOptions?: ReadonlyArray<SegmentedOption<string>> | undefined
 }
 
 export interface ArtifactStageController {
@@ -35,6 +71,24 @@ export interface ArtifactStageController {
 const STAGE_OPEN_EVENT = 'sage:open-artifact-stage'
 const STAGE_CHANGE_EVENT = 'sage:stage-open-change'
 
+let activeStageRequest: ArtifactStageRequest | null = null
+const activeStageListeners = new Set<(req: ArtifactStageRequest | null) => void>()
+
+export function getActiveStageRequest(): ArtifactStageRequest | null {
+  return activeStageRequest
+}
+
+export function subscribeActiveStageRequest(listener: (req: ArtifactStageRequest | null) => void): () => void {
+  activeStageListeners.add(listener)
+  return () => { activeStageListeners.delete(listener) }
+}
+
+function setActiveStageRequest(req: ArtifactStageRequest | null): void {
+  if (activeStageRequest === req) return
+  activeStageRequest = req
+  for (const listener of activeStageListeners) listener(req)
+}
+
 export function dispatchOpenArtifactStage(req: ArtifactStageRequest): void {
   if (typeof window === 'undefined') return
   window.dispatchEvent(new CustomEvent<ArtifactStageRequest>(STAGE_OPEN_EVENT, { detail: req }))
@@ -42,39 +96,28 @@ export function dispatchOpenArtifactStage(req: ArtifactStageRequest): void {
 
 export function readStageModeFromSearch(search: string): ArtifactStageKind | null {
   const raw = new URLSearchParams(search).get('stageMode')
-  if (raw === 'companion-browser' || raw === 'parallel-subruns' || raw === 'artifact') return raw
+  if (raw !== null && STAGE_KINDS.has(raw)) return raw as ArtifactStageKind
   return null
 }
 
 function defaultStageRequestForKind(kind: ArtifactStageKind, fallbackArtifactTitle?: string): ArtifactStageRequest {
-  if (kind === 'companion-browser') {
-    return {
-      kind,
-      title: '受控伴随浏览器',
-      subtitle: '独立隔离沙盒 · 零 iframe',
-      summary: '在右侧舞台实时观察或接管页面',
-    }
-  }
-  if (kind === 'parallel-subruns') {
-    return {
-      kind,
-      title: '并行执行指挥板',
-      subtitle: '多专家并行子任务',
-      summary: '实时追踪各子分支执行进度与收敛状态',
-    }
-  }
+  const header = resolveStageAdapterHeader(kind, fallbackArtifactTitle)
   return {
-    kind: 'artifact',
-    title: fallbackArtifactTitle ?? '实时交付舞台',
-    subtitle: '交付物与运行现场',
-    summary: '在右侧舞台查看当前交付物与版本详情',
+    kind,
+    title: header.title,
+    subtitle: header.subtitle,
+    summary: kind === 'companion-browser'
+      ? '在右侧舞台实时观察或接管页面'
+      : kind === 'parallel-subruns'
+        ? '实时追踪各子分支执行进度与收敛状态'
+        : '在右侧舞台查看完整宽幅内容',
   }
 }
 
 function readExplicitStageMode(): ArtifactStageKind | null {
   const g = globalThis as { readonly __SAGE_STAGE_MODE__?: string }
-  if (g.__SAGE_STAGE_MODE__ === 'companion-browser' || g.__SAGE_STAGE_MODE__ === 'parallel-subruns' || g.__SAGE_STAGE_MODE__ === 'artifact') {
-    return g.__SAGE_STAGE_MODE__
+  if (g.__SAGE_STAGE_MODE__ !== undefined && STAGE_KINDS.has(g.__SAGE_STAGE_MODE__)) {
+    return g.__SAGE_STAGE_MODE__ as ArtifactStageKind
   }
   if (typeof window === 'undefined') return null
   return readStageModeFromSearch(window.location.search)
@@ -167,12 +210,13 @@ export function useArtifactStageController(options?: {
   }, [open, closeStage])
 
   useEffect(() => {
+    setActiveStageRequest(request)
     syncShellStageAttrs(open)
     if (typeof window !== 'undefined' && (open || wasOpenRef.current)) {
-      window.dispatchEvent(new CustomEvent(STAGE_CHANGE_EVENT, { detail: { open } }))
+      window.dispatchEvent(new CustomEvent(STAGE_CHANGE_EVENT, { detail: { open, kind: request?.kind ?? null } }))
     }
     wasOpenRef.current = open
-  }, [open])
+  }, [open, request])
 
   useEffect(() => {
     if (open || !pendingRestoreRef.current.pending || typeof document === 'undefined') return
@@ -195,9 +239,10 @@ export function useArtifactStageController(options?: {
 
   useEffect(() => () => {
     if (!wasOpenRef.current) return
+    setActiveStageRequest(null)
     syncShellStageAttrs(false)
     if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent(STAGE_CHANGE_EVENT, { detail: { open: false } }))
+      window.dispatchEvent(new CustomEvent(STAGE_CHANGE_EVENT, { detail: { open: false, kind: null } }))
     }
   }, [])
 
@@ -214,6 +259,7 @@ export interface ArtifactTriggerCardProps {
   readonly tone?: StatusDotTone | undefined
   readonly ctaLabel?: string | undefined
   readonly disabled?: boolean | undefined
+  readonly payload?: WorkbenchStagePayload | undefined
 }
 
 export function ArtifactTriggerCard({
@@ -226,6 +272,7 @@ export function ArtifactTriggerCard({
   tone = 'success',
   ctaLabel = '在右侧舞台打开',
   disabled = false,
+  payload,
 }: ArtifactTriggerCardProps): ReactNode {
   return (
     <div className="artifact-trigger-card" data-stage-kind={kind}>
@@ -246,6 +293,7 @@ export function ArtifactTriggerCard({
             summary,
             ...(artifactId === undefined ? {} : { artifactId }),
             ...(view === undefined ? {} : { view }),
+            ...(payload === undefined ? {} : { payload }),
             triggerEl: event.currentTarget,
           })
         }}
@@ -379,7 +427,11 @@ export function SessionArtifactStageHost({
   execution,
   companionBrowserEnabled,
   companionInitialUrl,
+  toolResults,
+  reviews,
   onSuggest,
+  onBusinessAction,
+  onApplyContentReview,
   onArtifactOpen,
   onArtifactClose,
   onArtifactFullscreen,
@@ -395,7 +447,11 @@ export function SessionArtifactStageHost({
   readonly execution: 'idle' | 'executing'
   readonly companionBrowserEnabled: boolean
   readonly companionInitialUrl?: string | undefined
+  readonly toolResults?: DesktopToolResults | null | undefined
+  readonly reviews?: DesktopReviews | undefined
   readonly onSuggest?: ((text: string, forceAppend?: boolean) => void) | undefined
+  readonly onBusinessAction?: ((action: DiagnosticAction) => void) | undefined
+  readonly onApplyContentReview?: ((report: ContentReviewReportDTO) => Promise<ContentReviewReportDTO | null>) | undefined
   readonly onArtifactOpen?: ((artifactId: string) => void | Promise<unknown>) | undefined
   readonly onArtifactClose?: (() => void) | undefined
   readonly onArtifactFullscreen?: ((on: boolean) => void) | undefined
@@ -407,9 +463,13 @@ export function SessionArtifactStageHost({
   const hasArtifacts = artifacts?.state === 'read' && artifacts.cards.length > 0
   const hasSubRuns = subRuns?.state === 'read' && subRuns.subRuns.length > 0
 
-  const viewOptions = useMemo<ReadonlyArray<SegmentedOption<ArtifactStageKind>>>(() => {
+  const viewOptions = useMemo<ReadonlyArray<SegmentedOption<string>>>(() => {
     if (req === null) return []
-    const opts: SegmentedOption<ArtifactStageKind>[] = []
+    if (req.customViewOptions !== undefined && req.customViewOptions.length > 0) return req.customViewOptions
+    const opts: SegmentedOption<string>[] = []
+    if (isWorkbenchStageKind(req.kind)) {
+      opts.push({ value: req.kind, label: resolveStageAdapterHeader(req.kind, req.title).tabLabel })
+    }
     if (req.kind === 'companion-browser' || companionBrowserEnabled) {
       opts.push({ value: 'companion-browser', label: '浏览器' })
     }
@@ -431,19 +491,21 @@ export function SessionArtifactStageHost({
     ? (artifacts.cards.find((c) => c.artifactId === req.artifactId) ?? artifacts.cards[0])
     : undefined
 
-  const stageActions = activeKind === 'artifact' && onObserve !== undefined
-    ? (
-      <button
-        type="button"
-        className="text-button"
-        aria-label="观察本次运行的文件变化"
-        disabled={observeBusy === true}
-        onClick={() => { void onObserve() }}
-      >
-        {observeBusy === true ? '观察中…' : '观察变化'}
-      </button>
-    )
-    : null
+  const stageActions = req.customActions !== undefined
+    ? req.customActions
+    : activeKind === 'artifact' && onObserve !== undefined
+      ? (
+        <button
+          type="button"
+          className="text-button"
+          aria-label="观察本次运行的文件变化"
+          disabled={observeBusy === true}
+          onClick={() => { void onObserve() }}
+        >
+          {observeBusy === true ? '观察中…' : '观察变化'}
+        </button>
+      )
+      : null
 
   return (
     <ArtifactStagePane
@@ -454,7 +516,15 @@ export function SessionArtifactStageHost({
       actions={stageActions}
       onClose={stage.closeStage}
     >
-      {activeKind === 'companion-browser' ? (
+      {isWorkbenchStageKind(activeKind) ? (
+        renderStageAdapterContent(activeKind, req, {
+          toolResults,
+          reviews,
+          onSuggest,
+          onBusinessAction,
+          onApplyContentReview,
+        })
+      ) : activeKind === 'companion-browser' ? (
         <SessionCompanionBrowserPanel
           inStage={true}
           {...(companionInitialUrl === undefined ? {} : { initialUrl: companionInitialUrl })}
@@ -510,5 +580,62 @@ export function SessionArtifactStageHost({
         </>
       )}
     </ArtifactStagePane>
+  )
+}
+
+function useActiveStageKind(): ArtifactStageKind | null {
+  const [kind, setKind] = useState<ArtifactStageKind | null>(() => getActiveStageRequest()?.kind ?? null)
+  useEffect(() => {
+    const sync = (): void => setKind(getActiveStageRequest()?.kind ?? null)
+    const unsubscribe = subscribeActiveStageRequest((req) => setKind(req?.kind ?? null))
+    const onStageChange = (event: Event): void => {
+      const detail = (event as CustomEvent<{ readonly open?: boolean; readonly kind?: ArtifactStageKind | null } | undefined>).detail
+      if (detail?.open === false) setKind(null)
+      else if (detail?.open === true && detail.kind !== undefined) setKind(detail.kind)
+      else sync()
+    }
+    window.addEventListener('sage:stage-open-change', onStageChange)
+    return () => {
+      unsubscribe()
+      window.removeEventListener('sage:stage-open-change', onStageChange)
+    }
+  }, [])
+  return kind
+}
+
+export interface WorkbenchThreadEntryProps {
+  readonly kind: WorkbenchStageKind
+  readonly title: string
+  readonly subtitle?: string | undefined
+  readonly summary: string
+  readonly tone?: StatusDotTone | undefined
+  readonly payload?: WorkbenchStagePayload | undefined
+  readonly children: ReactNode
+}
+
+export function WorkbenchThreadEntry({
+  kind,
+  title,
+  subtitle,
+  summary,
+  tone = 'success',
+  payload,
+  children,
+}: WorkbenchThreadEntryProps): ReactNode {
+  const activeStageKind = useActiveStageKind()
+  const openedInStage = activeStageKind === kind
+  return (
+    <div className="workbench-thread-entry" data-workbench-kind={kind} data-in-stage={openedInStage ? 'true' : undefined}>
+      <ArtifactTriggerCard
+        kind={kind}
+        title={title}
+        subtitle={subtitle}
+        summary={summary}
+        tone={tone}
+        ctaLabel={openedInStage ? '右侧舞台已展开' : '在右侧舞台打开'}
+        payload={payload}
+      />
+      {openedInStage ? null : children}
+    </div>
   )
 }

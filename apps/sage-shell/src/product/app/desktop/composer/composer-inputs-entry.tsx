@@ -75,7 +75,7 @@ export function ComposerInputsEntry({ open, onOpenChange, inputSelections, navig
     <button type="button" className="composer-entry" aria-label="技能" aria-haspopup="menu" aria-expanded={open}
       aria-controls={open ? 'composer-inputs-menu' : undefined} ref={opener}
       onClick={() => { if (open) close(); else { resetSubmenu(); onOpenChange(true) } }}>
-      <Icon name="bolt" size={16} />技能
+      / 技能
     </button>
     {open && <div className={`small-menu context-menu composer-entry-menu${skillsOpen || pluginsOpen ? ' submenu-open' : ''}`} id="composer-inputs-menu" ref={menu} role="menu" aria-label="技能与插件">
       <div className="context-files">

@@ -15,6 +15,45 @@ export function composerStateOf(input: {
   return input.draft.trim() !== '' ? 'editing' : 'idle'
 }
 
+export type ComposerLifecycle10State =
+  | 'idle'
+  | 'focused'
+  | 'editing'
+  | 'ime-composing'
+  | 'slash-open'
+  | 'paste-folded'
+  | 'drag-hover'
+  | 'submitting'
+  | 'running'
+  | 'blocked'
+
+/** Wave D4: full 10-state presentation lifecycle for `data-composer-lifecycle`.
+ *  Preserves `composerStateOf` untouched as the original 6-state contract. */
+export function composerLifecycle10StateOf(input: {
+  readonly executing: boolean
+  readonly paused: boolean
+  readonly busy: boolean
+  readonly uncertain: boolean
+  readonly sendBlocked: string | null
+  readonly draft: string
+  readonly focused: boolean
+  readonly imeComposing: boolean
+  readonly slashOpen: boolean
+  readonly hasFoldedPaste: boolean
+  readonly dragActive: boolean
+}): ComposerLifecycle10State {
+  if (input.dragActive) return 'drag-hover'
+  if (input.imeComposing) return 'ime-composing'
+  if (input.executing && !input.paused) return 'running'
+  if (input.busy || input.uncertain) return 'submitting'
+  if (input.sendBlocked !== null) return 'blocked'
+  if (input.slashOpen) return 'slash-open'
+  if (input.hasFoldedPaste) return 'paste-folded'
+  if (input.draft.trim() !== '') return 'editing'
+  if (input.focused) return 'focused'
+  return 'idle'
+}
+
 /** W8-C: the one status line under the composer, or null when the state needs no words.
  *  Copy is derived from the same facts as `composerStateOf` — a blocked state names its gate
  *  reason verbatim; uncertain and pre-session keep their established lines. */

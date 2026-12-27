@@ -151,9 +151,9 @@ describe('Wave U1: A08e sentiment gate, A08f 4 calculators, and evo-contracts co
       value: row.querySelector('dd')?.textContent,
     }))
     expect(freightRows).toEqual([
-      { label: '单箱材积重', value: '-' },
-      { label: '阶梯单价', value: '-' },
-      { label: '头程总运费', value: '-' },
+      { label: '单箱材积重', value: '—' },
+      { label: '阶梯单价', value: '—' },
+      { label: '头程总运费', value: '—' },
     ])
 
     const actionButtons = Array.from(dom.querySelectorAll('.det-calc-actions button'))
@@ -189,8 +189,8 @@ describe('Wave U1: A08e sentiment gate, A08f 4 calculators, and evo-contracts co
     const dom = mountUi(createElement(CommerceDiagnosticsCard, { diagnostics }))
     const adSpendVal = dom.querySelector('[data-metric-key="adSpend"] .commerce-metric-value')?.textContent
     const roasVal = dom.querySelector('[data-metric-key="roas"] .commerce-metric-value')?.textContent
-    expect(adSpendVal).toBe('-')
-    expect(roasVal).toBe('-')
+    expect(adSpendVal).toBe('—')
+    expect(roasVal).toBe('—')
     expect(dom.querySelector('[role="note"]')?.textContent).toContain('广告花费未接入')
   })
 

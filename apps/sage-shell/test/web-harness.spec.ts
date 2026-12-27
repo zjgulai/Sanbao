@@ -465,7 +465,7 @@ describe('Zero-Fork Web Harness (ADR-0689)', () => {
         adSpend: (document.querySelector('[data-metric-key="adSpend"][data-metric-state="missing"] .commerce-metric-value')?.textContent || "").trim(),
         roas: (document.querySelector('[data-metric-key="roas"][data-metric-state="missing"] .commerce-metric-value')?.textContent || "").trim(),
       }))()`)
-      expect(a08cMetrics).toEqual({ titlePresent: true, adSpend: '-', roas: '-' })
+      expect(a08cMetrics).toEqual({ titlePresent: true, adSpend: '—', roas: '—' })
 
       await chrome.navigate(`${harness.url}?scenario=a08d-market-insights-evidence`)
       await chrome.waitFor('document.body.innerText.includes("渠道 A（商超独立站）") && document.body.innerText.includes("渠道 B（高周转电商站）")')

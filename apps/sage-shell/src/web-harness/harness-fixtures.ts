@@ -36,6 +36,7 @@ import {
 } from './harness-scenario-presets-m61.js'
 import { U3_LEDGER_FIXTURE } from './harness-scenario-presets-u3.js'
 import { buildScenarioWireState, createScenarioSseResponse } from './harness-sse-scenarios.js'
+import { buildD4ScenarioWireState, createD4ScenarioSseResponse } from './harness-d4-scenarios.js'
 import type { HarnessColorMode, HarnessThemeStyle, HarnessUrlState } from './url-state.js'
 
 export interface HarnessFixtureStore {
@@ -221,11 +222,33 @@ export function createHarnessFixtureStore(options: {
       }
 
       if (path === '/.sage/state') {
-        return jsonResponse(buildDesktopStateEnvelope({ urlState, streamingSettled, customMessages, resolvedApprovals, resolvedAcceptances }))
+        const envelope = buildDesktopStateEnvelope({ urlState, streamingSettled, customMessages, resolvedApprovals, resolvedAcceptances })
+        if (customMessages.length === 0 && (urlState.d4Scene === 'a08g' || urlState.d4Scene === 'a08h')) {
+          const d4 = buildD4ScenarioWireState(urlState.d4Scene)
+          const ch = isRecord(envelope.sessionChannel) ? envelope.sessionChannel : {}
+          envelope.sessionChannel = {
+            ...ch,
+            sessionId: `session:d4-${urlState.d4Scene}`,
+            execution: d4.execution,
+            lastTurnEnd: d4.lastTurnEnd,
+            streamBroken: d4.streamBroken,
+            reply: { text: d4.transcript.at(-1)?.text ?? '', endKind: 'completed', failed: false, actions: ['copy', 'quote'] },
+            transcript: d4.transcript,
+            turns: d4.turns,
+            records: d4.transcript.length,
+          }
+          envelope.toolResults = d4.toolResults
+          envelope.sessionApprovals = d4.sessionApprovals
+        }
+        return jsonResponse(envelope)
       }
 
       if (path === '/.sage/session/stream') {
         const promptCopy = pendingPrompt
+        if (promptCopy === null && (urlState.d4Scene === 'a08g' || urlState.d4Scene === 'a08h')) {
+          streamingSettled = true
+          return createD4ScenarioSseResponse(urlState.d4Scene)
+        }
         return createScenarioSseResponse(
           urlState.scenario,
           init.signal,
@@ -260,6 +283,9 @@ export function createHarnessFixtureStore(options: {
       }
 
       if (path === '/.sage/session/suggestions') {
+        if (urlState.d4Scene === 'a08g' || urlState.d4Scene === 'a08h') {
+          return jsonResponse({ state: 'read', items: buildD4ScenarioWireState(urlState.d4Scene).suggestions })
+        }
         const scenario = buildScenarioWireState(urlState.scenario, true)
         return jsonResponse({ state: 'read', items: scenario.suggestions })
       }

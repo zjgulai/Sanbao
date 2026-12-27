@@ -4,6 +4,7 @@ import type { DesktopUsage } from '../client/client.js'
 import type { BillingQuoteBlockContext } from '../../../../domain/billing-account-state.js'
 import { quoteStoreWorkflow, startStoreRun } from '../extensions/store-run-client.js'
 import type { StoreQuoteFormInput, StoreQuoteView, StoreRunView } from '../extensions/store-run-contract.js'
+import { StatusDot } from '../ui/atelier-primitives.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 import { Icon } from '../ui/icons.js'
 import {
@@ -233,18 +234,19 @@ export function SessionQuoteCard({
           : '请前往网站为企业账户充值，充值完成后回到当前会话刷新余额即可运行。'
     return (
       <section
-        className="sage-chat-card-l2 sage-quote-card"
+        className="sage-chat-card-l2 sage-quote-card voucher-card-s2"
         data-quote-state={r}
         data-tone="warning"
         data-ds1-quote-lead={lead}
         aria-label={`企业工作流报价 · ${badgeText}`}
       >
         <div className="sage-chat-card-head">
-          <strong><Icon name="clock" size={14} />{` ${lead} · 工作流报价`}</strong>
+          <strong><StatusDot tone="warning" /> <Icon name="clock" size={14} />{` ${lead} · 工作流报价`}</strong>
           <span className="ds1-quote-badge">{badgeText}</span>
         </div>
         <p className="control-note" role="status">{headingText}</p>
         <p className="control-note">{bodyText}</p>
+        <div className="voucher-finance-well ds1-num">{`${String(quoteBlockContext.requiredCredits)} credits`}</div>
         <div className="ds1-quote-meta">{([
           ['当前计费账户', <strong>{quoteBlockContext.billingAccountName ?? '众妙之门 · 企业'}</strong>],
           ['本人角色', <span>{quoteBlockContext.roleLabel ?? (isCap || isMemberLow ? '成员' : isNoSeat ? '计费管理员（无席位）' : '计费管理员')}</span>],
@@ -283,23 +285,26 @@ export function SessionQuoteCard({
   if (balance.kind === 'insufficient') {
     return (
       <section
-        className="sage-chat-card-l2 sage-quote-card"
+        className="sage-chat-card-l2 sage-quote-card voucher-card-s2"
         data-quote-state="insufficient"
         data-tone="danger"
         aria-label="工作流报价余额不足"
       >
         <div className="sage-chat-card-head">
-          <strong><Icon name="clock" size={14} /> 工作流报价</strong>
+          <strong><StatusDot tone="danger" /> <Icon name="clock" size={14} /> 工作流报价</strong>
           <span className="sage-tone-badge" data-tone="danger">余额不足</span>
         </div>
         <p className="control-note" role="status">
           余额不足，暂无法开始执行{balance.shortfall !== null ? `（还差 ${String(balance.shortfall)}）` : ''}。
         </p>
+        {estimatedCredits !== null ? (
+          <div className="voucher-finance-well ds1-num">{`${estimatedCredits} credits`}</div>
+        ) : null}
         <QuoteRows cls="sage-quote-row" lCls="sage-quote-label" rows={[
           ['工作流', <span>{title}</span>],
-          ...(estimatedCredits !== null ? [['预计消耗', <span>{`${estimatedCredits} 额度`}</span>] as const] : []),
+          ...(estimatedCredits !== null ? [['预计消耗', <span className="ds1-num">{`${estimatedCredits} credits`}</span>] as const] : []),
           ['当前余额', <span>{balance.balanceLabel}</span>],
-          ...(balance.shortfall !== null ? [['还差', <span>{String(balance.shortfall)}</span>] as const] : []),
+          ...(balance.shortfall !== null ? [['还差', <span className="ds1-num">{String(balance.shortfall)}</span>] as const] : []),
         ]} />
         <p className="control-note">补充额度后回到会话点击继续即可运行。</p>
         <div className="control-actions">
@@ -321,20 +326,23 @@ export function SessionQuoteCard({
 
   return (
     <section
-      className="sage-chat-card-l2 sage-quote-card"
+      className="sage-chat-card-l2 sage-quote-card voucher-card-s2"
       data-quote-state={balance.kind === 'unread' ? 'unread' : 'ready'}
       data-tone="brand"
       aria-label="工作流报价待确认"
     >
       <div className="sage-chat-card-head">
-        <strong><Icon name="clock" size={14} /> 需要你确认 · 工作流报价</strong>
+        <strong><StatusDot tone={balance.kind === 'unread' ? 'warning' : 'success'} /> <Icon name="clock" size={14} /> 需要你确认 · 工作流报价</strong>
         <span className="sage-tone-badge" data-tone="brand">{`报价有效 ${String(validMinutes)} 分钟`}</span>
       </div>
+      {estimatedCredits !== null ? (
+        <div className="voucher-finance-well ds1-num">{`${estimatedCredits} credits`}</div>
+      ) : null}
       <QuoteRows cls="sage-quote-row" lCls="sage-quote-label" rows={[
         ['交付物', <span>{deliverableSummary}</span>],
         ['本次依据', <span>{basisSummary}</span>],
         ['余额状态', <span>{balance.balanceLabel}</span>],
-        ...(estimatedCredits !== null ? [['预计消耗', <span>{`${estimatedCredits} 额度`}</span>] as const] : []),
+        ...(estimatedCredits !== null ? [['预计消耗', <span className="ds1-num">{`${estimatedCredits} credits`}</span>] as const] : []),
       ]} />
       {detailsOpen
         ? <div className="sage-quote-details" aria-label="报价详情">

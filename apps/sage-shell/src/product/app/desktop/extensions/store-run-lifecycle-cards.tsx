@@ -9,6 +9,7 @@ import type {
   BillingAccountProjection,
   QuoteBlockReason,
 } from '../../../../domain/billing-account-state.js'
+import { StatusDot, type StatusDotTone } from '../ui/atelier-primitives.js'
 import {
   STORE_APPEAL_ISSUE_CATEGORIES,
   STORE_APPEAL_REASON_MAX_LENGTH,
@@ -42,11 +43,28 @@ const ROLE_LABEL: Readonly<Record<BillingAccountEntry['role'], string>> = {
   admin: '计费管理员',
   member: '成员',
 }
-
-function formatCreditsText(value: number | null | undefined): string {
-  if (value === null || value === undefined || !Number.isFinite(value)) return '—'
-  return `${value.toLocaleString('en-US')} credits`
+const ACCOUNT_STATUS_TEXT: Partial<Readonly<Record<BillingAccountEntry['status'], string>>> = {
+  disabled: '席位已停用',
+  expired: '授权已过期',
+  frozen: '账户已冻结',
 }
+const APPEAL_STATUS_TONE: Readonly<Record<StoreAppealStatus, StatusDotTone>> = {
+  appealing: 'warning',
+  appeal_approved: 'success',
+  appeal_rejected: 'neutral',
+}
+const formatCreditsText = (v: number | null | undefined) => (v != null && Number.isFinite(v) ? `${v.toLocaleString('en-US')} credits` : '—')
+const KvRow = ({ k, v, testId, bold }: { readonly k: string; readonly v: ReactNode; readonly testId?: string; readonly bold?: boolean }): ReactNode => (
+  <div className="ds1-quote-row" data-testid={testId}>{bold ? <strong>{k}</strong> : <span>{k}</span>}{v}</div>
+)
+const StatusPill = ({ tone, text, testId, data }: { readonly tone?: StatusDotTone; readonly text: string; readonly testId?: string; readonly data?: Readonly<Record<string, string | undefined>> }): ReactNode => (
+  <span className="ds1-quote-badge" data-tone={tone} data-testid={testId} {...data}>
+    {tone ? <><StatusDot tone={tone} />{' '}</> : null}{text}
+  </span>
+)
+const AuditBadge = ({ verdict, label }: { readonly verdict: StoreRunUnitRowView['verdictBadge']; readonly label: string }): ReactNode => (
+  <span className="ds1-quote-badge" data-verdict={verdict}>{label}</span>
+)
 
 export function StoreQuoteBillingSwitcher({
   projection,
@@ -86,15 +104,7 @@ export function StoreQuoteBillingSwitcher({
           {projection.accounts.map((acc) => {
             const isSelected = acc.accountId === projection.activeBillingAccountId
             const isUnavailable = acc.status !== 'active'
-            const statusText = acc.status === 'disabled'
-              ? '席位已停用'
-              : acc.status === 'expired'
-                ? '授权已过期'
-                : acc.status === 'frozen'
-                  ? '账户已冻结'
-                  : isSelected
-                    ? '当前计费'
-                    : '切换并重算报价'
+            const statusText = ACCOUNT_STATUS_TEXT[acc.status] ?? (isSelected ? '当前计费' : '切换并重算报价')
             return (
               <button
                 key={acc.accountId}
@@ -104,11 +114,7 @@ export function StoreQuoteBillingSwitcher({
                 disabled={isUnavailable}
                 title={isUnavailable ? (acc.disabledReason ?? statusText) : undefined}
                 className={`ds1-account-option${isSelected ? ' is-active' : ''}${isUnavailable ? ' is-disabled' : ''}`}
-                onClick={() => {
-                  if (isUnavailable) return
-                  setOpen(false)
-                  if (!isSelected) onSelectAccount(acc.accountId)
-                }}
+                onClick={() => { if (!isUnavailable) { setOpen(false); if (!isSelected) onSelectAccount(acc.accountId) } }}
               >
                 <span className="ds1-account-option-copy">
                   <strong>{`${acc.displayName} · ${acc.planLabel}`}</strong>
@@ -166,57 +172,42 @@ export function StoreQuoteConfirmCard({
 
   return (
     <div
-      className="sage-store-quote__confirm"
+      className="sage-store-quote__confirm voucher-card-s2"
       data-testid="store-sentiment-quote-summary"
       data-quote-workflow={quote.workflow}
       data-quote-block-reason={blockReason ?? undefined}
       data-ds1-screen={blockMeta?.screen}
     >
       <p>{quote.summary}</p>
-      <p className="ds1-num">
+      <div className="voucher-finance-well ds1-num">
         {quote.beta ? '内测白名单：本次不扣费' : `最多 ${String(quote.maxCredits)} credits`}
         {' · '}
         {`${String(quote.unitPrice)} credits / ${unitNoun}`}
-      </p>
+      </div>
 
       {(quote.trialUnits !== undefined && quote.trialUnits > 0)
         || quote.expiresAt !== undefined
         || quote.funding !== undefined
         || quote.category !== undefined ? (
         <div className="ds1-quote-meta" data-testid="store-quote-meta">
-          {quote.category !== undefined && quote.category !== '' ? (
-            <div className="ds1-quote-row">
-              <span>审核品类</span>
-              <strong>{quote.category}</strong>
-            </div>
-          ) : null}
+          {quote.category ? <KvRow k="审核品类" v={<strong>{quote.category}</strong>} /> : null}
           {quote.trialUnits !== undefined && quote.trialUnits > 0 ? (
-            <div className="ds1-quote-row" data-testid="store-quote-trial-deduction">
-              <span>首次免费试用抵扣</span>
-              <strong className="ds1-num">
-                {`免费抵扣 ${String(quote.trialUnits)} 张${quote.paidUnits !== undefined ? ` · 计费 ${String(quote.paidUnits)} 张` : ''}`}
-              </strong>
-            </div>
+            <KvRow
+              k="首次免费试用抵扣"
+              testId="store-quote-trial-deduction"
+              v={<strong className="ds1-num">{`免费抵扣 ${String(quote.trialUnits)} 张${quote.paidUnits !== undefined ? ` · 计费 ${String(quote.paidUnits)} 张` : ''}`}</strong>}
+            />
           ) : null}
           {quote.funding !== undefined && quote.funding !== null ? (
             <>
-              <div className="ds1-quote-row" data-testid="store-quote-funding">
-                <span>当前可用额度</span>
-                <span className="ds1-num">{formatCreditsText(quote.funding.available)}</span>
-              </div>
+              <KvRow k="当前可用额度" testId="store-quote-funding" v={<span className="ds1-num">{formatCreditsText(quote.funding.available)}</span>} />
               {quote.funding.capUsed !== null && quote.funding.capLimit !== null ? (
-                <div className="ds1-quote-row">
-                  <span>本周期共享上限</span>
-                  <span className="ds1-num">{`已用 ${String(quote.funding.capUsed)} / ${String(quote.funding.capLimit)} credits`}</span>
-                </div>
+                <KvRow k="本周期共享上限" v={<span className="ds1-num">{`已用 ${String(quote.funding.capUsed)} / ${String(quote.funding.capLimit)} credits`}</span>} />
               ) : null}
             </>
           ) : null}
-          {quote.expiresAt !== undefined && quote.expiresAt !== null ? (
-            <div className="ds1-quote-row" data-testid="store-quote-expiry">
-              <span>报价有效期</span>
-              <span className="ds1-num">{isExpired ? `已过期（${quote.expiresAt}）` : quote.expiresAt}</span>
-            </div>
+          {quote.expiresAt ? (
+            <KvRow k="报价有效期" testId="store-quote-expiry" v={<span className="ds1-num">{isExpired ? `已过期（${quote.expiresAt}）` : quote.expiresAt}</span>} />
           ) : null}
         </div>
       ) : null}
@@ -239,44 +230,16 @@ export function StoreQuoteConfirmCard({
 
       {blockMeta !== null ? (
         <div className="ds1-banner" data-tone="warning" role="status" data-testid="store-quote-block-banner">
-          <span className="ds1-banner-copy">
-            <strong className="ds1-quote-badge">{blockMeta.badge}</strong>
-            {' '}
-            {blockMeta.detail}
-          </span>
+          <span className="ds1-banner-copy"><strong className="ds1-quote-badge">{blockMeta.badge}</strong> {blockMeta.detail}</span>
           <div className="ds1-banner-actions">
-            {(blockReason === 'member_shared_cap_reached' || blockReason === 'member_enterprise_balance_insufficient')
-              && personalFallback !== null
-              && onSelectBillingAccount !== undefined ? (
-              <button
-                type="button"
-                className="primary-button"
-                disabled={busy}
-                onClick={() => onSelectBillingAccount(personalFallback.accountId)}
-              >
-                切换为个人计费账户
-              </button>
+            {(blockReason === 'member_shared_cap_reached' || blockReason === 'member_enterprise_balance_insufficient') && personalFallback && onSelectBillingAccount ? (
+              <button type="button" className="primary-button" disabled={busy} onClick={() => onSelectBillingAccount(personalFallback.accountId)}>切换为个人计费账户</button>
             ) : null}
-            {blockReason === 'enterprise_no_shared_seat' && onOpenWebsite !== undefined ? (
-              <button
-                type="button"
-                className="primary-button"
-                disabled={busy}
-                onClick={() => onOpenWebsite('enterprise-console')}
-              >
-                前往官网企业控制台 ↗
-              </button>
+            {blockReason === 'enterprise_no_shared_seat' && onOpenWebsite ? (
+              <button type="button" className="primary-button" disabled={busy} onClick={() => onOpenWebsite('enterprise-console')}>前往官网企业控制台 ↗</button>
             ) : null}
-            {(blockReason === 'admin_enterprise_balance_insufficient' || blockReason === 'personal_balance_insufficient')
-              && onOpenWebsite !== undefined ? (
-              <button
-                type="button"
-                className="primary-button"
-                disabled={busy}
-                onClick={() => onOpenWebsite('billing-credits')}
-              >
-                前往官网加购 credits ↗
-              </button>
+            {(blockReason === 'admin_enterprise_balance_insufficient' || blockReason === 'personal_balance_insufficient') && onOpenWebsite ? (
+              <button type="button" className="primary-button" disabled={busy} onClick={() => onOpenWebsite('billing-credits')}>前往官网加购 credits ↗</button>
             ) : null}
           </div>
         </div>
@@ -310,26 +273,21 @@ export function StoreCancelSettlementCard({ run }: { readonly run: StoreRunView 
   const settlement = cancelSettlementSummary(run)
   return (
     <div
-      className="ds1-quote-meta sage-store-cancel-settlement"
+      className="ds1-quote-meta sage-store-cancel-settlement voucher-card-s2"
       role="status"
       data-testid="store-cancel-settlement"
       data-ds1-screen="a07b"
     >
-      <strong className="ds1-num" data-testid="store-cancel-settlement-headline">
-        {settlement.headline}
-      </strong>
-      <div className="ds1-quote-row">
-        <span>已完成交付</span>
-        <span className="ds1-num">{`${String(settlement.deliveredCount)} 张`}</span>
+      <div className="sg-row-actions">
+        <StatusDot tone="neutral" />
+        <strong className="ds1-num" data-testid="store-cancel-settlement-headline">
+          {settlement.headline}
+        </strong>
       </div>
-      <div className="ds1-quote-row">
-        <span>实扣额度</span>
-        <span className="ds1-num">{`${String(settlement.chargedCredits)} credits`}</span>
-      </div>
-      <div className="ds1-quote-row">
-        <span>退回未审预留</span>
-        <span className="ds1-num">{`${String(settlement.releasedCredits)} credits`}</span>
-      </div>
+      <div className="voucher-finance-well ds1-num">{`${String(settlement.chargedCredits)} credits`}</div>
+      <KvRow k="已完成交付" v={<span className="ds1-num">{`${String(settlement.deliveredCount)} 张`}</span>} />
+      <KvRow k="实扣额度" v={<span className="ds1-num">{`${String(settlement.chargedCredits)} credits`}</span>} />
+      <KvRow k="退回未审预留" v={<span className="ds1-num">{`${String(settlement.releasedCredits)} credits`}</span>} />
     </div>
   )
 }
@@ -459,18 +417,17 @@ export function StoreAppealTimelineCard({
 
   return (
     <section
-      className="ds1-quote-meta sage-store-appeal-timeline"
+      className="ds1-quote-meta sage-store-appeal-timeline voucher-card-s2"
       aria-label="申诉处理进度"
       data-testid="store-appeal-timeline"
       data-appeal-status={status}
       data-ds1-screen="a10b"
     >
-      <div className="ds1-quote-row">
-        <strong>{`申诉单${appeal?.number ? ` ${appeal.number}` : ''}`}</strong>
-        <span className="ds1-quote-badge" data-testid="store-appeal-status-badge">
-          {APPEAL_STATUS_BADGE[status]}
-        </span>
-      </div>
+      <KvRow
+        bold
+        k={`申诉单${appeal?.number ? ` ${appeal.number}` : ''}`}
+        v={<StatusPill tone={APPEAL_STATUS_TONE[status]} text={APPEAL_STATUS_BADGE[status]} testId="store-appeal-status-badge" />}
+      />
       <ol className="sage-store-appeal-steps">
         <li data-step="submitted" data-complete="true">
           <strong>1. 已提交申诉</strong>
@@ -559,13 +516,13 @@ export function StoreContentReviewAuditCard({
 
   return (
     <section
-      className="ds1-quote-meta sage-store-content-audit"
+      className="ds1-quote-meta sage-store-content-audit voucher-card-s2"
       aria-label="内容合规审核结论"
       data-testid="store-content-review-audit"
       data-ds1-screen="23-a08"
     >
       <div className="ds1-quote-row">
-        <strong>审核结论明细</strong>
+        <strong><StatusDot tone={notCompliantTotal > 0 ? 'warning' : 'success'} /> 审核结论明细</strong>
         <span className="ds1-num">
           {`共 ${String(unitRows.length)} 张 · 不符合 ${String(notCompliantTotal)} 条 · 无法判断·未计费 ${String(cannotJudgeUnits)} 张 · 符合 ${String(compliantUnits)} 张`}
         </span>
@@ -603,13 +560,11 @@ export function StoreContentReviewAuditCard({
               data-testid={`store-audit-unit-${String(unit.position)}`}
               data-verdict={unit.verdictBadge}
             >
-              <div className="ds1-quote-row">
-                <strong>{`#${String(unit.position)} · ${unit.filename}`}</strong>
-                <span className="ds1-quote-badge" data-verdict={unit.verdictBadge}>
-                  {VERDICT_BADGE_LABEL[unit.verdictBadge]}
-                  {unit.free ? ' · 免费试用' : ''}
-                </span>
-              </div>
+              <KvRow
+                bold
+                k={`#${String(unit.position)} · ${unit.filename}`}
+                v={<AuditBadge verdict={unit.verdictBadge} label={`${VERDICT_BADGE_LABEL[unit.verdictBadge]}${unit.free ? ' · 免费试用' : ''}`} />}
+              />
               {unit.items.length === 0 ? (
                 <p className="control-note">
                   {!unit.billable || unit.verdictBadge === 'cannot_judge'
@@ -682,32 +637,19 @@ export function StoreContentReviewAuditCard({
                             </button>
                             {replacement !== undefined ? (
                               isConfirmed ? (
-                                <span
-                                  className="wf-status-pill"
-                                  data-tone="ok"
-                                  data-replacement-state="confirmed"
-                                  data-testid={`store-replacement-status-${proposalId}`}
-                                >
+                                <span className="wf-status-pill" data-tone="ok" data-replacement-state="confirmed" data-testid={`store-replacement-status-${proposalId}`}>
                                   {`已核定写回 · ${replacement.newRevisionId}`}
                                 </span>
                               ) : (
                                 <>
-                                  <span
-                                    className="ds1-quote-badge"
-                                    data-tone="warning"
-                                    data-replacement-state="awaiting_revision_receipt"
-                                    data-testid={`store-replacement-status-${proposalId}`}
-                                  >
-                                    {`状态待核定（基线 ${replacement.basedRevisionId}）`}
-                                  </span>
-                                  {onConfirmReplacement !== undefined ? (
-                                    <button
-                                      type="button"
-                                      className="text-button"
-                                      data-testid={`store-confirm-occurrence-replace-${proposalId}`}
-                                      disabled={busy}
-                                      onClick={() => onConfirmReplacement(replacement.draftId, replacement.basedRevisionId)}
-                                    >
+                                  <StatusPill
+                                    tone="warning"
+                                    text={`状态待核定（基线 ${replacement.basedRevisionId}）`}
+                                    testId={`store-replacement-status-${proposalId}`}
+                                    data={{ 'data-replacement-state': 'awaiting_revision_receipt' }}
+                                  />
+                                  {onConfirmReplacement ? (
+                                    <button type="button" className="text-button" data-testid={`store-confirm-occurrence-replace-${proposalId}`} disabled={busy} onClick={() => onConfirmReplacement(replacement.draftId, replacement.basedRevisionId)}>
                                       确认核定写回
                                     </button>
                                   ) : null}

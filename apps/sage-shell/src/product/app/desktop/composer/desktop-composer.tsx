@@ -8,7 +8,8 @@ import { ComposerExpertEntry } from './composer-expert-picker.js'
 import { ComposerInputsEntry } from './composer-inputs-entry.js'
 import { ComposerMaterialsEntry } from './composer-materials-entry.js'
 import { buildComposerSlashSuggestions, ComposerPreSendPreviewBar, ComposerSlashMenu, formatWorkspaceFileReference, type SlashMenuItem } from './composer-slash-and-preview.js'
-import { composerStateOf, composerStatusLineOf } from './composer-state.js'
+import { composerLifecycle10StateOf, composerStateOf, composerStatusLineOf } from './composer-state.js'
+import { ComposerDropOverlay, ComposerPasteChips, mergeFoldedPastesWithDraft, useComposerFoldedPastes } from './composer-paste-and-drop.js'
 import { makeWorkspaceRulesInjector } from './composer-workspace-rules.js'
 import { DownloadsIntakePill } from './downloads-intake-pill.js'
 import { Icon } from '../ui/icons.js'
@@ -98,6 +99,9 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
   const [slashPlacement, setSlashPlacement] = useState<'above' | 'below'>('above')
   const [slashMaxHeight, setSlashMaxHeight] = useState<number>(320)
   const [reasoningDepth, setReasoningDepth] = useState<'fast' | 'deep'>('fast')
+  const [focused, setFocused] = useState(false)
+  const [imeActive, setImeActive] = useState(false)
+  const pastes = useComposerFoldedPastes()
   const { mode, pickMode, closeMode, skill, setSkill, plugin, setPlugin } = useComposerModeAndSelections({
     inputSelections, sessionPlanMode, hasSession, focusInput, setNotice, onRefreshState,
   })
@@ -280,21 +284,32 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
     }
     return false
   }
+  const flushFoldedPastes = (): string => {
+    if (!pastes.hasItems) return draft
+    const merged = mergeFoldedPastesWithDraft(draft, pastes.items)
+    changeDraft(merged)
+    pastes.clear()
+    return merged
+  }
   const submit = () => {
-    if (!draft.trim() || busy || uncertain) return
+    if ((!draft.trim() && !pastes.hasItems) || busy || uncertain) return
     if (kb.strictBlocked) { setNotice(`${kb.strictBlockReason ?? '知识范围严格能力缺失'}；请先在知识中心为该连接器设置范围，或取消选择。草稿已保留。`); return }
     if (executing) {
-      if (!paused && hasSession) void onAction('send', { mode: 'queue', knowledgeSummary: '执行中补充：仅追加指令文字，不改变当前任务的知识范围' })
+      if (!paused && hasSession) { flushFoldedPastes(); void onAction('send', { mode: 'queue', knowledgeSummary: '执行中补充：仅追加指令文字，不改变当前任务的知识范围' }) }
       return
     }
-    if (draft.trim() === '/') {
+    if (draft.trim() === '/' && !pastes.hasItems) {
       const firstCmd = SLASH_COMMAND_REGISTRY[0]?.command
       if (firstCmd !== undefined && expandSlashCommand(firstCmd)) {
         focusInput()
       }
       return
     }
-    if (expandSlashCommand(draft)) { return }
+    if (!pastes.hasItems) {
+      if (expandSlashCommand(draft)) { return }
+    } else if (expandSlashCommand(flushFoldedPastes())) {
+      return
+    }
     const pendingCandidates = visibleAttachments.filter((item) => item.stage === 'candidate')
     if (pendingCandidates.length > 0 && matterRef !== undefined && workspaceRoot !== undefined) {
       void (async () => {
@@ -346,7 +361,10 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
     : 0
   const activeSlash = slashSuggestions[activeSlashIndex]
   const composerState = composerStateOf({ executing, paused, busy, uncertain, sendBlocked, draft })
+  const lifecycle = composerLifecycle10StateOf({ executing, paused, busy, uncertain, sendBlocked, draft, focused, imeComposing: imeActive, slashOpen, hasFoldedPaste: pastes.hasItems, dragActive })
   const statusLine = composerStatusLineOf({ executing, paused, busy, uncertain, sendBlocked, hasSession, draft })
+  const planActive = mode === 'plan' || sessionPlanMode?.active === true
+  const hasPayload = draft.trim() !== '' || pastes.hasItems
   const handlePickSlashItem = (item: SlashMenuItem): void => {
     if ('session' in item && item.session === true) { changeDraft(`${item.command} `); focusInput(); return }
     if (item.kind === 'skill' && item.skillName !== undefined) {
@@ -359,7 +377,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
     }
     const cur = draft.trimStart(); expandSlashCommand(cur.startsWith(item.command + ' ') ? cur : item.command); focusInput()
   }
-  return <div className={sessionColumn ? 'home-composer home-composer--session' : 'home-composer'} data-send-readiness={sendBlocked !== null ? sendBlocked : undefined} data-composer-state={composerState}>
+  return <div className={sessionColumn ? 'home-composer home-composer--session' : 'home-composer'} data-send-readiness={sendBlocked !== null ? sendBlocked : undefined} data-composer-state={composerState} data-composer-lifecycle={lifecycle}>
     {sessionColumn ? null : <FirstConnectGuide expert={activeExpert ?? null} {...(readoutKnowledge === undefined ? {} : { readoutKnowledge })} {...(onOpenConnectors === undefined ? {} : { onOpenConnectors })} />}
     <div ref={composerCardRef} className={dragActive ? 'composer composer-with-context composer-atelier-island composer-drop-hover' : 'composer composer-with-context composer-atelier-island'}
       onDragOver={(event) => {
@@ -404,18 +422,15 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
         {...(onRefreshState === undefined ? {} : { onRefreshState })}
         focusInput={focusInput}
       />
-      <textarea ref={inputRef} aria-label="任务输入" placeholder={activeExpert !== undefined && activeExpert !== null ? `回复${activeExpert.alias}，或补充要求…` : '描述你想完成的任务…'} value={draft}
-        onPaste={(event) => {
-          const files = [...event.clipboardData.files]
-          if (files.length === 0) return
-          event.preventDefault()
-          void adoptDroppedFiles(files)
-        }}
+      <ComposerPasteChips items={pastes.items} onToggle={pastes.toggle} onRemove={pastes.remove} />
+      <textarea ref={inputRef} aria-label="任务输入" placeholder={activeExpert !== undefined && activeExpert !== null ? `回复${activeExpert.alias}，或补充要求…` : '描述你的目标，敲 / 调能力，@ 呼叫专家…'} value={draft}
+        onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
+        onPaste={(event) => { pastes.handlePaste(event, (files) => { void adoptDroppedFiles(files) }) }}
         aria-activedescendant={activeSlash !== undefined ? `slash-opt-${activeSlash.command.slice(1)}` : undefined}
         onChange={event => { setSlashActive(0); changeDraft(event.target.value); reportSelection(event.currentTarget) }}
         onSelect={event => reportSelection(event.currentTarget)} onClick={event => reportSelection(event.currentTarget)}
         onKeyUp={event => reportSelection(event.currentTarget)}
-        onCompositionStart={() => { composing.current = true }} onCompositionEnd={() => { composing.current = false }}
+        onCompositionStart={() => { composing.current = true; setImeActive(true) }} onCompositionEnd={() => { composing.current = false; setImeActive(false) }}
         onKeyDown={event => {
           const ime = isImeComposing(event) || composing.current
           if (!ime && event.key === 'Tab' && event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey) {
@@ -485,21 +500,18 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
           {...(inputSelections === undefined ? {} : { inputSelections })} navigate={navigate} onRefresh={onRefreshState}
           onPickSkill={(picked) => { setSkill(picked); focusInput(); if (hasSession) { void selectDesktopInput({ kind: 'skill', ref: picked.name }).then((res) => { if (res.kind === 'refused' && res.code === 'input-selections-limit-reached') { setSkill(null); setNotice(explainRefusal('技能挂载未生效', res.code)) } onRefreshState?.() }) } }}
           onPickPlugin={(picked) => { setPlugin(picked); focusInput(); if (hasSession) { void selectDesktopInput({ kind: 'plugin', ref: picked.identity }).then((res) => { if (res.kind === 'refused' && res.code === 'input-selections-limit-reached') { setPlugin(null); setNotice(explainRefusal('插件挂载未生效', res.code)) } onRefreshState?.() }) } }} />
-        <button type="button" className="composer-entry composer-plan-toggle" aria-label="切换规划模式"
-          aria-pressed={mode === 'plan' || sessionPlanMode?.active === true}
+        <button type="button" className={sessionColumn && !planActive ? 'composer-entry composer-plan-toggle composer-plan-toggle--quiet' : 'composer-entry composer-plan-toggle'}
+          aria-label="切换规划模式" data-plan-prominent={!sessionColumn || planActive ? 'true' : 'false'} aria-pressed={planActive}
           onClick={() => { if (mode === 'plan') closeMode(); else pickMode('plan'); focusInput() }}>
-          <Icon name="file" size={16} />规划
+          先规划
         </button>
-        {workspaceRoot !== undefined && matterRef !== undefined
-          ? <button type="button" className="composer-entry" aria-label="快速添加本地附件" disabled={pickBusy || pickNote === 'picking'}
-              onClick={() => { void pickFiles(workspaceRoot, matterRef) }}><Icon name="file" size={16} />上传</button>
-          : null}
       </div>
+        <span className="composer-newline-hint" aria-hidden="true">Shift + ↵ 换行</span>
         {queue?.state === 'read' && queue.occurrences.length > 0
           ? <span className="composer-queue-badge" title="排队中的消息">队列 {queue.occurrences.length}</span>
           : null}
         {(() => {
-          const kind = paused ? 'resume' : executing ? (draft.trim() === '' ? 'stop' : 'queue') : 'send'
+          const kind = paused ? 'resume' : executing ? (!hasPayload ? 'stop' : 'queue') : 'send'
           if (kind === 'resume') {
             return <button type="button" className="send-button composer-send-circle" data-composer-action="resume"
               aria-label="继续会话" title="继续会话" disabled={busy || uncertain}
@@ -509,24 +521,25 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
             return <span className="composer-send-group">
               <button type="button" className="composer-steer-button" data-composer-action="steer"
                 aria-label="插话" title="立即插话（下一推理步插入）" disabled={busy || uncertain}
-                onClick={() => { void onAction('send', { mode: 'steer', knowledgeSummary: '执行中插话：仅追加指令文字，不改变当前任务的知识范围' }) }}>插话</button>
+                onClick={() => { flushFoldedPastes(); void onAction('send', { mode: 'steer', knowledgeSummary: '执行中插话：仅追加指令文字，不改变当前任务的知识范围' }) }}>插话</button>
               <button type="button" className="send-button composer-send-circle" data-composer-action="queue"
                 aria-label="追加到队列" title="执行中 · 追加到队列" disabled={busy || uncertain}
-                onClick={() => { void onAction('send', { mode: 'queue', knowledgeSummary: '执行中补充：仅追加指令文字，不改变当前任务的知识范围' }) }}><Icon name="arrow" size={18} /></button>
+                onClick={() => { flushFoldedPastes(); void onAction('send', { mode: 'queue', knowledgeSummary: '执行中补充：仅追加指令文字，不改变当前任务的知识范围' }) }}><Icon name="arrow" size={18} /></button>
             </span>
           }
           if (kind === 'stop') {
-            return <button type="button" className="send-button composer-send-circle" data-composer-action="stop"
+            return <button type="button" className="send-button composer-stop-pill" data-composer-action="stop"
               aria-label="停止生成" title="停止生成" disabled={busy || uncertain}
-              onClick={() => { void onAction('stop') }}><Icon name="stop" size={18} /></button>
+              onClick={() => { void onAction('stop') }}><Icon name="stop" size={14} /><span>停止</span></button>
           }
           return <button type="button" className="send-button composer-send-circle" data-composer-action="send"
             aria-label="发送任务" title={sendBlocked ?? '发送任务'}
             data-send-readiness={sendBlocked !== null ? sendBlocked : undefined}
-            disabled={!draft.trim() || busy || uncertain || executing || kb.strictBlocked || (hasSession && canSubmit === false)}
+            disabled={!hasPayload || busy || uncertain || executing || kb.strictBlocked || (hasSession && canSubmit === false)}
             onClick={submit}><Icon name="arrow" size={18} /></button>
         })()}
       </div>
+      <ComposerDropOverlay active={dragActive} />
       {pickNote !== '' && pickNote !== 'picking' && !notice && <p className="composer-local-note" role="status">{pickNote}</p>}
       {notice && <p className="composer-local-note" role="status">{notice}</p>}
       <DownloadsIntakePill matterRef={matterRef} hasSession={hasSession} onRefreshState={onRefreshState} />

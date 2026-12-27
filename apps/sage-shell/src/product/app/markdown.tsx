@@ -8,28 +8,39 @@ import { visit } from 'unist-util-visit'
 import type { Element, ElementContent, Root } from 'hast'
 import { Icon } from './desktop/ui/icons.js'
 import { parseMermaidDiagram, type MermaidDiagramLayout } from '../../base/mermaid-svg.js'
+import {
+  DeliverableFileCapsule,
+  EditableDeliverableDraftCard,
+  ExpertRelayHairline,
+  InlineCitationFootnote,
+  MultimodalChartCard,
+  MultimodalCodeBlock,
+  MultimodalDataTable,
+  ProactiveClarificationCard,
+  ToolCallPill,
+  VisualAnnotationStage,
+  type ClarificationCardData,
+  type EditableDraftData,
+  type ExpertRelayData,
+  type InlineCitationMeta,
+  type MultimodalChartData,
+  type MultimodalTableData,
+  type VisualAnnotationStageData,
+} from './desktop/session/multimodal/index.js'
 // T7: `rehype-highlight` is the maintained plugin for this job, but it imports `common` from
 // lowlight — whose index re-exports `all` (~190 grammars, >1 MB of bundle input) and declares
 // no `sideEffects`, so the inlined-bundle byte budget cannot carry it. The plugin below keeps
 // the same hast-in/hast-out shape over highlight.js core and registers only the mainstream
 // grammars a chat session actually carries.
 import bash from 'highlight.js/lib/languages/bash'
-import c from 'highlight.js/lib/languages/c'
-import cpp from 'highlight.js/lib/languages/cpp'
-import csharp from 'highlight.js/lib/languages/csharp'
-import css from 'highlight.js/lib/languages/css'
 import diff from 'highlight.js/lib/languages/diff'
-import go from 'highlight.js/lib/languages/go'
 import ini from 'highlight.js/lib/languages/ini'
-import java from 'highlight.js/lib/languages/java'
 import javascript from 'highlight.js/lib/languages/javascript'
 import json from 'highlight.js/lib/languages/json'
 import markdownLang from 'highlight.js/lib/languages/markdown'
-import php from 'highlight.js/lib/languages/php'
 import plaintext from 'highlight.js/lib/languages/plaintext'
 import python from 'highlight.js/lib/languages/python'
 import pythonRepl from 'highlight.js/lib/languages/python-repl'
-import rust from 'highlight.js/lib/languages/rust'
 import shell from 'highlight.js/lib/languages/shell'
 import sql from 'highlight.js/lib/languages/sql'
 import typescript from 'highlight.js/lib/languages/typescript'
@@ -37,8 +48,8 @@ import xml from 'highlight.js/lib/languages/xml'
 import yaml from 'highlight.js/lib/languages/yaml'
 
 const HL_LANGUAGES: Readonly<Record<string, LanguageFn>> = {
-  bash, c, cpp, csharp, css, diff, go, ini, java, javascript, json, markdown: markdownLang,
-  php, plaintext, python, 'python-repl': pythonRepl, rust, shell, sql, typescript, xml, yaml,
+  bash, diff, ini, javascript, json, markdown: markdownLang,
+  plaintext, python, 'python-repl': pythonRepl, shell, sql, typescript, xml, yaml,
 }
 
 /** Hast-building emitter in the shape highlight.js's `__emitter` hook expects — the same
@@ -79,13 +90,13 @@ class HastEmitter implements Emitter {
   toHTML(): string { return '' }
 }
 
-// Lazy highlight.js initialization: avoid compiling 22 language RegExp grammars eagerly at app boot.
+// Lazy highlight.js initialization: avoid compiling 14 language RegExp grammars eagerly at app boot.
 let hlInstance: ReturnType<typeof HighlightJs.newInstance> | null = null
 const registeredLanguages = new Set<string>()
 const HL_ALIASES: Readonly<Record<string, string>> = {
   js: 'javascript', jsx: 'javascript', ts: 'typescript', tsx: 'typescript',
   sh: 'bash', zsh: 'bash', yml: 'yaml', md: 'markdown', py: 'python',
-  rs: 'rust', cs: 'csharp', 'c++': 'cpp', h: 'c', html: 'xml', svg: 'xml', toml: 'ini', text: 'plaintext', txt: 'plaintext',
+  html: 'xml', svg: 'xml', liquid: 'xml', toml: 'ini', excel: 'ini', formula: 'ini', text: 'plaintext', txt: 'plaintext',
 }
 
 function resolveHighlighter(lang: string): { readonly hl: ReturnType<typeof HighlightJs.newInstance>; readonly resolved: string } | null {
@@ -393,33 +404,193 @@ function MermaidDiagramSvg({ layout }: { readonly layout: MermaidDiagramLayout }
   </svg>
 }
 
-function CodeBlockPre({ children }: { readonly children?: ReactNode }): ReactNode {
-  const [copied, setCopied] = useState(false)
+const SAGE_FENCE_LANGS = new Set([
+  'sage-chart',
+  'sage-table',
+  'sage-inline',
+  'sage-visual',
+  'sage-clarify',
+  'sage-draft',
+  'sage-relay',
+])
+
+function isObj(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v)
+}
+
+function renderInlineRichEntry(entry: unknown, key: number, onOpenExternal?: (url: string) => void): ReactNode {
+  if (!isObj(entry)) return null
+  if (entry.kind === 'tool' && typeof entry.label === 'string') {
+    const status = entry.status === 'running' || entry.status === 'error' ? entry.status : 'done'
+    return <ToolCallPill key={key} label={entry.label} status={status} durationLabel={typeof entry.durationLabel === 'string' ? entry.durationLabel : undefined} detail={typeof entry.detail === 'string' ? entry.detail : undefined} />
+  }
+  if (entry.kind === 'file' && typeof entry.name === 'string' && typeof entry.sizeLabel === 'string') {
+    return <DeliverableFileCapsule key={key} name={entry.name} sizeLabel={entry.sizeLabel} kindLabel={typeof entry.kindLabel === 'string' ? entry.kindLabel : undefined} previewSummary={typeof entry.previewSummary === 'string' ? entry.previewSummary : undefined} />
+  }
+  if (entry.kind === 'citation' && typeof entry.index === 'number' && typeof entry.title === 'string' && typeof entry.excerpt === 'string') {
+    return <InlineCitationFootnote key={key} citation={{ index: entry.index, title: entry.title, excerpt: entry.excerpt, verified: typeof entry.verified === 'boolean' ? entry.verified : undefined, url: typeof entry.url === 'string' ? entry.url : undefined }} onOpenExternal={onOpenExternal} />
+  }
+  return null
+}
+
+function tryRenderSageFence(lang: string | null, rawCode: string, onOpenExternal?: (url: string) => void): ReactNode | null {
+  if (lang === null || !SAGE_FENCE_LANGS.has(lang)) return null
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(rawCode)
+  } catch {
+    return null
+  }
+  if (!isObj(parsed)) return null
+  if (lang === 'sage-chart') {
+    if (parsed.kind === 'line' && Array.isArray(parsed.points) && typeof parsed.title === 'string') {
+      return <MultimodalChartCard data={parsed as unknown as MultimodalChartData} />
+    }
+    if (parsed.kind === 'waterfall' && Array.isArray(parsed.steps) && typeof parsed.title === 'string') {
+      return <MultimodalChartCard data={parsed as unknown as MultimodalChartData} />
+    }
+    return null
+  }
+  if (lang === 'sage-table') {
+    if (Array.isArray(parsed.columns) && Array.isArray(parsed.rows)) {
+      return <MultimodalDataTable data={parsed as unknown as MultimodalTableData} />
+    }
+    return null
+  }
+  if (lang === 'sage-visual') {
+    if (typeof parsed.title === 'string' && Array.isArray(parsed.boxes)) {
+      return <VisualAnnotationStage data={parsed as unknown as VisualAnnotationStageData} />
+    }
+    return null
+  }
+  if (lang === 'sage-clarify') {
+    if (typeof parsed.title === 'string' && Array.isArray(parsed.fields)) {
+      return <ProactiveClarificationCard data={parsed as unknown as ClarificationCardData} />
+    }
+    return null
+  }
+  if (lang === 'sage-draft') {
+    if (typeof parsed.title === 'string' && typeof parsed.initialText === 'string') {
+      return <EditableDeliverableDraftCard data={parsed as unknown as EditableDraftData} />
+    }
+    return null
+  }
+  if (lang === 'sage-relay') {
+    if (typeof parsed.fromSeal === 'string' && typeof parsed.fromName === 'string' && typeof parsed.toSeal === 'string' && typeof parsed.toName === 'string') {
+      return <ExpertRelayHairline data={parsed as unknown as ExpertRelayData} />
+    }
+    return null
+  }
+  if (lang === 'sage-inline') {
+    const items = Array.isArray(parsed.items) ? parsed.items : [parsed]
+    const nodes = items.map((entry, idx) => renderInlineRichEntry(entry, idx, onOpenExternal)).filter((n) => n !== null)
+    return nodes.length > 0 ? <div className="mm-inline-row">{nodes}</div> : null
+  }
+  return null
+}
+
+function CodeBlockPre({ children, onOpenExternal }: { readonly children?: ReactNode; readonly onOpenExternal?: ((url: string) => void) | undefined }): ReactNode {
   const [showSource, setShowSource] = useState(false)
   const lang = extractCodeLanguage(children)
   const rawCode = extractCodeText(children).replace(/\n$/u, '')
+  const sageNode = useMemo(() => tryRenderSageFence(lang, rawCode, onOpenExternal), [lang, rawCode, onOpenExternal])
   const mermaidLayout = useMemo(() => (lang === 'mermaid' ? parseMermaidDiagram(rawCode) : null), [lang, rawCode])
-  return <div className="md-code-block">
-    <div className="md-code-header">
-      {lang !== null ? <span className="md-code-lang">{lang}</span> : null}
-      {mermaidLayout !== null
-        ? <button type="button" className="text-button md-copy-btn" aria-label={showSource ? '渲染图表' : '查看源码'}
-            onClick={() => setShowSource((v) => !v)}>{showSource ? '渲染图表' : '查看源码'}</button>
-        : null}
-      <button type="button" className="text-button md-copy-btn" aria-label="复制代码"
-        onClick={() => {
-          if (typeof navigator !== 'undefined' && navigator.clipboard !== undefined) {
-            void navigator.clipboard.writeText(rawCode).then(() => {
-              setCopied(true)
-              setTimeout(() => setCopied(false), 1500)
-            }).catch(() => {})
-          }
-        }}>{copied ? '已复制' : '复制代码'}</button>
-    </div>
-    {mermaidLayout !== null && !showSource
+  if (sageNode !== null) return sageNode
+  return <MultimodalCodeBlock
+    code={rawCode}
+    lang={lang}
+    extraHeader={mermaidLayout !== null
+      ? <button type="button" className="text-button md-copy-btn" aria-label={showSource ? '渲染图表' : '查看源码'}
+          onClick={() => setShowSource((v) => !v)}>{showSource ? '渲染图表' : '查看源码'}</button>
+      : undefined}
+    renderCopyButton={(state, onClick) => (
+      <button type="button" className="text-button md-copy-btn" aria-label="复制代码" data-copy-state={state} onClick={onClick}>
+        {state === 'copied' ? '✓ 已复制' : state === 'failed' ? '复制失败' : '复制'}
+      </button>
+    )}
+    bodyOverride={mermaidLayout !== null && !showSource
       ? <div className="md-mermaid-wrap"><MermaidDiagramSvg layout={mermaidLayout} /></div>
-      : <pre>{children}</pre>}
-  </div>
+      : undefined}
+  >{children}</MultimodalCodeBlock>
+}
+
+const FOOTNOTE_DEF_RE = /^\[\^([A-Za-z0-9_-]+)\]:\s*(.+)$/gmu
+const INLINE_CITE_RE = /(\[\^([A-Za-z0-9_-]+)\]|\[cite:([A-Za-z0-9_-]+)\])/gu
+
+function parseFootnoteMeta(id: string, body: string, fallbackIndex: number): InlineCitationMeta {
+  const parts = body.split('|').map((s) => s.trim())
+  const num = /^\d+$/u.test(id) ? Number(id) : fallbackIndex
+  if (parts.length >= 2) {
+    const urlPart = parts[2]
+    const validUrl = urlPart !== undefined && /^https?:\/\//u.test(urlPart) ? urlPart : undefined
+    return {
+      index: num,
+      title: parts[0] || `来源 ${String(num)}`,
+      excerpt: parts[1] || body,
+      verified: parts[3] === 'unverified' ? false : true,
+      url: validUrl,
+    }
+  }
+  return { index: num, title: `引用来源 ${String(num)}`, excerpt: body.trim(), verified: true }
+}
+
+function extractInlineFootnotes(text: string): ReadonlyMap<string, InlineCitationMeta> {
+  const map = new Map<string, InlineCitationMeta>()
+  if (!text.includes('[^')) return map
+  let seq = 1
+  for (const match of text.matchAll(FOOTNOTE_DEF_RE)) {
+    const id = match[1]
+    const body = match[2]
+    if (id === undefined || body === undefined) continue
+    map.set(id, parseFootnoteMeta(id, body, seq))
+    seq += 1
+  }
+  return map
+}
+
+function transformInlineFootnotes(node: MdastLinkNode): void {
+  if (node.type === 'code' || node.type === 'inlineCode') return
+  const children = node.children
+  if (!Array.isArray(children) || children.length === 0) return
+  const next: MdastLinkNode[] = []
+  for (const child of children) {
+    if (child.type === 'footnoteReference') {
+      const id = String((child as unknown as { identifier?: unknown }).identifier ?? '')
+      if (id !== '') {
+        next.push({
+          type: 'html',
+          data: { hName: 'mm-footnote', hProperties: { 'data-ref': id } },
+        })
+        continue
+      }
+    }
+    if (child.type === 'text' && typeof child.value === 'string' && (child.value.includes('[^') || child.value.includes('[cite:'))) {
+      let last = 0
+      const value = child.value
+      for (const m of value.matchAll(INLINE_CITE_RE)) {
+        const idx = m.index ?? 0
+        if (idx > last) next.push({ type: 'text', value: value.slice(last, idx) })
+        const refId = m[2] ?? m[3] ?? ''
+        next.push({
+          type: 'html',
+          data: { hName: 'mm-footnote', hProperties: { 'data-ref': refId } },
+        })
+        last = idx + m[0].length
+      }
+      if (last < value.length) next.push({ type: 'text', value: value.slice(last) })
+      continue
+    }
+    transformInlineFootnotes(child)
+    next.push(child)
+  }
+  node.children = next
+}
+
+function remarkInlineFootnotes(): (tree: unknown) => void {
+  return (tree: unknown): void => {
+    if (tree === null || typeof tree !== 'object') return
+    transformInlineFootnotes(tree as MdastLinkNode)
+  }
 }
 
 /** ADR-0299: one markdown renderer for assistant text — the durable reply and the live stream
@@ -430,10 +601,13 @@ function CodeBlockPre({ children }: { readonly children?: ReactNode }): ReactNod
  *  owns the scheme allowlist. Rendering a real `<a href>` would let the renderer propose a
  *  navigation main never admitted, so the click goes through `onOpenExternal` and the answer is
  *  reported back to the caller. When no handler is supplied the link stays inert text. */
-const REMARK_PLUGINS = [remarkGfm, remarkActionLinkCircuitBreaker]
+const REMARK_PLUGINS = [remarkGfm, remarkActionLinkCircuitBreaker, remarkInlineFootnotes]
 const REHYPE_PLUGINS = [rehypeSageHighlight, rehypeCitations]
 
-type MarkdownComponents = Components & Record<'cite-strip', (props: { readonly 'data-cites'?: string | undefined }) => ReactNode>
+type MarkdownComponents = Components & {
+  'cite-strip': (props: { readonly 'data-cites'?: string | undefined }) => ReactNode
+  'mm-footnote': (props: { readonly 'data-ref'?: string | undefined }) => ReactNode
+}
 
 const BLOCK_EXTERNAL_URL_RE = /\]\((https?:\/\/[^\s)]+)\)|<(https?:\/\/[^>\s]+)>|(?:^|[\s(])(https?:\/\/[^\s<>()'"`]+)/gu
 
@@ -543,6 +717,7 @@ export const MarkdownText = memo(function MarkdownText({ text, onOpenExternal, v
   readonly onOpenExternal?: (url: string) => void
   readonly verifiedUrls?: ReadonlySet<string> | undefined
 }): ReactNode {
+  const footnotes = useMemo(() => extractInlineFootnotes(text), [text])
   const components = useMemo<MarkdownComponents>(() => ({
     a: ({ children, href }: { readonly children?: ReactNode; readonly href?: string }) => (
       onOpenExternal === undefined || typeof href !== 'string' || href === ''
@@ -550,9 +725,18 @@ export const MarkdownText = memo(function MarkdownText({ text, onOpenExternal, v
         : <button type="button" className="md-link md-link-button" onClick={() => { onOpenExternal(href) }}>{children}</button>
     ),
     'cite-strip': (props: { readonly 'data-cites'?: string | undefined }) => <CiteStrip data-cites={props['data-cites']} onOpenExternal={onOpenExternal} verifiedUrls={verifiedUrls} />,
+    'mm-footnote': (props: { readonly 'data-ref'?: string | undefined }) => {
+      const refId = props['data-ref'] ?? ''
+      const fallbackIdx = /^\d+$/u.test(refId) ? Number(refId) : 1
+      const meta = footnotes.get(refId) ?? { index: fallbackIdx, title: `引用来源 ${String(fallbackIdx)}`, excerpt: '已随当前段落核验', verified: true }
+      return <InlineCitationFootnote citation={meta} onOpenExternal={onOpenExternal} />
+    },
+    section: ({ children, ...rest }: { readonly children?: ReactNode; readonly 'data-footnotes'?: unknown }) => (
+      rest['data-footnotes'] !== undefined ? null : <section {...rest}>{children}</section>
+    ),
     table: ({ children }: { readonly children?: ReactNode }) => <div className="md-table-wrap"><table>{children}</table></div>,
-    pre: ({ children }: { readonly children?: ReactNode }) => <CodeBlockPre>{children}</CodeBlockPre>,
-  }) as MarkdownComponents, [onOpenExternal, verifiedUrls])
+    pre: ({ children }: { readonly children?: ReactNode }) => <CodeBlockPre onOpenExternal={onOpenExternal}>{children}</CodeBlockPre>,
+  }) as MarkdownComponents, [footnotes, onOpenExternal, verifiedUrls])
 
   const blocks = useMemo(() => splitStableMarkdownBlocks(text), [text])
   if (blocks !== null) {

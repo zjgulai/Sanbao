@@ -171,7 +171,7 @@ export function ComposerMaterialsEntry({ open, onOpenChange, notice, workspaceRo
     <button type="button" className="composer-entry" aria-label="资料" aria-haspopup="menu" aria-expanded={open}
       aria-controls={open ? 'composer-materials-menu' : undefined} ref={opener}
       onClick={() => { if (open) close(); else { resetSubmenu(); onOpenChange(true) } }}>
-      <Icon name="attachment" size={16} />资料
+      + 资料
       {badgeCount !== undefined && badgeCount > 0
         ? <span className="composer-entry-badge" aria-hidden="true" title={`${String(badgeCount)} 项附件`}>{badgeCount > 99 ? '99+' : badgeCount}</span>
         : null}

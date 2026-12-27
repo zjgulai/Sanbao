@@ -158,6 +158,39 @@ export function stabilizeInFlightMarkdownTable(markdown: string): string {
   return hasTrailingNewline ? `${rebuilt}\n` : rebuilt
 }
 
+/**
+ * Stabilizes an in-flight Markdown stream for both trailing GFM pipe tables and unclosed fenced
+ * code blocks (appends a temporary matching closing fence so layout does not jump mid-stream).
+ */
+export function stabilizeInFlightMarkdownStream(markdown: string): string {
+  const tableStabilized = stabilizeInFlightMarkdownTable(markdown)
+  if (tableStabilized === '' || (!tableStabilized.includes('```') && !tableStabilized.includes('~~~'))) {
+    return tableStabilized
+  }
+  const lines = tableStabilized.split('\n')
+  let openChar = ''
+  let openLen = 0
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i]!
+    const m = /^\s*(`{3,}|~{3,})(.*)$/u.exec(line)
+    if (m === null) continue
+    const token = m[1]!
+    const rest = m[2]!
+    if (openChar === '') {
+      openChar = token[0]!
+      openLen = token.length
+    } else if (token[0] === openChar && token.length >= openLen && rest.trim() === '') {
+      openChar = ''
+      openLen = 0
+    }
+  }
+  if (openChar === '') return tableStabilized
+  const closingFence = openChar.repeat(openLen)
+  return tableStabilized.endsWith('\n')
+    ? `${tableStabilized}${closingFence}`
+    : `${tableStabilized}\n${closingFence}`
+}
+
 export function createStreamFrameCoalescer(options: StreamFrameCoalescerOptions): StreamFrameCoalescer {
   const reqFrame = options.requestFrame
     ?? (typeof globalThis.requestAnimationFrame === 'function'

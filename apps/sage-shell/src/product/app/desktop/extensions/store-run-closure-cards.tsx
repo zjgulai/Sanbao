@@ -2,6 +2,7 @@
 import { useState, type ReactNode } from 'react'
 import type { AppealVerdictDetailDTO } from '../client/commerce-closure-parsers.js'
 import { requestOpenUsageLedger } from '../settings/usage-ledger-refunds-page.js'
+import { StatusDot } from '../ui/atelier-primitives.js'
 import { Button } from '../ui/button.js'
 
 export type ClosureOpResult = void | { readonly ok: boolean; readonly message?: string }
@@ -70,14 +71,14 @@ export function StoreInterruptedRetryCard({
 
   return (
     <section
-      className="sage-chat-card-l2 u3-closure-card"
+      className="sage-chat-card-l2 u3-closure-card voucher-card-s2"
       data-ds3-screen="ds3-a07f"
       data-run-state="interrupted_retryable"
       aria-label="运行中断可免重传续跑"
     >
       <div className="u3-kv-row">
-        <strong className="ds1-num">{`已完成缓存（${String(cachedUnits.length)} / ${String(totalUnits)} 张）`}</strong>
-        <span className="u3-ledger-sub">中断前结果已本地保存</span>
+        <strong className="ds1-num"><StatusDot tone="warning" /> {`已完成缓存（${String(cachedUnits.length)} / ${String(totalUnits)} 张）`}</strong>
+        <span className="u3-ledger-sub">已本地保存</span>
       </div>
 
       {cachedUnits.length > 0 ? (
@@ -93,22 +94,20 @@ export function StoreInterruptedRetryCard({
 
       <div className="u3-tone-strip" data-tone="danger" role="alert">
         <div>
-          <strong>{`运行异常中断 · 第 ${String(interruptedUnitPosition)} 张超时`}</strong>
+          <strong><StatusDot tone="danger" /> {`运行异常中断 · 第 ${String(interruptedUnitPosition)} 张超时`}</strong>
           <div className="ds1-num">{`连接超时 · ${interruptedTime}（详细诊断码已记入本地诊断包）`}</div>
         </div>
         <span className="u3-status-pill" data-tone="danger">运行中断</span>
       </div>
 
       <p className="control-note">
-        {`审核第 ${String(interruptedUnitPosition)} 张（${interruptedFilename}）时云端模型响应超时。前 ${String(cachedUnits.length)} 张结果与 ${String(cachedInputCount)} 份原始图片素材均已安全保留在本地会话缓存中，支持断点续跑，无需重新上传图片或重新配置。`}
+        {`第 ${String(interruptedUnitPosition)} 张超时；前 ${String(cachedUnits.length)} 张与原图已缓存。`}
       </p>
 
-      <div className="u3-tone-strip" data-tone="success" role="status">
+      <div className="u3-tone-strip voucher-finance-well" data-tone="success" role="status">
         <div>
           <strong className="ds1-num">额度保护已生效：本次中断实扣 0 credits</strong>
-          <div className="ds1-num">
-            {`原预留 ${String(reservedCredits)} credits 暂存保护中；若取消任务将 100% 原路释放回「${accountName}」共享池`}
-          </div>
+          <div className="ds1-num">{`预留 ${String(reservedCredits)} credits 已保护，取消可全退。`}</div>
         </div>
         <span className="u3-status-pill ds1-num" data-tone="success">实扣 0 credits</span>
       </div>
@@ -180,20 +179,20 @@ export function StorePartialDeliveryCard({
 
   return (
     <section
-      className="sage-chat-card-l2 u3-closure-card"
+      className="sage-chat-card-l2 u3-closure-card voucher-card-s2"
       data-ds3-screen="ds3-a08f"
       data-run-state="partial_delivery"
       aria-label="部分交付按合格计费"
     >
       <div className="sage-chat-card-head">
         <div>
-          <strong className="ds1-num">{`已交付 ${String(qualifiedCount)} 张合格报告 · ${String(unqualifiedUnits.length)} 张未合格未计费`}</strong>
+          <strong className="ds1-num"><StatusDot tone="warning" /> {`已交付 ${String(qualifiedCount)} 张合格报告 · ${String(unqualifiedUnits.length)} 张未合格未计费`}</strong>
           <div className="u3-ledger-sub">{`${workflowTitle} · ${appealDeadlineLabel}`}</div>
         </div>
         <span className="u3-status-pill" data-tone="warning">部分交付</span>
       </div>
 
-      <div className="u3-kpi-grid is-3" aria-label="按合格计费结算">
+      <div className="u3-kpi-grid is-3 voucher-finance-well" aria-label="按合格计费结算">
         {([
           ['原预留额度', `${reservedCredits} credits`],
           [`按合格实扣（${qualifiedCount} 张）`, `${chargedCredits} credits`],
@@ -260,16 +259,16 @@ export function StoreAppealVerdictDualCard({
 
   return (
     <section
-      className="sage-chat-card-l2 u3-closure-card"
+      className="sage-chat-card-l2 u3-closure-card voucher-card-s2"
       data-ds3-screen="ds3-a10c"
       data-appeal-verdict={single !== null ? single.outcome : mode}
       aria-label="申诉终局判定结果"
     >
       <div className="sage-chat-card-head">
         <div>
-          <strong className="ds1-num">{`申诉判定结果（申诉单 ${appealNumber}）`}</strong>
+          <strong className="ds1-num"><StatusDot tone={single?.outcome === 'appeal_approved' ? 'success' : 'neutral'} /> {`申诉判定结果（申诉单 ${appealNumber}）`}</strong>
           {single === null ? (
-            <div className="u3-ledger-sub">展示「申诉成立并退费」与「维持原判并附详细理由」两种终局判定态</div>
+            <div className="u3-ledger-sub">对照成立退费与维持原判两种结论。</div>
           ) : null}
         </div>
         {single === null ? (

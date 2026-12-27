@@ -30,7 +30,7 @@ function mountMarkdown(text: string, onOpenExternal?: (url: string) => void): HT
 describe('CUX-03 MarkdownText code language header, citations & stream tolerance', () => {
   it('renders lowercase language label in .md-code-header for labeled code fences and omits it when unlabeled', () => {
     const withLang = mountMarkdown('```python\nprint("sage")\n```')
-    expect(withLang.querySelector('.md-code-header .md-code-lang')?.textContent).toBe('python')
+    expect(withLang.querySelector('.md-code-header .md-code-lang')?.textContent).toBe('Python')
     expect(withLang.querySelector('button[aria-label="复制代码"]')).not.toBeNull()
 
     const plain = mountMarkdown('```\nplain line\n```')
@@ -56,7 +56,7 @@ describe('CUX-03 MarkdownText code language header, citations & stream tolerance
   it('tolerates incomplete streaming markdown fragments without crashing', () => {
     const partial = mountMarkdown('## 标题\n正在输出 **粗体未闭合\n\n```typescript\nconst a = 1')
     expect(partial.querySelector('h2')?.textContent).toBe('标题')
-    expect(partial.querySelector('.md-code-lang')?.textContent).toBe('typescript')
+    expect(partial.querySelector('.md-code-lang')?.textContent).toBe('TypeScript')
     expect(partial.querySelector('pre code')?.textContent).toContain('const a = 1')
   })
 })

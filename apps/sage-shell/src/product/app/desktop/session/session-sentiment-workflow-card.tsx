@@ -15,7 +15,21 @@ import {
   type StoreEstimate,
   type StoreRunView,
 } from '../extensions/store-run-contract.js'
+import { StatusDot } from '../ui/atelier-primitives.js'
+import { ExpertPortrait } from '../ui/expert-avatar.js'
 import { Icon } from '../ui/icons.js'
+import { SegmentedControl, type SegmentedOption } from '../ui/segmented-control.js'
+
+const PHASE_OPTIONS: ReadonlyArray<SegmentedOption<'quote' | 'result'>> = [
+  { value: 'quote', label: '三步确认与报价' },
+  { value: 'result', label: '三件交付与律衡复核' },
+]
+
+const SAMPLE_TIER_OPTIONS: ReadonlyArray<SegmentedOption<'ok' | 'low' | 'insufficient'>> = [
+  { value: 'ok', label: '≥50 条 · 正常计费' },
+  { value: 'low', label: '30–49 条 · 黄标低置信' },
+  { value: 'insufficient', label: '≤29 条 · 100% 解冻免计费' },
+]
 
 const DELIVERABLE_FILES: ReadonlyArray<{ readonly kind: 'report' | 'reviews' | 'topics'; readonly filename: string; readonly summary: string }> = [
   { kind: 'report', filename: 'SYN0000204-sentiment-report.md', summary: '结构化洞察报告 .md · 含正负向归因与行动建议' },
@@ -30,10 +44,12 @@ function handoffExpertLabel(item: (typeof EXPERT_HANDOFFS)[number]): string {
 export function SessionSentimentWorkflowCard({
   card,
   appeal,
+  inStage,
   onSuggest,
 }: {
   readonly card: StoreSentimentSessionCardDTO
   readonly appeal?: unknown
+  readonly inStage?: boolean | undefined
   readonly onSuggest?: ((text: string) => void) | undefined
 }): ReactNode {
   const [productRef, setProductRef] = useState(card.productRef || 'SYN0000204')
@@ -96,6 +112,7 @@ export function SessionSentimentWorkflowCard({
       className="sage-chat-card-l2 sage-sentiment-session-card"
       data-node-kind="store-sentiment"
       data-phase={phase}
+      data-in-stage={inStage ? 'true' : undefined}
       aria-label={`${card.title} 工作流协同卡`}
     >
       <header className="sage-chat-card-head">
@@ -103,11 +120,13 @@ export function SessionSentimentWorkflowCard({
           <strong><Icon name="chart" size={14} /> {card.title}</strong>
           <span className="sage-tone-badge" data-tone="brand">{`主责：${card.ownerAlias}`}</span>
         </div>
-        <div className="sg-segmented" role="tablist" aria-label="情绪分析阶段切换">
-          {([['quote', '三步确认与报价'], ['result', '三件交付与律衡复核']] as const).map(([id, lbl]) => (
-            <button key={id} type="button" role="tab" aria-selected={phase === id} className={`sg-segmented-item${phase === id ? ' is-selected' : ''}`} onClick={() => setPhase(id)}>{lbl}</button>
-          ))}
-        </div>
+        <SegmentedControl
+          options={PHASE_OPTIONS}
+          value={phase}
+          onChange={setPhase}
+          label="情绪分析阶段切换"
+          roleMode="tablist"
+        />
       </header>
 
       {phase === 'quote' ? (
@@ -210,21 +229,12 @@ export function SessionSentimentWorkflowCard({
         <div className="sage-sentiment-result-body" data-testid="session-sentiment-result">
           <div className="sage-sentiment-controls-row" role="group" aria-label="样本三档结算模拟">
             <span className="control-note">样本结算档位：</span>
-            {([
-              ['ok', '≥50 条 · 正常计费'],
-              ['low', '30–49 条 · 黄标低置信'],
-              ['insufficient', '≤29 条 · 100% 解冻免计费'],
-            ] as const).map(([tier, label]) => (
-              <button
-                key={tier}
-                type="button"
-                className={sampleTierMode === tier ? 'sg-facet-chip is-selected' : 'sg-facet-chip'}
-                aria-pressed={sampleTierMode === tier}
-                onClick={() => setSampleTierMode(tier)}
-              >
-                {label}
-              </button>
-            ))}
+            <SegmentedControl
+              options={SAMPLE_TIER_OPTIONS}
+              value={sampleTierMode}
+              onChange={setSampleTierMode}
+              label="样本结算档位"
+            />
             <span className="sage-tone-badge" data-tone={sampleTierMode === 'ok' ? 'success' : 'warning'}>
               {`结算：${chargeText(effectiveRun)}`}
             </span>
@@ -268,15 +278,47 @@ export function SessionSentimentWorkflowCard({
               </ul>
 
               <div className="sage-sentiment-compliance-bar" role="region" aria-label="律衡合规导出门禁">
-                <span className="control-note">
-                  {unlocked
-                    ? '已替换为食品接触级合规表达 · 律衡复核通过，已解锁复制与导出。'
-                    : '检测到「零细菌」绝对化表达，需合规专家「律衡」复核通过或替换后方可复制/导出。'}
-                </span>
+                <div className="sage-sentiment-title-group">
+                  <StatusDot
+                    tone={unlocked ? 'success' : 'warning'}
+                    label={unlocked ? '律衡复核通过' : '律衡复核中'}
+                  />
+                  <span className="control-note">
+                    {unlocked
+                      ? '已替换为食品接触级合规表达，已解锁复制与导出。'
+                      : '检测到「零细菌」绝对化表达，需替换为安全表达后解锁。'}
+                  </span>
+                </div>
                 <div className="control-actions">
-                  <button type="button" className={unlocked ? 'text-button' : 'ds1-solid-disabled plugin-uninstall-locked'} disabled={!unlocked} aria-disabled={!unlocked || undefined} title={unlocked ? undefined : '律衡复核通过或替换为安全表达前禁止复制'} onClick={() => setNote('已复制安全修订稿到剪贴板。')}>复制稿件</button>
-                  <button type="button" className={unlocked ? 'text-button' : 'ds1-solid-disabled plugin-uninstall-locked'} disabled={!unlocked} aria-disabled={!unlocked || undefined} title={unlocked ? undefined : '律衡复核通过或替换为安全表达前禁止导出'} onClick={() => setNote('已导出三件标准产物。')}>导出交付物</button>
-                  {!unlocked && <button type="button" className="primary-button" onClick={() => { setSafeReplaced(true); setNote('已替换为「316L 食品接触级内胆」，律衡复核解锁。') }}>一键替换为安全表达</button>}
+                  <button
+                    type="button"
+                    className={unlocked ? 'text-button' : 'ds1-solid-disabled plugin-uninstall-locked'}
+                    disabled={!unlocked}
+                    aria-disabled={!unlocked || undefined}
+                    title={unlocked ? '复制草稿' : '律衡复核通过前锁定复制草稿'}
+                    onClick={() => setNote('已复制安全修订稿到剪贴板。')}
+                  >
+                    复制稿件
+                  </button>
+                  <button
+                    type="button"
+                    className={unlocked ? 'text-button' : 'ds1-solid-disabled plugin-uninstall-locked'}
+                    disabled={!unlocked}
+                    aria-disabled={!unlocked || undefined}
+                    title={unlocked ? '导出文件' : '律衡复核通过前锁定导出文件'}
+                    onClick={() => setNote('已导出三件标准产物。')}
+                  >
+                    导出交付物
+                  </button>
+                  {!unlocked && (
+                    <button
+                      type="button"
+                      className="primary-button"
+                      onClick={() => { setSafeReplaced(true); setNote('已替换为「316L 食品接触级内胆」，律衡复核解锁。') }}
+                    >
+                      一键替换为安全表达
+                    </button>
+                  )}
                 </div>
               </div>
             </>
@@ -284,12 +326,15 @@ export function SessionSentimentWorkflowCard({
 
           <div className="sage-store-result__handoffs" aria-label="五位专家后续接力">
             <p className="control-note">5 位标准专家接力卡（仅出草稿，不改线上店铺）：</p>
-            <ul>
+            <ul className="sentiment-relay-seals">
               {EXPERT_HANDOFFS.map((item) => {
                 const label = handoffExpertLabel(item)
                 return (
                   <li key={item.expertId} className="sage-store-handoff">
-                    <span>{`${item.insight} · ${label}`}</span>
+                    <span className="sage-sentiment-title-group">
+                      <ExpertPortrait expertId={item.expertId} alias={item.expertName} size={20} />
+                      <span>{`${item.insight} · ${label}`}</span>
+                    </span>
                     <button
                       type="button"
                       className="text-button"

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 
+import { isReviewFullyClear } from '../../../../domain/evo-contracts.js'
 import type { ContentReviewReportDTO, DiagnosticAction, EvidenceOccurrenceRef } from '../../../../domain/evo-contracts.js'
 import { Icon } from '../ui/icons.js'
 import type {
@@ -23,6 +24,7 @@ import { SessionParallelSubRunsCard } from './session-parallel-subruns.js'
 import { SessionReceiptLine } from './session-receipt-line.js'
 import { SessionSuggestions } from './session-suggestions.js'
 import { SessionTurnStatus } from './session-turn-status.js'
+import { WorkbenchThreadEntry } from './artifact-stage-pane.js'
 
 /**
  * X-C06 + CUX-04 (ADR-0546 §4.4 / ADR-0585 §5): unified 13-kind card registry.
@@ -181,35 +183,111 @@ export function renderNode(node: ConversationNode, ctx: RenderNodeContext = {}):
     case 'business-actions':
       return <BusinessActionGroup actions={node.actions}
         {...(ctx.onBusinessAction === undefined ? {} : { onInvoke: ctx.onBusinessAction })} />
-    case 'commerce-diagnostics':
-      return <CommerceDiagnosticsCard diagnostics={node.diagnostics}
-        {...(ctx.onBusinessAction === undefined ? {} : { onInvoke: ctx.onBusinessAction })} />
-    case 'market-insights':
-      return <MarketInsightsCard items={node.items}
-        {...(ctx.visibleDocIds === undefined ? {} : { visibleDocIds: ctx.visibleDocIds })}
-        {...(ctx.onOpenDocument === undefined ? {} : { onOpenDocument: ctx.onOpenDocument })}
-        {...(ctx.onOpenDocumentRef === undefined ? {} : { onOpenDocumentRef: ctx.onOpenDocumentRef })} />
+    case 'commerce-diagnostics': {
+      const missingCount = Object.values(node.diagnostics.coreMetrics).filter((cell) => cell.state === 'missing').length
+      return (
+        <WorkbenchThreadEntry
+          kind="workbench-a08c"
+          title="独立站经营诊断"
+          subtitle="事实度量 · 模型推断隔离"
+          summary={missingCount > 0 ? `${String(missingCount)} 项数据源未接入 · 禁止前端估算` : '全部核心指标已接入'}
+          tone={missingCount > 0 ? 'warning' : 'success'}
+          payload={{ kind: 'workbench-a08c', diagnostics: node.diagnostics, onInvoke: ctx.onBusinessAction }}
+        >
+          <CommerceDiagnosticsCard diagnostics={node.diagnostics}
+            {...(ctx.onBusinessAction === undefined ? {} : { onInvoke: ctx.onBusinessAction })} />
+        </WorkbenchThreadEntry>
+      )
+    }
+    case 'market-insights': {
+      const hasConflict = node.items.some((item) => item.evidenceLevel === 'conflict')
+      const hasSpeculative = node.items.some((item) => item.evidenceLevel === 'speculative')
+      return (
+        <WorkbenchThreadEntry
+          kind="workbench-a08d"
+          title="市场洞察证据板"
+          subtitle="四级证据隔离 · 原文联动"
+          summary={`共 ${String(node.items.length)} 条洞察${hasConflict ? ' · 含冲突对照' : hasSpeculative ? ' · 含经验推测' : ''}`}
+          tone={hasConflict ? 'danger' : hasSpeculative ? 'warning' : 'success'}
+          payload={{
+            kind: 'workbench-a08d',
+            items: node.items,
+            visibleDocIds: ctx.visibleDocIds,
+            onOpenDocument: ctx.onOpenDocument,
+            onOpenDocumentRef: ctx.onOpenDocumentRef,
+          }}
+        >
+          <MarketInsightsCard items={node.items}
+            {...(ctx.visibleDocIds === undefined ? {} : { visibleDocIds: ctx.visibleDocIds })}
+            {...(ctx.onOpenDocument === undefined ? {} : { onOpenDocument: ctx.onOpenDocument })}
+            {...(ctx.onOpenDocumentRef === undefined ? {} : { onOpenDocumentRef: ctx.onOpenDocumentRef })} />
+        </WorkbenchThreadEntry>
+      )
+    }
     case 'content-review': {
       const requiresLvhengGate = node.report.riskSummary === 'has_risk'
         && node.report.proposals.some((proposal) => /律衡|uwg|医疗|禁词|绝对化|零细菌|合规/iu.test(proposal.ruleCitation))
-      if (requiresLvhengGate) {
-        return <section className="review-section" aria-label="内容审核">
-          <ContentReviewCard
-            report={node.report}
-            complianceGate={{ reviewedByLvheng: false }}
-            {...(ctx.onApplyContentReview === undefined ? {} : { onApplyAll: ctx.onApplyContentReview })}
-          />
-        </section>
-      }
-      return <ReviewReportsSection contentReview={node.report}
-        {...(ctx.onApplyContentReview === undefined ? {} : { onApplyContentReview: ctx.onApplyContentReview })} />
+      const fullyClear = isReviewFullyClear(node.report)
+      return (
+        <WorkbenchThreadEntry
+          kind="workbench-s23"
+          title="内容审核报告"
+          subtitle="合规差异对照 · 定位替换"
+          summary={`共 ${String(node.report.proposals.length)} 条改写建议${requiresLvhengGate ? ' · 待律衡复核' : fullyClear ? ' · 未发现已知风险' : ''}`}
+          tone={requiresLvhengGate ? 'warning' : fullyClear ? 'success' : 'neutral'}
+          payload={{
+            kind: 'workbench-s23',
+            report: node.report,
+            ...(requiresLvhengGate ? { complianceGate: { reviewedByLvheng: false } } : {}),
+            onApplyAll: ctx.onApplyContentReview,
+          }}
+        >
+          {requiresLvhengGate ? (
+            <section className="review-section" aria-label="内容审核">
+              <ContentReviewCard
+                report={node.report}
+                complianceGate={{ reviewedByLvheng: false }}
+                {...(ctx.onApplyContentReview === undefined ? {} : { onApplyAll: ctx.onApplyContentReview })}
+              />
+            </section>
+          ) : (
+            <ReviewReportsSection contentReview={node.report}
+              {...(ctx.onApplyContentReview === undefined ? {} : { onApplyContentReview: ctx.onApplyContentReview })} />
+          )}
+        </WorkbenchThreadEntry>
+      )
     }
-    case 'deterministic-calculator':
-      return <DeterministicCalculatorCard card={node.card}
-        {...(ctx.onSelectSuggestion === undefined ? {} : { onSuggest: ctx.onSelectSuggestion })} />
+    case 'deterministic-calculator': {
+      const abstainCount = node.card.invocations.filter((item) => item.verdict === 'INDETERMINATE_MISSING_INPUT').length
+      const failCount = node.card.invocations.filter((item) => item.verdict === 'FAIL').length
+      return (
+        <WorkbenchThreadEntry
+          kind="workbench-a08f"
+          title={node.card.title ?? '确定性核算工作台'}
+          subtitle="精准计算 · 缺参诚实弃权"
+          summary={`${String(node.card.invocations.length - abstainCount)} 项已直出${abstainCount > 0 ? ` · ${String(abstainCount)} 项缺参待补` : ''}`}
+          tone={abstainCount > 0 ? 'warning' : failCount > 0 ? 'danger' : 'success'}
+          payload={{ kind: 'workbench-a08f', card: node.card, onSuggest: ctx.onSelectSuggestion }}
+        >
+          <DeterministicCalculatorCard card={node.card}
+            {...(ctx.onSelectSuggestion === undefined ? {} : { onSuggest: ctx.onSelectSuggestion })} />
+        </WorkbenchThreadEntry>
+      )
+    }
     case 'store-sentiment':
-      return <SessionSentimentWorkflowCard card={node.card}
-        {...(ctx.onSelectSuggestion === undefined ? {} : { onSuggest: ctx.onSelectSuggestion })} />
+      return (
+        <WorkbenchThreadEntry
+          kind="workbench-a08e"
+          title={node.card.title}
+          subtitle="三档结算 · 律衡复核"
+          summary={node.card.initialSafeReplaced === true ? '律衡复核通过 · 可复制与导出' : '律衡复核中 · 导出与复制已锁定'}
+          tone={node.card.initialSafeReplaced === true ? 'success' : 'warning'}
+          payload={{ kind: 'workbench-a08e', card: node.card, onSuggest: ctx.onSelectSuggestion }}
+        >
+          <SessionSentimentWorkflowCard card={node.card}
+            {...(ctx.onSelectSuggestion === undefined ? {} : { onSuggest: ctx.onSelectSuggestion })} />
+        </WorkbenchThreadEntry>
+      )
     case 'user':
       return ctx.renderUser === undefined ? null : ctx.renderUser(node)
     case 'answer':
