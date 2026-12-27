@@ -97,7 +97,7 @@ export function buildPresetScenarioWireState(
           state: 'read',
           pending: [{
             requestId: 'req-app-write-01',
-            toolName: 'store_listing_draft_publish',
+            toolName: 'mcp__amazon_seller__store_listing_draft_publish',
             callId: null,
             reason: '写回商品五点卖点到连接器草稿队列',
             withdrawable: true,

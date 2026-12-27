@@ -18,9 +18,11 @@ import { FirstConnectGuide } from '../composer/first-connect-guide.js'
 export { MAX_VISIBLE_TURNS }
 import type { DesktopAcceptance, DesktopArtifacts, DesktopReadoutKnowledge, DesktopReviews, DesktopUsage } from '../client/client.js'
 import type { DesktopAttachmentStatus } from '../composer/attachments.js'
+import { ThinkingDot } from '../ui/atelier-primitives.js'
 import { useDesktopCopy } from '../ui/i18n.js'
 import { ExpertPortrait } from '../ui/expert-avatar.js'
 import { Icon } from '../ui/icons.js'
+import { formatReceiptTime } from './session-copy.js'
 import { DeliveryAcceptanceCard } from './delivery-acceptance-card.js'
 import { SessionMemoryReceiptBar, type NewMemoryReceipt } from './session-memory-receipt-bar.js'
 import { ReviewReportsSection } from './review-reports-section.js'
@@ -41,7 +43,7 @@ import { projectNodesForSelectedBranches } from './session-branch-projection.js'
 import { SessionEmptyState } from './session-empty-state.js'
 import { SessionHistoryBanner } from './session-history-banner.js'
 import { MessageFlagBadge } from './session-message-flag.js'
-import { ReasoningDisclosure, UserMessageItem } from './session-message-items.js'
+import { ReasoningDisclosure, stripInjectedUserContext, UserMessageItem } from './session-message-items.js'
 import type { SideChatLocalController } from './side-chat-local-state.js'
 import { SessionReplyActions } from './session-reply-actions.js'
 import { followTargetScrollTop } from './session-scroll.js'
@@ -365,23 +367,45 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
     />
   }
 
+  const formatAnswerTime = (node: Extract<ConversationNode, { kind: 'answer' }>): string | null => {
+    if (node.flatIndex !== undefined) {
+      const formatted = formatReceiptTime(messages[node.flatIndex]?.at)
+      if (formatted !== null) return formatted
+    }
+    const matchedTurn = node.turn === null ? undefined : turns.find((item) => item.turn === node.turn)
+    const ts = matchedTurn?.endedAt ?? matchedTurn?.startedAt ?? null
+    return ts !== null && Number.isFinite(ts) && ts > 0 ? formatReceiptTime(new Date(ts).toISOString()) : null
+  }
+
+  const renderAssistantHeading = (timeText: string | null, extra?: ReactNode): ReactNode => (
+    <div className="assistant-heading">
+      {activeExpertRecord === undefined
+        ? <ExpertPortrait expertId="SAGE" alias="S" size={24} />
+        : <ExpertPortrait expertId={activeExpertRecord.id} alias={activeExpertRecord.alias} fallbackUrl={activeExpertRecord.avatar} size={24} />}
+      <strong>{activeExpertRecord === undefined ? 'Sage' : activeExpertRecord.alias}</strong>
+      <span className="assistant-role-meta">
+        {activeExpertRecord === undefined ? '智能助手' : `Sage · ${activeExpertRecord.title}`}
+      </span>
+      {timeText !== null ? <span className="assistant-time-meta">{timeText}</span> : null}
+      {extra ?? null}
+    </div>
+  )
+
   const renderAnswer = (node: Extract<ConversationNode, { kind: 'answer' }>, allowActions: boolean): ReactNode => {
     const isLast = allowActions && node.key === lastAnswerKey
     const flagged = isLast && assistantFlagged
     const forkTurn = node.turn ?? Math.max(0, turns.length - 1)
     const showAdvisorNote = isLast && (node.mgtAdvisor === true || isMgtAdvisor)
     const tokenWarning = isLast ? (node.localTokenWarning ?? null) : null
-    return <div className="assistant-message sage-chat-answer">
-      <div className="assistant-heading">
-        {activeExpertRecord === undefined ? null : <ExpertPortrait expertId={activeExpertRecord.id} alias={activeExpertRecord.alias} fallbackUrl={activeExpertRecord.avatar} size={20} />}
-        <strong>Sage</strong>
+    return <div className="assistant-message sage-chat-answer msg-assistant-editorial">
+      {renderAssistantHeading(formatAnswerTime(node), <>
         {flagged ? <MessageFlagBadge pending={assistantFlagPending} /> : null}
         {showAdvisorNote
           ? <span className="sage-tone-badge" data-tone="brand" data-mgt-advisory="true">
             {copy.experts.mgtAdvisoryBadge}
           </span>
           : null}
-      </div>
+      </>)}
       {tokenWarning !== null && tokenWarning !== ''
         ? <p className="control-note" role="status" data-local-token-warning="true">{tokenWarning}</p>
         : null}
@@ -531,18 +555,17 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
           ...renderConversationNodes(projectedNodes, buildRenderContext(true)),
           ...(hasLiveStream
             ? [<div key={liveAnswerSlotKey} className="sage-node-slot" data-node-kind="answer">
-              <div className="assistant-message streaming-message sage-chat-answer"
+              <div className="assistant-message streaming-message sage-chat-answer msg-assistant-editorial"
                 aria-label="正在生成"
                 data-stream-matter={matterRef ?? ''}
                 data-stream-phase={streamPhase}
                 data-executing={execution === 'executing' && streamPhase !== 'settling' ? 'true' : 'false'}>
-                <div className="assistant-heading">
-                  {activeExpertRecord === undefined ? null : <ExpertPortrait expertId={activeExpertRecord.id} alias={activeExpertRecord.alias} fallbackUrl={activeExpertRecord.avatar} size={20} />}
-                  <strong>Sage</strong>
-                  {execution === 'executing' && streamPhase !== 'settling'
-                    ? <span className="sage-status-dot" aria-hidden="true" />
-                    : null}
-                </div>
+                {renderAssistantHeading(
+                  null,
+                  execution === 'executing' && streamPhase !== 'settling'
+                    ? <ThinkingDot className="sage-status-dot" />
+                    : null,
+                )}
                 {streamingReasoning.map((block, position) => <ReasoningDisclosure
                   key={block.index} block={block}
                   expanded={isReasoningExpanded(block.index)}
@@ -558,16 +581,15 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
             : []),
           ...(hasSettlingStale
             ? [<div key={liveAnswerSlotKey} className="sage-node-slot" data-node-kind="answer">
-              <div className="assistant-message streaming-message sage-chat-answer"
+              <div className="assistant-message streaming-message sage-chat-answer msg-assistant-editorial"
                 aria-label="正在同步回复"
                 data-stream-matter={matterRef ?? ''}
                 data-stream-phase="settling-stale"
                 data-executing="false">
-                <div className="assistant-heading">
-                  {activeExpertRecord === undefined ? null : <ExpertPortrait expertId={activeExpertRecord.id} alias={activeExpertRecord.alias} fallbackUrl={activeExpertRecord.avatar} size={20} />}
-                  <strong>Sage</strong>
-                  <span className="sage-tone-badge" data-tone="warning">等待同步归档 · 已保底保留</span>
-                </div>
+                {renderAssistantHeading(
+                  null,
+                  <span className="sage-tone-badge" data-tone="warning">等待同步归档 · 已保底保留</span>,
+                )}
                 {settlingStale.reasoning.map((block) => <ReasoningDisclosure
                   key={block.index} block={block}
                   expanded={isReasoningExpanded(block.index)}
@@ -591,8 +613,8 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
     </div>
     <div className="conversation-tail">
       {hasPendingSend
-        ? <div className="user-message pending-send-echo" data-pending-send="true" data-client-request-id={pendingSend.clientRequestId} role="status" aria-live="polite">
-          <span>{pendingSend.text}</span>
+        ? <div className="user-message msg-user-pillow pending-send-echo" data-pending-send="true" data-client-request-id={pendingSend.clientRequestId} role="status" aria-live="polite">
+          <span>{stripInjectedUserContext(pendingSend.text).displayUserText}</span>
           <small className="pending-send-badge">发送中（待服务确认）</small>
         </div>
         : null}
@@ -707,9 +729,9 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
       <div ref={transcriptEndRef} aria-hidden="true" data-transcript-end="true" />
     </div>
   </div>
-    {showScrollBottom && (messages.length > 0 || turns.length > 0)
+    {showScrollBottom && (messages.length > 0 || turns.length > 0 || hasLiveStream)
       ? <div className="session-scroll-bottom-row">
-        <button type="button" className="text-button scroll-bottom-pill" aria-label="回到底部"
+        <button type="button" className="text-button scroll-bottom-pill scroll-to-latest-btn" aria-label="回到底部"
           onClick={() => {
             const node = scrollerRef.current
             const end = transcriptEndRef.current
@@ -721,7 +743,7 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
             })
             scrollNodeToTarget(node, target)
           }}>
-          <Icon name="down" size={14} /> 回到底部
+          <Icon name="down" size={14} /> 回到最新
         </button>
       </div>
       : null}

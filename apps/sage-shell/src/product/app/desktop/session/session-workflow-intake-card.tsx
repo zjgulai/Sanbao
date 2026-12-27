@@ -46,6 +46,7 @@ export function SessionWorkflowIntakeCard({
 }): ReactNode {
   const [category, setCategory] = useState<string>(WORKFLOW_INTAKE_CATEGORIES[0])
   const [note, setNote] = useState('')
+  const [showProgress, setShowProgress] = useState(false)
   const items = attachments?.state === 'read'
     ? attachments.items.filter((item) => item.stage !== 'cancelled' && item.stage !== 'sent')
     : []
@@ -56,9 +57,21 @@ export function SessionWorkflowIntakeCard({
     <section className="sage-chat-card-l2 sage-workflow-intake" data-node-kind="workflow-intake" aria-label={`补充资料：${workflowTitle}`}>
       <header className="sage-chat-card-head">
         <strong><Icon name="file" size={14} /> {`补充资料 · ${workflowTitle}`}</strong>
-        <span className="sage-tone-badge" data-tone="brand">{`已选 ${String(items.length)} 份资料`}</span>
+        <div className="sage-plan-actions">
+          <button
+            type="button"
+            className="text-button intake-topbar-toggle"
+            aria-expanded={showProgress}
+            onClick={() => setShowProgress((prev) => !prev)}>
+            运行进度
+          </button>
+          <span className="sage-tone-badge" data-tone="brand">{`已选 ${String(items.length)} 份资料`}</span>
+        </div>
       </header>
-      <div className="sage-workflow-intake-block">
+      {showProgress ? (
+        <p className="control-note" role="status">当前阶段：1 补充资料 → 2 确认方案 → 3 执行交付 → 4 验收归档</p>
+      ) : null}
+      <div className="sage-workflow-intake-block intake-slot-s3">
         <span className="sage-workflow-intake-label">商品品类</span>
         <div className="sage-workflow-intake-pills" role="group" aria-label="商品品类">
           {WORKFLOW_INTAKE_CATEGORIES.map((entry) => (
@@ -73,7 +86,7 @@ export function SessionWorkflowIntakeCard({
           ))}
         </div>
       </div>
-      <div className="sage-workflow-intake-block">
+      <div className="sage-workflow-intake-block intake-dropzone-s3">
         <div className="sage-workflow-intake-rowhead">
           <span className="sage-workflow-intake-label">待处理图片或文件</span>
           {onPickAttachments !== undefined
@@ -91,7 +104,7 @@ export function SessionWorkflowIntakeCard({
             ))}
           </ul>}
       </div>
-      <div className="sage-workflow-intake-block">
+      <div className="sage-workflow-intake-block intake-slot-s3">
         <label className="sage-workflow-intake-label" htmlFor="sage-wf-intake-note">补充说明（选填）</label>
         <input
           id="sage-wf-intake-note"

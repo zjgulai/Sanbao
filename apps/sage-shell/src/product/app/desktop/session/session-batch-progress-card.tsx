@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { DesktopArtifacts } from '../client/client.js'
+import { ThinkingDot } from '../ui/atelier-primitives.js'
 import { Icon } from '../ui/icons.js'
 import type { DesktopPlans } from './session.js'
 
@@ -43,7 +44,7 @@ export function SessionBatchProgressCard({
     return (
       <section className="sage-chat-card-l2 sage-batch-progress" data-node-kind="batch-progress" data-tone="brand" aria-label="批次处理进度">
         <header className="sage-chat-card-head">
-          <strong><Icon name="progress" size={14} /> {`分项处理进度 · 已产出 ${String(readyArtifacts.length)} / ${String(chips.length)}`}</strong>
+          <strong><ThinkingDot /> {`分项处理进度 · 已产出 ${String(readyArtifacts.length)} / ${String(chips.length)}`}</strong>
           {onStopExecution !== undefined
             ? <button type="button" className="text-button" onClick={onStopExecution}>取消运行</button>
             : null}
@@ -51,6 +52,7 @@ export function SessionBatchProgressCard({
         <div className="sage-batch-chips">
           {chips.map((item) => (
             <span key={item.key} className="sage-batch-chip" data-batch-state={item.state}>
+              {item.state === 'running' ? <ThinkingDot /> : null}
               {item.state === 'done' ? `${item.label} · 已完成` : item.state === 'running' ? `${item.label} · 进行中` : item.label}
             </span>
           ))}

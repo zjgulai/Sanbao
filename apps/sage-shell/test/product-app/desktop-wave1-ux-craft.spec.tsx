@@ -87,10 +87,16 @@ describe('Wave 1 UI/UX craft & P0 closure regressions', () => {
       expirySelect.dispatchEvent(new Event('change', { bubbles: true }))
     })
     const allowBtn = host.querySelector<HTMLButtonElement>('button.primary-button')!
-    // ADR-0639: high-risk tool (`bash`) requires explicit 2-step arming before dispatch.
+    // ADR-0723: high-risk tool (`bash`) stays disabled until sign-off checkbox is checked.
+    expect(allowBtn.textContent).toBe('批准并执行')
+    expect(allowBtn.disabled).toBe(true)
     act(() => { allowBtn.click() })
     expect(onAnswerApproval).toHaveBeenCalledTimes(0)
-    expect(allowBtn.textContent).toBe('确认允许这一次')
+
+    const riskCheck = host.querySelector<HTMLInputElement>('.action-dock-risk-confirm input[type="checkbox"]')!
+    expect(riskCheck).not.toBeNull()
+    act(() => { riskCheck.click() })
+    expect(allowBtn.disabled).toBe(false)
     act(() => {
       allowBtn.click()
       allowBtn.click()

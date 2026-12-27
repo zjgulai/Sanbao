@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 
 import type { DesktopUsage } from '../client/client.js'
+import { ExpertPortrait } from '../ui/expert-avatar.js'
 import { Icon } from '../ui/icons.js'
 import { SessionQuoteCard, copyAdminReminderText, resolveQuoteClosureContexts } from './session-quote-card.js'
 import type { StoreQuoteFormInput, StoreQuoteView, StoreRunView } from '../extensions/store-run-contract.js'
@@ -21,6 +22,17 @@ import {
   type EstimatePanelData,
   type EstimatePanelState,
 } from './session-estimate-panel.js'
+
+const PLAN_STEP_SEALS: readonly { readonly expertId: string; readonly alias: string }[] = [
+  { expertId: 'AGT-001', alias: '衡远' },
+  { expertId: 'AGT-008', alias: '观潮' },
+  { expertId: 'AGT-022', alias: '觅位' },
+  { expertId: 'AGT-015', alias: '明察' },
+]
+
+function stepSealFor(stepNo: number): { readonly expertId: string; readonly alias: string } {
+  return PLAN_STEP_SEALS[Math.abs(stepNo - 1) % PLAN_STEP_SEALS.length]!
+}
 
 const STEP_READINESS_LABEL: Readonly<Record<'ready' | 'not-ready' | 'unknown', { readonly text: string; readonly tone: 'success' | 'warning' | 'brand' }>> = {
   ready: { text: '已就绪', tone: 'success' },
@@ -99,7 +111,7 @@ export function SessionPlanCard({ plans, matterRef, usage, knowledgeBasisSummary
 
   if (plans === undefined || plans === null) return null
   if (plans.state === 'unavailable') {
-    return <section className="sage-chat-card-l1 sage-plan-card" aria-label="行动方案">
+    return <section className="sage-chat-card-l1 sage-plan-card plan-card-atelier" aria-label="行动方案">
       <div className="sage-chat-card-head">
         <strong><Icon name="clock" size={14} /> 行动方案</strong>
         <span className="sage-tone-badge" data-tone="warning">暂不可用</span>
@@ -270,7 +282,7 @@ export function SessionPlanCard({ plans, matterRef, usage, knowledgeBasisSummary
     await prepareStep(prepared.planId, prepared.planTitle, prepared.stepNo)
   }
 
-  return <section className="sage-chat-card-l2 sage-plan-card" data-tone="brand" aria-label="行动方案">
+  return <section className="sage-chat-card-l2 sage-plan-card plan-card-atelier" data-tone="brand" aria-label="行动方案">
     <div className="sage-chat-card-head">
       <h3><Icon name="check" size={14} /> 行动方案（{String(plans.plans.length)}）</h3>
       {plans.lastStepRun !== undefined && plans.lastStepRun !== null
@@ -317,7 +329,7 @@ export function SessionPlanCard({ plans, matterRef, usage, knowledgeBasisSummary
             </span>
             <button
               type="button"
-              className="text-button"
+              className="text-button plan-add-step-tonal"
               aria-label={`添加步骤 ${plan.title}`}
               disabled={busyKey !== null || steps.length >= PLAN_STEP_MAX_COUNT}
               onClick={() => { setAddingPlanId(plan.planId); setNewStepDraft('') }}>
@@ -369,8 +381,9 @@ export function SessionPlanCard({ plans, matterRef, usage, knowledgeBasisSummary
           {steps.map((step, idx) => {
             const displayStepNo = idx + 1
             const badge = STEP_READINESS_LABEL[step.readiness]
+            const seal = stepSealFor(displayStepNo)
             const isEditingStep = editingStepKey === step.key
-            return <li key={step.key} className="sage-plan-step">
+            return <li key={step.key} className="sage-plan-step plan-step-atelier-row">
               {isEditingStep
                 ? <>
                   <input
@@ -423,6 +436,7 @@ export function SessionPlanCard({ plans, matterRef, usage, knowledgeBasisSummary
                         }}>
                         准备确认卡
                       </button>}
+                    <ExpertPortrait expertId={seal.expertId} alias={seal.alias} size={24} />
                   </div>
                 </>}
             </li>
@@ -501,11 +515,11 @@ export function SessionPlanCard({ plans, matterRef, usage, knowledgeBasisSummary
               ? <>
                 <button
                   type="button"
-                  className="primary-button"
+                  className="primary-button plan-approve-primary"
                   disabled={busyKey !== null}
                   aria-label={`签收方案 ${plan.title}`}
                   onClick={() => { void acceptPlan(plan.planId) }}>
-                  签收方案
+                  批准计划并开始执行
                 </button>
                 <span className="control-note">签收仅确认方案范围，不会自动执行。</span>
               </>

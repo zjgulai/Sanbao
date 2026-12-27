@@ -136,6 +136,24 @@ export function Sidebar({ page, hasActiveMatter, navigate, account, preferences,
 }): ReactNode {
   const [collapsed, setCollapsed] = useState(() => consumeUiChromeRecoveryField('sidebarCollapsed') ?? false)
   const [mobileExpanded, setMobileExpanded] = useState(false)
+  const [stageOpen, setStageOpen] = useState(false)
+  const [stageSidebarExpanded, setStageSidebarExpanded] = useState(false)
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined
+    const onStageChange = (event: Event) => {
+      const open = (event as CustomEvent<{ readonly open?: boolean }>).detail?.open === true
+      setStageOpen(open)
+      if (!open) setStageSidebarExpanded(false)
+    }
+    window.addEventListener('sage:stage-open-change', onStageChange)
+    return () => window.removeEventListener('sage:stage-open-change', onStageChange)
+  }, [])
+  useEffect(() => {
+    if (typeof document === 'undefined') return
+    const expanded = stageOpen && stageSidebarExpanded
+    const shell = document.querySelector('.sage-desktop') ?? document.querySelector('.desktop-shell')
+    shell?.classList.toggle('is-stage-sidebar-expanded', expanded)
+  }, [stageOpen, stageSidebarExpanded])
   const [expandedGroups, setExpandedGroups] = useState<ReadonlySet<string>>(() => new Set(consumeUiChromeRecoveryField('expandedSidebarGroups') ?? []))
   const chromeRef = useRef({ collapsed, expandedGroups })
   chromeRef.current = { collapsed, expandedGroups }
@@ -373,17 +391,27 @@ export function Sidebar({ page, hasActiveMatter, navigate, account, preferences,
     </button>
   }
   const activeNavPage: Page | null = hasActiveMatter === true ? null : page
-  return <aside className={`product-sidebar ${collapsed ? 'collapsed' : ''} ${mobileExpanded ? 'mobile-expanded' : ''}`} aria-label="桌面侧栏">
+  const sidebarClassName = [
+    'product-sidebar',
+    collapsed && !stageOpen ? 'collapsed' : '',
+    mobileExpanded ? 'mobile-expanded' : '',
+    stageOpen ? 'is-stage-rail' : '',
+    stageOpen && stageSidebarExpanded ? 'is-stage-sidebar-expanded' : '',
+  ].filter(Boolean).join(' ')
+  return <aside className={sidebarClassName} aria-label="桌面侧栏">
     <div className="sidebar-top">
       {/* Reserve source titlebar geometry; native window controls remain main-owned. */}
       <span className="window-dots" aria-hidden="true" />
       <div className="sg-brand-row">
         <SageBrandLogo width={78} height={24} />
       </div>
-      <button className="icon-button" aria-label={collapsed ? '展开侧栏' : '收起侧栏'} title={collapsed ? '展开侧栏' : '收起侧栏'} aria-expanded={!collapsed}
-        aria-controls="desktop-sidebar-content" onClick={() => setCollapsed(value => !value)}><Icon name="panel" /></button>
+      {stageOpen
+        ? <button type="button" className="icon-button stage-rail-expand-btn" aria-label={stageSidebarExpanded ? '收起侧栏回到图标条' : '展开侧栏'} title={stageSidebarExpanded ? '收起侧栏回到图标条' : '展开侧栏'} aria-expanded={stageSidebarExpanded}
+          aria-controls="desktop-sidebar-content" onClick={() => setStageSidebarExpanded(value => !value)}><Icon name="panel" /></button>
+        : <button className="icon-button" aria-label={collapsed ? '展开侧栏' : '收起侧栏'} title={collapsed ? '展开侧栏' : '收起侧栏'} aria-expanded={!collapsed}
+          aria-controls="desktop-sidebar-content" onClick={() => setCollapsed(value => !value)}><Icon name="panel" /></button>}
     </div>
-    <nav id="desktop-sidebar-content" className="sidebar-content" aria-label="主导航" hidden={collapsed}>
+    <nav id="desktop-sidebar-content" className="sidebar-content" aria-label="主导航" hidden={collapsed && !stageOpen}>
       <div className="sidebar-primary">
         <button className={`sidebar-row new-task ${activeNavPage === '新任务' ? 'active' : ''}`} aria-label="新任务" title="新任务" aria-current={activeNavPage === '新任务' ? 'page' : undefined} onClick={() => navigate('新任务')}><Icon name="compose" />新任务<kbd className="sidebar-kbd">⌘N</kbd></button>
         <SidebarAttention summary={attention} onSelectItem={(item) => { if (onSelectAttention !== undefined) onSelectAttention(item); else onOpenMatter?.(item.matterRef) }} />

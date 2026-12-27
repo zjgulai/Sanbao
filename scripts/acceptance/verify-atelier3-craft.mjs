@@ -37,13 +37,16 @@ const REPO_ROOT = fileURLToPath(new URL('../..', import.meta.url))
 const SHELL_ROOT = join(REPO_ROOT, 'apps', 'sage-shell')
 const BUNDLE_PATH = join(SHELL_ROOT, 'lib', 'main', 'desktop-bundle.js')
 const EXPECTED_BROWSER_BIN = '/Applications/ego lite.app/Contents/MacOS/ego lite'
-const DEFAULT_MAX_BUNDLE_BYTES = 3_358_000
+const DEFAULT_MAX_BUNDLE_BYTES = 3_360_000
 const HARD_CAP_BUNDLE_BYTES = 3_365_000
-const DEFAULT_REPORT_PATH = '/private/tmp/sage-design-3-d1/verify-atelier3-craft-report.json'
+const DEFAULT_REPORT_PATH = '/private/tmp/sage-design-3-d3/verify-atelier3-craft-report.json'
 
 const LINE_COUNT_CAPS = Object.freeze([
   { relPath: 'apps/sage-shell/src/main/index.ts', maxLines: 1431 },
+  { relPath: 'apps/sage-shell/src/product/app/desktop/page.tsx', maxLines: 750 },
   { relPath: 'apps/sage-shell/src/product/app/desktop/session/styles-session.ts', maxLines: 223 },
+  { relPath: 'apps/sage-shell/src/product/app/desktop/styles-overhaul.ts', maxLines: 799 },
+  { relPath: 'apps/sage-shell/src/product/app/desktop/session/session-view.tsx', maxLines: 799 },
 ])
 
 const THEMES = [
@@ -940,6 +943,7 @@ async function main() {
     sealPaletteCheck,
     corePages: {},
     waveD2: {},
+    waveD3: {},
     collapsed800: {},
     surfaces: [],
     pageErrors: [],
@@ -1386,6 +1390,267 @@ async function main() {
     }
 
     // ------------------------------------------------------------------
+    // 2b. Wave D3 (ADR-0723): Editorial Thread, ThinkingTraceRail, 3-Breakpoint Dual-Stage, & Levitating ActionDock
+    // ------------------------------------------------------------------
+    // D3.1 Editorial Thread + ThinkingTraceRail (streaming-chat @ 1440x900)
+    await browser.nav(harnessUrl({ page: '新任务', scenario: 'streaming-chat', theme: 'fashion-editorial', colorMode: 'light' }), 1440, 900)
+    await browser.waitFor('document.querySelector(".msg-assistant-editorial") !== null && document.querySelector(".msg-user-pillow") !== null')
+    const d3EditorialAudit = await browser.evalJson(buildDomAuditExpression({ label: 'waveD3:editorial-1440' }))
+    const d3EditorialChecks = await browser.evalJson(`(() => {
+      const assistant = document.querySelector('.msg-assistant-editorial');
+      const aCs = assistant ? getComputedStyle(assistant) : null;
+      const assistantBorderZero = aCs !== null
+        && parseFloat(aCs.borderTopWidth) === 0
+        && parseFloat(aCs.borderRightWidth) === 0
+        && parseFloat(aCs.borderBottomWidth) === 0
+        && parseFloat(aCs.borderLeftWidth) === 0;
+      const assistantBgTransparent = aCs !== null && (aCs.backgroundColor === 'rgba(0, 0, 0, 0)' || aCs.backgroundColor === 'transparent');
+      const heading = assistant ? assistant.querySelector('.assistant-heading') : null;
+      const headingHasSage = heading !== null && (heading.textContent || '').includes('Sage');
+      const seal = heading ? heading.querySelector('.expert-mineral-seal') : null;
+      const sealRect = seal ? seal.getBoundingClientRect() : null;
+      const seal24Ok = sealRect !== null && Math.abs(sealRect.width - 24) <= 1.5 && Math.abs(sealRect.height - 24) <= 1.5;
+
+      const userSpan = document.querySelector('.msg-user-pillow > span');
+      const uCs = userSpan ? getComputedStyle(userSpan) : null;
+      const probe = document.createElement('div');
+      probe.style.backgroundColor = 'var(--sage-raised)';
+      document.body.appendChild(probe);
+      const s3Computed = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      const userBorderZero = uCs !== null
+        && parseFloat(uCs.borderTopWidth) === 0
+        && parseFloat(uCs.borderRightWidth) === 0
+        && parseFloat(uCs.borderBottomWidth) === 0
+        && parseFloat(uCs.borderLeftWidth) === 0;
+      const userS3Bg = uCs !== null && uCs.backgroundColor === s3Computed;
+      const userRadius12 = uCs !== null && uCs.borderRadius === '12px';
+
+      const bodyText = document.body.innerText || '';
+      const hasSageTagLeak = /<\\/?sage_[a-z0-9_]+/iu.test(bodyText);
+
+      const rail = document.querySelector('details.thinking-trace-rail');
+      const summary = rail ? rail.querySelector('summary.thinking-trace-summary') : null;
+      const collapsedInitially = rail !== null && rail.open === false;
+      let toggledOpen = false;
+      let stepRowsVisible = 0;
+      let collapsedAgain = false;
+      if (rail && summary) {
+        summary.click();
+        toggledOpen = rail.open === true;
+        stepRowsVisible = rail.querySelectorAll('.thinking-trace-body .session-step-row').length;
+        summary.click();
+        collapsedAgain = rail.open === false;
+      }
+
+      return {
+        assistantBorderZero,
+        assistantBgTransparent,
+        headingHasSage,
+        seal24Ok,
+        userBorderZero,
+        userS3Bg,
+        userRadius12,
+        hasSageTagLeak,
+        hasThinkingRail: rail !== null,
+        collapsedInitially,
+        toggledOpen,
+        stepRowsVisible,
+        collapsedAgain,
+      };
+    })()`)
+    const d3EditorialOk = d3EditorialAudit.pass
+      && d3EditorialChecks.assistantBorderZero
+      && d3EditorialChecks.assistantBgTransparent
+      && d3EditorialChecks.headingHasSage
+      && d3EditorialChecks.seal24Ok
+      && d3EditorialChecks.userBorderZero
+      && d3EditorialChecks.userS3Bg
+      && d3EditorialChecks.userRadius12
+      && !d3EditorialChecks.hasSageTagLeak
+      && d3EditorialChecks.hasThinkingRail
+      && d3EditorialChecks.collapsedInitially
+      && d3EditorialChecks.toggledOpen
+      && d3EditorialChecks.stepRowsVisible > 0
+      && d3EditorialChecks.collapsedAgain
+    report.waveD3.editorialAndThinking = { ...d3EditorialAudit, checks: d3EditorialChecks, pass: d3EditorialOk }
+    if (!d3EditorialOk) {
+      failures.push(`waveD3:editorial failed (${JSON.stringify(d3EditorialChecks)}, auditPass=${d3EditorialAudit.pass})`)
+    }
+
+    // D3.2 Dual-Stage 1440x900 (52 + 548 + 840 = 1440) + Esc restore (256px + focus restore)
+    await browser.nav(harnessUrl({ page: '新任务', scenario: 'A11-companion-browser', theme: 'fashion-editorial', colorMode: 'light' }), 1440, 900)
+    await browser.waitFor('document.querySelector(".artifact-trigger-card .artifact-trigger-cta") !== null')
+    const sidebarBeforeStage = await browser.evalJson('Math.round(document.querySelector(".product-sidebar")?.getBoundingClientRect().width ?? 0)')
+    await browser.evalJson(`(() => {
+      const btn = document.querySelector('.artifact-trigger-card .artifact-trigger-cta');
+      btn.setAttribute('data-d3-focus-sentinel', 'true');
+      btn.focus();
+      btn.click();
+      return true;
+    })()`)
+    await browser.waitFor('document.querySelector(".artifact-stage-pane") !== null')
+    await new Promise((r) => setTimeout(r, 420))
+    const d3Stage1440Audit = await browser.evalJson(buildDomAuditExpression({ label: 'waveD3:stage-1440' }))
+    const d3Stage1440Geom = await browser.evalJson(`(() => {
+      const sb = Math.round(document.querySelector('.product-sidebar')?.getBoundingClientRect().width ?? 0);
+      const thread = Math.round(document.querySelector('.session-page.is-stage-open .session-main')?.getBoundingClientRect().width ?? 0);
+      const stage = Math.round(document.querySelector('.artifact-stage-pane')?.getBoundingClientRect().width ?? 0);
+      return { sidebar: sb, thread, stage, sum: sb + thread + stage, overflowX: document.documentElement.scrollWidth > window.innerWidth + 1 };
+    })()`)
+    await browser.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
+    await browser.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
+    await browser.waitFor('document.querySelector(".artifact-stage-pane") === null')
+    await new Promise((r) => setTimeout(r, 420))
+    const d3EscRestore = await browser.evalJson(`(() => {
+      const sb = Math.round(document.querySelector('.product-sidebar')?.getBoundingClientRect().width ?? 0);
+      const active = document.activeElement;
+      const focusRestored = active !== null
+        && (active.getAttribute('data-d3-focus-sentinel') === 'true' || active.classList.contains('artifact-trigger-cta'));
+      return {
+        restoredSidebar: sb,
+        focusRestored,
+        activeTag: active ? active.tagName : null,
+        activeClass: active ? active.className : null,
+      };
+    })()`)
+    const d3Stage1440Ok = d3Stage1440Audit.pass
+      && Math.abs(sidebarBeforeStage - 256) <= 1
+      && Math.abs(d3Stage1440Geom.sidebar - 52) <= 1
+      && Math.abs(d3Stage1440Geom.thread - 548) <= 1
+      && Math.abs(d3Stage1440Geom.stage - 840) <= 1
+      && Math.abs(d3Stage1440Geom.sum - 1440) <= 2
+      && !d3Stage1440Geom.overflowX
+      && Math.abs(d3EscRestore.restoredSidebar - 256) <= 1
+      && d3EscRestore.focusRestored
+    report.waveD3.dualStage1440 = {
+      ...d3Stage1440Audit,
+      sidebarBeforeStage,
+      geometry: d3Stage1440Geom,
+      escRestore: d3EscRestore,
+      pass: d3Stage1440Ok,
+    }
+    if (!d3Stage1440Ok) {
+      failures.push(`waveD3:dualStage1440 failed (geom=${JSON.stringify(d3Stage1440Geom)}, esc=${JSON.stringify(d3EscRestore)}, auditPass=${d3Stage1440Audit.pass})`)
+    }
+
+    // D3.3 Dual-Stage 1024x900 (52 + 412 + 560 = 1024, overflowX === 0)
+    await browser.nav(harnessUrl({ page: '新任务', scenario: 'A11-companion-browser', stageMode: 'companion-browser', theme: 'fashion-editorial', colorMode: 'light' }), 1024, 900)
+    await browser.waitFor('document.querySelector(".artifact-stage-pane") !== null')
+    await new Promise((r) => setTimeout(r, 420))
+    const d3Stage1024Audit = await browser.evalJson(buildDomAuditExpression({ label: 'waveD3:stage-1024' }))
+    const d3Stage1024Geom = await browser.evalJson(`(() => {
+      const sb = Math.round(document.querySelector('.product-sidebar')?.getBoundingClientRect().width ?? 0);
+      const thread = Math.round(document.querySelector('.session-page.is-stage-open .session-main')?.getBoundingClientRect().width ?? 0);
+      const stage = Math.round(document.querySelector('.artifact-stage-pane')?.getBoundingClientRect().width ?? 0);
+      return { sidebar: sb, thread, stage, sum: sb + thread + stage, overflowX: document.documentElement.scrollWidth > window.innerWidth + 1 };
+    })()`)
+    const d3Stage1024Ok = d3Stage1024Audit.pass
+      && Math.abs(d3Stage1024Geom.sidebar - 52) <= 1
+      && Math.abs(d3Stage1024Geom.thread - 412) <= 1
+      && Math.abs(d3Stage1024Geom.stage - 560) <= 1
+      && Math.abs(d3Stage1024Geom.sum - 1024) <= 2
+      && !d3Stage1024Geom.overflowX
+    report.waveD3.dualStage1024 = { ...d3Stage1024Audit, geometry: d3Stage1024Geom, pass: d3Stage1024Ok }
+    if (!d3Stage1024Ok) {
+      failures.push(`waveD3:dualStage1024 failed (geom=${JSON.stringify(d3Stage1024Geom)}, auditPass=${d3Stage1024Audit.pass})`)
+    }
+
+    // D3.4 Dual-Stage 800x900 (52 + 748 = 800, back btn visible, overflowX === 0, 36px macOS traffic-light clearance)
+    await browser.nav(harnessUrl({ page: '新任务', scenario: 'A11-companion-browser', stageMode: 'companion-browser', theme: 'fashion-editorial', colorMode: 'light' }), 800, 900)
+    await browser.waitFor('document.querySelector(".artifact-stage-pane") !== null')
+    await browser.evalJson(`new Promise((res) => {
+      document.querySelector('.sage-desktop')?.setAttribute('data-macos-traffic-lights', 'true');
+      requestAnimationFrame(() => requestAnimationFrame(() => res(true)));
+    })`)
+    await new Promise((r) => setTimeout(r, 420))
+    const d3Stage800Audit = await browser.evalJson(buildDomAuditExpression({ label: 'waveD3:stage-800', checkTrafficLights: true }))
+    const d3Stage800Geom = await browser.evalJson(`(() => {
+      const sb = Math.round(document.querySelector('.product-sidebar')?.getBoundingClientRect().width ?? 0);
+      const stage = Math.round(document.querySelector('.artifact-stage-pane')?.getBoundingClientRect().width ?? 0);
+      const backBtn = document.querySelector('.artifact-stage-back-btn');
+      const backRect = backBtn ? backBtn.getBoundingClientRect() : null;
+      const backBtnVisible = backBtn !== null && getComputedStyle(backBtn).display !== 'none' && backRect !== null && backRect.width > 10 && backRect.height > 10;
+      const header = document.querySelector('.session-page.is-stage-open .session-header');
+      const headerPadLeft = header ? Math.round(parseFloat(getComputedStyle(header).paddingLeft) || 0) : 0;
+      const sbTop = document.querySelector('.product-sidebar.is-stage-rail .sidebar-top');
+      const sbTopPadTop = sbTop ? Math.round(parseFloat(getComputedStyle(sbTop).paddingTop) || 0) : 0;
+      return {
+        sidebar: sb,
+        stage,
+        sum: sb + stage,
+        backBtnVisible,
+        headerPadLeft,
+        sbTopPadTop,
+        overflowX: document.documentElement.scrollWidth > window.innerWidth + 1,
+      };
+    })()`)
+    const d3Stage800Ok = d3Stage800Audit.pass
+      && Math.abs(d3Stage800Geom.sidebar - 52) <= 1
+      && Math.abs(d3Stage800Geom.stage - 748) <= 1
+      && d3Stage800Geom.backBtnVisible
+      && d3Stage800Geom.headerPadLeft >= 36
+      && d3Stage800Geom.sbTopPadTop >= 36
+      && !d3Stage800Geom.overflowX
+      && d3Stage800Audit.trafficLightOverlaps.length === 0
+    report.waveD3.dualStage800 = { ...d3Stage800Audit, geometry: d3Stage800Geom, pass: d3Stage800Ok }
+    if (!d3Stage800Ok) {
+      failures.push(`waveD3:dualStage800 failed (geom=${JSON.stringify(d3Stage800Geom)}, tlOverlaps=${d3Stage800Audit.trafficLightOverlaps.length}, auditPass=${d3Stage800Audit.pass})`)
+    }
+
+    // D3.5 Levitating ActionDock high-risk solid-disabled (opacity === '1') -> checkbox unlocks 批准并执行
+    await browser.nav(harnessUrl({ page: '新任务', scenario: 'action-dock-approval', theme: 'fashion-editorial', colorMode: 'light' }), 1440, 900)
+    await browser.waitFor('document.querySelector(".sage-action-dock.action-dock-levitating") !== null')
+    const d3ActionDockAudit = await browser.evalJson(buildDomAuditExpression({ label: 'waveD3:actiondock-1440' }))
+    const d3ActionDockChecks = await browser.evalJson(`(() => {
+      const dock = document.querySelector('.sage-action-dock.action-dock-levitating');
+      const dockCs = dock ? getComputedStyle(dock) : null;
+      const borderLeft3px = dockCs !== null && dockCs.borderLeftWidth === '3px';
+      const impactWell = dock ? dock.querySelector('.action-dock-impact-well') : null;
+      const wellCs = impactWell ? getComputedStyle(impactWell) : null;
+      const impactBorderZero = wellCs !== null
+        && parseFloat(wellCs.borderTopWidth) === 0
+        && parseFloat(wellCs.borderRightWidth) === 0
+        && parseFloat(wellCs.borderBottomWidth) === 0
+        && parseFloat(wellCs.borderLeftWidth) === 0;
+      const btn = dock ? dock.querySelector('.action-dock-approve-btn') : null;
+      const checkbox = dock ? dock.querySelector('.action-dock-risk-confirm input[type="checkbox"]') : null;
+      const disabledBefore = btn !== null && btn.disabled === true;
+      const opacityBefore = btn ? getComputedStyle(btn).opacity : null;
+      const labelBefore = btn ? (btn.textContent || '').trim() : null;
+      let disabledAfter = null;
+      let labelAfter = null;
+      if (checkbox && btn) {
+        checkbox.click();
+        disabledAfter = btn.disabled;
+        labelAfter = (btn.textContent || '').trim();
+      }
+      return {
+        borderLeft3px,
+        impactBorderZero,
+        hasCheckbox: checkbox !== null,
+        disabledBefore,
+        opacityBefore,
+        labelBefore,
+        disabledAfter,
+        labelAfter,
+      };
+    })()`)
+    const d3ActionDockOk = d3ActionDockAudit.pass
+      && d3ActionDockChecks.borderLeft3px
+      && d3ActionDockChecks.impactBorderZero
+      && d3ActionDockChecks.hasCheckbox
+      && d3ActionDockChecks.disabledBefore === true
+      && d3ActionDockChecks.opacityBefore === '1'
+      && d3ActionDockChecks.labelBefore === '批准并执行'
+      && d3ActionDockChecks.disabledAfter === false
+      && d3ActionDockChecks.labelAfter === '批准并执行'
+    report.waveD3.levitatingActionDock = { ...d3ActionDockAudit, checks: d3ActionDockChecks, pass: d3ActionDockOk }
+    if (!d3ActionDockOk) {
+      failures.push(`waveD3:actiondock failed (${JSON.stringify(d3ActionDockChecks)}, auditPass=${d3ActionDockAudit.pass})`)
+    }
+
+    // ------------------------------------------------------------------
     // 3. All 5 themes x 2 modes = 10 surfaces sweep
     // ------------------------------------------------------------------
     for (const theme of THEMES) {
@@ -1440,6 +1705,7 @@ async function main() {
   console.log(`Lines   : ${lineCountCheck.pass ? 'PASS' : 'FAIL'} (${lineCountCheck.files.map((f) => `${f.relPath.split('/').pop()}=${f.lines}/${f.maxLines}`).join(', ')})`)
   console.log(`CSS     : ${staticCssCheck.pass ? 'PASS' : 'FAIL'} (${staticCssCheck.minifiedCssBytes} B minified, gradients=${staticCssCheck.gradientCount})`)
   console.log(`Wave D2 : home=${report.waveD2.home?.pass ? 'PASS' : 'FAIL'} (chrome=${report.waveD2.home?.chromeRatioPct ?? '?'}%, capsules=${report.waveD2.home?.quickCapsuleCount ?? '?'}), cmdk=${report.waveD2.cmdk?.pass ? 'PASS' : 'FAIL'} (w=${report.waveD2.cmdk?.width ?? '?'}px, pillErr=${report.waveD2.cmdk?.slidingPill?.errorPx ?? '?'}px), toast/scrim=${report.waveD2.toastAndScrim?.pass ? 'PASS' : 'FAIL'} (scrimA=${report.waveD2.toastAndScrim?.scrimAlpha ?? '?'})`)
+  console.log(`Wave D3 : editorial=${report.waveD3.editorialAndThinking?.pass ? 'PASS' : 'FAIL'}, stage1440=${report.waveD3.dualStage1440?.pass ? 'PASS' : 'FAIL'} (${report.waveD3.dualStage1440?.geometry?.sidebar ?? '?'}+${report.waveD3.dualStage1440?.geometry?.thread ?? '?'}+${report.waveD3.dualStage1440?.geometry?.stage ?? '?'}), stage1024=${report.waveD3.dualStage1024?.pass ? 'PASS' : 'FAIL'} (${report.waveD3.dualStage1024?.geometry?.sidebar ?? '?'}+${report.waveD3.dualStage1024?.geometry?.thread ?? '?'}+${report.waveD3.dualStage1024?.geometry?.stage ?? '?'}), stage800=${report.waveD3.dualStage800?.pass ? 'PASS' : 'FAIL'} (${report.waveD3.dualStage800?.geometry?.sidebar ?? '?'}+${report.waveD3.dualStage800?.geometry?.stage ?? '?'}), actionDock=${report.waveD3.levitatingActionDock?.pass ? 'PASS' : 'FAIL'}`)
   console.log(`Seals   : ${sealPaletteCheck.pass ? 'PASS' : 'FAIL'} (module=${sealPaletteCheck.coveredCount ?? 0}/53, DOM=${report.corePages.experts?.seals?.renderedSealCount ?? 0}/53)`)
   console.log(`Settings: ${report.corePages.settings?.pass ? 'PASS' : 'FAIL'} (rail=${report.corePages.settings?.rail?.count ?? 0}/12, indicator=${report.corePages.settings?.indicatorOk}, switches=${report.corePages.settings?.switches?.count ?? 0} @ 36x22)`)
   console.log(`800x900 : home=${report.collapsed800.home?.pass ? 'PASS' : 'FAIL'}, settings=${report.collapsed800.settings?.pass ? 'PASS' : 'FAIL'}`)

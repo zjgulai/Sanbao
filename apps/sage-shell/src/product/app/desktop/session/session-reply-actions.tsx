@@ -66,8 +66,9 @@ export function SessionReplyActions({
   readonly feedbackRequestId: string | null
   readonly onFeedbackRequestId: (requestId: string | null) => void
 }): ReactNode {
+  const sideChatBusy = sideChatLocal?.read().busyKey != null
   return <>
-    <div className="reply-actions" role="group" aria-label="回复操作">
+    <div className="reply-actions" role="group" aria-label="回复操作" data-solid-controls="true">
       <button type="button" className="icon-button" aria-label="复制回复"
         onClick={() => {
           const writeText = typeof navigator !== 'undefined' ? navigator.clipboard?.writeText : undefined
@@ -92,7 +93,8 @@ export function SessionReplyActions({
           })
         }}><Icon name="chat" size={16} /><span className="icon-button-text">评价</span></button>
       <button type="button" className="icon-button" aria-label="从回复新建侧聊"
-        disabled={sideChatLocal?.read().busyKey != null}
+        disabled={sideChatBusy}
+        aria-disabled={sideChatBusy || undefined}
         onClick={(event) => {
           const opener = event.currentTarget
           if (sideChatLocal?.read().busyKey != null) return

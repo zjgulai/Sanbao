@@ -94,6 +94,29 @@ export function CommandApprovalPreview({
   )
 }
 
+export function HighRiskSignOffConfirm({
+  checked,
+  disabled,
+  onChange,
+}: {
+  readonly checked: boolean
+  readonly disabled: boolean
+  readonly onChange: (checked: boolean) => void
+}): ReactNode {
+  return (
+    <label className="action-dock-risk-confirm" data-high-risk-confirm="true">
+      <input
+        type="checkbox"
+        checked={checked}
+        disabled={disabled}
+        aria-label="我已核对影响范围并确认执行高风险操作"
+        onChange={(event) => onChange(event.currentTarget.checked)}
+      />
+      <span>我已核对影响范围与变更内容，确认批准并执行该高风险操作</span>
+    </label>
+  )
+}
+
 export function WriteApprovalDiffPreview({
   lines,
 }: {

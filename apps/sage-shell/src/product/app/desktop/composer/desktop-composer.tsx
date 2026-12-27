@@ -361,7 +361,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
   }
   return <div className={sessionColumn ? 'home-composer home-composer--session' : 'home-composer'} data-send-readiness={sendBlocked !== null ? sendBlocked : undefined} data-composer-state={composerState}>
     {sessionColumn ? null : <FirstConnectGuide expert={activeExpert ?? null} {...(readoutKnowledge === undefined ? {} : { readoutKnowledge })} {...(onOpenConnectors === undefined ? {} : { onOpenConnectors })} />}
-    <div ref={composerCardRef} className={dragActive ? 'composer composer-with-context composer-drop-hover' : 'composer composer-with-context'}
+    <div ref={composerCardRef} className={dragActive ? 'composer composer-with-context composer-atelier-island composer-drop-hover' : 'composer composer-with-context composer-atelier-island'}
       onDragOver={(event) => {
         if (!event.dataTransfer.types.includes('Files')) return
         event.preventDefault()
@@ -501,7 +501,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
         {(() => {
           const kind = paused ? 'resume' : executing ? (draft.trim() === '' ? 'stop' : 'queue') : 'send'
           if (kind === 'resume') {
-            return <button type="button" className="send-button" data-composer-action="resume"
+            return <button type="button" className="send-button composer-send-circle" data-composer-action="resume"
               aria-label="继续会话" title="继续会话" disabled={busy || uncertain}
               onClick={() => { void onAction('resume') }}><Icon name="progress" size={18} /></button>
           }
@@ -510,17 +510,17 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
               <button type="button" className="composer-steer-button" data-composer-action="steer"
                 aria-label="插话" title="立即插话（下一推理步插入）" disabled={busy || uncertain}
                 onClick={() => { void onAction('send', { mode: 'steer', knowledgeSummary: '执行中插话：仅追加指令文字，不改变当前任务的知识范围' }) }}>插话</button>
-              <button type="button" className="send-button" data-composer-action="queue"
+              <button type="button" className="send-button composer-send-circle" data-composer-action="queue"
                 aria-label="追加到队列" title="执行中 · 追加到队列" disabled={busy || uncertain}
                 onClick={() => { void onAction('send', { mode: 'queue', knowledgeSummary: '执行中补充：仅追加指令文字，不改变当前任务的知识范围' }) }}><Icon name="arrow" size={18} /></button>
             </span>
           }
           if (kind === 'stop') {
-            return <button type="button" className="send-button" data-composer-action="stop"
+            return <button type="button" className="send-button composer-send-circle" data-composer-action="stop"
               aria-label="停止生成" title="停止生成" disabled={busy || uncertain}
               onClick={() => { void onAction('stop') }}><Icon name="stop" size={18} /></button>
           }
-          return <button type="button" className="send-button" data-composer-action="send"
+          return <button type="button" className="send-button composer-send-circle" data-composer-action="send"
             aria-label="发送任务" title={sendBlocked ?? '发送任务'}
             data-send-readiness={sendBlocked !== null ? sendBlocked : undefined}
             disabled={!draft.trim() || busy || uncertain || executing || kb.strictBlocked || (hasSession && canSubmit === false)}

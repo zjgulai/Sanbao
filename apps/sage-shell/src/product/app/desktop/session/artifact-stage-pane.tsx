@@ -1,0 +1,514 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+
+import type { DesktopArtifacts } from '../client/client.js'
+import type { DesktopSubRuns } from '../lifecycle-actions.js'
+import { StatusDot, type StatusDotTone } from '../ui/atelier-primitives.js'
+import { Icon } from '../ui/icons.js'
+import { SegmentedControl, type SegmentedOption } from '../ui/segmented-control.js'
+import type { DesktopObserveOutcome } from './run-log.js'
+import { ArtifactPreviewControls } from './session-artifact-rail.js'
+import { SessionCompanionBrowserPanel } from './session-companion-browser.js'
+import { artifactKindLabel } from './session-copy.js'
+import { SessionParallelSubRunsCard } from './session-parallel-subruns.js'
+
+export type ArtifactStageKind = 'companion-browser' | 'parallel-subruns' | 'artifact'
+
+export interface ArtifactStageRequest {
+  readonly kind: ArtifactStageKind
+  readonly title: string
+  readonly subtitle?: string | undefined
+  readonly summary?: string | undefined
+  readonly artifactId?: string | undefined
+  readonly view?: string | undefined
+  readonly triggerEl?: HTMLElement | null | undefined
+}
+
+export interface ArtifactStageController {
+  readonly open: boolean
+  readonly request: ArtifactStageRequest | null
+  readonly activeView: string
+  readonly openStage: (req: ArtifactStageRequest) => void
+  readonly closeStage: () => void
+  readonly setActiveView: (view: string) => void
+}
+
+const STAGE_OPEN_EVENT = 'sage:open-artifact-stage'
+const STAGE_CHANGE_EVENT = 'sage:stage-open-change'
+
+export function dispatchOpenArtifactStage(req: ArtifactStageRequest): void {
+  if (typeof window === 'undefined') return
+  window.dispatchEvent(new CustomEvent<ArtifactStageRequest>(STAGE_OPEN_EVENT, { detail: req }))
+}
+
+export function readStageModeFromSearch(search: string): ArtifactStageKind | null {
+  const raw = new URLSearchParams(search).get('stageMode')
+  if (raw === 'companion-browser' || raw === 'parallel-subruns' || raw === 'artifact') return raw
+  return null
+}
+
+function defaultStageRequestForKind(kind: ArtifactStageKind, fallbackArtifactTitle?: string): ArtifactStageRequest {
+  if (kind === 'companion-browser') {
+    return {
+      kind,
+      title: '受控伴随浏览器',
+      subtitle: '独立隔离沙盒 · 零 iframe',
+      summary: '在右侧舞台实时观察或接管页面',
+    }
+  }
+  if (kind === 'parallel-subruns') {
+    return {
+      kind,
+      title: '并行执行指挥板',
+      subtitle: '多专家并行子任务',
+      summary: '实时追踪各子分支执行进度与收敛状态',
+    }
+  }
+  return {
+    kind: 'artifact',
+    title: fallbackArtifactTitle ?? '实时交付舞台',
+    subtitle: '交付物与运行现场',
+    summary: '在右侧舞台查看当前交付物与版本详情',
+  }
+}
+
+function readExplicitStageMode(): ArtifactStageKind | null {
+  const g = globalThis as { readonly __SAGE_STAGE_MODE__?: string }
+  if (g.__SAGE_STAGE_MODE__ === 'companion-browser' || g.__SAGE_STAGE_MODE__ === 'parallel-subruns' || g.__SAGE_STAGE_MODE__ === 'artifact') {
+    return g.__SAGE_STAGE_MODE__
+  }
+  if (typeof window === 'undefined') return null
+  return readStageModeFromSearch(window.location.search)
+}
+
+function syncShellStageAttrs(open: boolean): void {
+  if (typeof document === 'undefined') return
+  const targets = new Set<Element>()
+  const primary = document.querySelector('.sage-desktop')
+  const compat = document.querySelector('.desktop-shell')
+  if (primary !== null) targets.add(primary)
+  if (compat !== null) targets.add(compat)
+  for (const el of targets) {
+    el.classList.toggle('is-stage-open', open)
+    el.setAttribute('data-stage-open', open ? 'true' : 'false')
+  }
+}
+
+export function useArtifactStageController(options?: {
+  readonly matterRef?: string | undefined
+  readonly defaultArtifactTitle?: string | undefined
+}): ArtifactStageController {
+  const [request, setRequest] = useState<ArtifactStageRequest | null>(null)
+  const [activeView, setActiveView] = useState<string>('primary')
+  const triggerElRef = useRef<HTMLElement | null>(null)
+  const pendingRestoreRef = useRef<{ readonly pending: boolean; readonly trigger: HTMLElement | null }>({ pending: false, trigger: null })
+  const appliedUrlModeRef = useRef(false)
+  const prevMatterRef = useRef<string | undefined>(options?.matterRef)
+  const wasOpenRef = useRef(false)
+
+  const openStage = useCallback((req: ArtifactStageRequest) => {
+    if (req.triggerEl !== undefined) {
+      triggerElRef.current = req.triggerEl
+    } else if (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement) {
+      triggerElRef.current = document.activeElement
+    }
+    setRequest(req)
+    setActiveView(req.view ?? req.kind)
+  }, [])
+
+  const closeStage = useCallback(() => {
+    const trigger = triggerElRef.current
+    triggerElRef.current = null
+    pendingRestoreRef.current = { pending: true, trigger }
+    setRequest(null)
+    if (trigger !== null && trigger.isConnected) {
+      trigger.focus()
+    }
+  }, [])
+
+  useEffect(() => {
+    if (prevMatterRef.current !== options?.matterRef) {
+      prevMatterRef.current = options?.matterRef
+      setRequest(null)
+      appliedUrlModeRef.current = false
+    }
+  }, [options?.matterRef])
+
+  useEffect(() => {
+    if (appliedUrlModeRef.current) return
+    const explicit = readExplicitStageMode()
+    if (explicit === null) return
+    appliedUrlModeRef.current = true
+    openStage(defaultStageRequestForKind(explicit, options?.defaultArtifactTitle))
+  }, [openStage, options?.defaultArtifactTitle])
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined
+    const onOpenEvent = (event: Event) => {
+      const detail = (event as CustomEvent<ArtifactStageRequest | undefined>).detail
+      if (detail === undefined || detail === null) return
+      openStage(detail)
+    }
+    window.addEventListener(STAGE_OPEN_EVENT, onOpenEvent)
+    return () => window.removeEventListener(STAGE_OPEN_EVENT, onOpenEvent)
+  }, [openStage])
+
+  const open = request !== null
+
+  useEffect(() => {
+    if (!open || typeof window === 'undefined') return undefined
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return
+      if (document.querySelector('[role="dialog"][aria-modal="true"]') !== null) return
+      event.preventDefault()
+      closeStage()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [open, closeStage])
+
+  useEffect(() => {
+    syncShellStageAttrs(open)
+    if (typeof window !== 'undefined' && (open || wasOpenRef.current)) {
+      window.dispatchEvent(new CustomEvent(STAGE_CHANGE_EVENT, { detail: { open } }))
+    }
+    wasOpenRef.current = open
+  }, [open])
+
+  useEffect(() => {
+    if (open || !pendingRestoreRef.current.pending || typeof document === 'undefined') return
+    const { trigger } = pendingRestoreRef.current
+    pendingRestoreRef.current = { pending: false, trigger: null }
+    const restore = (): void => {
+      if (trigger !== null && trigger.isConnected && trigger !== document.body) {
+        trigger.focus()
+        return
+      }
+      document.querySelector<HTMLElement>('.artifact-trigger-cta:not(:disabled)')?.focus()
+    }
+    restore()
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => {
+        if (document.activeElement === null || document.activeElement === document.body) restore()
+      })
+    }
+  }, [open])
+
+  useEffect(() => () => {
+    if (!wasOpenRef.current) return
+    syncShellStageAttrs(false)
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent(STAGE_CHANGE_EVENT, { detail: { open: false } }))
+    }
+  }, [])
+
+  return { open, request, activeView, openStage, closeStage, setActiveView }
+}
+
+export interface ArtifactTriggerCardProps {
+  readonly kind: ArtifactStageKind
+  readonly title: string
+  readonly subtitle?: string | undefined
+  readonly summary: string
+  readonly artifactId?: string | undefined
+  readonly view?: string | undefined
+  readonly tone?: StatusDotTone | undefined
+  readonly ctaLabel?: string | undefined
+  readonly disabled?: boolean | undefined
+}
+
+export function ArtifactTriggerCard({
+  kind,
+  title,
+  subtitle,
+  summary,
+  artifactId,
+  view,
+  tone = 'success',
+  ctaLabel = '在右侧舞台打开',
+  disabled = false,
+}: ArtifactTriggerCardProps): ReactNode {
+  return (
+    <div className="artifact-trigger-card" data-stage-kind={kind}>
+      <StatusDot tone={tone} />
+      <div className="artifact-trigger-main">
+        <strong className="artifact-trigger-title">{title}</strong>
+        <span className="artifact-trigger-summary">{summary}</span>
+      </div>
+      <button
+        type="button"
+        className="artifact-trigger-cta"
+        disabled={disabled}
+        onClick={(event) => {
+          dispatchOpenArtifactStage({
+            kind,
+            title,
+            ...(subtitle === undefined ? {} : { subtitle }),
+            summary,
+            ...(artifactId === undefined ? {} : { artifactId }),
+            ...(view === undefined ? {} : { view }),
+            triggerEl: event.currentTarget,
+          })
+        }}
+      >
+        <span>{ctaLabel}</span>
+        <Icon name="right" size={12} />
+      </button>
+    </div>
+  )
+}
+
+export interface ArtifactStagePaneProps {
+  readonly request: ArtifactStageRequest
+  readonly viewOptions?: ReadonlyArray<SegmentedOption<string>> | undefined
+  readonly activeView?: string | undefined
+  readonly onViewChange?: ((view: string) => void) | undefined
+  readonly actions?: ReactNode
+  readonly onClose: () => void
+  readonly children: ReactNode
+}
+
+export function ArtifactStagePane({
+  request,
+  viewOptions,
+  activeView,
+  onViewChange,
+  actions,
+  onClose,
+  children,
+}: ArtifactStagePaneProps): ReactNode {
+  return (
+    <aside
+      className="artifact-stage-pane"
+      role="region"
+      aria-label="Live Artifact Stage"
+      data-stage-kind={request.kind}
+    >
+      <header className="artifact-stage-topbar">
+        <button
+          type="button"
+          className="artifact-stage-back-btn"
+          aria-label="返回对话"
+          onClick={onClose}
+        >
+          <Icon name="back" size={14} />
+          <span>返回对话</span>
+        </button>
+        <div className="artifact-stage-title">
+          <strong>{request.title}</strong>
+          {request.subtitle !== undefined && request.subtitle !== '' ? <small>{request.subtitle}</small> : null}
+        </div>
+        {viewOptions !== undefined && viewOptions.length > 1 && activeView !== undefined && onViewChange !== undefined
+          ? <SegmentedControl
+            options={viewOptions}
+            value={activeView}
+            onChange={onViewChange}
+            label="右侧舞台视图"
+            roleMode="tablist"
+          />
+          : null}
+        <div className="artifact-stage-actions">
+          {actions}
+          <button
+            type="button"
+            className="artifact-stage-close-btn"
+            aria-label="关闭右侧舞台"
+            title="关闭右侧舞台 (Esc)"
+            onClick={onClose}
+          >
+            <Icon name="close" size={14} />
+          </button>
+        </div>
+      </header>
+      <div className="artifact-stage-body">
+        {children}
+      </div>
+    </aside>
+  )
+}
+
+export function SessionStageInlineTrigger({
+  stageOpen,
+  companionBrowserEnabled,
+  companionInitialUrl,
+  artifacts,
+  hasArtifactNodeInThread,
+}: {
+  readonly stageOpen: boolean
+  readonly companionBrowserEnabled: boolean
+  readonly companionInitialUrl?: string | undefined
+  readonly artifacts?: DesktopArtifacts | undefined
+  readonly hasArtifactNodeInThread: boolean
+}): ReactNode {
+  const ctaLabel = stageOpen ? '右侧舞台已展开' : '在右侧舞台打开'
+  if (companionBrowserEnabled) {
+    return (
+      <ArtifactTriggerCard
+        kind="companion-browser"
+        title="受控伴随浏览器"
+        subtitle="独立隔离沙盒 · 零 iframe"
+        summary={companionInitialUrl ?? 'https://sellercentral.amazon.com/'}
+        tone="success"
+        ctaLabel={ctaLabel}
+      />
+    )
+  }
+  const firstArtifact = !hasArtifactNodeInThread && artifacts?.state === 'read' ? artifacts.cards[0] : undefined
+  if (firstArtifact !== undefined) {
+    const kindText = artifactKindLabel(firstArtifact.kind) ?? '文件'
+    return (
+      <ArtifactTriggerCard
+        kind="artifact"
+        title={firstArtifact.name}
+        subtitle={kindText}
+        summary={firstArtifact.preflight?.summary ?? (firstArtifact.state === 'ready' ? '可实时预览交付内容' : '文件状态更新中')}
+        artifactId={firstArtifact.artifactId}
+        tone={firstArtifact.state === 'ready' ? 'success' : firstArtifact.state === 'absent' ? 'warning' : 'neutral'}
+        ctaLabel={ctaLabel}
+      />
+    )
+  }
+  return null
+}
+
+export function SessionArtifactStageHost({
+  stage,
+  artifacts,
+  subRuns,
+  sessionId,
+  matterRef,
+  execution,
+  companionBrowserEnabled,
+  companionInitialUrl,
+  onSuggest,
+  onArtifactOpen,
+  onArtifactClose,
+  onArtifactFullscreen,
+  onArtifactWindow,
+  onObserve,
+  observeBusy,
+}: {
+  readonly stage: ArtifactStageController
+  readonly artifacts?: DesktopArtifacts | undefined
+  readonly subRuns: DesktopSubRuns | null
+  readonly sessionId: string | null
+  readonly matterRef?: string | undefined
+  readonly execution: 'idle' | 'executing'
+  readonly companionBrowserEnabled: boolean
+  readonly companionInitialUrl?: string | undefined
+  readonly onSuggest?: ((text: string, forceAppend?: boolean) => void) | undefined
+  readonly onArtifactOpen?: ((artifactId: string) => void | Promise<unknown>) | undefined
+  readonly onArtifactClose?: (() => void) | undefined
+  readonly onArtifactFullscreen?: ((on: boolean) => void) | undefined
+  readonly onArtifactWindow?: ((action: 'open' | 'close') => void) | undefined
+  readonly onObserve?: (() => Promise<DesktopObserveOutcome>) | undefined
+  readonly observeBusy?: boolean | undefined
+}): ReactNode {
+  const req = stage.request
+  const hasArtifacts = artifacts?.state === 'read' && artifacts.cards.length > 0
+  const hasSubRuns = subRuns?.state === 'read' && subRuns.subRuns.length > 0
+
+  const viewOptions = useMemo<ReadonlyArray<SegmentedOption<ArtifactStageKind>>>(() => {
+    if (req === null) return []
+    const opts: SegmentedOption<ArtifactStageKind>[] = []
+    if (req.kind === 'companion-browser' || companionBrowserEnabled) {
+      opts.push({ value: 'companion-browser', label: '浏览器' })
+    }
+    if (req.kind === 'parallel-subruns' || hasSubRuns) {
+      opts.push({ value: 'parallel-subruns', label: '并行任务' })
+    }
+    if (req.kind === 'artifact' || hasArtifacts) {
+      opts.push({ value: 'artifact', label: '交付物' })
+    }
+    return opts
+  }, [req, companionBrowserEnabled, hasSubRuns, hasArtifacts])
+
+  if (req === null) return null
+
+  const activeKind: ArtifactStageKind = viewOptions.some((o) => o.value === stage.activeView)
+    ? (stage.activeView as ArtifactStageKind)
+    : req.kind
+  const selectedArtifact = artifacts?.state === 'read'
+    ? (artifacts.cards.find((c) => c.artifactId === req.artifactId) ?? artifacts.cards[0])
+    : undefined
+
+  const stageActions = activeKind === 'artifact' && onObserve !== undefined
+    ? (
+      <button
+        type="button"
+        className="text-button"
+        aria-label="观察本次运行的文件变化"
+        disabled={observeBusy === true}
+        onClick={() => { void onObserve() }}
+      >
+        {observeBusy === true ? '观察中…' : '观察变化'}
+      </button>
+    )
+    : null
+
+  return (
+    <ArtifactStagePane
+      request={req}
+      viewOptions={viewOptions}
+      activeView={activeKind}
+      onViewChange={stage.setActiveView}
+      actions={stageActions}
+      onClose={stage.closeStage}
+    >
+      {activeKind === 'companion-browser' ? (
+        <SessionCompanionBrowserPanel
+          inStage={true}
+          {...(companionInitialUrl === undefined ? {} : { initialUrl: companionInitialUrl })}
+          {...(onSuggest === undefined ? {} : { onInsertExcerpt: (txt: string) => onSuggest(txt, true) })}
+        />
+      ) : activeKind === 'parallel-subruns' ? (
+        hasSubRuns ? (
+          <SessionParallelSubRunsCard
+            sessionId={sessionId}
+            {...(matterRef === undefined ? {} : { matterRef })}
+            executing={execution === 'executing'}
+            initialSubRuns={subRuns}
+          />
+        ) : (
+          <p className="control-note" role="status">当前会话暂无进行中的并行子任务分支。</p>
+        )
+      ) : (
+        <>
+          {artifacts?.preview.state === 'ready' || artifacts?.preview.state === 'opening' ? (
+            <ArtifactPreviewControls
+              artifacts={artifacts}
+              onArtifactClose={onArtifactClose}
+              onArtifactFullscreen={onArtifactFullscreen}
+              onArtifactWindow={onArtifactWindow}
+            />
+          ) : null}
+          {selectedArtifact !== undefined ? (
+            <div className="artifact-card">
+              <div className="artifact-card-title">
+                <span className="artifact-name">{selectedArtifact.name}</span>
+                <span className="artifact-kind">{artifactKindLabel(selectedArtifact.kind) ?? '文件'}</span>
+              </div>
+              <div className="artifact-card-meta">
+                {selectedArtifact.state === 'ready' ? '可预览交付物' : selectedArtifact.state === 'absent' ? '已不在工作区' : '正在确认'}
+                {selectedArtifact.preflight === undefined ? '' : ` · ${selectedArtifact.preflight.summary}`}
+              </div>
+              {onArtifactOpen !== undefined && selectedArtifact.state !== 'absent' ? (
+                <div className="artifact-card-actions">
+                  <button type="button" className="primary-button" onClick={() => { void onArtifactOpen(selectedArtifact.artifactId) }}>
+                    加载预览
+                  </button>
+                  {onArtifactWindow !== undefined ? (
+                    <button type="button" className="text-button" onClick={() => onArtifactWindow('open')}>
+                      独立窗口
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+          ) : (
+            <p className="control-note" role="status">{req.summary ?? '当前暂无可预览的交付物。'}</p>
+          )}
+        </>
+      )}
+    </ArtifactStagePane>
+  )
+}

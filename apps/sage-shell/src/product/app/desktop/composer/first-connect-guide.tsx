@@ -26,7 +26,7 @@ export function FirstConnectGuide({ expert, readoutKnowledge, onOpenConnectors }
   const guideKey = `${expert.id}:${required.map((binding) => binding.displayName).join(',')}`
   if (dismissedKey === guideKey) return null
   const names = [...new Set(required.map((binding) => binding.displayName))].join('、')
-  return <aside className="sg-card first-connect-guide" aria-label="首次连接引导" role="status" data-first-connect="required">
+  return <aside className="sg-card first-connect-guide first-connect-atelier-card" aria-label="首次连接引导" role="status" data-first-connect="required">
     <span className="sg-badge">首次需要店铺数据</span>
     <div>
       <strong>先连接：{names}</strong>

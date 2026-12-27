@@ -28858,6 +28858,46 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0723",
+      "title": "ADR-0723 · Wave D3 Atelier 3.0 杂志级对话流、三方弹簧双舞台架构、悬浮 ActionDock 与执行期 10 屏 3.0 精修",
+      "status": "accepted（2026-12-27）",
+      "date": "2026-12-27",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "实现杂志级对话流（.msg-assistant-editorial 无边框直印 S1 画布、.msg-user-pillow 无边框 S3 枕形气泡、24×24 矿物印章与含 Sage 契约的标题栏、stripInjectedUserContext 零 <sage_*> 泄漏）、可折叠呼吸思考轨迹 ThinkingTraceRail（thinking-trace-rail.tsx）及 32ms 流式防抖滚锁与 static 定位 .scroll-to-latest-btn。",
+          "constraints": [
+            "AI 回复 .msg-assistant-editorial 四边 border 为 0px 且背景透明，.assistant-heading 始终包含 Sage，零 <sage_*> 标签泄漏",
+            "ThinkingTraceRail 完成后默认折叠为 details.thinking-trace-rail 并保留 node.headline，.scroll-to-latest-btn 保持 position: static 与 aria-label=回到底部"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "新增 session/artifact-stage-pane.tsx 实现默认关闭的三方弹簧联动 Live Artifact Stage 双舞台与 A11 伴随浏览器舞台化，通过 sage:stage-open-change 联动侧栏 52px 图标条与三断点布局（1440: 52+548+840、1024: 52+412+560、800: 52+748 + 返回按钮 + 36px 红绿灯避让），Esc 关闭自动恢复 256px 侧栏与触发焦点。",
+          "constraints": [
+            "session-view.tsx < 800L（实测 780L），常规会话默认关闭舞台以零破坏 155 屏基线",
+            "三断点实测宽度误差 <= ±1px 且零水平溢出，A11 同时保留 人工接管控制 与 人工接管 按钮契约"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "升级悬浮输入岛（.composer-atelier-island + 32×32px .composer-send-circle）、A07c Levitating ActionDock（高危操作由 .action-dock-risk-confirm 复选框解锁实色禁用按钮至 批准并执行，非高危保持 允许这一次 即时可用）及执行期 A06/A06b/A07/A07b/A07d/A07e/A10a/A12 10 屏 3.0 去噪精修。",
+          "constraints": [
+            "高危审批勾选前 disabled === true 且 opacity === 1，勾选后解锁为 批准并执行；page.tsx <= 750L（实测 742L）且 desktop-composer.tsx <= 570L（实测 548L）",
+            "A06 保留 aria-label=签收方案 ${plan.title}，零梯度、零 solidBoxInBox、零 opacity < 1 禁用"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "新增 session/styles-atelier-stage.ts 覆盖全部 51 项共享样式类并经安全 CSS 嵌套与去重将压缩 CSS 压降至 405,772 B、desktop-bundle.js 压降至 3,354,584 B，同步更新 4 份原 ADR-0639 高危审批单测、新增 wave-d3-atelier-dual-stage.spec.tsx、扩展 verify-atelier3-craft.mjs 并完成无头 Ego Lite 与 agent-desktop 1.4.1 纯无头 CLI 真实 Electron 验收。",
+          "constraints": [
+            "apps/sage-shell/src/main/index.ts === 1431L、session/styles-session.ts === 223L（0 改动）、desktop-bundle.js <= 3,360,000 B（硬帽 3,365,000 B）",
+            "全程零 Google Chrome.app、零 --headed 标志，20 份冻结文件相对 main 保持 0 B diff 且 106/106 静态路由守恒"
+          ]
+        }
+      ]
     }
   ]
 }

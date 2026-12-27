@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { StatusDot } from '../ui/atelier-primitives.js'
 import type { DesktopApprovals } from './session.js'
 import type { SettlingStaleSnapshot } from './session-controller.js'
 
@@ -128,9 +129,9 @@ export function SessionOfflineBanner({
     <>
       {offlineReadOnly ? (
         <>
-          <div className="session-offline-banner" role="status" data-offline-mode="read-only">
+          <div className="session-offline-banner offline-atelier-bar" role="status" data-offline-mode="read-only">
             <div className="session-offline-banner-copy">
-              <span className="sage-tone-badge" data-tone="danger">连接中断 · 本地只读</span>
+              <StatusDot tone="warning" label="连接中断 · 本地只读" />
               <span>网络暂时不可达，当前以本地缓存只读展示对话记录。未发送草稿与已生成内容均已安全保留，恢复连接后将自动同步。</span>
             </div>
             <span className="sage-offline-countdown" data-reconnect-countdown="true" data-tabular="true">

@@ -26,6 +26,7 @@ const SHEETS = [
   'extensions/styles-mcp.ts',
   'session/styles-session.ts',
   'session/styles-session-editorial.ts',
+  'session/styles-atelier-stage.ts',
   'windows/styles-excel-diff.ts',
 ]
 const FONT_SCALE = new Set([11, 12, 13, 14, 16, 20, 28])

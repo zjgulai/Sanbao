@@ -20,6 +20,9 @@ export interface SessionScrollLockController {
   readonly preserveScrollBeforeLayout: () => void
 }
 
+const STREAM_FOLLOW_DEBOUNCE_MS = 32
+const SMOOTH_RETURN_GRACE_MS = 350
+
 export function useSessionScrollLock({
   matterRef,
   messages,
@@ -31,11 +34,21 @@ export function useSessionScrollLock({
   const transcriptEnd = useRef<HTMLDivElement | null>(null)
   const anchored = useRef(true)
   const lockedScrollTopRef = useRef<number | null>(null)
+  const lastScrollTopRef = useRef(0)
+  const returningBottomUntilRef = useRef(0)
+  const followTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const scrollMemoryRef = useRef<Map<string, { readonly scrollTop: number; readonly anchored: boolean }>>(new Map())
   const activeScrollMatterRef = useRef<string | undefined>(matterRef)
   activeScrollMatterRef.current = matterRef
   const [showScrollBottom, setShowScrollBottom] = useState(false)
   const previousRoles = useRef<string[]>(messages.map((message) => message.role))
+
+  const cancelPendingFollow = (): void => {
+    if (followTimerRef.current !== null) {
+      clearTimeout(followTimerRef.current)
+      followTimerRef.current = null
+    }
+  }
 
   const measure = (node: HTMLDivElement, end: HTMLElement): { readonly distancePx: number } => {
     const nodeRect = node.getBoundingClientRect()
@@ -44,23 +57,30 @@ export function useSessionScrollLock({
   }
 
   const followIfAnchored = (node: HTMLDivElement, end: HTMLElement): void => {
+    if (!anchored.current) return
     const { distancePx } = measure(node, end)
     const decision = followDecision({ anchored: anchored.current, distancePx, scrollTop: node.scrollTop })
-    if (decision.follow) node.scrollTop = decision.targetScrollTop
+    if (decision.follow) {
+      node.scrollTop = decision.targetScrollTop
+      lastScrollTopRef.current = decision.targetScrollTop
+    }
   }
 
   useLayoutEffect(() => {
     const node = scroller.current
     if (node === null || matterRef === undefined) return
+    cancelPendingFollow()
     const saved = scrollMemoryRef.current.get(matterRef)
     if (saved !== undefined) {
       anchored.current = saved.anchored
       lockedScrollTopRef.current = saved.anchored ? null : saved.scrollTop
       node.scrollTop = saved.scrollTop
+      lastScrollTopRef.current = saved.scrollTop
       setShowScrollBottom(!saved.anchored)
     } else {
       anchored.current = true
       lockedScrollTopRef.current = null
+      lastScrollTopRef.current = node.scrollTop
       setShowScrollBottom(false)
     }
   }, [matterRef])
@@ -74,6 +94,7 @@ export function useSessionScrollLock({
     const target = lockedScrollTopRef.current ?? saved?.scrollTop
     if (typeof target === 'number' && Math.abs(node.scrollTop - target) > 1) {
       node.scrollTop = target
+      lastScrollTopRef.current = target
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [...layoutDeps])
@@ -81,22 +102,46 @@ export function useSessionScrollLock({
   useEffect(() => {
     const node = scroller.current
     if (node === null) return
+    lastScrollTopRef.current = node.scrollTop
     let rafId: number | null = null
     let pendingTrailing = false
+
+    const yieldLockUpward = (): void => {
+      cancelPendingFollow()
+      returningBottomUntilRef.current = 0
+      anchored.current = false
+      lockedScrollTopRef.current = node.scrollTop
+      lastScrollTopRef.current = node.scrollTop
+      setShowScrollBottom((prev) => (prev ? prev : true))
+      const key = activeScrollMatterRef.current
+      if (key !== undefined) {
+        scrollMemoryRef.current.set(key, { scrollTop: node.scrollTop, anchored: false })
+      }
+    }
+
     const flushScroll = (): void => {
       const end = transcriptEnd.current
       if (end === null) return
+      const currentTop = node.scrollTop
+      const scrolledUp = currentTop < lastScrollTopRef.current - 2
+      lastScrollTopRef.current = currentTop
       const dist = measure(node, end).distancePx
+      if (scrolledUp && dist > 8) {
+        yieldLockUpward()
+        return
+      }
+      if (Date.now() < returningBottomUntilRef.current && !scrolledUp) return
       const isAnchored = nextAnchorState(anchored.current, dist)
       anchored.current = isAnchored
-      lockedScrollTopRef.current = isAnchored ? null : node.scrollTop
+      lockedScrollTopRef.current = isAnchored ? null : currentTop
       const nextShow = !isAnchored && dist > 80
       setShowScrollBottom((prev) => (prev === nextShow ? prev : nextShow))
       const key = activeScrollMatterRef.current
       if (key !== undefined) {
-        scrollMemoryRef.current.set(key, { scrollTop: node.scrollTop, anchored: isAnchored })
+        scrollMemoryRef.current.set(key, { scrollTop: currentTop, anchored: isAnchored })
       }
     }
+
     const onScroll = (): void => {
       if (typeof requestAnimationFrame !== 'function') {
         flushScroll()
@@ -115,9 +160,17 @@ export function useSessionScrollLock({
         }
       })
     }
+
+    const onWheel = (event: WheelEvent): void => {
+      if (event.deltaY < 0) yieldLockUpward()
+    }
+
     node.addEventListener('scroll', onScroll, { passive: true })
+    node.addEventListener('wheel', onWheel, { passive: true })
     return () => {
       node.removeEventListener('scroll', onScroll)
+      node.removeEventListener('wheel', onWheel)
+      cancelPendingFollow()
       if (rafId !== null && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId)
     }
   }, [])
@@ -126,8 +179,20 @@ export function useSessionScrollLock({
     const node = scroller.current
     const end = transcriptEnd.current
     if (node === null || end === null) return
-    if (streaming === null && readGeneralToggle('新消息保持在阅读起点', false)) return
-    followIfAnchored(node, end)
+    if (streaming === null) {
+      cancelPendingFollow()
+      if (readGeneralToggle('新消息保持在阅读起点', false)) return
+      followIfAnchored(node, end)
+      return
+    }
+    if (!anchored.current) return
+    if (followTimerRef.current !== null) return
+    followTimerRef.current = setTimeout(() => {
+      followTimerRef.current = null
+      const liveNode = scroller.current
+      const liveEnd = transcriptEnd.current
+      if (liveNode !== null && liveEnd !== null) followIfAnchored(liveNode, liveEnd)
+    }, STREAM_FOLLOW_DEBOUNCE_MS)
   }, [streaming, messages.length, turnsLength])
 
   useEffect(() => {
@@ -137,9 +202,13 @@ export function useSessionScrollLock({
     const sent = isExplicitSend(previousRoles.current.map((role) => ({ role })), roles.map((role) => ({ role })))
     previousRoles.current = roles
     if (node === null || end === null || !sent) return
+    cancelPendingFollow()
     anchored.current = true
-    node.scrollTop = followTargetScrollTop({ scrollTop: node.scrollTop, distancePx: measure(node, end).distancePx })
+    const target = followTargetScrollTop({ scrollTop: node.scrollTop, distancePx: measure(node, end).distancePx })
+    node.scrollTop = target
+    lastScrollTopRef.current = target
     lockedScrollTopRef.current = null
+    setShowScrollBottom(false)
   }, [messages])
 
   useEffect(() => {
@@ -153,6 +222,7 @@ export function useSessionScrollLock({
       }
       if (lockedScrollTopRef.current !== null && Math.abs(node.scrollTop - lockedScrollTopRef.current) > 1) {
         node.scrollTop = lockedScrollTopRef.current
+        lastScrollTopRef.current = lockedScrollTopRef.current
       }
     })
     observer.observe(node)
@@ -170,6 +240,7 @@ export function useSessionScrollLock({
     if (dist > 24 || !anchored.current) {
       anchored.current = false
       lockedScrollTopRef.current = node.scrollTop
+      lastScrollTopRef.current = node.scrollTop
       if (activeScrollMatterRef.current !== undefined) {
         scrollMemoryRef.current.set(activeScrollMatterRef.current, { scrollTop: node.scrollTop, anchored: false })
       }
@@ -184,6 +255,7 @@ export function useSessionScrollLock({
       : undefined
     const targetTop = lockedScrollTopRef.current ?? saved?.scrollTop ?? node.scrollTop
     node.scrollTop = targetTop
+    lastScrollTopRef.current = targetTop
   }
 
   return {
@@ -191,7 +263,13 @@ export function useSessionScrollLock({
     transcriptEndRef: transcriptEnd,
     showScrollBottom,
     measureDistance: (node, end) => measure(node, end).distancePx,
-    markAnchoredBottom: () => { anchored.current = true; lockedScrollTopRef.current = null; setShowScrollBottom(false) },
+    markAnchoredBottom: () => {
+      cancelPendingFollow()
+      anchored.current = true
+      lockedScrollTopRef.current = null
+      returningBottomUntilRef.current = Date.now() + SMOOTH_RETURN_GRACE_MS
+      setShowScrollBottom(false)
+    },
     scrollRailPreservingFocus,
     preserveScrollBeforeLayout,
   }

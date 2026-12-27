@@ -4,8 +4,32 @@
  * preserving readable Chinese task descriptions in default visible copy.
  */
 import { useEffect, useState, type ReactNode } from 'react'
+import { EXPERT_REGISTRY } from '../../../expert-registry.generated.js'
+import { ExpertPortrait } from '../ui/expert-avatar.js'
 import { Icon } from '../ui/icons.js'
 import { fetchSessionSubRuns, stopSessionSubRun, type DesktopSubRun, type DesktopSubRuns } from '../lifecycle-actions.js'
+
+const SUBRUN_FALLBACK_SEALS: readonly { readonly expertId: string; readonly alias: string }[] = [
+  { expertId: 'AGT-001', alias: '衡远' },
+  { expertId: 'AGT-008', alias: '观潮' },
+  { expertId: 'AGT-022', alias: '觅位' },
+]
+
+function resolveSubRunSeal(item: DesktopSubRun, index: number): { readonly expertId: string; readonly alias: string } {
+  const alias = item.expertAlias?.trim() ?? ''
+  if (alias !== '') {
+    const matched = EXPERT_REGISTRY.experts.find((entry) => entry.alias === alias || entry.id === alias)
+    if (matched !== undefined) return { expertId: matched.id, alias: matched.alias }
+  }
+  const fallback = SUBRUN_FALLBACK_SEALS[index % SUBRUN_FALLBACK_SEALS.length]!
+  return { expertId: fallback.expertId, alias: alias !== '' ? alias : fallback.alias }
+}
+
+function subRunProgressPercent(state: DesktopSubRun['state']): number {
+  if (state === 'completed' || state === 'failed') return 100
+  if (state === 'running') return 62
+  return 18
+}
 
 const SUBRUN_STATE_LABEL: Readonly<Record<DesktopSubRun['state'], string>> = {
   queued: '排队中',
@@ -132,23 +156,47 @@ export function SessionParallelSubRunsCard({
         <small className="page-note" data-subruns-convergence="true">
           {convergenceSummary}
         </small>
+        <button
+          type="button"
+          className="text-button artifact-trigger-cta"
+          aria-label="在右侧舞台打开并行执行指挥板"
+          onClick={(e) => {
+            if (typeof window === 'undefined') return
+            window.dispatchEvent(new CustomEvent('sage:open-artifact-stage', {
+              detail: {
+                kind: 'parallel-subruns',
+                title: '并行执行指挥板',
+                summary: convergenceSummary,
+                triggerEl: e.currentTarget,
+              },
+            }))
+          }}>
+          在右侧舞台打开
+          <Icon name="right" size={12} />
+        </button>
       </header>
       {stopNote !== null ? <p className="control-note" role="status">{stopNote}</p> : null}
-      <ul className="workspace-list" aria-label="并行子任务列表">
+      <ul className="workspace-list subruns-atelier-lanes" aria-label="并行子任务列表">
         {subRuns.subRuns.map((item: DesktopSubRun, index: number) => {
           const open = expandedIds.has(item.sessionId)
           const statusLabel = SUBRUN_STATE_LABEL[item.state]
           const title = subRunDisplayTitle(item, index)
           const durationText = formatSubRunDuration(item.durationMs)
+          const seal = resolveSubRunSeal(item, index)
+          const progressPct = subRunProgressPercent(item.state)
           return (
-            <li key={item.sessionId} className="matter-row" data-subrun-id={item.sessionId} data-subrun-status={item.state}>
+            <li key={item.sessionId} className="matter-row subruns-lane-row" data-subrun-id={item.sessionId} data-subrun-status={item.state}>
               <div className="settings-observed-row">
+                <ExpertPortrait expertId={seal.expertId} alias={seal.alias} size={24} />
                 <span className="settings-row-text">
                   <strong>{title}</strong>
                   {item.excerpt !== null && item.excerpt !== '' && !open ? <small>{item.excerpt}</small> : null}
                 </span>
+                <div className="subruns-lane-bar" aria-hidden="true">
+                  <span className="subruns-lane-fill" data-subrun-status={item.state} style={{ width: `${String(progressPct)}%` }} />
+                </div>
                 {durationText !== null
-                  ? <span className="sage-subrun-duration" data-tabular="true">{durationText}</span>
+                  ? <span className="sage-subrun-duration subruns-lane-elapsed" data-tabular="true">{durationText}</span>
                   : null}
                 <span className="control-item-badge sage-tone-badge"
                   data-tone={item.state === 'completed' ? 'success' : item.state === 'failed' ? 'danger' : item.state === 'queued' ? 'neutral' : 'brand'}>

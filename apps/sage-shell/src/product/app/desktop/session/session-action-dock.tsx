@@ -14,6 +14,7 @@ import {
   ApprovalQueueTabs,
   CommandApprovalPreview,
   extractApprovalDiffLines,
+  HighRiskSignOffConfirm,
   WriteApprovalDiffPreview,
 } from './session-action-dock-helpers.js'
 import {
@@ -190,6 +191,13 @@ export function SessionActionDock({
     }
   }, [activeDockKey])
 
+  const activeApprovalRequestId = pendingApprovals.length > 0
+    ? pendingApprovals[Math.min(activeApprovalIdx, pendingApprovals.length - 1)]!.requestId
+    : null
+  useEffect(() => {
+    setHighRiskArmed(false)
+  }, [activeApprovalRequestId])
+
   const estimateProps = {
     busy,
     ...(onRequestEstimate === undefined ? {} : { onRequestEstimate }),
@@ -203,7 +211,7 @@ export function SessionActionDock({
 
   // Priority 1: quota exhausted guard (Frame 761:2)
   if (quota?.exhausted === true) {
-    return <section ref={dockRef} className="sage-action-dock"
+    return <section ref={dockRef} className="sage-action-dock action-dock-levitating"
       data-dock-kind="quota"
       data-tone="danger"
       role="region"
@@ -242,7 +250,7 @@ export function SessionActionDock({
         setBusy(false)
       }
     }
-    return <section ref={dockRef} className="sage-action-dock sage-chat-card-l2 sage-approval-card"
+    return <section ref={dockRef} className="sage-action-dock action-dock-levitating sage-chat-card-l2 sage-approval-card"
       data-dock-kind="business-action"
       data-tone="warning"
       data-dock-state="awaiting_approval"
@@ -256,7 +264,7 @@ export function SessionActionDock({
         <strong><Icon name="bolt" size={14} /> 受控行动待确认</strong>
         <span className="sage-tone-badge" data-tone="warning">状态待核定</span>
       </div>
-      <div className="approval-summary-lines">
+      <div className="approval-summary-lines action-dock-impact-well">
         <p className="control-note"><strong>将要做什么：</strong>{action.label}</p>
         <p className="control-note"><strong>影响范围：</strong>当前任务（单次）</p>
         <p className="control-note" data-business-awaiting="true">未获批准与回执前不会执行，也不会提前标记为已生效。</p>
@@ -268,7 +276,7 @@ export function SessionActionDock({
       {notice !== null ? <p className="control-note" role="status">{notice}</p> : null}
       {onAnswerApproval !== undefined
         ? <div className="control-actions">
-          <button type="button" className="primary-button" disabled={busy}
+          <button type="button" className="primary-button action-dock-approve-btn" disabled={busy}
             onClick={() => { void submitBusinessAction('allowed-once') }}>允许这一次</button>
           <button type="button" className="text-button" disabled={busy}
             onClick={() => { void submitBusinessAction('rejected') }}>不允许</button>
@@ -386,7 +394,7 @@ export function SessionActionDock({
       severity: line.kind === 'del' ? 'danger' as const : line.kind === 'add' ? 'normal' as const : 'warn' as const,
     }))
     const destructiveApproval = risk.riskLevel === 'high' || toolEffect(card.toolName) === 'destructive'
-    return <section ref={dockRef} className="sage-action-dock sage-chat-card-l2 sage-approval-card"
+    return <section ref={dockRef} className="sage-action-dock action-dock-levitating sage-chat-card-l2 sage-approval-card"
       data-dock-kind="approval"
       data-request-id={card.requestId}
       data-approval-tool={card.toolName}
@@ -420,7 +428,7 @@ export function SessionActionDock({
           setNotice(null)
         }}
       />
-      <div className="approval-summary-lines">
+      <div className="approval-summary-lines action-dock-impact-well">
         <p className="control-note"><strong>将要做什么：</strong>{dockAction}</p>
         <p className="control-note"><strong>影响范围：</strong>{dockScope}</p>
         <p className="control-note"><strong>预计影响：</strong>{summary.impact}</p>
@@ -494,25 +502,26 @@ export function SessionActionDock({
         <span>{techLines.join(' · ')}</span>
       </details>
       {notice !== null ? <p className="control-note" role="status">{notice}</p> : null}
+      {onAnswerApproval !== undefined && risk.riskLevel === 'high'
+        ? <HighRiskSignOffConfirm checked={highRiskArmed} disabled={busy} onChange={setHighRiskArmed} />
+        : null}
       {risk.riskLevel === 'high' && highRiskArmed
-        ? <p className="control-note sg-high-risk-confirm-note" role="status" data-high-risk-armed="true">高风险操作：请核对影响范围后再次点击「确认允许这一次」执行，或点击「不允许」取消。</p>
+        ? <p className="control-note sg-high-risk-confirm-note" role="status" data-high-risk-armed="true">已确认高风险范围：点击「批准并执行」执行本次操作，或点击「不允许」取消。</p>
         : null}
       {onAnswerApproval !== undefined || (card.withdrawable && onWithdrawApproval !== undefined)
         ? <div className={risk.riskLevel === 'high' ? 'control-actions control-actions--high-risk' : 'control-actions'}
           data-high-risk-guard={risk.riskLevel === 'high' ? 'true' : undefined}>
           {onAnswerApproval !== undefined
             ? <>
-              <button type="button" className="primary-button" disabled={busy}
+              <button type="button" className="primary-button action-dock-approve-btn"
+                disabled={busy || (risk.riskLevel === 'high' && !highRiskArmed)}
                 data-danger={risk.riskLevel === 'high' ? 'true' : undefined}
                 data-high-risk-armed={risk.riskLevel === 'high' && highRiskArmed ? 'true' : undefined}
                 onClick={() => {
-                  if (risk.riskLevel === 'high' && !highRiskArmed) {
-                    setHighRiskArmed(true)
-                    return
-                  }
+                  if (risk.riskLevel === 'high' && !highRiskArmed) return
                   setHighRiskArmed(false)
                   void submitApproval('allowed-once')
-                }}>{risk.riskLevel === 'high' && highRiskArmed ? '确认允许这一次' : '允许这一次'}</button>
+                }}>{risk.riskLevel === 'high' ? '批准并执行' : '允许这一次'}</button>
               <button type="button" className="text-button" disabled={busy}
                 onClick={() => { setHighRiskArmed(false); void submitApproval('rejected') }}>不允许</button>
             </>
@@ -535,8 +544,7 @@ export function SessionActionDock({
             disabled={busy}
             onApproveOnce={() => {
               if (risk.riskLevel === 'high' && !highRiskArmed) {
-                setHighRiskArmed(true)
-                setNotice('高风险操作：请再次确认允许，或点击「确认允许这一次」。')
+                setNotice('高风险操作：请先勾选上方风险确认框，再点击「批准并执行」。')
                 return
               }
               setHighRiskArmed(false)
@@ -620,7 +628,7 @@ export function SessionActionDock({
       }
     }
 
-    return <section ref={dockRef} className="sage-action-dock sage-chat-card-l2 sage-clarification-card"
+    return <section ref={dockRef} className="sage-action-dock action-dock-levitating sage-chat-card-l2 sage-clarification-card"
       data-dock-kind="clarification"
       data-request-id={card.requestId}
       data-tone="brand"
@@ -702,7 +710,7 @@ export function SessionActionDock({
       setDismissedLapsedIds((prev) => new Set([...prev, item.requestId]))
       onAcknowledgeLapsed?.(item)
     }
-    return <section ref={dockRef} className="sage-action-dock sage-chat-card-l2"
+    return <section ref={dockRef} className="sage-action-dock action-dock-levitating sage-chat-card-l2"
       data-dock-kind="lapsed"
       data-tone="warning"
       role="region"
@@ -728,7 +736,7 @@ export function SessionActionDock({
 
   // Standalone estimate panel when no higher-priority dock item is active
   if (estimate !== null && estimate !== undefined) {
-    return <section ref={dockRef} className="sage-action-dock sage-chat-card-l2"
+    return <section ref={dockRef} className="sage-action-dock action-dock-levitating sage-chat-card-l2"
       data-dock-kind="estimate"
       data-tone="brand"
       role="region"

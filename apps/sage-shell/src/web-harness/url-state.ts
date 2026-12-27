@@ -39,6 +39,8 @@ export type HarnessOverlayMode = 'off' | 'onion' | 'diff'
 
 export type HarnessOverlayOpacity = 25 | 50 | 75
 
+export type HarnessStageMode = '' | 'companion-browser' | 'parallel-subruns' | 'artifact'
+
 export const HARNESS_OVERLAY_OPACITIES: readonly HarnessOverlayOpacity[] = [25, 50, 75]
 
 export type HarnessScenarioId =
@@ -74,6 +76,7 @@ export interface HarnessUrlState {
   readonly overlay: HarnessOverlayMode
   readonly opacity: HarnessOverlayOpacity
   readonly refScreen: string
+  readonly stageMode?: HarnessStageMode
 }
 
 export const HARNESS_THEMES: ReadonlyArray<{ readonly id: HarnessThemeStyle; readonly label: string }> = [
@@ -182,6 +185,7 @@ export const DEFAULT_HARNESS_URL_STATE: HarnessUrlState = {
   overlay: 'off',
   opacity: 50,
   refScreen: '',
+  stageMode: '',
 }
 
 const THEME_SET = new Set<string>(HARNESS_THEMES.map((item) => item.id))
@@ -218,6 +222,10 @@ export function readHarnessUrlState(search: string): HarnessUrlState {
   const overlayRaw = params.get('overlay')
   const opacityRaw = params.get('opacity')
   const refScreenRaw = params.get('refScreen')
+  const stageModeRaw = params.get('stageMode')
+  const stageMode: HarnessStageMode = stageModeRaw === 'companion-browser' || stageModeRaw === 'parallel-subruns' || stageModeRaw === 'artifact'
+    ? stageModeRaw
+    : ''
 
   const overlay: HarnessOverlayMode = overlayRaw === 'onion' || overlayRaw === 'diff' ? overlayRaw : 'off'
   const opacityNum = opacityRaw === null ? Number.NaN : Number(opacityRaw)
@@ -252,6 +260,7 @@ export function readHarnessUrlState(search: string): HarnessUrlState {
     overlay,
     opacity,
     refScreen,
+    stageMode,
   }
 }
 
@@ -271,6 +280,7 @@ export function serializeHarnessUrlState(state: HarnessUrlState, baseHref: strin
   if (state.overlay !== DEFAULT_HARNESS_URL_STATE.overlay) params.set('overlay', state.overlay)
   if (state.opacity !== DEFAULT_HARNESS_URL_STATE.opacity) params.set('opacity', String(state.opacity))
   if (state.refScreen !== DEFAULT_HARNESS_URL_STATE.refScreen) params.set('refScreen', state.refScreen)
+  if (state.stageMode !== undefined && state.stageMode !== '') params.set('stageMode', state.stageMode)
   url.search = params.toString()
   return url.toString()
 }

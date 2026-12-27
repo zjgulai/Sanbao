@@ -186,13 +186,15 @@ describe('UX-W3-3: offline read-only retention & settling-stale non-blank bridge
     expect(container.querySelector('.reply-body')?.textContent).toContain('实际回复')
     expect(container.querySelector('.shell-status[data-stale-offline="true"]')?.textContent).toContain('连接中断（只读）')
 
-    // Attempting to send while stale-offline refuses without losing draft.
+    // ADR-0723 A12: stale-offline gates composer send button to solid disabled while preserving draft.
     writeTextarea(container, '离线保留草稿')
+    const sendBtn = container.querySelector<HTMLButtonElement>('button[aria-label="发送任务"]')!
+    expect(sendBtn.disabled).toBe(true)
     await act(async () => {
-      container.querySelector<HTMLButtonElement>('button[aria-label="发送任务"]')?.click()
+      sendBtn.click()
       await vi.advanceTimersByTimeAsync(0)
     })
-    expect(container.textContent).toContain('离线只读快照')
+    expect(container.textContent).toContain('暂不可发送：连接断开')
     expect(container.querySelector<HTMLTextAreaElement>('textarea[aria-label="任务输入"]')?.value).toBe('离线保留草稿')
 
     // Reconnect online restores live status automatically.

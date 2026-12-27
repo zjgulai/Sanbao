@@ -87,15 +87,21 @@ describe('UX-W4-1: CiteStrip trust tiers & high-risk approval 2-step guard', () 
     }))
     expect(container.querySelector('.control-actions--high-risk[data-high-risk-guard="true"]')).not.toBeNull()
     const allowBtn = container.querySelector<HTMLButtonElement>('.control-actions > button.primary-button')!
-    expect(allowBtn.textContent).toBe('允许这一次')
+    expect(allowBtn.textContent).toBe('批准并执行')
+    expect(allowBtn.disabled).toBe(true)
 
-    // First click arms only, never submits immediately.
+    // Clicking disabled button never submits before checkbox sign-off.
     await act(async () => { allowBtn.click() })
     expect(onAnswerApproval).not.toHaveBeenCalled()
-    expect(allowBtn.textContent).toBe('确认允许这一次')
+
+    // ADR-0723: checking high-risk confirmation box unlocks solid primary button.
+    const riskCheck = container.querySelector<HTMLInputElement>('.action-dock-risk-confirm input[type="checkbox"]')!
+    expect(riskCheck).not.toBeNull()
+    await act(async () => { riskCheck.click() })
+    expect(allowBtn.disabled).toBe(false)
     expect(container.querySelector('[data-high-risk-armed="true"]')).not.toBeNull()
 
-    // Second click executes approval.
+    // Clicking unlocked button executes approval.
     await act(async () => { allowBtn.click() })
     expect(onAnswerApproval).toHaveBeenCalledWith(highRiskApprovals.pending[0], 'allowed-once', undefined)
   })

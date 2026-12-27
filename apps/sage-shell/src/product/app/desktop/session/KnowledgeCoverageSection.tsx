@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { InfoPopover } from '../ui/atelier-primitives.js'
 import type {
   KnowledgeCoverageSummaryDTO,
   KnowledgeQueryState,
@@ -72,9 +73,10 @@ export function KnowledgeCoverageSection({ coverage, onOpenExternal }: {
       <span className="knowledge-coverage-note">未静默回退全工作区</span>
     </div>
     {redactedCount > 0
-      ? <div className="knowledge-coverage-privacy" data-permission-intersection="true">
+      ? <div className="knowledge-coverage-privacy coverage-permission-bar" data-permission-intersection="true">
         <span>{`权限交集提示：有 ${String(redactedCount)} 条你无权查看的依据（仅报计数，不展示原文与来源）`}</span>
         <span className="sage-tone-badge" data-tone="neutral">六层归属权限不向上冒</span>
+        <InfoPopover label="查看权限交集说明" content="系统按六层归属权限自动求交集，无权查看的依据仅保留脱敏计数，不展示原文、标题或来源路径。" />
       </div>
       : null}
     {coverage.queries.length === 0

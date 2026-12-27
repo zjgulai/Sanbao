@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 
 import { Icon, type DesktopIconName } from '../ui/icons.js'
+import { dispatchOpenArtifactStage } from './artifact-stage-pane.js'
 import type { ConversationNode } from './session-assembly.js'
 import { artifactKindLabel } from './session-copy.js'
 
@@ -67,6 +68,19 @@ export function SessionArtifactCard({ node, onPreview, onOpen }: SessionArtifact
       </div>
     </div>
     <div className="sage-artifact-actions">
+      <button type="button" className="artifact-trigger-cta" aria-label={`在右侧舞台打开 ${node.title}`}
+        disabled={isAbsent}
+        onClick={(event) => {
+          onPreview?.(node.artifactRef)
+          dispatchOpenArtifactStage({
+            kind: 'artifact',
+            title: node.title,
+            subtitle: `${kindLabel} · ${stateLabel}`,
+            ...(node.summary !== null && node.summary !== undefined && node.summary !== '' ? { summary: node.summary } : {}),
+            artifactId: node.artifactRef,
+            triggerEl: event.currentTarget,
+          })
+        }}><span>在右侧舞台打开</span><Icon name="right" size={12} /></button>
       <button type="button" className="primary-button" aria-label={`预览 ${node.title}`}
         disabled={isAbsent || onPreview === undefined}
         onClick={() => onPreview?.(node.artifactRef)}>预览</button>

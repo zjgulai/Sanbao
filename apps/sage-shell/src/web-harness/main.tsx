@@ -60,6 +60,7 @@ function HarnessShell(): ReactNode {
   const [navResetNonce, setNavResetNonce] = useState(0)
   const [onionBlinking, setOnionBlinking] = useState(false)
   const prevScenarioRef = useRef(INITIAL_URL_STATE.scenario)
+  const prevStageModeRef = useRef(INITIAL_URL_STATE.stageMode)
   const iframeRef = useRef<HTMLIFrameElement | null>(null)
 
   const applyPatch = useCallback((patch: Partial<HarnessUrlState>) => {
@@ -151,6 +152,17 @@ function HarnessShell(): ReactNode {
           detail: { planCode: 'AP-20261219-DEMO1' },
         }))
       }, 60))
+    } else if (urlState.stageMode !== undefined && urlState.stageMode !== '') {
+      if (prevStageModeRef.current !== urlState.stageMode) {
+        prevStageModeRef.current = urlState.stageMode
+        const mode = urlState.stageMode
+        const title = mode === 'companion-browser' ? '受控伴随浏览器' : mode === 'parallel-subruns' ? '并行执行指挥板' : '实时交付舞台'
+        timers.push(setTimeout(() => {
+          window.dispatchEvent(new CustomEvent('sage:open-artifact-stage', {
+            detail: { kind: mode, title },
+          }))
+        }, 40))
+      }
     } else if (urlState.scenario === 'A11-companion-browser') {
       timers.push(setTimeout(() => {
         const closedRail = document.querySelector('[data-rail="closed"] button.side-panel-toggle')
@@ -199,13 +211,19 @@ function HarnessShell(): ReactNode {
     return () => {
       for (const timer of timers) clearTimeout(timer)
     }
-  }, [urlState.scenario, replayNonce])
+  }, [urlState.scenario, urlState.stageMode, replayNonce])
 
   const desktopKey = `${urlState.scenario}:${String(navResetNonce)}:${String(replayNonce)}`
 
   const g = globalThis as {
+    __SAGE_STAGE_MODE__?: string
     __SAGE_SESSION_MEMORY_HINTS__?: readonly string[]
     __SAGE_SESSION_NEW_MEMORY_RECEIPT__?: { readonly memoryId: string; readonly summary: string } | null
+  }
+  if (urlState.stageMode !== undefined && urlState.stageMode !== '') {
+    g.__SAGE_STAGE_MODE__ = urlState.stageMode
+  } else {
+    delete g.__SAGE_STAGE_MODE__
   }
   if (urlState.scenario === 'm4-a06-memory-plan') {
     g.__SAGE_SESSION_MEMORY_HINTS__ = ['欧盟 EUR 结算并预留 19% VAT', '主图优先过律衡合规复核']

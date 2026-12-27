@@ -67,6 +67,14 @@ export function stripInjectedUserContext(raw: string): {
     }
     return ''
   })
+  working = working.replace(/\n?<sage_([a-z0-9_]+)(?:\s[^>]*)?>[\s\S]*?<\/sage_\1>/giu, () => {
+    hadInjectedTag = true
+    return ''
+  })
+  working = working.replace(/<\/?sage_[a-z0-9_]+(?:\s[^>]*)?>/giu, () => {
+    hadInjectedTag = true
+    return ''
+  })
   if (hadInjectedTag) working = working.replace(/\s+$/u, '')
   const current = working.replace(/^(?:\[@preset:[^\]]+\]\s*|\[\/(?:skill|plugin):[^\]]+\]\s*)+/u, '')
   const ecMatch = current.match(/^【EffectiveContext sha256:([a-f0-9]{12}) · sources:([^|】]*)(?: \| omitted:[^】]*)?】\n?/u)
@@ -246,7 +254,7 @@ export const UserMessageItem = memo(function UserMessageItem({
   const position = versionCount === 0 ? 0 : Math.min(viewPos, versionCount - 1)
   const viewingVersion = position === 0 || record === null ? null : record.versions[position - 1] ?? null
   const bubbleText = viewingVersion === null ? displayUserText : stripInjectedUserContext(viewingVersion.text).displayUserText
-  return <div className="user-message" {...(messageRef === null ? {} : { 'data-message-ref': messageRef })}>
+  return <div className="user-message msg-user-pillow" {...(messageRef === null ? {} : { 'data-message-ref': messageRef })}>
     <span>{bubbleText}</span>
     {record !== null && versionCount > 1
       ? <div className="user-message-version-nav" aria-label={`历史版本「${excerpt}」`}>

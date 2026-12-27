@@ -217,13 +217,16 @@ describe('Wave S2B Desktop UI wiring', () => {
     act(() => { expandBox.click() })
     expect(expandBox.checked).toBe(true)
 
-    // High-risk tool requires two-click confirmation: first arms confirm without dropping expandBox
-    const armBtn = [...dom.querySelectorAll('button')].find((b) => b.textContent === '允许这一次') as HTMLButtonElement
-    act(() => { armBtn.click() })
+    // ADR-0723: high-risk tool requires checkbox confirmation to unlock 批准并执行 without dropping expandBox
+    const approveBtn = [...dom.querySelectorAll<HTMLButtonElement>('button.primary-button')].find((b) => b.textContent === '批准并执行')!
+    expect(approveBtn).toBeDefined()
+    expect(approveBtn.disabled).toBe(true)
+    const riskCheck = dom.querySelector<HTMLInputElement>('.action-dock-risk-confirm input[type="checkbox"]')!
+    expect(riskCheck).not.toBeNull()
+    act(() => { riskCheck.click() })
     expect(expandBox.checked).toBe(true)
-    const confirmBtn = [...dom.querySelectorAll('button')].find((b) => b.textContent === '确认允许这一次') as HTMLButtonElement
-    expect(confirmBtn).toBeDefined()
-    await act(async () => { confirmBtn.click() })
+    expect(approveBtn.disabled).toBe(false)
+    await act(async () => { approveBtn.click() })
     await flush()
 
     expect(onAnswerApproval).toHaveBeenCalledWith('req-write-s2b', 'allowed-once', undefined)

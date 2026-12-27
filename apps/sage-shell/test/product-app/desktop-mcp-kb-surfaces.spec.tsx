@@ -469,10 +469,14 @@ describe('MKB-09 4-surface UI & Action Dock tiered MCP approvals', () => {
     expect(dockWrite.querySelector('[data-mcp-tool-class="write"]')).not.toBeNull()
     expect(dockWrite.querySelector('[data-scope-disclosure="true"] input[type="checkbox"]')).toBeNull()
     const writeAllowBtn = dockWrite.querySelector<HTMLButtonElement>('button.primary-button')!
-    // ADR-0639: high-risk MCP write approval arms on first click and dispatches on explicit second click.
+    // ADR-0723: high-risk MCP write approval stays disabled until confirmation checkbox unlocks 批准并执行.
+    expect(writeAllowBtn.textContent).toBe('批准并执行')
+    expect(writeAllowBtn.disabled).toBe(true)
     await act(async () => { writeAllowBtn.click() })
     expect(onDockWrite).not.toHaveBeenCalled()
-    expect(writeAllowBtn.textContent).toBe('确认允许这一次')
+    const riskCheck = dockWrite.querySelector<HTMLInputElement>('.action-dock-risk-confirm input[type="checkbox"]')!
+    await act(async () => { riskCheck.click() })
+    expect(writeAllowBtn.disabled).toBe(false)
     await act(async () => { writeAllowBtn.click() })
     expect(onDockWrite).toHaveBeenCalledWith(
       expect.objectContaining({ requestId: 'req-dock-wr' }),

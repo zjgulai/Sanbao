@@ -11,6 +11,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import type { CompanionBrowserBounds } from '../../../../appservice/contracts.js'
+import { StatusDot } from '../ui/atelier-primitives.js'
+import { Icon } from '../ui/icons.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 import { openDesktopExternalLink, runCompanionBrowserAction } from './governance.js'
 
@@ -67,9 +69,11 @@ const SYNTHETIC_COMPANION_SAMPLE_URL = 'https://www.amazon.de/dp/SYN0000101'
 export function SessionCompanionBrowserPanel({
   onInsertExcerpt,
   initialUrl,
+  inStage = false,
 }: {
   readonly onInsertExcerpt?: ((fencedText: string) => void) | undefined
   readonly initialUrl?: string | undefined
+  readonly inStage?: boolean | undefined
 }): ReactNode {
   const [address, setAddress] = useState(initialUrl ?? 'https://sellercentral.amazon.com/')
   useEffect(() => {
@@ -203,6 +207,39 @@ export function SessionCompanionBrowserPanel({
 
   return (
     <div className="companion-browser-panel" aria-label="受控沙盒伴随浏览器" data-companion-mode={mode}>
+      <div className="companion-browser-stage-bar">
+        <StatusDot tone={mode === 'takeover' ? 'warning' : 'success'} label={mode === 'takeover' ? '人工接管中' : '沙盒运行中'} />
+        <span className="companion-browser-url" title={activeUrl ?? address}>{activeUrl ?? address}</span>
+        {!inStage
+          ? <button
+            type="button"
+            className="artifact-trigger-cta"
+            onClick={(event) => {
+              if (typeof window === 'undefined') return
+              window.dispatchEvent(new CustomEvent('sage:open-artifact-stage', {
+                detail: {
+                  kind: 'companion-browser',
+                  title: '受控伴随浏览器',
+                  subtitle: '独立隔离沙盒 · 零 iframe',
+                  summary: activeUrl ?? address,
+                  triggerEl: event.currentTarget,
+                },
+              }))
+            }}
+          >
+            <span>在右侧舞台打开</span>
+            <Icon name="right" size={12} />
+          </button>
+          : null}
+        <button
+          type="button"
+          className="companion-browser-takeover-cta"
+          aria-pressed={mode === 'takeover'}
+          onClick={() => setMode((prev) => (prev === 'takeover' ? 'observe' : 'takeover'))}
+        >
+          {mode === 'takeover' ? '退出人工接管' : '人工接管控制'}
+        </button>
+      </div>
       <div className="companion-mode-bar">
         <span className="sage-tone-badge" data-tone={mode === 'takeover' ? 'warning' : 'brand'}>
           {mode === 'takeover' ? '伴生浏览器：人工接管' : '伴生浏览器：观察模式'}

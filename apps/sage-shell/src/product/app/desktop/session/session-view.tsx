@@ -8,6 +8,7 @@ import { isMgtAdvisoryRef } from '../../../experts/mgt-advisory.js'
 import { fetchSessionSubRuns, forkDesktopDraft, type DesktopSubRuns } from '../lifecycle-actions.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 import { SessionCompanionBrowserPanel } from './session-companion-browser.js'
+import { SessionArtifactStageHost, SessionStageInlineTrigger, useArtifactStageController } from './artifact-stage-pane.js'
 import { SessionHeaderState } from './session-header-actions.js'
 import { deriveWorkflowProgressSteps, SessionWorkflowProgressRail } from './session-workflow-progress-rail.js'
 import { TerminalSection, JobsSection, SideChatsSection, SessionArchiveSection, MaterialsSection, OrchestrationSection } from './session-rail-sections.js'
@@ -246,6 +247,7 @@ export function DesktopSessionView({
   const [subRuns, setSubRuns] = useState<DesktopSubRuns | null>(null)
   const [workflowIntakeTitle, setWorkflowIntakeTitle] = useState<string | null>(initialWorkflowIntakeTitle)
   const [, bumpFallbackDock] = useState(0)
+  const stage = useArtifactStageController({ matterRef, defaultArtifactTitle: artifacts?.state === 'read' ? artifacts.cards[0]?.name : undefined })
 
   const seenDockPendingIdsRef = useRef<Set<string>>(new Set())
   const dismissedDockLapsedRef = useRef<Set<string>>(new Set())
@@ -538,7 +540,7 @@ export function DesktopSessionView({
     dock.scrollIntoView?.({ block: 'nearest' })
   }
 
-  return <section className="session-page" aria-label="当前会话" data-rail={railVisible ? 'open' : 'closed'} data-preview-mode={previewActive ? (previewSingle ? 'single' : 'parallel') : undefined}>
+  return <section className={stage.open ? 'session-page is-stage-open' : 'session-page'} aria-label="当前会话" data-rail={!stage.open && railVisible ? 'open' : 'closed'} data-stage-open={stage.open ? 'true' : 'false'} data-preview-mode={previewActive ? (previewSingle ? 'single' : 'parallel') : undefined}>
     <header className="session-header">
       <SessionTitleEdit title={title} {...(matterRef === undefined ? {} : { matterRef })} {...(onTitleCommit === undefined ? {} : { onCommit: onTitleCommit })} {...(onSuggest === undefined ? {} : { onNote: (text: string) => setReplyNote(text) })} />
       <SessionHeaderState state={state} label={label} {...(agentPreset === undefined ? {} : { agentPreset })} />
@@ -703,6 +705,7 @@ export function DesktopSessionView({
           {...(replyError === undefined ? {} : { replyErrorCode: replyError.code })}
           {...(workflowIntakeTitle === null ? {} : { workflowIntakeTitle, onDismissWorkflowIntake: () => setWorkflowIntakeTitle(null) })}
         />
+        <SessionStageInlineTrigger stageOpen={stage.open} companionBrowserEnabled={companionBrowserEnabled === true} companionInitialUrl={companionInitialUrl} artifacts={artifacts} hasArtifactNodeInThread={nodes.some((n) => n.kind === 'artifact')} />
         {fallbackDockVisible
           ? <SessionActionDock
             approvals={approvals?.state === 'read' ? { ...approvals, lapsed: activeNewlyLapsed } : approvals}
@@ -724,8 +727,10 @@ export function DesktopSessionView({
           />
           : null}
       </div>
-      {railVisible
-        ? <ArtifactRail title={title} {...(turnProcess === undefined ? {} : { turnProcess })} turnStatusSummary={turnStatusSummary}
+      {stage.open
+        ? <SessionArtifactStageHost stage={stage} artifacts={artifacts} subRuns={subRuns} sessionId={sessionId} matterRef={matterRef} execution={execution} companionBrowserEnabled={companionBrowserEnabled === true} companionInitialUrl={companionInitialUrl} onSuggest={onSuggest} onArtifactOpen={onArtifactOpen} onArtifactClose={onArtifactClose} onArtifactFullscreen={onArtifactFullscreen} onArtifactWindow={onArtifactWindow} onObserve={onObserve} observeBusy={observeBusy} />
+        : railVisible
+          ? <ArtifactRail title={title} {...(turnProcess === undefined ? {} : { turnProcess })} turnStatusSummary={turnStatusSummary}
           {...(workflowSteps === null ? {} : { workflowProgress: <SessionWorkflowProgressRail steps={workflowSteps} /> })}
           {...(artifacts === undefined ? {} : { artifacts })}
           {...(onArtifactOpen === undefined ? {} : { onArtifactOpen })} {...(onArtifactRetry === undefined ? {} : { onArtifactRetry })}
