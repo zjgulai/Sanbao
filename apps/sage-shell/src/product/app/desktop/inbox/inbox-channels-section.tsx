@@ -430,7 +430,25 @@ export function InboxChannelsSection({
           : <ul className="inbox-channel-list" aria-label="已配置消息渠道">
             {channels.map((channel) => <li className="inbox-channel-card" key={channel.channelId} data-channel-id={channel.channelId}>
               <div className="inbox-channel-main">
-                <strong>{INBOX_CHANNEL_TYPE_LABELS[channel.type]} · {channel.name}</strong>
+                <div className="inbox-channel-row-head">
+                  <strong>{INBOX_CHANNEL_TYPE_LABELS[channel.type]} · {channel.name}</strong>
+                  <button
+                    type="button"
+                    role="switch"
+                    className={`switch-pill${channel.status === 'active' ? ' active' : ''}`}
+                    aria-checked={channel.status === 'active'}
+                    aria-label={`切换渠道开关 ${channel.name}`}
+                    title={channel.status === 'active' ? `暂停渠道 ${channel.name}` : `启用渠道 ${channel.name}`}
+                    disabled={busy}
+                    onClick={() => {
+                      void write({
+                        action: 'channel-update',
+                        channelId: channel.channelId,
+                        status: channel.status === 'active' ? 'paused' : 'active',
+                      })
+                    }}
+                  />
+                </div>
                 <span className="matter-partition-links">
                   <span className={`control-item-badge ${STATUS_TONE[channel.status] ?? ''}`}>{INBOX_CHANNEL_STATUS_LABELS[channel.status]}</span>
                   <span className="control-item-badge">{INBOX_CHANNEL_SOURCE_LABELS[channel.source]}</span>

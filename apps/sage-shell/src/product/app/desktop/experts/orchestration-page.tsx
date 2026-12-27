@@ -3,6 +3,7 @@ import type { Page } from '../desktop-home-content.js'
 import type { DesktopPlaybook, DesktopPlaybookRun, DesktopPlaybookRunStep } from '../client/client.js'
 import { EXPERT_REGISTRY } from '../../../expert-registry.generated.js'
 import { useDesktopCopy } from '../ui/i18n.js'
+import { StatusDot } from '../ui/atelier-primitives.js'
 import { Button } from '../ui/button.js'
 import { ExpertPortrait, resolveExpertAvatarUrl, useActiveSageStyle } from '../ui/expert-avatar.js'
 import { PageHeader } from '../ui/page-header.js'
@@ -226,6 +227,8 @@ export function OrchestrationPage({ navigate, onReturnToSession, playbooks, play
     <PageHeader
       title={copy.experts.workflowTitle}
       subtitle={copy.experts.workflowSubtitle}
+      infoTooltip="编排多位领域专家串并行交接顺序，可随时试跑或沉淀为自动化定期规则。"
+      infoTooltipLabel="协作流程规则说明"
       {...(navigate === undefined && onReturnToSession === undefined ? {} : {
         secondaryActions: <>
           {onReturnToSession !== undefined
@@ -501,7 +504,49 @@ export function OrchestrationPage({ navigate, onReturnToSession, playbooks, play
             ))}
           </div>
           <div className="orch-legend">
-            <span>已完成 / 运行中 / 失败 / 未执行 · 主色高亮 = 当前焦点步骤</span>
+            <span>已完成 / 运行中 / 失败 / 未执行 · 主色高亮 = 当前焦点步骤 · 估算按 credits 结算</span>
+          </div>
+          <div className="orch-swimlane-stage-grid" aria-label="横向专家泳道阶段卡">
+            {swimlane.lanes.map((lane) => {
+              const laneNodes = swimlane.nodes.filter((n) => (n.expertRef ?? '__default__') === lane.key)
+              const primaryAlias = lane.label.split(' · ')[0] ?? lane.label
+              const primaryTitle = lane.label.includes(' · ') ? lane.label.split(' · ').slice(1).join(' · ') : '协同通道'
+              return (
+                <div key={`stage-lane-${lane.key}`} className="orch-swimlane-row">
+                  <div className="orch-lane-owner">
+                    <ExpertPortrait expertId={lane.key} alias={primaryAlias} size={28} />
+                    <div className="orch-lane-owner-text">
+                      <strong>{primaryAlias}</strong>
+                      <small>{primaryTitle}</small>
+                    </div>
+                  </div>
+                  <div className="orch-stage-cards">
+                    {laneNodes.map((node, nodeIdx) => {
+                      const dotTone = node.status === 'succeeded' ? 'success'
+                        : node.status === 'failed' ? 'danger'
+                          : node.status === 'running' || node.status === 'skipped' ? 'warning' : 'neutral'
+                      const focused = node.ordinal === focusedStep.ordinal
+                      const estSec = `${String(node.ordinal * 4).padStart(2, '0')}.0s`
+                      return (
+                        <div key={`stage-card-${String(node.ordinal)}`} className="orch-stage-card-wrap" style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+                          {nodeIdx > 0 ? <span className="orch-stage-connector" aria-hidden="true" /> : null}
+                          <button
+                            type="button"
+                            className="orch-stage-card"
+                            data-focused={focused ? 'true' : 'false'}
+                            onClick={() => setFocusedStepOrdinal(node.ordinal)}
+                          >
+                            <StatusDot tone={dotTone} />
+                            <span>{`#${String(node.ordinal)} ${node.instruction.slice(0, 14)}`}</span>
+                            <span className="orch-stage-card-meta tnum">{estSec}</span>
+                          </button>
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
+              )
+            })}
           </div>
           <div className="orch-canvas-layout">
             <svg viewBox={`0 0 ${String(swimlane.width)} ${String(swimlane.height)}`} role="img"

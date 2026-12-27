@@ -14,7 +14,12 @@ import {
   readDesktopExcelDiff,
 } from '../composer/excel-diff.js'
 import { excelDiffRefusalText } from '../composer/excel-diff-copy.js'
+import { StatusDot } from '../ui/atelier-primitives.js'
 import { isImeComposing } from '../ui/keyboard-guards.js'
+
+function cleanFingerprintDigest(raw: string): string {
+  return raw.replace(/^sha256:/iu, '')
+}
 
 type Phase = 'loading' | 'ready' | 'confirming' | 'written' | 'refused'
 
@@ -232,13 +237,13 @@ export function ExcelDiffPanel({
         <p className="excel-diff-file">{review.fileName} · {review.path}</p>
         <p className="excel-diff-meta">
           <span>{`原文件 ${String(review.originalBytes)} B · 修改稿 ${String(review.draftBytes)} B`}</span>
-          <span className="excel-diff-sha-badge" data-integrity="sha256">
-            内容完整性已校验
+          <span className="excel-diff-sha-badge excel-diff-fingerprint-s3" data-integrity="verified">
+            文件校验指纹
           </span>
         </p>
         <details className="sage-tech-detail" data-tech-detail="true">
-          <summary>查看完整 SHA-256 指纹</summary>
-          <span>{`原文件：${review.originalSha256} ｜ 修改稿：${review.draftSha256}`}</span>
+          <summary>查看完整文件校验指纹</summary>
+          <span>{`原文件：${cleanFingerprintDigest(review.originalSha256)} ｜ 修改稿：${cleanFingerprintDigest(review.draftSha256)}`}</span>
         </details>
       </div>
       <div className="excel-diff-header-actions">
@@ -255,7 +260,10 @@ export function ExcelDiffPanel({
 
     <section className="excel-diff-redlines" aria-label="毛利率与保本 ROAS 业务红线核验条">
       <div className="excel-diff-redline-banner">
-        <strong>毛利率 / 保本 ROAS 业务红线核验条</strong>
+        <StatusDot
+          tone={redlineWarnings > 0 ? 'warning' : 'success'}
+          label={<strong>毛利率 / 保本 ROAS 业务红线核验条</strong>}
+        />
         <span className="control-note">
           {redlineWarnings > 0 ? `检测到 ${String(redlineWarnings)} 项红线警示，写回前请核对` : '全部红线指标处于安全阈值内'}
         </span>
@@ -297,7 +305,7 @@ export function ExcelDiffPanel({
                 <td className={`excel-diff-value${change.newValue === null && change.newFormula === null ? ' is-empty' : ''}${hasNewDiff ? ' excel-diff-cell-new' : ''}`}>
                   {cellValueWithFormula(change.newValue, change.newFormula)}
                 </td>
-                <td className="excel-diff-delta" data-delta-dir={delta.direction}>{delta.label}</td>
+                <td className="excel-diff-delta tnum" data-delta-dir={delta.direction}>{delta.label}</td>
               </tr>
             })}
         </tbody>
@@ -315,7 +323,7 @@ export function ExcelDiffPanel({
         <button type="button" className="text-button" aria-label="取消" onClick={close}>取消</button>
         <button
           type="button"
-          className="excel-diff-confirm"
+          className="excel-diff-confirm primary-button"
           aria-label="确认并写回本地文件"
           disabled={confirmDisabled}
           title={phase === 'written' ? '已完成本次写回' : phase === 'refused' ? '前置校验未通过，禁止写回' : undefined}

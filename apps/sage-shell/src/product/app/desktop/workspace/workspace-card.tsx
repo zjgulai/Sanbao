@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import type { DesktopWorkspaceEntry } from '../client/client.js'
 import { Button, IconButton } from '../ui/button.js'
+import { ExpertPortrait } from '../ui/expert-avatar.js'
 import { useDesktopCopy } from '../ui/i18n.js'
 import { Icon } from '../ui/icons.js'
 import { isImeComposing } from '../ui/keyboard-guards.js'
@@ -83,11 +84,14 @@ export function WorkspaceCard({
         {desc === '' ? '暂无描述' : desc}
       </p>
 
-      <div className="ws-card-meta">
-        <span className="control-item-badge">{`任务 ${String(shownTaskCount)} 个`}</span>
-        {ruleCount === undefined ? null : (
-          <span className="control-item-badge">{`规则 ${String(ruleCount)} 条`}</span>
-        )}
+      <div className="ws-card-metrics-tnum">
+        <span className="tnum">
+          {`任务 ${String(shownTaskCount)} 个${ruleCount === undefined ? '' : ` · 规则 ${String(ruleCount)} 条`} · 快照 ${String(entry.sessionCount > 0 ? 1 : 0)}`}
+        </span>
+        <span className="ws-card-seals" aria-hidden="true">
+          <ExpertPortrait expertId="AGT-016" alias="知量" size={20} />
+          <ExpertPortrait expertId="AGT-043" alias="律衡" size={20} />
+        </span>
       </div>
 
       <div className="ws-card-actions">

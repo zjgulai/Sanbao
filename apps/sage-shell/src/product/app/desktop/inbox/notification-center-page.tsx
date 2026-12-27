@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { readDesktopState, type DesktopMatterList, type DesktopNotifications } from '../client/client.js'
 import type { Page } from '../desktop-home-content.js'
 import { Icon, type DesktopIconName } from '../ui/icons.js'
-import { handleTablistKeyDown } from '../ui/tablist.js'
+import { SegmentedControl } from '../ui/segmented-control.js'
 import { PageHeader } from '../ui/page-header.js'
 import { StatePanel } from '../ui/state-panel.js'
 import { writeDesktopDomainTicket, writeDesktopNotification, type DesktopNotification } from '../lifecycle-actions.js'
@@ -18,15 +18,24 @@ import { formatRelativeTime } from '../ui/relative-time.js'
  *  已由 page.tsx 注入 `notifications` 时直接消费投影，打开通知中心不再发起重复的 `/.sage/state` 请求；
  *  仅当独立挂载且未传入 `notifications` 时退回本地加载。 */
 
-type FilterId = 'all' | 'unread' | 'task' | 'service' | 'billing'
+type FilterId = 'all' | 'unread' | 'approval-auto' | 'task' | 'service' | 'billing'
 
-const FILTERS: readonly { readonly id: FilterId, readonly label: string }[] = [
+const PRIMARY_FILTERS: readonly { readonly id: 'all' | 'unread' | 'approval-auto', readonly label: string }[] = [
   { id: 'all', label: '全部' },
   { id: 'unread', label: '未读' },
+  { id: 'approval-auto', label: '审批与自动化' },
+]
+
+const SECONDARY_FACETS: readonly { readonly id: 'task' | 'service' | 'billing', readonly label: string }[] = [
   { id: 'task', label: '任务进展' },
   { id: 'service', label: '服务' },
   { id: 'billing', label: '账务' },
 ]
+
+function isApprovalOrAutomationNotification(item: DesktopNotification): boolean {
+  if (item.action?.kind === 'domain-ticket') return true
+  return /审批|收件|验收|待决定|自动化|规则|定时/u.test(`${item.title} ${item.body}`)
+}
 
 export function isBillingNotification(item: Pick<DesktopNotification, 'title' | 'body'>): boolean {
   return /额度|账单|计费|配额|扣费|余额|token|billing|quota|credits/iu.test(`${item.title} ${item.body}`)
@@ -74,12 +83,14 @@ export type NotificationCenterPageProps = {
 function matchesFilter(item: DesktopNotification, filter: FilterId): boolean {
   if (filter === 'all') return true
   if (filter === 'unread') return item.readAt === null
+  if (filter === 'approval-auto') return isApprovalOrAutomationNotification(item)
   if (filter === 'billing') return isBillingNotification(item)
   return item.kind === filter
 }
 
 function emptyCopy(filter: FilterId): string {
   if (filter === 'unread') return '没有未读通知。'
+  if (filter === 'approval-auto') return '还没有审批与自动化通知。'
   if (filter === 'task') return '还没有任务进展通知。任务开始、完成或失败时会产生这里的通知。'
   if (filter === 'service') return '还没有服务通知。服务状态变化时会产生这里的通知。'
   if (filter === 'billing') return '还没有账务与额度通知。配额阈值或计费提醒会出现在这里。'
@@ -127,6 +138,7 @@ export function NotificationCenterPage({ list, notifications, navigate, onOpenMa
     if (ledger.state !== 'read') return null
     if (id === 'all') return items.length
     if (id === 'unread') return unread
+    if (id === 'approval-auto') return items.filter(isApprovalOrAutomationNotification).length
     if (id === 'billing') return items.filter(isBillingNotification).length
     return items.filter(item => item.kind === id).length
   }
@@ -208,15 +220,31 @@ export function NotificationCenterPage({ list, notifications, navigate, onOpenMa
         <button type="button" className="text-button" aria-label="通知设置" onClick={() => navigate('账号与设置', 'notifications')}>通知设置</button>
       </div>}
     />
-    <div className="page-tabs" role="tablist" aria-label="通知分类" onKeyDown={handleTablistKeyDown}>
-      {FILTERS.map(entry => {
-        const count = countOf(entry.id)
-        return <button key={entry.id} type="button" role="tab" aria-label={entry.label}
-          aria-selected={filter === entry.id} tabIndex={filter === entry.id ? 0 : -1} className={filter === entry.id ? 'active' : ''}
-          onClick={() => setFilter(entry.id)}>
-          {entry.label}{count === null ? null : <span className="partition-row-note">{` ${String(count)}`}</span>}
-        </button>
-      })}
+    <div className="notifications-toolbar">
+      <SegmentedControl
+        roleMode="tablist"
+        label="通知筛选"
+        value={PRIMARY_FILTERS.some((f) => f.id === filter) ? (filter as 'all' | 'unread' | 'approval-auto') : 'all'}
+        onChange={(next) => setFilter(next)}
+        options={PRIMARY_FILTERS.map((entry) => {
+          const count = countOf(entry.id)
+          return {
+            value: entry.id,
+            label: count === null ? entry.label : `${entry.label} ${String(count)}`,
+            ariaLabel: entry.label,
+          }
+        })}
+      />
+      <div className="notifications-subfilters" role="group" aria-label="通知分类">
+        {SECONDARY_FACETS.map((entry) => {
+          const count = countOf(entry.id)
+          return <button key={entry.id} type="button" className={`sg-facet-chip${filter === entry.id ? ' is-selected' : ''}`}
+            aria-label={entry.label} aria-pressed={filter === entry.id}
+            onClick={() => setFilter(entry.id)}>
+            {entry.label}{count === null ? null : ` ${String(count)}`}
+          </button>
+        })}
+      </div>
     </div>
     {note === '' ? null : <p className="workspace-note" role="status">{note}</p>}
     {ledger.state === 'loading'
@@ -233,14 +261,17 @@ export function NotificationCenterPage({ list, notifications, navigate, onOpenMa
               const billing = isBillingNotification(item)
               return <li key={item.notificationId} className="matter-row partition-row" data-notification-kind={item.kind}
                 data-notification-read={item.readAt === null ? 'false' : 'true'}>
+                {item.readAt === null
+                  ? <span className="notif-unread-dot" data-unread-dot="true" aria-hidden="true" />
+                  : <span className="notif-read-dot" aria-hidden="true" />}
                 <span className="partition-row-icon" aria-hidden="true"><Icon name={KIND_ICON[item.kind]} size={16} /></span>
                 <div className="partition-row-main">
                   <strong>{item.title}</strong>
                   <small>{KIND_COPY[item.kind]}{item.body === '' ? '' : ` · ${item.body}`}</small>
-                  {created === null
-                    ? null
-                    : <time className="partition-row-note" dateTime={item.createdAt} title={item.createdAt}>{`创建于 ${created}`}</time>}
                 </div>
+                {created === null
+                  ? null
+                  : <time className="notif-time tnum" dateTime={item.createdAt} title={item.createdAt}>{created}</time>}
                 {matchedMatter !== null && onOpenMatter !== undefined
                   ? <button type="button" className="text-button" aria-label={`打开关联事项 ${item.title}`}
                     onClick={() => onOpenMatter(matchedMatter.matterRef)}>查看事项</button>

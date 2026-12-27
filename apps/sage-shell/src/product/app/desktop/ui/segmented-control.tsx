@@ -3,6 +3,9 @@ import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode }
 export interface SegmentedOption<T extends string> {
   readonly value: T
   readonly label: string
+  readonly id?: string
+  readonly ariaControls?: string
+  readonly ariaLabel?: string
 }
 
 export interface SegmentedControlProps<T extends string> {
@@ -92,6 +95,9 @@ export function SegmentedControl<T extends string>({
             ref={(node) => { itemRefs.current[index] = node }}
             type="button"
             role={itemRole}
+            {...(option.id === undefined ? {} : { id: option.id })}
+            {...(option.ariaControls === undefined ? {} : { 'aria-controls': option.ariaControls })}
+            {...(option.ariaLabel === undefined ? {} : { 'aria-label': option.ariaLabel })}
             {...(roleMode === 'tablist' ? { 'aria-selected': selected } : { 'aria-checked': selected })}
             disabled={disabled}
             aria-disabled={disabled || undefined}

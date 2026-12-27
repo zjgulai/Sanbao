@@ -268,12 +268,24 @@ export function buildM5ScenarioWireState(scenarioId: M5ScenarioId): HarnessScena
             reason: '建议将 SYN0000101 德站草稿售价微调至 €31.90', withdrawable: true,
             summary: { action: '生成德站建议调价草案 +€5.00', target: 'SYN0000101 · 德国站', scope: '仅写入本地草稿，不直接改动线上价格' },
           }],
-          lapsed: [], receipts: [], activeGrants: [], code: null,
+          lapsed: [],
+          receipts: [{
+            requestId: 'req-m5-48-remote-0',
+            state: 'effective',
+            outcome: 'allowed-once',
+            submittedAt: '2026-12-20T02:42:00.000Z',
+            code: null,
+            verifyOnly: false,
+            via: 'remote-im',
+          }],
+          activeGrants: [],
+          code: null,
         },
         extraMatterListItems: [
           {
             itemId: 'matter:m5-48-inbox-inline', matterRef: 'matter:m5-48-inbox-inline', title: '确认 SYN0000101 德站调价草案 +€5.00',
             workspaceRef: 'workspace:demo', workspaceTitle: '德国站新品项目工作区', partition: 'action',
+            expertIds: ['AGT-016'],
             triggers: [{ kind: 'pending-inputs', ref: 'trig-m5-48-1', count: 1 }], acceptanceCandidateCount: 0,
             lifecycle: 'active', updatedAt: AT_2, pinned: true, unread: true,
             inbox: { source: { channelType: 'feishu', channelId: 'ch-feishu-01', senderName: '陈晨（德国站运营）' }, assignee: '运营负责人', delegate: '听澜', handoverNote: '毛利率预估回升 3.4pp' },
@@ -281,6 +293,7 @@ export function buildM5ScenarioWireState(scenarioId: M5ScenarioId): HarnessScena
           {
             itemId: 'matter:m5-48-accept-2', matterRef: 'matter:m5-48-accept-2', title: '验收德语五点卖点安全改写稿',
             workspaceRef: 'workspace:demo', workspaceTitle: '德国站新品项目工作区', partition: 'acceptance',
+            expertIds: ['AGT-043'],
             triggers: [{ kind: 'pending-inputs', ref: 'trig-m5-48-2', count: 1 }], acceptanceCandidateCount: 1,
             lifecycle: 'active', updatedAt: AT_1, pinned: false, unread: false,
           },

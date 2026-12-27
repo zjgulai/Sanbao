@@ -21,6 +21,17 @@ import {
 import type { ExcelRollbackActionResult } from '../composer/excel-diff.js'
 import { excelDiffRefusalText } from '../composer/excel-diff-copy.js'
 import { explainRefusal } from '../ui/reason-copy.js'
+import { ExpertPortrait } from '../ui/expert-avatar.js'
+
+function resolveSnapshotExpert(path: string): { readonly id: string; readonly alias: string } {
+  if (/\.xlsx$|\.csv$|finance|pricing|budget|定价|毛利|预算/iu.test(path)) return { id: 'AGT-016', alias: '知量' }
+  if (/compliance|audit|epr|law|合规|法务|审核/iu.test(path)) return { id: 'AGT-043', alias: '律衡' }
+  return { id: 'AGT-030', alias: '叙事' }
+}
+
+function scrubShaPrefix(text: string): string {
+  return text.replace(/sha256:/giu, '')
+}
 
 type WritebackSnapshotDraft = DesktopEditDraft & {
   readonly writeback:
@@ -233,6 +244,7 @@ export function UndoWritebackStack({
       <div className="ws-undo-bar">
         <div className="ws-undo-bar-main">
           <strong>撤销写回堆栈</strong>
+          <span className="ws-undo-subtitle">每次修改自动留存快照</span>
           <span
             className="ws-undo-badge"
             {...(rollbackableCount > 0 ? { 'data-tone': 'warning' } : {})}
@@ -271,6 +283,7 @@ export function UndoWritebackStack({
                 const beforeSha = snapshot.beforeSha256 ?? snapshot.originalSha256
                 const afterSha = snapshot.afterSha256 ?? snapshot.draftSha256
                 const cellCount = snapshot.changedCellsCount ?? richDiff?.changedCellsCount
+                const expert = resolveSnapshotExpert(snapshot.path)
                 return (
                   <li
                     key={`xlsx:${key}`}
@@ -282,6 +295,10 @@ export function UndoWritebackStack({
                     <div className="ws-undo-row-main">
                       <div>
                         <strong>{snapshot.path}</strong>
+                        <span className="ws-undo-expert" data-snapshot-expert={expert.id}>
+                          <ExpertPortrait expertId={expert.id} alias={expert.alias} size={24} />
+                          <span>{expert.alias}</span>
+                        </span>
                         <span className="ws-undo-state-pill" data-state={isRestored ? 'undone' : 'written'}>
                           {isRestored ? '已恢复写前备份' : '可回滚'}
                         </span>
@@ -291,7 +308,7 @@ export function UndoWritebackStack({
                           </span>
                         ) : null}
                       </div>
-                      <small className="page-note ws-undo-meta">
+                      <small className="page-note ws-undo-meta tnum">
                         {`${snapshot.path} · 表格隔离审查写前快照${cellCount !== undefined ? ` · 变更 ${String(cellCount)} 格` : ''} · 原指纹 ${shortDigest(beforeSha)} → ${shortDigest(afterSha)} · ${snapshot.createdAt ?? snapshot.writtenAt}`}
                       </small>
                     </div>
@@ -308,7 +325,7 @@ export function UndoWritebackStack({
                       {!isRestored && onRollbackExcelSnapshot !== undefined ? (
                         <button
                           type="button"
-                          className="text-button"
+                          className="primary-button"
                           aria-label={`一键回滚 ${snapshot.path}`}
                           disabled={busyId !== null}
                           onClick={() => { void runExcelRollback(snapshot, false) }}
@@ -371,7 +388,7 @@ export function UndoWritebackStack({
                           </>
                         ) : (
                           <pre className="edit-draft-diff-body">
-                            {snapshot.diffLines.length > 0 ? snapshot.diffLines.join('\n') : '（无单元格差异摘要）'}
+                            {snapshot.diffLines.length > 0 ? scrubShaPrefix(snapshot.diffLines.join('\n')) : '（无单元格差异摘要）'}
                           </pre>
                         )}
                       </div>
@@ -382,17 +399,22 @@ export function UndoWritebackStack({
               {snapshots.map((draft) => {
                 const isWritten = draft.writeback.state === 'written'
                 const showingDiff = openDiff !== null && openDiff.draftId === draft.draftId
+                const expert = resolveSnapshotExpert(draft.path)
                 return (
                   <li key={draft.draftId} className="ws-undo-row" data-writeback-state={draft.writeback.state}>
                     <div className="ws-undo-row-main">
                       <div>
                         <strong>{draft.name}</strong>
+                        <span className="ws-undo-expert" data-snapshot-expert={expert.id}>
+                          <ExpertPortrait expertId={expert.id} alias={expert.alias} size={24} />
+                          <span>{expert.alias}</span>
+                        </span>
                         <span className="ws-undo-state-pill" data-state={draft.writeback.state}>
                           {isWritten ? '可回滚' : '已恢复写前备份'}
                         </span>
                       </div>
-                      <small className="page-note ws-undo-meta">
-                        {`${draft.path} · 变更摘要 ${String(draft.sourceCharacters)}→${String(draft.proposedCharacters)} 字 · 版本 ${draft.basedVersion.slice(0, 12)} · 回执 ${draft.writeback.receiptRef} · ${draft.updatedAt}`}
+                      <small className="page-note ws-undo-meta tnum">
+                        {`${draft.path} · 变更摘要 ${String(draft.sourceCharacters)}→${String(draft.proposedCharacters)} 字 · 版本 ${scrubShaPrefix(draft.basedVersion).slice(0, 12)} · 回执 ${draft.writeback.receiptRef} · ${draft.updatedAt}`}
                       </small>
                     </div>
                     <div className="ws-undo-row-actions">
@@ -408,7 +430,7 @@ export function UndoWritebackStack({
                       {isWritten ? (
                         <button
                           type="button"
-                          className="text-button"
+                          className="primary-button"
                           aria-label={`一键回滚 ${draft.name}`}
                           disabled={busyId !== null}
                           onClick={() => { void runRollback(draft) }}

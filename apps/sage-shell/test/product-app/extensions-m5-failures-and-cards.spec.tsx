@@ -236,7 +236,15 @@ describe('Wave M5 Extensions (A14b, A14c, A20b, A21b, A01, A20, A01p, A16b, 45/9
       marketHost.querySelector<HTMLButtonElement>('#market-view-tab-installable')!.click()
     })
     await flush()
-    expect(marketHost.textContent).toContain('仅展示 Sage 官方源的未安装扩展包')
+    const officialInfoBtn = marketHost.querySelector<HTMLButtonElement>('button[aria-label="查看官方源与生效说明"]')
+    expect(officialInfoBtn).not.toBeNull()
+    await act(async () => {
+      officialInfoBtn!.click()
+    })
+    await flush()
+    const combinedMarketText = `${marketHost.textContent ?? ''} ${document.body.textContent ?? ''}`
+    expect(combinedMarketText).toContain('仅展示 Sage 官方源')
+    expect(combinedMarketText).toContain('配置修改需重启生效')
     expect(marketHost.textContent).toContain('Nexscope')
     expect(marketHost.textContent).toContain('BrowserSkill')
     expect(marketHost.textContent).not.toContain('@nexscope/dsh-nexscope')

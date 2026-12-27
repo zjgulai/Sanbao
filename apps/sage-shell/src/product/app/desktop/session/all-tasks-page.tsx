@@ -7,7 +7,8 @@ import type { Page } from '../desktop-home-content.js'
 import { matterTriggerText } from '../matter/matter-trigger-copy.js'
 import { describeControlRefusal } from './session-controls.js'
 import { PageHeader } from '../ui/page-header.js'
-import { handleTablistKeyDown } from '../ui/tablist.js'
+import { StatusDot } from '../ui/atelier-primitives.js'
+import { SegmentedControl } from '../ui/segmented-control.js'
 import { TabPanel } from '../ui/tab-panel.js'
 import { describeRosterUnavailable, explainRefusal } from '../ui/reason-copy.js'
 import { formatRelativeTime } from '../ui/relative-time.js'
@@ -55,12 +56,6 @@ const TERMINAL_LABEL: Record<'completed' | 'cancelled', string> = { completed: '
 const TERMINAL_TONE: Record<'completed' | 'cancelled', string> = {
   completed: 'settings-models-status-ok',
   cancelled: 'settings-models-status-bad',
-}
-
-const PARTITION_TONE: Record<DesktopMatterListItem['partition'], string> = {
-  action: 'settings-models-status-warn',
-  'in-progress': 'settings-models-status-ok',
-  acceptance: '',
 }
 
 /** Attention buckets, most-urgent first. `groupOf` refines the domain partition with the
@@ -184,8 +179,13 @@ function Row({ item, selected, selectDisabled, onToggleSelect, onOpen, onRestore
       </span>
     </td>
     <td className={workspace === null ? 'all-tasks-workspace-unlinked' : undefined}>{workspace ?? '未关联'}</td>
-    <td><span className={`control-item-badge ${terminal === null ? PARTITION_TONE[item.partition] : TERMINAL_TONE[terminal]}`}>{terminal === null ? PARTITION_LABEL[item.partition] : TERMINAL_LABEL[terminal]}</span></td>
-    <td>{updated === null ? null : <time dateTime={item.updatedAt} title={item.updatedAt}>{updated}</time>}</td>
+    <td>
+      <StatusDot
+        tone={terminal === 'completed' || item.partition === 'in-progress' ? 'success' : terminal === 'cancelled' ? 'danger' : item.partition === 'action' ? 'warning' : 'neutral'}
+        label={terminal === null ? PARTITION_LABEL[item.partition] : TERMINAL_LABEL[terminal]}
+      />
+    </td>
+    <td>{updated === null ? null : <time className="tnum" dateTime={item.updatedAt} title={item.updatedAt}>{updated}</time>}</td>
     <td className="all-tasks-expert-cell">
       {(item.expertIds ?? []).length === 0
         ? <span className="all-tasks-cell-note">未指定</span>
@@ -194,7 +194,7 @@ function Row({ item, selected, selectDisabled, onToggleSelect, onOpen, onRestore
             const expert = EXPERT_REGISTRY.experts.find((e) => e.id === eid)
             const alias = expert?.alias ?? eid
             return <span key={eid} className="all-tasks-expert-chip">
-              <ExpertPortrait expertId={eid} alias={alias} size={18} />
+              <ExpertPortrait expertId={eid} alias={alias} size={24} />
               <span>{alias}</span>
             </span>
           })}
@@ -334,19 +334,24 @@ export function AllTasksPage({ list, admin, initialTab, collaborationSlot, navig
       title="全部任务"
       count={counts === null ? null : countOf(counts, 'all')}
       subtitle="查看全部任务、项目与工单，按状态筛选或批量归档与恢复。"
+      infoTooltip="汇总跨工作区全部历史与进行中事项，支持按关注度分组与最多 32 项批量归档或恢复。"
+      infoTooltipLabel="全部任务规则说明"
       showZone0={tab === 'tasks'}
-      secondaryActions={<div className="page-tabs all-tasks-mode-tabs" role="tablist" aria-label="任务工作台视图" onKeyDown={handleTablistKeyDown}>
-        <button type="button" role="tab" aria-selected={tab === 'tasks'}
-          id="all-tasks-tab-tasks" aria-controls="all-tasks-panel"
-          tabIndex={tab === 'tasks' ? 0 : -1}
-          className={tab === 'tasks' ? 'active' : ''}
-          onClick={() => { setTab('tasks'); if (initialTab === 'collaboration') navigate('全部任务') }}>事项</button>
-        <button type="button" role="tab" aria-label="查看项目与工单" aria-selected={tab === 'collaboration'}
-          id="all-tasks-tab-collaboration" aria-controls="all-tasks-panel"
-          tabIndex={tab === 'collaboration' ? 0 : -1}
-          className={tab === 'collaboration' ? 'active' : ''}
-          onClick={() => { setTab('collaboration'); navigate('协作') }}>项目与工单</button>
-      </div>}
+      secondaryActions={<SegmentedControl
+        roleMode="tablist"
+        label="任务工作台视图"
+        className="all-tasks-mode-tabs"
+        value={tab}
+        onChange={(next) => {
+          setTab(next)
+          if (next === 'tasks' && initialTab === 'collaboration') navigate('全部任务')
+          if (next === 'collaboration') navigate('协作')
+        }}
+        options={[
+          { value: 'tasks', label: '事项', id: 'all-tasks-tab-tasks', ariaControls: 'all-tasks-panel' },
+          { value: 'collaboration', label: '项目与工单', id: 'all-tasks-tab-collaboration', ariaControls: 'all-tasks-panel', ariaLabel: '查看项目与工单' },
+        ]}
+      />}
     />
     <TabPanel id="all-tasks-panel" labelledBy={`all-tasks-tab-${tab}`}>
     {tab === 'collaboration'
@@ -356,14 +361,17 @@ export function AllTasksPage({ list, admin, initialTab, collaborationSlot, navig
           ? null
           : <>
             <div className="sg-toolbar">
-              <div className="page-tabs all-tasks-filters" role="tablist" aria-label="任务筛选" onKeyDown={handleTablistKeyDown}>
-                {FILTERS.map(option => <button key={option.key} type="button" role="tab" aria-selected={filter === option.key}
-                  tabIndex={filter === option.key ? 0 : -1}
-                  className={filter === option.key ? 'active' : ''}
-                  onClick={() => { setFilter(option.key); setSelected(new Set()); setPendingBatch(null) }}>
-                  {option.label}<span className="all-tasks-filter-count">{String(countOf(counts, option.key))}</span>
-                </button>)}
-              </div>
+              <SegmentedControl
+                roleMode="tablist"
+                label="任务筛选"
+                className="all-tasks-filters"
+                value={filter}
+                onChange={(next) => { setFilter(next); setSelected(new Set()); setPendingBatch(null) }}
+                options={FILTERS.map((option) => ({
+                  value: option.key,
+                  label: `${option.label}${String(countOf(counts, option.key))}`,
+                }))}
+              />
               <input aria-label="搜索任务标题" placeholder="搜索任务标题…" value={taskQuery}
                 onChange={(event) => setTaskQuery(event.currentTarget.value)} />
             </div>
@@ -434,6 +442,7 @@ export function AllTasksPage({ list, admin, initialTab, collaborationSlot, navig
                   const someSelected = refs.some(ref => selected.has(ref)) && !allSelected
                   return <section key={group.key} className="partition-group" aria-label={group.label}>
                     <h2 className="partition-group-title">{group.label}<span className="partition-group-count">{String(group.rows.length)}</span></h2>
+                    <div className="all-tasks-sheet">
                     <table className="all-tasks-table" aria-label={`${group.label}任务表格`}>
                       <thead>
                         <tr>
@@ -457,6 +466,7 @@ export function AllTasksPage({ list, admin, initialTab, collaborationSlot, navig
                         })}
                       </tbody>
                     </table>
+                    </div>
                   </section>
                 })}
               </div>}

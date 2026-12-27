@@ -282,14 +282,25 @@ function HarnessShell(): ReactNode {
     if (urlState.scenario === '55b-excel-cell-diff' && urlState.page === '成果') {
       const review = H2_EXCEL_DIFF_REVIEW_FIXTURE
       return (
-        <div className="sage-wh-55b-wrap">
-          <ExcelDiffPanel
-            key={desktopKey}
-            reviewId={review.reviewId}
-            initialReview={review}
-            embedded={true}
-            onClose={() => applyPatch({ scenario: 'streaming-chat', page: '新任务' })}
-          />
+        <div
+          className="sage-excel-diff-backdrop"
+          onClick={() => applyPatch({ scenario: 'streaming-chat', page: '新任务' })}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-label="表格差异对照"
+            className="sage-excel-diff-modal"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <ExcelDiffPanel
+              key={desktopKey}
+              reviewId={review.reviewId}
+              initialReview={review}
+              embedded={true}
+              onClose={() => applyPatch({ scenario: 'streaming-chat', page: '新任务' })}
+            />
+          </section>
         </div>
       )
     }

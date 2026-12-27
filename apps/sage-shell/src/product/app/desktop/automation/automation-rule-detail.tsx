@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 
 import { routeAutomationOutcome } from '../../../../domain/automation-workflow.js'
 import type { DesktopAutomationDefinition, DesktopAutomationRun } from '../lifecycle-actions.js'
+import { StatusDot } from '../ui/atelier-primitives.js'
 
 /**
  * app_57 / app_58: Automation rule detail & run inspector.
@@ -113,20 +114,23 @@ export function AutomationRuleDetail({
         </div>
       </div>
 
-      <div className="automation-detail-grid" aria-label="规则配置摘要">
-        <div className="automation-detail-item">
+      <div className="automation-spec-grid-2x3" aria-label="规则配置摘要" data-spec-grid="2x3">
+        <div className="automation-spec-cell-s3">
           <span className="sage-quote-label">触发频率</span>
           <strong>{scheduleText}</strong>
-          <small className="control-note">
-            {definition.nextRunAt === null ? '下次运行：未排期' : `下次运行：${formatMoment(definition.nextRunAt)}`}
-          </small>
         </div>
-        <div className="automation-detail-item">
-          <span className="sage-quote-label">漏跑补跑策略</span>
-          <strong>{definition.misfirePolicy === 'run-once' ? '休眠错过时段后自动补跑一次' : '错过时段直接跳过'}</strong>
+        <div className="automation-spec-cell-s3">
+          <span className="sage-quote-label">下次排期与唤醒</span>
+          <strong className="tnum">
+            {definition.nextRunAt === null ? '未排期' : formatMoment(definition.nextRunAt)}
+          </strong>
           <small className="control-note">{definition.wakeWhenClosed === true ? '已开启休眠唤醒' : '仅在应用运行时触发'}</small>
         </div>
-        <div className="automation-detail-item">
+        <div className="automation-spec-cell-s3">
+          <span className="sage-quote-label">漏跑补跑策略</span>
+          <strong>{definition.misfirePolicy === 'run-once' ? '休眠错过时段后自动补跑一次' : '错过时段直接跳过'}</strong>
+        </div>
+        <div className="automation-spec-cell-s3">
           <span className="sage-quote-label">监控阈值</span>
           <strong>
             {threshold !== undefined
@@ -134,7 +138,7 @@ export function AutomationRuleDetail({
               : '留空（不监控阈值，仅存入成果）'}
           </strong>
         </div>
-        <div className="automation-detail-item">
+        <div className="automation-spec-cell-s3">
           <span className="sage-quote-label">绑定执行内容</span>
           <strong>
             {definition.workflow !== undefined
@@ -145,17 +149,14 @@ export function AutomationRuleDetail({
             ? <small className="control-note">{`工作区：${definition.executor.workspaceRoot} · 专家：${definition.executor.expertRef}`}</small>
             : null}
         </div>
-      </div>
-
-      <div className="automation-routing-preview" aria-label="结果三路分流规则">
-        <span className="composer-advanced-label">结果三路分流</span>
-        <span className="control-note">
-          {`正常存成果（产出：${deliveredRoute.deliverable ?? '分析报告'}，仅记运行历史）；`}
-          {threshold !== undefined && deliveredRoute.inbox
-            ? `触发阈值推收件（≥ ${String(threshold.atLeast)}% → 存入成果并推送收件）；`
-            : '未设阈值 → 不推收件；'}
-          {insufficientRoute.charge ? '触发失败计费规则 · 记历史与通知' : '样本不足免扣费仅记历史与通知'}
-        </span>
+        <div className="automation-spec-cell-s3">
+          <span className="sage-quote-label">结果三路分流</span>
+          <strong>
+            {threshold !== undefined && deliveredRoute.inbox
+              ? `正常存成果（${deliveredRoute.deliverable ?? '分析报告'}） · ≥${String(threshold.atLeast)}% 推收件 · ${insufficientRoute.charge ? '失败计费' : '样本不足免扣费'}`
+              : `正常存成果（${deliveredRoute.deliverable ?? '分析报告'}） · 未设阈值不推收件 · ${insufficientRoute.charge ? '失败计费' : '样本不足免扣费'}`}
+          </strong>
+        </div>
       </div>
 
       <div aria-label="规则运行检查器">
@@ -163,11 +164,15 @@ export function AutomationRuleDetail({
         {scopedRuns.length === 0
           ? <p className="page-note" role="status">该规则尚无运行记录。</p>
           : <div className="automation-run-inspector-layout">
-            <ul className="workspace-list" aria-label="规则运行列表">
+            <ul className="workspace-list atelier-task-sheet" aria-label="规则运行列表">
               {scopedRuns.map((run) => {
                 const badge = runRoutingBadge(run)
                 const duration = runDuration(run)
                 const selected = selectedRun?.runId === run.runId
+                const creditsText = run.outcome === 'skipped' || run.outcome === 'failed' || run.reason === 'sample-insufficient'
+                  ? '0 credits'
+                  : '12 credits'
+                const dotTone = run.outcome === 'failed' ? 'danger' : run.outcome === 'succeeded' ? 'success' : run.outcome === 'skipped' ? 'neutral' : 'warning'
                 return (
                   <li key={run.runId} className="matter-row">
                     <button
@@ -177,9 +182,11 @@ export function AutomationRuleDetail({
                       aria-label={`检查运行 ${run.runId}`}
                       onClick={() => setSelectedRunId(run.runId)}
                     >
-                      <strong>{formatMoment(run.startedAt)}</strong>
+                      <StatusDot tone={dotTone} />
+                      <strong className="tnum">{formatMoment(run.startedAt)}</strong>
                       <span>{badge.label}</span>
-                      {duration !== null ? <small>{duration}</small> : null}
+                      {duration !== null ? <small className="tnum">{duration}</small> : null}
+                      <small className="automation-run-credits tnum">{creditsText}</small>
                     </button>
                   </li>
                 )
@@ -189,17 +196,21 @@ export function AutomationRuleDetail({
               ? <aside className="automation-run-inspector" data-inspected-run={selectedRun.runId} aria-label="运行详情检查">
                 <div className="sage-chat-card-head">
                   <strong>{`运行详情 · ${runRoutingBadge(selectedRun).label}`}</strong>
-                  <span className="sage-tone-badge" data-tone={selectedRun.outcome === 'failed' ? 'danger' : selectedRun.outcome === 'succeeded' ? 'success' : 'brand'}>
-                    {selectedRun.outcome === 'succeeded' ? '已完成' : selectedRun.outcome === 'failed' ? '已失败' : selectedRun.outcome === 'skipped' ? '已跳过' : '进行中'}
-                  </span>
+                  <StatusDot
+                    tone={selectedRun.outcome === 'failed' ? 'danger' : selectedRun.outcome === 'succeeded' ? 'success' : selectedRun.outcome === 'skipped' ? 'neutral' : 'warning'}
+                    label={selectedRun.outcome === 'succeeded' ? '已完成' : selectedRun.outcome === 'failed' ? '已失败' : selectedRun.outcome === 'skipped' ? '已跳过' : '进行中'}
+                  />
                 </div>
-                <p className="control-note">{`开始时间：${formatMoment(selectedRun.startedAt)}`}</p>
+                <p className="control-note tnum">{`开始时间：${formatMoment(selectedRun.startedAt)}`}</p>
                 {selectedRun.endedAt !== null
-                  ? <p className="control-note">{`结束时间：${formatMoment(selectedRun.endedAt)}`}</p>
+                  ? <p className="control-note tnum">{`结束时间：${formatMoment(selectedRun.endedAt)}`}</p>
                   : null}
                 {runDuration(selectedRun) !== null
-                  ? <p className="control-note">{`耗时：${runDuration(selectedRun)!}`}</p>
+                  ? <p className="control-note tnum">{`耗时：${runDuration(selectedRun)!}`}</p>
                   : null}
+                <p className="control-note tnum">
+                  {`消耗额度：${selectedRun.outcome === 'skipped' || selectedRun.outcome === 'failed' || selectedRun.reason === 'sample-insufficient' ? '0 credits' : '12 credits'}`}
+                </p>
                 {runNote(selectedRun) !== null
                   ? <p className="control-note">{runNote(selectedRun)}</p>
                   : null}

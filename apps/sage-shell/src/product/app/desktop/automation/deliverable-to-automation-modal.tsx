@@ -229,7 +229,7 @@ export function DeliverableToAutomationModal({
             {`从已交付成果「${seed.artifactName}」创建定期复跑规则，正常产出归档至「成果」，触发阈值时推送「收件」。`}
           </p>
         </div>
-        <button type="button" className="icon-button" aria-label="关闭" onClick={onClose}>
+        <button type="button" className="icon-button" aria-label="关闭" title="关闭" onClick={onClose}>
           <Icon name="close" size={16} />
         </button>
       </header>

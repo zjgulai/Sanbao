@@ -54,6 +54,7 @@ export type HarnessScenarioId =
   | 's23-content-review-partial'
   | 'a20c-store-access-plan'
   | 's83-honest-errors'
+  | '83b-first-day-empty'
   | H1ScenarioId
   | H2ScenarioId
   | M2ScenarioId
@@ -148,6 +149,7 @@ export const HARNESS_SCENARIO_IDS: readonly HarnessScenarioId[] = [
   's23-content-review-partial',
   'a20c-store-access-plan',
   's83-honest-errors',
+  '83b-first-day-empty',
   ...H1_SCENARIO_IDS,
   ...H2_SCENARIO_IDS,
   ...M2_SCENARIO_IDS,

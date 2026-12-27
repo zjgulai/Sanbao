@@ -28978,6 +28978,45 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0726",
+      "title": "ADR-0726 · Wave D6 Atelier 3.0 Layer 3 主从工作台重塑、IM 远程审批溯源、自动化减噪与 83b 首日空态体系",
+      "status": "accepted（2026-12-27）",
+      "date": "2026-12-27",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "修复 Wave D5 遗留单测 extensions-m5-failures-and-cards.spec.tsx:239 对齐 InfoPopover (i) 官方源与重启生效说明气泡。",
+          "constraints": [
+            "extensions-m5-failures-and-cards.spec.tsx 0 fail"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "新增 ui/atelier-empty-state.tsx（保留 .state-panel[data-tone=empty] 兼容）与 ui/styles-wave-d6.ts 并在 styles.ts 末尾挂载，扩展 SegmentedControl 可选 id/ariaControls/ariaLabel，在 url-state.ts + harness-m61-surfaces.tsx 挂载 83b-first-day-empty 四宫格预设。",
+          "constraints": [
+            "SAGE_DESKTOP_CSS 零 hex/rgb/hsl/gradient/oklch/var-fallback/opacity<1",
+            "workspace/styles-workspace.ts 与 stitch-v2-screen-states.ts 零改动"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "完成 15/15b/A22/21 Linear 任务行与泳道、48/48b/61 M3 List-Detail 双栏与 IM 远程批准微标（通过飞书远程批准 · 10:42）、54/55/55b 零叠字与零 sha256 金融审查台，以及 16/16b/16c 工作区左右分栏时光机（每次修改自动留存快照）。",
+          "constraints": [
+            "55b 文本与 HTML 零 sha256/SHA-256",
+            "全站零专家叠字（如 译 · 译境）且 solidBoxInBox === 0"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "完成 56 C7 无费用上限模态、57 InfoPopover 收纳长说明与 36x22 开关、58 2x3 S3 规格网格与 credits 历史，经 Tier 1 Fast 5-Piece Gate 与 agent-desktop 1.4.1 真实 Electron 三图验收（零 Chrome）后原子提交推送。",
+          "constraints": [
+            "desktop-bundle.js <= 3,650,000 B，冻结文件 0 B diff，静态路由 106/106 守恒",
+            "仅跑 Tier 1 极速 5 件套，严禁跑 gate:strict"
+          ]
+        }
+      ]
     }
   ]
 }

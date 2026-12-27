@@ -8,7 +8,7 @@ import { readDesktopKnowledgeBase, type DesktopAutomation, type DesktopAutomatio
 import { AutomationRunsPanel } from '../automation/automation-runs-panel.js'
 import { useDesktopCopy } from '../ui/i18n.js'
 import { PageHeader } from '../ui/page-header.js'
-import { handleTablistKeyDown } from '../ui/tablist.js'
+import { SegmentedControl } from '../ui/segmented-control.js'
 import { TabPanel } from '../ui/tab-panel.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 import { DomainTicketsPanel } from '../matter/domain-tickets-panel.js'
@@ -245,6 +245,8 @@ export function AutomationPage({ onBack, onOpenOrchestration, workspaces, playbo
     <PageHeader
       title="自动化"
       subtitle="按计划自动执行任务，并集中查看每次运行结果。"
+      infoTooltip="需 Mac 开机且 Sage 运行时才执行（也可在规则高级设置开启系统后台定时唤醒）。结果三路分流：正常完成存入成果；触发阈值同时推送收件；样本不足或失败仅记历史且不扣费。"
+      infoTooltipLabel="自动化运行与分流说明"
       showZone0={tab === '规则' && !creating && editingDef === null}
       primaryAction={{ label: '新建自动化', icon: 'plus', ariaLabel: '新建自动化', onClick: () => { setPrefillName(null); setPrefillTask(null); setEditingDef(null); setCreating(true) } }}
       secondaryActions={<div className="page-tools">
@@ -253,12 +255,19 @@ export function AutomationPage({ onBack, onOpenOrchestration, workspaces, playbo
       </div>}
     />
     <div className="sg-toolbar market-filter-row">
-      <div className="page-tabs" role="tablist" aria-label="自动化视图" onKeyDown={handleTablistKeyDown}>
-        {(['规则', '运行记录', '模板'] as const).map((label) => <button key={label} type="button" role="tab"
-          aria-label={`自动化页签 ${label}`} id={`automation-view-tab-${label}`} aria-controls="automation-view-panel"
-          aria-selected={tab === label} tabIndex={tab === label ? 0 : -1} className={tab === label ? 'active' : ''}
-          onClick={() => setTab(label)}>{label}</button>)}
-      </div>
+      <SegmentedControl
+        roleMode="tablist"
+        label="自动化视图"
+        value={tab}
+        onChange={setTab}
+        options={(['规则', '运行记录', '模板'] as const).map((label) => ({
+          value: label,
+          label,
+          id: `automation-view-tab-${label}`,
+          ariaControls: 'automation-view-panel',
+          ariaLabel: `自动化页签 ${label}`,
+        }))}
+      />
     </div>
     <TabPanel id="automation-view-panel" labelledBy={`automation-view-tab-${tab}`}>
     {panelView === null || automation === undefined
@@ -270,6 +279,7 @@ export function AutomationPage({ onBack, onOpenOrchestration, workspaces, playbo
       : null}
     {panelView !== null && automation !== undefined
       ? <AutomationRunsPanel automation={automation} view={panelView} onRefresh={onAutomationChanged}
+          onCreateFirst={() => { setPrefillName(null); setPrefillTask(null); setEditingDef(null); setCreating(true) }}
           onEdit={(def) => { setPrefillName(null); setPrefillTask(null); setEditingDef(def); setCreating(true) }}
           {...(playbooks === undefined ? {} : { playbooks })}
           {...(initialWorkflowSlug == null ? {} : { workflowSlugFilter: initialWorkflowSlug })}

@@ -11,6 +11,7 @@ import { ConfirmDialog } from '../product/app/desktop/ui/dialog.js'
 import { FloatingToast } from '../product/app/desktop/ui/floating-toast.js'
 import { DesktopLocaleProvider } from '../product/app/desktop/ui/i18n.js'
 import { StartupSecurityGateModal } from '../product/app/desktop/ui/startup-security-gate-modal.js'
+import { AtelierEmptyState } from '../product/app/desktop/ui/atelier-empty-state.js'
 import { StatePanel } from '../product/app/desktop/ui/state-panel.js'
 import type { HarnessScenarioId } from './url-state.js'
 
@@ -27,6 +28,75 @@ function M61OnboardingSurface(): ReactNode {
         onFinished={() => undefined}
         onConfigureModels={() => undefined}
       />
+    </DesktopLocaleProvider>
+  )
+}
+
+function M61FirstDayEmptyMatrixSurface(): ReactNode {
+  const [note, setNote] = useState<string | null>(null)
+  return (
+    <DesktopLocaleProvider locale="zh">
+      <div className="sage-desktop first-run s83b-empty-matrix" data-m61-surface="s83b-empty-matrix">
+        <header className="s83b-matrix-head">
+          <h1>首日零数据空状态体系</h1>
+          <p className="page-note">四类核心工作台统一采用线性图标、温和短句、单一行动钮与充裕留白，避免新用户首日看到空白页面。</p>
+        </header>
+        <div className="s83b-grid" aria-label="首日四宫格空状态">
+          <div>
+            <div className="s83b-quadrant-label">15 · 进行中</div>
+            <AtelierEmptyState
+              surfaceCode="15"
+              compact
+              icon="bolt"
+              title="当前没有进行中的事项"
+              description="交办的任务会在这里实时推进，关闭窗口仍会在后台运行。"
+              actionLabel="发起第一个任务"
+              actionAriaLabel="发起第一个任务"
+              onAction={() => setNote('已准备发起第一个任务。')}
+            />
+          </div>
+          <div>
+            <div className="s83b-quadrant-label">48 · 收件</div>
+            <AtelierEmptyState
+              surfaceCode="48"
+              compact
+              icon="check"
+              title="待办已全部清零"
+              description="当前没有等你处理的事项，新的审批与外部消息会自动汇总到这里。"
+              actionLabel="开始新任务"
+              actionAriaLabel="开始新任务"
+              onAction={() => setNote('已准备开始新任务。')}
+            />
+          </div>
+          <div>
+            <div className="s83b-quadrant-label">54 · 成果</div>
+            <AtelierEmptyState
+              surfaceCode="54"
+              compact
+              icon="file"
+              title="还没有产物资产"
+              description="任务产出的表格、合规报告与洞察文档会沉淀在这里。"
+              actionLabel="体验示例工作流"
+              actionAriaLabel="体验示例工作流"
+              onAction={() => setNote('已准备体验示例工作流。')}
+            />
+          </div>
+          <div>
+            <div className="s83b-quadrant-label">57 · 自动化</div>
+            <AtelierEmptyState
+              surfaceCode="57"
+              compact
+              icon="clock"
+              title="还没有自动化规则"
+              description="将常用核查或交付成果存为定期规则，按计划静默运行。"
+              actionLabel="创建第一条规则"
+              actionAriaLabel="创建第一条规则"
+              onAction={() => setNote('已准备创建第一条规则。')}
+            />
+          </div>
+        </div>
+        {note === null ? null : <p className="page-note" role="status">{note}</p>}
+      </div>
     </DesktopLocaleProvider>
   )
 }
@@ -234,6 +304,10 @@ export function renderM61HarnessSurface(
 
   if (scenario === 'm61-83-state-panel-matrix') {
     return <M61StatePanelMatrixSurface />
+  }
+
+  if (scenario === '83b-first-day-empty') {
+    return <M61FirstDayEmptyMatrixSurface />
   }
 
   if (scenario === 'm61-82-confirm-and-toast') {

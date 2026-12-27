@@ -310,15 +310,18 @@ export function renderSecondaryDesktopPage(ctx: SecondaryDesktopPageContext): Re
         list={state.kind === 'read' ? state.matterList : undefined}
         navigate={navigate}
         onRetry={retry}
-        {...(session !== undefined && session.approvals?.state === 'read' && session.approvals.pending.length > 0
+        {...(session !== undefined && session.approvals?.state === 'read'
           ? {
-            pendingApprovalsByMatter: { [session.context.matterRef]: session.approvals.pending },
-            onAnswerApproval: async (matterRef: string, requestId: string, outcome: 'allowed-once' | 'rejected') => {
-              const res = await answerDesktopApproval(matterRef, requestId, outcome)
-              if (res.ok) refreshNow()
-              else setNotice(describeControlRefusal(res.code) ?? '审批提交未生效，请进入会话处理。')
-              return res
-            },
+            ...(session.approvals.receipts === undefined ? {} : { approvalReceipts: session.approvals.receipts }),
+            ...(session.approvals.pending.length > 0 ? {
+              pendingApprovalsByMatter: { [session.context.matterRef]: session.approvals.pending },
+              onAnswerApproval: async (matterRef: string, requestId: string, outcome: 'allowed-once' | 'rejected') => {
+                const res = await answerDesktopApproval(matterRef, requestId, outcome)
+                if (res.ok) refreshNow()
+                else setNotice(describeControlRefusal(res.code) ?? '审批提交未生效，请进入会话处理。')
+                return res
+              },
+            } : {}),
           }
           : {})}
         {...(state.kind === 'read' && state.matterList?.state === 'read' && state.activeContext?.contextGeneration !== undefined

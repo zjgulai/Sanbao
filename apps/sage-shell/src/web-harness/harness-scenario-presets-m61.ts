@@ -442,11 +442,13 @@ export function buildM61ScenarioWireState(scenarioId: M61ScenarioId): HarnessSce
           {
             itemId: 'matter:m61-wf-01', matterRef: 'matter:m61-wf-01', title: '德国站用户情绪分析 · 近 90 天',
             workspaceRef: 'workspace:demo', workspaceTitle: '德国站新品项目工作区', partition: 'in-progress',
+            expertIds: ['AGT-008'],
             triggers: [], acceptanceCandidateCount: 0, lifecycle: 'active', updatedAt: AT_2, pinned: true, unread: false,
           },
           {
             itemId: 'matter:m61-wf-02', matterRef: 'matter:m61-wf-02', title: '欧盟站五点卖点合规预审交付',
             workspaceRef: 'workspace:demo', workspaceTitle: '德国站新品项目工作区', partition: 'acceptance',
+            expertIds: ['AGT-043'],
             triggers: [], acceptanceCandidateCount: 1, lifecycle: 'active', updatedAt: AT_1, pinned: false, unread: true,
           },
         ],
@@ -459,21 +461,25 @@ export function buildM61ScenarioWireState(scenarioId: M61ScenarioId): HarnessSce
           {
             itemId: 'matter:m61-a22-01', matterRef: 'matter:m61-a22-01', title: '法国站 EPR 申诉复核',
             workspaceRef: 'workspace:demo', workspaceTitle: '德国站新品项目工作区', partition: 'in-progress',
+            expertIds: ['AGT-043'],
             triggers: [{ kind: 'pending-inputs', ref: 't-a22-1', count: 1 }], acceptanceCandidateCount: 0, lifecycle: 'active', updatedAt: AT_2, pinned: true, unread: true,
           },
           {
             itemId: 'matter:m61-a22-02', matterRef: 'matter:m61-a22-02', title: '欧盟站五点卖点合规预审交付',
             workspaceRef: 'workspace:demo', workspaceTitle: '德国站新品项目工作区', partition: 'acceptance',
+            expertIds: ['AGT-030'],
             triggers: [], acceptanceCandidateCount: 1, lifecycle: 'active', updatedAt: AT_2, pinned: false, unread: true,
           },
           {
             itemId: 'matter:m61-a22-03', matterRef: 'matter:m61-a22-03', title: '北美站 Listing 改版核验',
             workspaceRef: 'workspace:demo', workspaceTitle: '德国站新品项目工作区', partition: 'acceptance',
+            expertIds: ['AGT-022'],
             triggers: [], acceptanceCandidateCount: 1, lifecycle: 'active', updatedAt: AT_1, pinned: false, unread: false,
           },
           {
             itemId: 'matter:m61-a22-04', matterRef: 'matter:m61-a22-04', title: '德国站主图合规批次审核',
             workspaceRef: 'workspace:demo', workspaceTitle: '德国站新品项目工作区', partition: 'in-progress',
+            expertIds: ['AGT-016'],
             triggers: [], acceptanceCandidateCount: 0, lifecycle: 'active', updatedAt: AT_2, pinned: false, unread: false,
           },
         ],

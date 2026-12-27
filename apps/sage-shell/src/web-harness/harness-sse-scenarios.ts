@@ -110,6 +110,7 @@ const STREAM_FRAMES_BY_SCENARIO: Readonly<Record<HarnessScenarioId, readonly Rec
   's23-content-review-partial': [{ text: '当前仅完成部分条目核验，请先复核覆盖范围与修订版本。' }],
   'a20c-store-access-plan': [{ text: '请在扩展市场抽屉核对接入方案并确认挂载。' }],
   's83-honest-errors': [{ text: '连接发生中断，请点击重试或查看只读快照。' }],
+  '83b-first-day-empty': [{ text: '首日零数据四宫格空状态检验预设。' }],
 }
 
 export function createScenarioSseResponse(

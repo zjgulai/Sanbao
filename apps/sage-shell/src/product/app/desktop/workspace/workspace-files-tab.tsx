@@ -386,17 +386,8 @@ export function WorkspaceFilesTab({
   const segments = currentPath === '' ? [] : currentPath.split('/')
 
   return (
-    <div className="ws-files-panel" aria-label="工作区文件与草稿">
-      <UndoWritebackStack
-        defaultOpen={defaultUndoStackOpen}
-        excelSnapshots={effectiveExcelSnapshots}
-        excelSnapshotsLoaded={effectiveExcelLoaded}
-        onExcelRolledBack={handleExcelRolledBack}
-        {...(editDrafts === undefined ? {} : { slot: editDrafts })}
-        {...(effectiveReadSnapshotDiff === undefined ? {} : { onReadExcelSnapshotDiff: effectiveReadSnapshotDiff })}
-        {...(effectiveRollbackExcel === undefined ? {} : { onRollbackExcelSnapshot: effectiveRollbackExcel })}
-        {...(onDraftsChanged === undefined ? {} : { onChanged: onDraftsChanged })}
-      />
+    <div className="ws-files-panel ws-16c-split" aria-label="工作区文件与草稿">
+      <div className="ws-16c-tree-col">
       {workspaceId === undefined ? null : <StorefrontDraftSection workspaceId={workspaceId} />}
       <section className="workspace-block" aria-label="目录文件只读浏览">
         <p className="workspace-note" role="status">{copy.workspace.filesReadOnlyNotice}</p>
@@ -620,12 +611,24 @@ export function WorkspaceFilesTab({
           <p className="page-note" role="status">文件较多，当前仅展示前一段列表，可点击子目录继续浏览。</p>
         )}
       </section>
-
-      <EditDraftsSection
-        {...(editDrafts === undefined ? {} : { slot: editDrafts })}
-        matterSelected={matterSelected}
-        {...(onDraftsChanged === undefined ? {} : { onChanged: onDraftsChanged })}
-      />
+      </div>
+      <div className="ws-16c-timeline-col">
+        <UndoWritebackStack
+          defaultOpen={defaultUndoStackOpen}
+          excelSnapshots={effectiveExcelSnapshots}
+          excelSnapshotsLoaded={effectiveExcelLoaded}
+          onExcelRolledBack={handleExcelRolledBack}
+          {...(editDrafts === undefined ? {} : { slot: editDrafts })}
+          {...(effectiveReadSnapshotDiff === undefined ? {} : { onReadExcelSnapshotDiff: effectiveReadSnapshotDiff })}
+          {...(effectiveRollbackExcel === undefined ? {} : { onRollbackExcelSnapshot: effectiveRollbackExcel })}
+          {...(onDraftsChanged === undefined ? {} : { onChanged: onDraftsChanged })}
+        />
+        <EditDraftsSection
+          {...(editDrafts === undefined ? {} : { slot: editDrafts })}
+          matterSelected={matterSelected}
+          {...(onDraftsChanged === undefined ? {} : { onChanged: onDraftsChanged })}
+        />
+      </div>
     </div>
   )
 }

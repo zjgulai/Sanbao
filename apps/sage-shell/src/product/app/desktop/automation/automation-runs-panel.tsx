@@ -15,6 +15,8 @@ import {
   type DesktopAutomationWriteRequest,
 } from '../lifecycle-actions.js'
 import { AutomationRuleDetail } from './automation-rule-detail.js'
+import { AtelierEmptyState } from '../ui/atelier-empty-state.js'
+import { StatusDot } from '../ui/atelier-primitives.js'
 import { describeReasonFamily, explainRefusal } from '../ui/reason-copy.js'
 
 const RUN_OUTCOME_TEXT: Record<DesktopAutomationRun['outcome'], string> = {
@@ -121,7 +123,7 @@ function refusalText(code: string): string {
   }
 }
 
-export function AutomationRunsPanel({ automation, view = 'all', playbooks, onEdit, workflowSlugFilter, onOpenWorkflow, onRefresh }: {
+export function AutomationRunsPanel({ automation, view = 'all', playbooks, onEdit, onCreateFirst, workflowSlugFilter, onOpenWorkflow, onRefresh }: {
   readonly automation: DesktopAutomation
   /** The 运行记录 tab shows the same ledger without the definition controls. */
   readonly view?: 'all' | 'runs'
@@ -129,6 +131,7 @@ export function AutomationRunsPanel({ automation, view = 'all', playbooks, onEdi
   /** Retained for caller compatibility; E2E-06 converges row execution onto run-now. */
   readonly onRunPlaybook?: (playbookRef: string) => Promise<string | null>
   readonly onEdit?: (definition: DesktopAutomationDefinition) => void
+  readonly onCreateFirst?: () => void
   readonly workflowSlugFilter?: string | null
   readonly onOpenWorkflow?: (workflowSlug: string) => void
   readonly onRefresh?: (() => void | Promise<void>) | undefined
@@ -227,74 +230,100 @@ export function AutomationRunsPanel({ automation, view = 'all', playbooks, onEdi
       />
       : view === 'all'
       ? visibleDefinitions.length === 0
-        ? <p className="page-note">{workflowSlugFilter == null ? '还没有保存过自动化。' : '这个工作流还没有定期运行。'}</p>
-        : <ul className="workspace-list" aria-label="自动化定义列表">
+        ? workflowSlugFilter == null
+          ? <AtelierEmptyState
+            surfaceCode="57"
+            icon="clock"
+            title="还没有保存过自动化"
+            description="将常用核查或交付成果存为定期规则，到期自动运行并按三路分流归档。"
+            {...(onCreateFirst === undefined ? {} : { actionLabel: '创建第一条规则', actionAriaLabel: '创建第一条规则', onAction: onCreateFirst })}
+          />
+          : <p className="page-note">这个工作流还没有定期运行。</p>
+        : <ul className="workspace-list atelier-task-sheet" aria-label="自动化定义列表">
           {visibleDefinitions.map((definition) => {
             const busy = pending !== null
             const runnable = definition.playbookRef !== null || definition.workflow !== undefined
-            const blockedReason = !runnable
-              ? '还没有绑定流程模板或工作流，不会触发；恢复调度与立即运行不可用。'
-              : definition.enabled
-                ? null
-                : '调度已暂停；恢复调度与立即运行可用。'
+            const latestRun = runs.find((run) => run.definitionId === definition.definitionId)
+            const latestBadge = latestRun === undefined ? null : runRoutingBadge(latestRun)
+            const dotTone = latestBadge?.routeKey === 'inbox'
+              ? 'warning'
+              : latestBadge?.routeKey === 'failed'
+                ? 'danger'
+                : latestBadge?.routeKey === 'deliverable' || definition.enabled
+                  ? 'success'
+                  : 'neutral'
+            const contentSummary = (() => {
+              if (definition.workflow !== undefined) {
+                const threshold = definition.workflow.threshold
+                return `运行内容：工作流 ${definition.workflow.workflowSlug}${threshold === undefined ? ' · 不监控阈值' : ` · 阈值 负面占比 ≥ ${String(threshold.atLeast)}%`}`
+              }
+              if (definition.playbookRef === null) return '运行内容：未绑定流程模板'
+              const matched = playbooks?.find((b) => b.playbookRef === definition.playbookRef)
+              return matched !== undefined && matched.name !== definition.playbookRef
+                ? `运行内容：${matched.name}（${definition.playbookRef}）`
+                : `运行内容：${definition.playbookRef}`
+            })()
             return <li className="matter-row automation-definition-row" key={definition.definitionId}
               data-definition-id={definition.definitionId} data-enabled={String(definition.enabled)}>
-              <div className="automation-definition-main">
-                <strong>{definition.name}</strong>
-                <span className="control-item-badge">{scheduleText(definition)}</span>
-                <small>{definition.enabled ? '已开启' : '已暂停'} · {scheduleStatus(definition)}</small>
-                <small>
-                  {(() => {
-                    if (definition.workflow !== undefined) {
-                    const threshold = definition.workflow.threshold
-                    return `运行内容：工作流 ${definition.workflow.workflowSlug}${threshold === undefined ? ' · 不监控阈值' : ` · 阈值 负面占比 ≥ ${String(threshold.atLeast)}%`}`
-                  }
-                  if (definition.playbookRef === null) return '运行内容：未绑定流程模板'
-                    const matched = playbooks?.find((b) => b.playbookRef === definition.playbookRef)
-                    return matched !== undefined && matched.name !== definition.playbookRef
-                      ? `运行内容：${matched.name}（${definition.playbookRef}）`
-                      : `运行内容：${definition.playbookRef}`
-                  })()}
-                </small>
-                {(() => {
-                  const latestRun = runs.find((run) => run.definitionId === definition.definitionId)
-                  if (latestRun === undefined) return null
-                  const badge = runRoutingBadge(latestRun)
-                  return <small>
-                    最近结果：<span className="control-item-badge" data-routing-badge={badge.routeKey}>{badge.label}</span>
-                  </small>
-                })()}
+              <div className="automation-definition-row-linear">
+                <div className="automation-definition-copy">
+                  <div className="automation-def-line">
+                    <StatusDot tone={dotTone} />
+                    <strong>{definition.name}</strong>
+                    <span className="tnum">{scheduleText(definition)}</span>
+                    <span>{`${definition.enabled ? '已开启' : '已暂停'} · ${scheduleStatus(definition)}`}</span>
+                  </div>
+                  <div className="automation-def-sub">
+                    <span>{contentSummary}</span>
+                    {!runnable ? <span> · 恢复调度与立即运行不可用</span> : null}
+                    {latestBadge === null ? null : (
+                      <span data-routing-badge={latestBadge.routeKey}>{` · ${latestBadge.label}`}</span>
+                    )}
+                  </div>
+                </div>
+                <div className="automation-definition-actions">
+                  <button
+                    type="button"
+                    role="switch"
+                    className={`switch-pill${definition.enabled ? ' active' : ''}`}
+                    aria-checked={definition.enabled}
+                    aria-label={`切换规则开关 ${definition.name}`}
+                    title={definition.enabled ? '暂停调度' : '恢复调度'}
+                    disabled={busy || (!definition.enabled && !runnable)}
+                    onClick={() => void submit(
+                      `${definition.definitionId}:${definition.enabled ? 'disable' : 'enable'}`,
+                      { operation: definition.enabled ? 'disable' : 'enable', definitionId: definition.definitionId },
+                    )}
+                  />
+                  <button type="button" className="text-button" aria-label={`暂停调度 ${definition.name}`}
+                    disabled={busy || !definition.enabled}
+                    onClick={() => void submit(`${definition.definitionId}:disable`, { operation: 'disable', definitionId: definition.definitionId })}>暂停调度</button>
+                  <button type="button" className="text-button" aria-label={`恢复调度 ${definition.name}`}
+                    disabled={busy || definition.enabled || !runnable}
+                    onClick={() => void submit(`${definition.definitionId}:enable`, { operation: 'enable', definitionId: definition.definitionId })}>恢复调度</button>
+                  <button type="button" className="primary-button" aria-label={`立即运行 ${definition.name}`}
+                    disabled={busy || !runnable}
+                    onClick={() => void submit(`${definition.definitionId}:run-now`, { operation: 'run-now', definitionId: definition.definitionId })}>立即运行</button>
+                  <button type="button" className="text-button" aria-label={`查看规则详情 ${definition.name}`}
+                    disabled={busy}
+                    onClick={() => setInspectedDefinitionId(definition.definitionId)}>规则详情</button>
+                  {definition.workflow === undefined || onOpenWorkflow === undefined ? null : <button type="button" className="text-button"
+                    aria-label={`打开工作流 ${definition.workflow.workflowSlug}`} disabled={busy}
+                    onClick={() => onOpenWorkflow(definition.workflow!.workflowSlug)}>打开工作流</button>}
+                  {onEdit === undefined ? null : <button type="button" className="text-button" aria-label={`编辑自动化 ${definition.name}`}
+                    disabled={busy} onClick={() => onEdit(definition)}>编辑</button>}
+                  {confirmDeleteId === definition.definitionId
+                    ? <>
+                      <button type="button" className="danger-button" aria-label={`确认删除自动化 ${definition.name}`}
+                        disabled={busy}
+                        onClick={() => void submit(`${definition.definitionId}:delete`, { operation: 'delete', definitionId: definition.definitionId })}>确认删除</button>
+                      <button type="button" className="text-button" aria-label={`取消删除自动化 ${definition.name}`}
+                        disabled={busy} onClick={() => setConfirmDeleteId(null)}>取消</button>
+                    </>
+                    : <button type="button" className="text-button" aria-label={`删除自动化 ${definition.name}`}
+                      disabled={busy} onClick={() => setConfirmDeleteId(definition.definitionId)}>删除</button>}
+                </div>
               </div>
-              <div className="automation-definition-actions">
-                <button type="button" className="text-button" aria-label={`暂停调度 ${definition.name}`}
-                  disabled={busy || !definition.enabled}
-                  onClick={() => void submit(`${definition.definitionId}:disable`, { operation: 'disable', definitionId: definition.definitionId })}>暂停调度</button>
-                <button type="button" className="text-button" aria-label={`恢复调度 ${definition.name}`}
-                  disabled={busy || definition.enabled || !runnable}
-                  onClick={() => void submit(`${definition.definitionId}:enable`, { operation: 'enable', definitionId: definition.definitionId })}>恢复调度</button>
-                <button type="button" className="primary-button" aria-label={`立即运行 ${definition.name}`}
-                  disabled={busy || !runnable}
-                  onClick={() => void submit(`${definition.definitionId}:run-now`, { operation: 'run-now', definitionId: definition.definitionId })}>立即运行</button>
-                <button type="button" className="text-button" aria-label={`查看规则详情 ${definition.name}`}
-                  disabled={busy}
-                  onClick={() => setInspectedDefinitionId(definition.definitionId)}>规则详情</button>
-                {definition.workflow === undefined || onOpenWorkflow === undefined ? null : <button type="button" className="text-button"
-                  aria-label={`打开工作流 ${definition.workflow.workflowSlug}`} disabled={busy}
-                  onClick={() => onOpenWorkflow(definition.workflow!.workflowSlug)}>打开工作流</button>}
-                {onEdit === undefined ? null : <button type="button" className="text-button" aria-label={`编辑自动化 ${definition.name}`}
-                  disabled={busy} onClick={() => onEdit(definition)}>编辑</button>}
-                {confirmDeleteId === definition.definitionId
-                  ? <>
-                    <button type="button" className="danger-button" aria-label={`确认删除自动化 ${definition.name}`}
-                      disabled={busy}
-                      onClick={() => void submit(`${definition.definitionId}:delete`, { operation: 'delete', definitionId: definition.definitionId })}>确认删除</button>
-                    <button type="button" className="text-button" aria-label={`取消删除自动化 ${definition.name}`}
-                      disabled={busy} onClick={() => setConfirmDeleteId(null)}>取消</button>
-                  </>
-                  : <button type="button" className="text-button" aria-label={`删除自动化 ${definition.name}`}
-                    disabled={busy} onClick={() => setConfirmDeleteId(definition.definitionId)}>删除</button>}
-              </div>
-              {blockedReason === null ? null : <p className="automation-definition-reason">{blockedReason}</p>}
             </li>
           })}
         </ul>
@@ -353,6 +382,5 @@ export function AutomationRunsPanel({ automation, view = 'all', playbooks, onEdi
             </li>)}
           </ul>}
       </>}
-    <p className="page-note" data-automation-routing-note="true">结果三路分流：正常完成存入成果；触发阈值同时推送收件；样本不足或失败仅记历史且不扣费。</p>
   </section>
 }

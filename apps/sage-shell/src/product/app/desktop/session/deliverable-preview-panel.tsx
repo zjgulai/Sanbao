@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 
 import type { DesktopArtifactCard } from '../client/client.js'
+import { ExpertPortrait } from '../ui/expert-avatar.js'
 import { ArtifactVersionBrowser } from './artifact-version-browser.js'
 
 export interface DeliverableRelaySeed {
@@ -88,6 +89,8 @@ export function DeliverablePreviewPanel({
 
   return (
     <aside className="deliverable-preview-panel" aria-label={`成果详情 ${card.name}`}>
+      <div className="deliverable-doc-layout">
+      <div className="deliverable-doc-stage">
       <div className="deliverable-preview-head">
         <div>
           <h3>{card.name}</h3>
@@ -208,7 +211,10 @@ export function DeliverablePreviewPanel({
         </div>
         <div className="deliverable-relay-grid">
           <article className="deliverable-relay-card" data-relay-target="AGT-028">
-            <div className="deliverable-relay-title">译 · 译境（德语本地化）</div>
+            <div className="deliverable-relay-title">
+              <ExpertPortrait expertId="AGT-028" alias="译境" size={24} />
+              <span>译境（德语本地化）</span>
+            </div>
             <p className="deliverable-relay-desc">生成符合德国工程表达的 Listing 与说明书</p>
             <button
               type="button"
@@ -216,7 +222,7 @@ export function DeliverablePreviewPanel({
               aria-label="拉起译境"
               onClick={() => launchExpertRelay(
                 'AGT-028',
-                '译 · 译境',
+                '译境',
                 `${card.name} · 德语本地化`,
                 `基于成果「${card.name}」（摘要：${summaryText}），生成符合德国工程表达的 Listing 与说明书。`,
               )}
@@ -225,7 +231,10 @@ export function DeliverablePreviewPanel({
             </button>
           </article>
           <article className="deliverable-relay-card" data-relay-target="AGT-043">
-            <div className="deliverable-relay-title">律 · 律衡（EPR 核查）</div>
+            <div className="deliverable-relay-title">
+              <ExpertPortrait expertId="AGT-043" alias="律衡" size={24} />
+              <span>律衡（EPR 核查）</span>
+            </div>
             <p className="deliverable-relay-desc">梳理 WEEE 与德国 EPR 包装法注册清单</p>
             <button
               type="button"
@@ -233,7 +242,7 @@ export function DeliverablePreviewPanel({
               aria-label="生成核查清单"
               onClick={() => launchExpertRelay(
                 'AGT-043',
-                '律 · 律衡',
+                '律衡',
                 `${card.name} · EPR 核查`,
                 `基于成果「${card.name}」（摘要：${summaryText}），梳理 WEEE 与德国 EPR 包装法注册清单。`,
               )}
@@ -256,6 +265,27 @@ export function DeliverablePreviewPanel({
         </div>
         {relayNote === null ? null : <p className="page-note" role="status">{relayNote}</p>}
       </section>
+      </div>
+      <div className="deliverable-meta-rail" aria-label="成果元数据与快捷动作">
+        <strong>文档信息</strong>
+        <small className="page-note tnum">{`${categoryLabel}${card.bytes === null ? '' : ` · ${String(card.bytes)} B`}`}</small>
+        {sourceText === null ? null : <small className="page-note">{sourceText}</small>}
+        {onPromote === undefined ? null : (
+          <button type="button" className="sg-button sg-button-secondary" onClick={onPromote}>
+            沉淀为自动化规则
+          </button>
+        )}
+        <button
+          type="button"
+          className={complianceLocked ? 'plugin-uninstall-locked' : 'primary-button'}
+          disabled={busy || complianceLocked}
+          title={complianceLocked ? complianceLockReason : undefined}
+          onClick={onExport}
+        >
+          导出
+        </button>
+      </div>
+      </div>
     </aside>
   )
 }

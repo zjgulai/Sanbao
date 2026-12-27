@@ -153,6 +153,11 @@ export function scheduleM61ScenarioAutoDrive(
 
     case 'm61-58-automation-history':
       pollUntil(() => {
+        const detailBtn = document.querySelector<HTMLButtonElement>('button[aria-label^="查看规则详情 "]')
+        if (detailBtn !== null) {
+          detailBtn.click()
+          return true
+        }
         const tab = document.getElementById('automation-view-tab-运行记录')
         if (!(tab instanceof HTMLElement)) return false
         tab.click()

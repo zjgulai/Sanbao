@@ -3,10 +3,23 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { DesktopMatterListItem } from '../client/client.js'
 import { decideDesktopAcceptance, type DesktopAcceptanceDecideOutcome } from '../lifecycle-actions.js'
 import { MATTER_TRIGGER_LABEL } from '../matter/matter-trigger-copy.js'
-import type { DesktopApprovalCard } from '../session/session.js'
+import type { DesktopApprovalCard, DesktopApprovalReceipt } from '../session/session.js'
 import { answerDesktopApproval, describeControlRefusal, type SessionControlResult } from '../session/session-controls.js'
+import { StatusDot } from '../ui/atelier-primitives.js'
 import { formatRelativeTime } from '../ui/relative-time.js'
 import { explainRefusal } from '../ui/reason-copy.js'
+
+function formatReceiptTimeHm(iso: string): string {
+  const parsed = new Date(iso)
+  if (Number.isNaN(parsed.getTime())) return '刚刚'
+  const parts = new Intl.DateTimeFormat('zh-CN', {
+    timeZone: 'Asia/Shanghai',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(parsed)
+  return parts
+}
 
 /**
  * app_48: Split-pane Inbox Decision Workbench inspector card.
@@ -26,6 +39,7 @@ export interface InboxDecisionPaneProps {
   readonly index: number
   readonly total: number
   readonly pendingApproval?: DesktopApprovalCard | null | undefined
+  readonly approvalReceipts?: readonly DesktopApprovalReceipt[] | undefined
   readonly onAnswerApproval?: ((matterRef: string, requestId: string, outcome: 'allowed-once' | 'rejected') => Promise<SessionControlResult>) | undefined
   readonly onDecideAcceptance?: ((request: { readonly matterRef: string; readonly outcome: 'accepted' | 'returned'; readonly reason: string; readonly artifactVersion: string | null; readonly lock?: boolean }) => Promise<DesktopAcceptanceDecideOutcome>) | undefined
   readonly onOpenMatter?: (matterRef: string) => void
@@ -42,6 +56,7 @@ export function InboxDecisionPane({
   index,
   total,
   pendingApproval,
+  approvalReceipts,
   onAnswerApproval,
   onDecideAcceptance,
   onOpenMatter,
@@ -162,6 +177,9 @@ export function InboxDecisionPane({
     : item.acceptanceCandidateCount > 0
       ? 'Sage 默认建议：当前已生成候选交付物，优先进入会话核对并拍板验收。'
       : 'Sage 默认建议：若暂无需人工干预，可忽略并推进下一条待决事项。'
+  const remoteImReceipts = (approvalReceipts ?? []).filter((r) => r.via === 'remote-im')
+  const latestRemoteReceipt = remoteImReceipts[0] ?? null
+  const remoteChannelName = item.inbox?.source.channelType === 'wecom' ? '企业微信' : '飞书'
 
   return (
     <aside ref={paneRef} tabIndex={-1} className="inbox-decision-pane" aria-label="收件决策详情" data-selected-item={item.itemId}>
@@ -193,13 +211,21 @@ export function InboxDecisionPane({
       <h3>{item.title}</h3>
       <div className="inbox-decision-meta">
         <span className="control-item-badge">{item.workspaceTitle ?? '未关联工作区'}</span>
-        {updated !== null ? <span className="control-note">{updated}</span> : null}
+        {updated !== null ? <span className="control-note tnum">{updated}</span> : null}
         {item.acceptanceCandidateCount > 0
-          ? <span className="control-item-badge">{`候选成果 ${String(item.acceptanceCandidateCount)} 项`}</span>
+          ? <span className="control-item-badge tnum">{`候选成果 ${String(item.acceptanceCandidateCount)} 项`}</span>
           : null}
+        {latestRemoteReceipt !== null ? (
+          <span className="inbox-remote-im-badge" data-remote-approval-provenance="remote-im">
+            <StatusDot
+              tone="success"
+              label={`通过${remoteChannelName}远程${latestRemoteReceipt.outcome === 'rejected' ? '驳回' : '批准'} · ${formatReceiptTimeHm(latestRemoteReceipt.submittedAt)}`}
+            />
+          </span>
+        ) : null}
       </div>
 
-      <div className="inbox-triage-summary" aria-label="每日 3 分钟拍板摘要">
+      <div className="inbox-triage-summary inbox-impact-well" aria-label="每日 3 分钟拍板摘要">
         <div className="inbox-triage-row">
           <span className="composer-advanced-label">一句话决策点</span>
           <strong>{decisionPointText}</strong>
@@ -242,15 +268,15 @@ export function InboxDecisionPane({
           <strong>{activeApproval.businessAction?.label ?? activeApproval.summary?.action ?? activeApproval.toolName}</strong>
           {activeApproval.summary?.target !== undefined ? <p className="control-note">{`影响对象：${activeApproval.summary.target}`}</p> : null}
           {activeApproval.reason !== null ? <p className="control-note">{activeApproval.reason}</p> : null}
-          <div className="control-actions">
+          <div className="control-actions inbox-decision-actions">
             <button
               type="button"
-              className="primary-button"
-              aria-label={`批准并下一条 ${activeApproval.toolName}`}
+              className="sg-button sg-button-secondary"
+              aria-label={`拒绝执行 ${activeApproval.toolName}`}
               disabled={busyOutcome !== null}
-              onClick={() => { void submitInlineApproval('allowed-once', true) }}
+              onClick={() => { void submitInlineApproval('rejected', true) }}
             >
-              {busyOutcome === 'allowed-once' ? '提交中…' : '批准并下一条'}
+              {busyOutcome === 'rejected' ? '提交中…' : '驳回'}
             </button>
             <button
               type="button"
@@ -263,12 +289,12 @@ export function InboxDecisionPane({
             </button>
             <button
               type="button"
-              className="text-button"
-              aria-label={`拒绝执行 ${activeApproval.toolName}`}
+              className="primary-button"
+              aria-label={`批准并下一条 ${activeApproval.toolName}`}
               disabled={busyOutcome !== null}
-              onClick={() => { void submitInlineApproval('rejected', true) }}
+              onClick={() => { void submitInlineApproval('allowed-once', true) }}
             >
-              {busyOutcome === 'rejected' ? '提交中…' : '拒绝'}
+              {busyOutcome === 'allowed-once' ? '提交中…' : '批准并执行'}
             </button>
           </div>
           {currentApprovalStatus !== null ? <p className="control-note" role="status">{currentApprovalStatus}</p> : null}

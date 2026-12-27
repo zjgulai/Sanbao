@@ -14,17 +14,20 @@ import { InboxMessagesSection, type InboxMatterOption } from '../inbox/inbox-mes
 import { InboxWakeFunnelCard } from '../inbox/inbox-triage-and-funnel.js'
 import { fetchInboxMessages, type InboxMessageEntry } from '../inbox/inbox-messages.js'
 import { PageHeader } from '../ui/page-header.js'
+import { AtelierEmptyState } from '../ui/atelier-empty-state.js'
+import { StatusDot } from '../ui/atelier-primitives.js'
+import { SegmentedControl } from '../ui/segmented-control.js'
+import { formatRelativeTime } from '../ui/relative-time.js'
 import { handleTablistKeyDown } from '../ui/tablist.js'
 import { describeRosterUnavailable } from '../ui/reason-copy.js'
 import { MATTER_TRIGGER_LABEL } from './matter-trigger-copy.js'
 import { StatePanel } from '../ui/state-panel.js'
-import type { DesktopApprovalCard } from '../session/session.js'
+import type { DesktopApprovalCard, DesktopApprovalReceipt } from '../session/session.js'
 import type { SessionControlResult } from '../session/session-controls.js'
 import { ExpertPortrait } from '../ui/expert-avatar.js'
 import { EXPERT_REGISTRY } from '../../../expert-registry.generated.js'
 import { formatScenarioFocusBadge } from '../../../../domain/business-scenarios-catalog.js'
 import { useDesktopLocale } from '../ui/i18n.js'
-import { TaskRow, type TaskRowBadge } from '../ui/task-row.js'
 import { shouldIgnoreRowShortcut } from '../ui/keyboard-guards.js'
 import { fetchDesktopAttention, type DesktopAttentionSummary } from '../ui/sidebar-attention.js'
 import { SAGE_REQUEST_TIMEOUT_MS, SAGE_SETTINGS_PATH } from '../../../contracts.js'
@@ -47,18 +50,6 @@ const PARTITION_COPY: Record<Partition, { readonly badge: string, readonly empty
   action: { badge: '待我处理', empty: '当前没有等你处理的事项。' },
   'in-progress': { badge: '进行中', empty: '当前没有进行中的事项。' },
   acceptance: { badge: '待验收', empty: '当前没有待验收的事项。' },
-}
-
-const PARTITION_TONE: Record<Partition, NonNullable<TaskRowBadge['tone']>> = {
-  action: 'warning',
-  'in-progress': 'success',
-  acceptance: 'default',
-}
-
-const TRIGGER_TONE: Record<string, NonNullable<TaskRowBadge['tone']>> = {
-  'attempt-unknown': 'warning',
-  'attempt-failed': 'danger',
-  'pending-inputs': 'warning',
 }
 
 // Frame 48/49: four real selections — 全部 / 需要我决定 / @ 与指派 / 外部消息. The last two
@@ -116,8 +107,16 @@ export type MatterPartitionPageProps = {
   readonly onLaunchRelayTask?: ((seed: DeliverableRelaySeed) => void) | undefined
   readonly automationModalContext?: DeliverableAutomationModalContext | undefined
   readonly pendingApprovalsByMatter?: Readonly<Record<string, readonly DesktopApprovalCard[]>> | undefined
+  readonly approvalReceipts?: readonly DesktopApprovalReceipt[] | undefined
   readonly onAnswerApproval?: ((matterRef: string, requestId: string, outcome: 'allowed-once' | 'rejected') => Promise<SessionControlResult>) | undefined
   readonly onDecideAcceptance?: ((request: { readonly matterRef: string; readonly outcome: 'accepted' | 'returned'; readonly reason: string; readonly artifactVersion: string | null; readonly lock?: boolean }) => Promise<DesktopAcceptanceDecideOutcome>) | undefined
+}
+
+function statusDotToneFor(item: DesktopMatterListItem): 'success' | 'warning' | 'danger' | 'neutral' {
+  if (item.triggers.some((t) => t.kind === 'attempt-failed') || isMatterStalled(item)) return 'danger'
+  if (item.triggers.some((t) => t.kind === 'attempt-unknown' || t.kind === 'pending-inputs') || item.partition === 'action') return 'warning'
+  if (item.partition === 'in-progress') return 'success'
+  return 'neutral'
 }
 
 function Row({ item, onOpen, onIgnore, onPreviewSelect, previewSelected = false, showExperts = false, progressLabel }: {
@@ -132,37 +131,23 @@ function Row({ item, onOpen, onIgnore, onPreviewSelect, previewSelected = false,
   const locale = useDesktopLocale()
   const openable = onOpen !== undefined && item.matterRef !== null && item.lifecycle === 'active'
   const scenarioBadge = formatScenarioFocusBadge(item.scenarioSubId, locale)
-  const allBadges: TaskRowBadge[] = [
-    { label: PARTITION_COPY[item.partition].badge, tone: PARTITION_TONE[item.partition] },
-    ...(scenarioBadge === null ? [] : [{ label: scenarioBadge }]),
-  ]
+  const metaParts: string[] = []
+  if (item.workspaceTitle !== null && item.workspaceTitle !== '') metaParts.push(item.workspaceTitle)
+  if (scenarioBadge !== null) metaParts.push(scenarioBadge)
   for (const trigger of item.triggers) {
     const triggerLabel = MATTER_TRIGGER_LABEL[trigger.kind] ?? trigger.kind
-    allBadges.push({
-      label: trigger.count === null ? triggerLabel : `${triggerLabel}×${String(trigger.count)}`,
-      tone: TRIGGER_TONE[trigger.kind] ?? 'warning',
-    })
+    metaParts.push(trigger.count === null ? triggerLabel : `${triggerLabel}×${String(trigger.count)}`)
   }
   if (item.inbox !== undefined) {
     const channelName = CHANNEL_LABEL[item.inbox.source.channelType] ?? item.inbox.source.channelType
-    const sourceLabel = `${channelName} · ${item.inbox.source.senderName}`
-    allBadges.push({ label: sourceLabel, title: `来自 ${sourceLabel}` })
+    metaParts.push(`${channelName} · ${item.inbox.source.senderName}`)
   }
-  const routingParts = [
-    item.inbox?.assignee == null ? null : `指派给 ${item.inbox.assignee}`,
-    item.inbox?.delegate == null ? null : `交接自 ${item.inbox.delegate}`,
-  ].filter((part): part is string => part !== null)
-  if (routingParts.length > 0) {
-    allBadges.push({ label: routingParts.join(' · ') })
-  }
-  if (item.lifecycle === 'archived') {
-    allBadges.push({ label: '已归档' })
-  }
-  const trailingParts = [
-    ...allBadges.slice(3).map((badge) => badge.label),
-    ...(item.acceptanceCandidateCount > 0 ? [`候选成果 ${String(item.acceptanceCandidateCount)} 项`] : []),
-    ...(openable ? [] : [item.matterRef === null ? '事项尚未建立' : '当前不可进入']),
-  ]
+  if (item.acceptanceCandidateCount > 0) metaParts.push(`候选成果 ${String(item.acceptanceCandidateCount)} 项`)
+  if (item.lifecycle === 'archived') metaParts.push('已归档')
+  if (!openable) metaParts.push(item.matterRef === null ? '事项尚未建立' : '当前不可进入')
+  const expertIds = item.expertIds ?? []
+  const relative = formatRelativeTime(item.updatedAt)
+  const dotTone = statusDotToneFor(item)
   return <li className="matter-row partition-row" data-matter-partition={item.partition}
     tabIndex={onIgnore === undefined ? undefined : 0}
     onKeyDown={onIgnore === undefined ? undefined : (event) => {
@@ -174,36 +159,51 @@ function Row({ item, onOpen, onIgnore, onPreviewSelect, previewSelected = false,
         onIgnore()
       }
     }}>
-    <TaskRow
-      title={item.title}
-      workspaceTitle={item.workspaceTitle}
-      badges={allBadges.slice(0, 3)}
-      updatedAt={item.updatedAt}
-      ariaLabel={`打开事项 ${item.title}`}
-      {...(openable ? { onOpen } : {})}
-      {...((showExperts || trailingParts.length > 0 || onPreviewSelect !== undefined || progressLabel !== undefined) ? {
-        trailing: <>
-          {progressLabel === undefined ? null : <span className="a22-workflow-row-progress">{progressLabel}</span>}
-          {showExperts ? <ExpertStack expertIds={item.expertIds ?? []} /> : null}
-          {trailingParts.length === 0 ? null : <small className="partition-row-note">{trailingParts.join(' · ')}</small>}
-          {onPreviewSelect === undefined ? null : (
-            <button
-              type="button"
-              className="text-button"
-              aria-pressed={previewSelected}
-              aria-label={`预览收件详情 ${item.title}`}
-              onClick={(event) => { event.stopPropagation(); onPreviewSelect() }}
-            >
-              {previewSelected ? '当前选中' : '查看详情'}
-            </button>
-          )}
-        </>,
-      } : {})}
-    />
+    <div className="atelier-linear-row">
+      <StatusDot tone={dotTone} className="atelier-linear-dot" />
+      {openable ? (
+        <button type="button" className="sg-task-row-main atelier-linear-copy" aria-label={`打开事项 ${item.title}`} onClick={onOpen}>
+          <span className="atelier-linear-title">{item.title}</span>
+          {metaParts.length > 0 ? <span className="atelier-linear-meta">{metaParts.join(' · ')}</span> : null}
+        </button>
+      ) : (
+        <div className="sg-task-row-main atelier-linear-copy">
+          <span className="atelier-linear-title">{item.title}</span>
+          {metaParts.length > 0 ? <span className="atelier-linear-meta">{metaParts.join(' · ')}</span> : null}
+        </div>
+      )}
+      <div className="atelier-linear-trailing">
+        {progressLabel === undefined ? null : <span className="a22-workflow-row-progress tnum">{progressLabel}</span>}
+        {showExperts && expertIds.length > 0 ? (
+          <span className="matter-expert-stack" aria-label={`参与专家 ${String(expertIds.length)} 位`}>
+            {expertIds.slice(0, 3).map((expertId) => {
+              const alias = expertAliasOf(expertId)
+              return <span key={expertId} className="atelier-expert-inline">
+                <ExpertPortrait expertId={expertId} alias={alias} size={24} />
+                {expertIds.length === 1 ? <span>{alias}</span> : null}
+              </span>
+            })}
+            {expertIds.length > 3 ? <span className="matter-expert-stack-more">{`+${String(expertIds.length - 3)}`}</span> : null}
+          </span>
+        ) : null}
+        {relative === null ? null : <time className="tnum" dateTime={item.updatedAt} title={item.updatedAt}>{relative}</time>}
+        {onPreviewSelect === undefined ? null : (
+          <button
+            type="button"
+            className="text-button"
+            aria-pressed={previewSelected}
+            aria-label={`预览收件详情 ${item.title}`}
+            onClick={(event) => { event.stopPropagation(); onPreviewSelect() }}
+          >
+            {previewSelected ? '当前选中' : '查看详情'}
+          </button>
+        )}
+      </div>
+    </div>
   </li>
 }
 
-export function MatterPartitionPage({ page, title, note, list, navigate, onOpenMatter, onRetry, artifacts, activeMatterTitle, onOpenArtifact, onArtifactRestored, onPromoteArtifactToAutomation, onLaunchRelayTask, automationModalContext, pendingApprovalsByMatter, onAnswerApproval, onDecideAcceptance }: MatterPartitionPageProps): ReactNode {
+export function MatterPartitionPage({ page, title, note, list, navigate, onOpenMatter, onRetry, artifacts, activeMatterTitle, onOpenArtifact, onArtifactRestored, onPromoteArtifactToAutomation, onLaunchRelayTask, automationModalContext, pendingApprovalsByMatter, approvalReceipts, onAnswerApproval, onDecideAcceptance }: MatterPartitionPageProps): ReactNode {
   const copy = PARTITION_COPY[page]
   const [view, setView] = useState<PartitionView>('列表')
   const [filter, setFilter] = useState<InboxFilter>('全部')
@@ -360,10 +360,14 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
         return [...map.entries()]
       })()
     : null
-  const viewTabs = <div className="page-tabs partition-views" role="tablist" aria-label="视图" onKeyDown={handleTablistKeyDown}>
-    {VIEWS.map(option => <button key={option} type="button" role="tab" aria-selected={view === option}
-      tabIndex={view === option ? 0 : -1} className={view === option ? 'active' : ''} onClick={() => setView(option)}>{option}</button>)}
-  </div>
+  const viewTabs = <SegmentedControl
+    roleMode="tablist"
+    label="视图"
+    className="partition-views"
+    value={view}
+    onChange={setView}
+    options={VIEWS.map((option) => ({ value: option, label: option }))}
+  />
   const openInboxMessagesTab = (): void => {
     setInboxMode('messages')
     void fetchInboxChannels().then((res) => { if (res.state === 'read') setInlineChannels(res.channels) })
@@ -371,30 +375,37 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
   }
   const headerSecondary = page === 'action'
     ? <div className="sg-header-actions">
-      <div className="page-tabs" role="tablist" aria-label="收件视图" onKeyDown={handleTablistKeyDown}>
-        <button type="button" role="tab" aria-selected={inboxMode === 'matters'} tabIndex={inboxMode === 'matters' ? 0 : -1} className={inboxMode === 'matters' ? 'active' : ''}
-          onClick={() => setInboxMode('matters')}>待办事项</button>
-        <button type="button" role="tab" aria-selected={inboxMode === 'messages'} tabIndex={inboxMode === 'messages' ? 0 : -1} className={inboxMode === 'messages' ? 'active' : ''}
-          onClick={openInboxMessagesTab}>消息与唤醒</button>
-      </div>
+      <SegmentedControl
+        roleMode="tablist"
+        label="收件视图"
+        value={inboxMode}
+        onChange={(next) => { if (next === 'messages') openInboxMessagesTab(); else setInboxMode('matters') }}
+        options={[
+          { value: 'matters', label: '待办事项' },
+          { value: 'messages', label: '消息与唤醒' },
+        ]}
+      />
       <button type="button" className="text-button" aria-label="渠道接入" onClick={() => setChannelsOpen(true)}>渠道接入</button>
     </div>
     : page === 'acceptance'
-      ? <div className="page-tabs" role="tablist" aria-label="成果视图" onKeyDown={handleTablistKeyDown}>
-        <button type="button" role="tab" aria-selected={deliverableTab === 'matters'}
-          id="matter-deliverable-tab-matters" aria-controls="matter-deliverable-panel"
-          tabIndex={deliverableTab === 'matters' ? 0 : -1}
-          className={deliverableTab === 'matters' ? 'active' : ''}
-          onClick={() => setDeliverableTab('matters')}>待验收事项</button>
-        <button type="button" role="tab" aria-selected={deliverableTab === 'library'}
-          id="matter-deliverable-tab-library" aria-controls="matter-deliverable-panel"
-          tabIndex={deliverableTab === 'library' ? 0 : -1}
-          className={deliverableTab === 'library' ? 'active' : ''}
-          onClick={() => setDeliverableTab('library')}>产物资产库</button>
-      </div>
+      ? <SegmentedControl
+        roleMode="tablist"
+        label="成果视图"
+        value={deliverableTab}
+        onChange={setDeliverableTab}
+        options={[
+          { value: 'matters', label: '待验收事项', id: 'matter-deliverable-tab-matters', ariaControls: 'matter-deliverable-panel' },
+          { value: 'library', label: '产物资产库', id: 'matter-deliverable-tab-library', ariaControls: 'matter-deliverable-panel' },
+        ]}
+      />
       : viewTabs
+  const pageInfoTooltip = page === 'in-progress'
+    ? '关闭窗口后后台任务仍继续推进；需要人工拍板时会自动转入收件。'
+    : page === 'action'
+      ? '汇集待审批工具动作、外部渠道交办与候选成果验收；支持 J / K 快捷键逐条拍板。'
+      : '审阅任务产出的表格、合规报告与洞察文档，支持单元格级对比与沉淀自动化。'
   return <section className="welcome-content partition-page" aria-label={title} data-partition={page} data-zone0-inline={zone0Inline ? 'true' : 'false'}>
-    <PageHeader title={title} count={count} subtitle={note} secondaryActions={headerSecondary} />
+    <PageHeader title={title} count={count} subtitle={note} infoTooltip={pageInfoTooltip} infoTooltipLabel={`${title}规则说明`} secondaryActions={headerSecondary} />
     {page === 'action'
       ? <div className="sg-toolbar">
         <div className="page-tabs partition-filters" role="tablist" aria-label="收件筛选" onKeyDown={handleTablistKeyDown}>
@@ -496,11 +507,38 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
             ? <StatePanel tone="empty" icon="grid" title="当前筛选下没有事项。" detail="清除筛选可以回到全部待办。"
               secondary={{ label: '清空筛选', ariaLabel: '清空收件筛选', onClick: () => setFilter('全部') }} />
             : page === 'action' && completedInboxCount > 0
-              ? <StatePanel tone="empty" icon="check" title="今日待拍板已清零"
-                detail={`所有决定已同步至对应任务与自动化规则 · 已为你节省约 ${String(savedInboxMinutes)} 分钟整理时间`}
-                {...(ignoredIds.length > 0 ? { secondary: { label: '恢复已忽略项', ariaLabel: '恢复已忽略项', onClick: restoreIgnoredInboxItems } } : {})} />
-              : <StatePanel tone="empty" icon="grid" title={copy.empty} detail="新的待办会出现在这里；也可以先把目标写成一条新任务。"
-                secondary={{ label: '开始新任务', ariaLabel: '开始新任务', onClick: () => navigate('新任务') }} />
+              ? <AtelierEmptyState
+                surfaceCode="48"
+                icon="check"
+                title="待办已全部清零 · 今日待拍板已清零"
+                description={`所有决定已同步至对应任务与自动化规则 · 已为你节省约 ${String(savedInboxMinutes)} 分钟整理时间`}
+                actionLabel="开始新任务"
+                actionAriaLabel="开始新任务"
+                onAction={() => navigate('新任务')}
+                {...(ignoredIds.length > 0 ? { secondaryAction: { label: '恢复已忽略项', ariaLabel: '恢复已忽略项', onClick: restoreIgnoredInboxItems } } : {})}
+              />
+              : page === 'action'
+                ? <AtelierEmptyState
+                  surfaceCode="48"
+                  icon="check"
+                  title="待办已全部清零"
+                  description="当前没有等你处理的事项，新的审批与外部消息会自动汇总到这里。"
+                  actionLabel="开始新任务"
+                  actionAriaLabel="开始新任务"
+                  onAction={() => navigate('新任务')}
+                />
+                : page === 'in-progress'
+                  ? <AtelierEmptyState
+                    surfaceCode="15"
+                    icon="bolt"
+                    title={copy.empty}
+                    description="交办的任务会在这里实时推进，关闭窗口仍会在后台运行。"
+                    actionLabel="发起第一个任务"
+                    actionAriaLabel="发起第一个任务"
+                    onAction={() => navigate('新任务')}
+                  />
+                  : <StatePanel tone="empty" icon="grid" title={copy.empty} detail="新的待办会出现在这里；也可以先把目标写成一条新任务。"
+                    secondary={{ label: '开始新任务', ariaLabel: '开始新任务', onClick: () => navigate('新任务') }} />
           : page === 'in-progress' && view === '看板'
             ? <InProgressKanbanBoard
               items={items}
@@ -510,7 +548,8 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
             />
             : page === 'action' && view === '列表' && activeInboxItem !== null
               ? <div
-                className="inbox-split-layout"
+                className="inbox-split-layout inbox-workbench-split"
+                data-inbox-layout="list-detail"
                 onKeyDown={(event) => {
                   if (shouldIgnoreRowShortcut(event)) return
                   if (event.key === 'j' || event.key === 'J') {
@@ -522,12 +561,47 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
                   }
                 }}
               >
-                <ul className="workspace-list partition-list" aria-label={`${title}事项列表`} data-view={view}>
-                  {items.map(item => <Row key={item.itemId} item={item}
-                    previewSelected={activeInboxItem.itemId === item.itemId}
-                    onPreviewSelect={() => setSelectedInboxId(item.itemId)}
-                    onIgnore={() => ignoreInboxItemAndAdvance(item.itemId)}
-                    {...(onOpenMatter === undefined || item.matterRef === null ? {} : { onOpen: () => onOpenMatter(item.matterRef as string) })} />)}
+                <ul className="workspace-list partition-list inbox-queue-sheet" aria-label={`${title}事项列表`} data-view={view}>
+                  {items.map((item) => {
+                    const selected = activeInboxItem.itemId === item.itemId
+                    const primaryExpertId = item.expertIds?.[0]
+                    const rel = formatRelativeTime(item.updatedAt)
+                    const dotTone = statusDotToneFor(item)
+                    return <li key={item.itemId} className="inbox-queue-row" data-selected={selected ? 'true' : 'false'} data-matter-partition={item.partition}
+                      tabIndex={0}
+                      onKeyDown={(event) => {
+                        if (shouldIgnoreRowShortcut(event)) return
+                        if (event.key === 'e' || event.key === 'E') {
+                          if (onOpenMatter !== undefined && item.matterRef !== null && item.lifecycle === 'active') {
+                            event.preventDefault()
+                            onOpenMatter(item.matterRef)
+                          }
+                        } else if (event.key === '#') {
+                          event.preventDefault()
+                          ignoreInboxItemAndAdvance(item.itemId)
+                        }
+                      }}>
+                      <button
+                        type="button"
+                        className="inbox-queue-item-btn sg-task-row-main"
+                        aria-pressed={selected}
+                        aria-label={`预览收件详情 ${item.title}`}
+                        onClick={() => setSelectedInboxId(item.itemId)}
+                      >
+                        <StatusDot tone={dotTone} className="atelier-linear-dot" />
+                        <span className="inbox-queue-copy">
+                          <span className="inbox-queue-title">{item.title}</span>
+                          <span className="inbox-queue-sub">
+                            <span>{item.workspaceTitle ?? '未关联工作区'}</span>
+                            {rel === null ? null : <time className="tnum" dateTime={item.updatedAt} title={item.updatedAt}>{rel}</time>}
+                          </span>
+                        </span>
+                        {primaryExpertId !== undefined
+                          ? <ExpertPortrait expertId={primaryExpertId} alias={expertAliasOf(primaryExpertId)} size={24} />
+                          : null}
+                      </button>
+                    </li>
+                  })}
                 </ul>
                 <InboxDecisionPane
                   item={activeInboxItem}
@@ -535,6 +609,7 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
                   total={items.length}
                   focusTick={inboxFocusTick}
                   {...(activePendingApproval === null ? {} : { pendingApproval: activePendingApproval })}
+                  {...(approvalReceipts === undefined ? {} : { approvalReceipts })}
                   {...(onAnswerApproval === undefined ? {} : { onAnswerApproval })}
                   {...(onDecideAcceptance === undefined ? {} : { onDecideAcceptance })}
                   {...(onOpenMatter === undefined ? {} : { onOpenMatter })}
@@ -546,7 +621,7 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
                 />
               </div>
               : groups === null
-                ? <ul className={`workspace-list partition-list${view === '看板' ? ' partition-board' : ''}`}
+                ? <ul className={`workspace-list partition-list atelier-task-sheet${view === '看板' ? ' partition-board' : ''}`}
                   aria-label={`${title}事项列表`} data-view={view}>
                   {items.map(item => <Row key={item.itemId} item={item}
                     showExperts={page === 'in-progress'}
@@ -557,7 +632,7 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
                 : <div className="partition-groups" data-view={view}>
                   {groups.map(([workspace, groupItems]) => <section key={workspace} className="partition-group" aria-label={workspace}>
                     <h2 className="partition-group-title">{workspace}<span className="partition-group-count">{String(groupItems.length)}</span></h2>
-                    <ul className="workspace-list partition-list">
+                    <ul className="workspace-list partition-list atelier-task-sheet">
                       {groupItems.map(item => <Row key={item.itemId} item={item}
                         showExperts={page === 'in-progress'}
                         {...(page === 'action' ? { onIgnore: () => ignoreInboxItemAndAdvance(item.itemId) } : {})}

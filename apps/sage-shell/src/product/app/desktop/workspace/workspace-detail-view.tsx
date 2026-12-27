@@ -15,7 +15,7 @@ import { FeatureGateNotice } from '../ui/feature-gate-banner.js'
 import { useDesktopCopy } from '../ui/i18n.js'
 import { Icon } from '../ui/icons.js'
 import { isImeComposing } from '../ui/keyboard-guards.js'
-import { handleTablistKeyDown } from '../ui/tablist.js'
+import { SegmentedControl } from '../ui/segmented-control.js'
 import type { ExcelWritebackSnapshotView } from './undo-writeback-stack.js'
 import { workspaceGlyph, workspaceTone } from './workspace-appearance.js'
 import { WorkspaceFilesTab } from './workspace-files-tab.js'
@@ -308,23 +308,19 @@ export function WorkspaceDetailView({
         onJumpTab={onSelectTab}
       />
 
-      <div className="ws-tabs" role="tablist" aria-label="工作区视图切换" onKeyDown={handleTablistKeyDown}>
-        {DETAIL_TABS.map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            role="tab"
-            id={`ws-detail-tab-${tab.id}`}
-            aria-controls="ws-detail-panel"
-            className="ws-tab"
-            aria-selected={activeTab === tab.id}
-            tabIndex={activeTab === tab.id ? 0 : -1}
-            onClick={() => onSelectTab(tab.id)}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
+      <SegmentedControl
+        roleMode="tablist"
+        label="工作区视图切换"
+        className="ws-tabs"
+        value={activeTab}
+        onChange={onSelectTab}
+        options={DETAIL_TABS.map((tab) => ({
+          value: tab.id,
+          label: tab.label,
+          id: `ws-detail-tab-${tab.id}`,
+          ariaControls: 'ws-detail-panel',
+        }))}
+      />
 
       <div role="tabpanel" id="ws-detail-panel" aria-labelledby={`ws-detail-tab-${activeTab}`}>
         {activeTab === 'tasks' ? (

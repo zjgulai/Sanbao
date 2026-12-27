@@ -4,6 +4,10 @@
  */
 import { useState, type ReactNode } from 'react'
 import { handleTablistKeyDown } from '../ui/tablist.js'
+import { AtelierEmptyState } from '../ui/atelier-empty-state.js'
+import { ExpertPortrait } from '../ui/expert-avatar.js'
+import { Icon } from '../ui/icons.js'
+import { SegmentedControl } from '../ui/segmented-control.js'
 import { StatePanel } from '../ui/state-panel.js'
 import { ArtifactVersionBrowser } from './artifact-version-browser.js'
 import { DeliverablePreviewPanel, type DeliverableRelaySeed } from './deliverable-preview-panel.js'
@@ -120,6 +124,30 @@ export interface DeliverableAutomationModalContext {
   readonly onOpenAutomationPage?: (() => void) | undefined
 }
 
+type FormatFilterId = 'all' | 'xlsx' | 'compliance' | 'insight'
+
+function matchesFormatFilter(card: ScopedArtifactCard, filter: FormatFilterId): boolean {
+  if (filter === 'all') return true
+  const lower = card.name.toLowerCase()
+  if (filter === 'xlsx') return lower.endsWith('.xlsx') || lower.endsWith('.csv') || card.kind === 'office' || card.kind === 'csv'
+  if (filter === 'compliance') return /合规|预审|审核|epr|禁词|audit|compliance/iu.test(card.name)
+  return /洞察|分析|情绪|市场|竞品|报告|insight|report|sentiment/iu.test(card.name)
+}
+
+function resolveDeliverableExpert(card: ScopedArtifactCard): { readonly id: string; readonly alias: string } {
+  const name = card.name
+  if (name.toLowerCase().endsWith('.xlsx') || /定价|毛利|预算|table|pricing/iu.test(name)) {
+    return { id: 'AGT-016', alias: '知量' }
+  }
+  if (/合规|预审|审核|epr|法务|audit|compliance/iu.test(name)) {
+    return { id: 'AGT-043', alias: '律衡' }
+  }
+  if (/listing|文案|卖点|叙事|copy/iu.test(name)) {
+    return { id: 'AGT-030', alias: '叙事' }
+  }
+  return { id: 'AGT-001', alias: '望野' }
+}
+
 export function DeliverablesAssetLibrarySection({
   artifacts,
   matterTitle,
@@ -142,6 +170,7 @@ export function DeliverablesAssetLibrarySection({
   readonly onViewMatters?: (() => void) | undefined
 }): ReactNode {
   const [category, setCategory] = useState<DeliverableCategory>('全部')
+  const [formatFilter, setFormatFilter] = useState<FormatFilterId>('all')
   const [preflightFacet, setPreflightFacet] = useState<'all' | 'passed' | 'review'>('all')
   const [matterFacet, setMatterFacet] = useState<string>('all')
   const [query, setQuery] = useState('')
@@ -278,6 +307,7 @@ export function DeliverablesAssetLibrarySection({
   const needle = query.trim().toLowerCase()
   const filtered: readonly ScopedArtifactCard[] = cards.filter((card) => {
     const cat = classifyDeliverableCategory(card.kind, card.name)
+    if (!matchesFormatFilter(card, formatFilter)) return false
     if (category !== '全部' && cat !== category) return false
     if (preflightFacet === 'passed' && card.preflight?.status !== 'passed') return false
     if (preflightFacet === 'review' && card.preflight?.status !== 'warning' && card.preflight?.status !== 'failed') return false
@@ -285,7 +315,7 @@ export function DeliverablesAssetLibrarySection({
     if (needle !== '' && !card.name.toLowerCase().includes(needle)) return false
     return true
   })
-  const hasActiveFacets = category !== '全部' || preflightFacet !== 'all' || matterFacet !== 'all' || needle !== ''
+  const hasActiveFacets = formatFilter !== 'all' || category !== '全部' || preflightFacet !== 'all' || matterFacet !== 'all' || needle !== ''
   const previewCard = previewId === null ? null : cards.find((card) => card.artifactId === previewId) ?? null
   const previewCat = previewCard === null ? null : classifyDeliverableCategory(previewCard.kind, previewCard.name)
   const triggerPromote = (card: ScopedArtifactCard, cat: string): void => {
@@ -329,6 +359,18 @@ export function DeliverablesAssetLibrarySection({
 
   return <section className="usage-card deliverables-library" aria-label="成果资产库" data-surface="54">
     <div className="deliverables-scope-bar">
+      <SegmentedControl
+        roleMode="tablist"
+        label="成果类型筛选"
+        value={formatFilter}
+        onChange={setFormatFilter}
+        options={[
+          { value: 'all', label: '全部' },
+          { value: 'xlsx', label: '表格 .xlsx' },
+          { value: 'compliance', label: '合规报告' },
+          { value: 'insight', label: '洞察文档' },
+        ]}
+      />
       <div className="page-tabs deliverables-scope-tabs" role="tablist" aria-label="成果范围" onKeyDown={handleTablistKeyDown}>
         <button
           type="button"
@@ -397,7 +439,7 @@ export function DeliverablesAssetLibrarySection({
       ) : null}
       {hasActiveFacets
         ? <button type="button" className="text-button" aria-label="清空成果筛选"
-          onClick={() => { setCategory('全部'); setPreflightFacet('all'); setMatterFacet('all'); setQuery('') }}>清空筛选</button>
+          onClick={() => { setFormatFilter('all'); setCategory('全部'); setPreflightFacet('all'); setMatterFacet('all'); setQuery('') }}>清空筛选</button>
         : null}
     </div>
     {actionNote === null ? null : <p className="page-note" role="status">{actionNote}</p>}
@@ -415,31 +457,46 @@ export function DeliverablesAssetLibrarySection({
             {...(onViewMatters === undefined ? {} : { secondary: { label: '查看待验收事项', ariaLabel: '查看待验收事项', onClick: onViewMatters } })}
           />
         ) : showCurrentEmpty ? (
-          <StatePanel
-            tone="empty"
-            icon="grid"
+          <AtelierEmptyState
+            surfaceCode="54"
+            icon="file"
             title="还没有产物资产。"
-            detail="事项产出的报告、表格与简报会汇总在这里；云端工作流交付见上方。"
-            primary={{ label: '查看跨任务全部', ariaLabel: '查看跨任务全部', onClick: () => { void selectScope('all') } }}
-            {...(onViewMatters === undefined ? {} : { secondary: { label: '查看待验收事项', ariaLabel: '查看待验收事项', onClick: onViewMatters } })}
+            description="任务产出的表格、合规报告与洞察文档会沉淀在这里。"
+            actionLabel="体验示例工作流"
+            actionAriaLabel="体验示例工作流"
+            onAction={() => {
+              if (automationModalContext?.onOpenWorkflow !== undefined) {
+                automationModalContext.onOpenWorkflow('user-sentiment-analysis')
+              } else {
+                void selectScope('all')
+              }
+            }}
+            secondaryAction={{
+              label: '查看跨任务全部',
+              ariaLabel: '查看跨任务全部',
+              onClick: () => { void selectScope('all') },
+            }}
           />
         ) : filtered.length === 0
           ? <p className="page-note" role="status">{scope === 'all' && cards.length === 0 ? '跨任务范围内暂无产物资产。' : '当前分类或搜索条件下没有匹配的成果文件。'}</p>
           : <ul className="workspace-list" aria-label="成果资产列表">
               {filtered.map((card) => {
                 const cat = classifyDeliverableCategory(card.kind, card.name)
+                const sourceExpert = resolveDeliverableExpert(card)
                 const historyOpen = expandedHistoryId === card.artifactId
                 const previewOpen = previewId === card.artifactId
                 return <li key={card.artifactId} className="matter-row" data-artifact-card={card.artifactId}>
                   <div className="settings-observed-row">
+                    <span className="deliverable-file-icon" aria-hidden="true"><Icon name="file" size={18} /></span>
                     <span className="settings-row-text">
                       <label className="deliverable-select">
                         <input type="checkbox" aria-label={`选择「${card.name}」`}
                           checked={selectedIds.has(card.artifactId)}
                           onChange={() => toggleSelected(card.artifactId)} />
                         <strong>{card.name}</strong>
+                        <span className="deliverable-version-chip tnum">v1</span>
                       </label>
-                      <small>
+                      <small className="tnum">
                         {[
                           `类型：${cat}`,
                           card.bytes === null ? null : `${String(card.bytes)} B`,
@@ -448,6 +505,10 @@ export function DeliverablesAssetLibrarySection({
                             : matterTitle != null && matterTitle !== '' ? `来源任务：${matterTitle}` : null,
                         ].filter((p): p is string => p !== null).join(' · ')}
                       </small>
+                    </span>
+                    <span className="atelier-expert-inline" data-source-expert={sourceExpert.id}>
+                      <ExpertPortrait expertId={sourceExpert.id} alias={sourceExpert.alias} size={24} />
+                      <span>{sourceExpert.alias}</span>
                     </span>
                     <span className="control-item-badge">{cat}</span>
                     {card.preflight === undefined ? null : <>

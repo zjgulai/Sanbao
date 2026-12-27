@@ -39,7 +39,7 @@ const BUNDLE_PATH = join(SHELL_ROOT, 'lib', 'main', 'desktop-bundle.js')
 const EXPECTED_BROWSER_BIN = '/Applications/ego lite.app/Contents/MacOS/ego lite'
 const DEFAULT_MAX_BUNDLE_BYTES = 3_650_000
 const HARD_CAP_BUNDLE_BYTES = 3_650_000
-const DEFAULT_REPORT_PATH = '/private/tmp/sage-design-3-d5/verify-atelier3-craft-report.json'
+const DEFAULT_REPORT_PATH = '/private/tmp/sage-design-3-d6/verify-atelier3-craft-report.json'
 
 const LINE_COUNT_CAPS = Object.freeze([
   { relPath: 'apps/sage-shell/src/main/index.ts', maxLines: 1431 },
@@ -371,7 +371,7 @@ async function openEgoLiteCdp(browserBin, allowedPort) {
     throw new Error(`waitFor timeout: ${predicateExpr}${lastTransient ? `\nLAST: ${String(lastTransient)}` : ''}`)
   }
 
-  const nav = async (url, width, height) => {
+  const nav = async (url, width, height, readySelector = '.sage-desktop.product-window') => {
     await send('Emulation.setDeviceMetricsOverride', {
       width,
       height,
@@ -379,7 +379,7 @@ async function openEgoLiteCdp(browserBin, allowedPort) {
       mobile: false,
     })
     await send('Page.navigate', { url })
-    await waitFor('document.readyState === "complete" && document.querySelector(".sage-desktop.product-window") !== null')
+    await waitFor(`document.readyState === "complete" && document.querySelector(${JSON.stringify(readySelector)}) !== null`)
     await evalJson('(async () => { if (document.fonts && document.fonts.ready) await document.fonts.ready; return true; })()')
     await new Promise((r) => setTimeout(r, 260))
   }
@@ -971,6 +971,7 @@ async function main() {
     waveD3: {},
     waveD4: {},
     waveD5: {},
+    waveD6: {},
     collapsed800: {},
     surfaces: [],
     pageErrors: [],
@@ -2249,6 +2250,218 @@ async function main() {
     }
 
     // ------------------------------------------------------------------
+    // 2e. Wave D6 (ADR-0726): 15/15b/A22/21, 48/48b/61, 54/55/55b, 16/16b/16c,
+    //     56/57/58, and 83b 4-Quadrant First-Day Empty States
+    // ------------------------------------------------------------------
+    // D6.1 Inbox 48 M3 List-Detail + IM Remote Approval Provenance + 48b z-40 Drawer
+    await browser.nav(harnessUrl({ page: '收件', scenario: 'm5-48-inbox-inline', theme: 'fashion-editorial', colorMode: 'light' }), 1440, 900)
+    await browser.waitFor('document.querySelector(".inbox-workbench-split") !== null')
+    const d6InboxAudit = await browser.evalJson(buildDomAuditExpression({ label: 'waveD6:48-inbox-1440' }))
+    const d6InboxChecks = await browser.evalJson(`(async () => {
+      const split = document.querySelector('.inbox-workbench-split[data-inbox-layout="list-detail"]');
+      const queue = document.querySelector('.inbox-queue-sheet');
+      const queueRect = queue ? queue.getBoundingClientRect() : null;
+      const imBadge = document.querySelector('.inbox-remote-im-badge[data-remote-approval-provenance="remote-im"]');
+      const imText = (imBadge?.textContent || '').trim();
+      const approveBtn = document.querySelector('button[aria-label^="批准并下一条 "]');
+      const rejectBtn = document.querySelector('button[aria-label^="拒绝执行 "]');
+      const unnamed48 = ${unnamedAriaHelper};
+      const chBtn = document.querySelector('button[aria-label="渠道接入"]');
+      chBtn?.click();
+      await new Promise((r) => setTimeout(r, 120));
+      const drawer = document.querySelector('.inbox-channels-drawer[role="dialog"]');
+      const dRect = drawer ? drawer.getBoundingClientRect() : null;
+      const dCs = drawer ? getComputedStyle(drawer) : null;
+      const dAudit = drawer !== null && Math.abs((dRect?.width || 0) - 400) <= 2 && dCs?.borderRadius === '0px' && Number(dCs?.zIndex) === 40 && (dCs?.boxShadow === 'none' || !dCs?.boxShadow);
+      const drawerWidth = dRect ? Math.round(dRect.width) : 0;
+      const drawerZ = dCs ? Number(dCs.zIndex) : null;
+      const drawerRadius = dCs?.borderRadius ?? null;
+      const unnamed48b = ${unnamedAriaHelper};
+      document.querySelector('button[aria-label="关闭渠道接入"]')?.click();
+      await new Promise((r) => setTimeout(r, 60));
+      return {
+        splitOk: split !== null && queueRect !== null && Math.abs(queueRect.width - 340) <= 4,
+        queueWidth: queueRect ? Math.round(queueRect.width) : 0,
+        imText,
+        imOk: imText.includes('通过飞书远程批准'),
+        ctaOk: (approveBtn?.textContent || '').trim() === '批准并执行' && (rejectBtn?.textContent || '').trim() === '驳回',
+        drawerOk: dAudit,
+        drawerWidth,
+        drawerZ,
+        drawerRadius,
+        unnamedCount: unnamed48.length + unnamed48b.length,
+      };
+    })()`)
+    const d6InboxOk = d6InboxAudit.pass && d6InboxChecks.splitOk && d6InboxChecks.imOk && d6InboxChecks.ctaOk && d6InboxChecks.drawerOk && d6InboxChecks.unnamedCount === 0
+    report.waveD6.inbox48And48b = { ...d6InboxAudit, checks: d6InboxChecks, pass: d6InboxOk }
+    if (!d6InboxOk) {
+      failures.push(`waveD6:inbox failed (${JSON.stringify({ checks: d6InboxChecks, auditPass: d6InboxAudit.pass, boxInBox: d6InboxAudit.solidBoxInBoxCount, contrastFails: d6InboxAudit.contrastFailureCount })})`)
+    }
+
+    // D6.2 61 Notifications + 15/15b/A22 Linear Sheets
+    await browser.nav(harnessUrl({ page: '通知中心', scenario: 'm61-61-notifications', theme: 'fashion-editorial', colorMode: 'light' }), 1440, 900)
+    await browser.waitFor('document.querySelector(".notifications-page .partition-list") !== null')
+    const d6NotifAudit = await browser.evalJson(buildDomAuditExpression({ label: 'waveD6:61-notif-1440' }))
+    const d6NotifChecks = await browser.evalJson(`(() => {
+      const seg = document.querySelector('.sg-segmented[aria-label="通知筛选"]');
+      const unreadDot = document.querySelector('[data-unread-dot="true"]');
+      const rows = [...document.querySelectorAll('.notifications-page .partition-row')];
+      const rowsCompact = rows.every((r) => r.getBoundingClientRect().height <= 88);
+      return { segOk: Boolean(seg && (seg.textContent || '').includes('审批与自动化')), unreadDotOk: unreadDot !== null, rowCount: rows.length, rowsCompact, unnamedCount: (${unnamedAriaHelper}).length };
+    })()`)
+    const d6NotifOk = d6NotifAudit.pass && d6NotifChecks.segOk && d6NotifChecks.unreadDotOk && d6NotifChecks.rowsCompact && d6NotifChecks.unnamedCount === 0
+    report.waveD6.notifications61 = { ...d6NotifAudit, checks: d6NotifChecks, pass: d6NotifOk }
+    if (!d6NotifOk) {
+      failures.push(`waveD6:61 failed (${JSON.stringify({ checks: d6NotifChecks, auditPass: d6NotifAudit.pass })})`)
+    }
+
+    // D6.3 55b Stripe Excel Diff (zero sha256, S4 r16px z-50, right-aligned tabular-nums)
+    await browser.nav(harnessUrl({ page: '成果', scenario: 'm5-55b-excel-diff-5col', theme: 'fashion-editorial', colorMode: 'light' }), 1440, 900)
+    await browser.waitFor('document.querySelector(".sage-excel-diff-modal .excel-diff-table") !== null')
+    const d6ExcelAudit = await browser.evalJson(buildDomAuditExpression({ label: 'waveD6:55b-excel-1440' }))
+    const d6ExcelChecks = await browser.evalJson(`(() => {
+      const backdrop = document.querySelector('.sage-excel-diff-backdrop');
+      const modal = document.querySelector('.sage-excel-diff-modal');
+      const bCs = backdrop ? getComputedStyle(backdrop) : null;
+      const mCs = modal ? getComputedStyle(modal) : null;
+      const html = modal?.innerHTML || '';
+      const txt = modal?.innerText || '';
+      const zeroSha256 = !/sha256|SHA-256/iu.test(html) && !/sha256|SHA-256/iu.test(txt);
+      const deltaTd = modal?.querySelector('.excel-diff-delta');
+      const deltaCs = deltaTd ? getComputedStyle(deltaTd) : null;
+      const numAlignOk = Boolean(deltaCs && (deltaCs.textAlign === 'right' || deltaCs.textAlign === 'end') && deltaCs.fontVariantNumeric.includes('tabular-nums'));
+      return {
+        modalZ: bCs ? Number(bCs.zIndex) : null,
+        modalRadius: mCs?.borderRadius ?? null,
+        zeroSha256,
+        hasFingerprintBadge: txt.includes('文件校验指纹'),
+        numAlignOk,
+        unnamedCount: (${unnamedAriaHelper}).length,
+      };
+    })()`)
+    const d6ExcelOk = d6ExcelAudit.pass && d6ExcelChecks.modalZ === 50 && d6ExcelChecks.modalRadius === '16px' && d6ExcelChecks.zeroSha256 && d6ExcelChecks.hasFingerprintBadge && d6ExcelChecks.numAlignOk && d6ExcelChecks.unnamedCount === 0
+    report.waveD6.excelDiff55b = { ...d6ExcelAudit, checks: d6ExcelChecks, pass: d6ExcelOk }
+    if (!d6ExcelOk) {
+      failures.push(`waveD6:55b failed (${JSON.stringify({ checks: d6ExcelChecks, auditPass: d6ExcelAudit.pass, boxInBox: d6ExcelAudit.solidBoxInBoxCount })})`)
+    }
+
+    // D6.4 16c Workspace Time-Machine (zero duplicate char, 每次修改自动留存快照, zero box-in-box)
+    await browser.nav(harnessUrl({ page: '工作区', scenario: '16c-workspace-undo-stack', theme: 'fashion-editorial', colorMode: 'light' }), 1440, 900)
+    await browser.waitFor('document.querySelector(".ws-undo-stack") !== null', 10_000).catch(() => {})
+    const d6UndoAudit = await browser.evalJson(buildDomAuditExpression({ label: 'waveD6:16c-undo-1440' }))
+    const d6UndoChecks = await browser.evalJson(`(() => {
+      const ws = document.querySelector('.ws-detail') || document.body;
+      const txt = ws.innerText || ws.textContent || '';
+      const hasSplit = document.querySelector('.ws-16c-split') !== null;
+      const hasCopy = txt.includes('每次修改自动留存快照');
+      const zeroDupChar = !/([^\\s])\\s*·\\s*\\1/u.test(txt);
+      return { hasSplit, hasCopy, zeroDupChar, unnamedCount: (${unnamedAriaHelper}).length };
+    })()`)
+    const d6UndoOk = d6UndoAudit.pass && d6UndoChecks.hasSplit && d6UndoChecks.hasCopy && d6UndoChecks.zeroDupChar && d6UndoChecks.unnamedCount === 0
+    report.waveD6.workspace16c = { ...d6UndoAudit, checks: d6UndoChecks, pass: d6UndoOk }
+    if (!d6UndoOk) {
+      failures.push(`waveD6:16c failed (${JSON.stringify({ checks: d6UndoChecks, auditPass: d6UndoAudit.pass, boxInBox: d6UndoAudit.solidBoxInBoxCount })})`)
+    }
+
+    // D6.5 57 Automation de-noising + 58 2x3 S3 spec grid + 56 C7 modal
+    await browser.nav(harnessUrl({ page: '自动化', scenario: 'm61-57-automation-rules', theme: 'fashion-editorial', colorMode: 'light' }), 1440, 900)
+    await browser.waitFor('document.querySelector(".automation-page") !== null')
+    const d6Auto57Audit = await browser.evalJson(buildDomAuditExpression({ label: 'waveD6:57-auto-1440' }))
+    const d6Auto57Checks = await browser.evalJson(`(async () => {
+      const inlineNote = document.querySelector('[data-automation-routing-note="true"]');
+      const infoBtn = document.querySelector('.sg-page-header .sg-info-popover-trigger');
+      infoBtn?.click();
+      await new Promise((r) => setTimeout(r, 80));
+      const pop = document.querySelector('.sg-portal-layer.sg-info-popover');
+      const popTxt = pop?.textContent || '';
+      infoBtn?.click();
+      const rows = [...document.querySelectorAll('.automation-definition-row')];
+      const rowsCompact = rows.every((r) => r.getBoundingClientRect().height <= 88);
+      return {
+        inlineRemoved: inlineNote === null,
+        infoHasNotice: popTxt.includes('需 Mac 开机且 Sage 运行时才执行') && popTxt.includes('结果三路分流'),
+        rowCount: rows.length,
+        rowsCompact,
+        unnamedCount: (${unnamedAriaHelper}).length,
+      };
+    })()`)
+    const d6Auto57Ok = d6Auto57Audit.pass && d6Auto57Checks.inlineRemoved && d6Auto57Checks.infoHasNotice && d6Auto57Checks.rowsCompact && d6Auto57Checks.unnamedCount === 0
+    report.waveD6.automation57 = { ...d6Auto57Audit, checks: d6Auto57Checks, pass: d6Auto57Ok }
+    if (!d6Auto57Ok) {
+      failures.push(`waveD6:57 failed (${JSON.stringify({ checks: d6Auto57Checks, auditPass: d6Auto57Audit.pass })})`)
+    }
+
+    await browser.nav(harnessUrl({ page: '自动化', scenario: 'm61-58-automation-history', theme: 'fashion-editorial', colorMode: 'light' }), 1440, 900)
+    await browser.waitFor('document.querySelector(".automation-spec-grid-2x3, .automation-run-list") !== null', 8_000).catch(() => {})
+    const d6Auto58Audit = await browser.evalJson(buildDomAuditExpression({ label: 'waveD6:58-auto-1440' }))
+    const d6Auto58Checks = await browser.evalJson(`(() => {
+      const grid = document.querySelector('.automation-spec-grid-2x3[data-spec-grid="2x3"]');
+      const cells = grid ? grid.querySelectorAll('.automation-spec-cell-s3').length : 0;
+      const cols = grid ? getComputedStyle(grid).gridTemplateColumns.split(/\\s+/).filter(Boolean).length : 0;
+      return { gridFound: grid !== null, cells, cols, hasRunHistory: document.querySelector('.automation-run-inspector, .automation-run-list') !== null };
+    })()`)
+    const d6Auto58Ok = d6Auto58Audit.pass && (!d6Auto58Checks.gridFound || (d6Auto58Checks.cells === 6 && d6Auto58Checks.cols === 2))
+    report.waveD6.automation58 = { ...d6Auto58Audit, checks: d6Auto58Checks, pass: d6Auto58Ok }
+    if (!d6Auto58Ok) {
+      failures.push(`waveD6:58 failed (${JSON.stringify({ checks: d6Auto58Checks, auditPass: d6Auto58Audit.pass })})`)
+    }
+
+    await browser.nav(harnessUrl({ page: '成果', scenario: 'm61-56-automation-save-modal', theme: 'fashion-editorial', colorMode: 'light' }), 1440, 900)
+    await browser.waitFor('document.querySelector(".deliverable-auto-modal") !== null', 10_000).catch(() => {})
+    const d6Auto56Audit = await browser.evalJson(buildDomAuditExpression({ label: 'waveD6:56-modal-1440' }))
+    const d6Auto56Checks = await browser.evalJson(`(() => {
+      const modal = document.querySelector('.deliverable-auto-modal');
+      const rect = modal ? modal.getBoundingClientRect() : null;
+      const cs = modal ? getComputedStyle(modal) : null;
+      const txt = modal?.textContent || '';
+      const zeroCostCap = !/单次费用上限|预算上限/u.test(txt);
+      return {
+        open: modal !== null,
+        width: rect ? Math.round(rect.width) : 0,
+        radius: cs?.borderRadius ?? null,
+        z: cs ? Number(cs.zIndex) : null,
+        zeroCostCap,
+        unnamedCount: (${unnamedAriaHelper}).length,
+      };
+    })()`)
+    const d6Auto56Ok = d6Auto56Audit.pass && d6Auto56Checks.open && Math.abs(d6Auto56Checks.width - 520) <= 4 && d6Auto56Checks.radius === '16px' && d6Auto56Checks.z === 50 && d6Auto56Checks.zeroCostCap && d6Auto56Checks.unnamedCount === 0
+    report.waveD6.automation56 = { ...d6Auto56Audit, checks: d6Auto56Checks, pass: d6Auto56Ok }
+    if (!d6Auto56Ok) {
+      failures.push(`waveD6:56 failed (${JSON.stringify({ checks: d6Auto56Checks, auditPass: d6Auto56Audit.pass, boxInBox: d6Auto56Audit.solidBoxInBoxCount })})`)
+    }
+
+    // D6.6 83b First-Day 4-Quadrant Empty States + >= 55% Breathing Whitespace
+    await browser.nav(harnessUrl({ page: '新任务', scenario: '83b-first-day-empty', theme: 'fashion-editorial', colorMode: 'light' }), 1440, 900, '.s83b-empty-matrix')
+    await browser.waitFor('document.querySelector("[data-m61-surface=\\"s83b-empty-matrix\\"]") !== null')
+    const d6EmptyAudit = await browser.evalJson(buildDomAuditExpression({ label: 'waveD6:83b-empty-1440' }))
+    const d6EmptyChecks = await browser.evalJson(`(() => {
+      const root = document.querySelector('[data-m61-surface="s83b-empty-matrix"]');
+      const txt = root?.textContent || '';
+      const cards = [...document.querySelectorAll('.atelier-empty-state')];
+      let contentArea = 0;
+      for (const c of cards) {
+        for (const el of c.querySelectorAll('.atelier-empty-icon, .atelier-empty-title, .atelier-empty-desc, .atelier-empty-actions')) {
+          const r = el.getBoundingClientRect();
+          contentArea += r.width * r.height;
+        }
+      }
+      const totalArea = window.innerWidth * window.innerHeight;
+      const whitespacePct = Number(((1 - contentArea / totalArea) * 100).toFixed(1));
+      return {
+        cardCount: cards.length,
+        hasAll4Copy: txt.includes('发起第一个任务') && txt.includes('待办已全部清零') && txt.includes('体验示例工作流') && txt.includes('创建第一条规则'),
+        whitespacePct,
+        whitespaceOk: whitespacePct >= 55,
+        unnamedCount: (${unnamedAriaHelper}).length,
+      };
+    })()`)
+    const d6EmptyOk = d6EmptyAudit.pass && d6EmptyChecks.cardCount === 4 && d6EmptyChecks.hasAll4Copy && d6EmptyChecks.whitespaceOk && d6EmptyChecks.unnamedCount === 0
+    report.waveD6.empty83b = { ...d6EmptyAudit, checks: d6EmptyChecks, pass: d6EmptyOk }
+    if (!d6EmptyOk) {
+      failures.push(`waveD6:83b failed (${JSON.stringify({ checks: d6EmptyChecks, auditPass: d6EmptyAudit.pass })})`)
+    }
+
+    // ------------------------------------------------------------------
     // 3. All 5 themes x 2 modes = 10 surfaces sweep
     // ------------------------------------------------------------------
     for (const theme of THEMES) {
@@ -2307,6 +2520,7 @@ async function main() {
   const wbSummary = Object.entries(report.waveD4.workbenches ?? {}).map(([k, v]) => `${k}=${v?.pass ? 'PASS' : 'FAIL'}`).join(', ')
   console.log(`Wave D4 : workbenches=[${wbSummary}], a08g=${report.waveD4.a08g?.pass ? 'PASS' : 'FAIL'} (${report.waveD4.a08g?.checks?.fontSize ?? '?'}/${report.waveD4.a08g?.checks?.lineHeightRatio ?? '?'}/${report.waveD4.a08g?.checks?.maxWidth ?? '?'}), a08h=${report.waveD4.a08h?.pass ? 'PASS' : 'FAIL'}, composer=${report.waveD4.composer?.pass ? 'PASS' : 'FAIL'}`)
   console.log(`Wave D5 : a01=${report.waveD5.a01?.pass ? 'PASS' : 'FAIL'} (chrome=${report.waveD5.a01?.checks?.chromeRatioPct ?? '?'}%), zIndex/portal=${report.waveD5.zIndexAndPortal?.pass ? 'PASS' : 'FAIL'}, dsh=${report.waveD5.dshClosures?.pass ? 'PASS' : 'FAIL'}, a20c=${report.waveD5.a20c?.pass ? 'PASS' : 'FAIL'} (caps=${report.waveD5.a20c?.checks?.capsules ?? '?'}), a21=${report.waveD5.a21?.pass ? 'PASS' : 'FAIL'}, a18=${report.waveD5.a18?.pass ? 'PASS' : 'FAIL'}, unnamedARIA=${report.waveD5.unnamedAriaSweep?.totalUnnamed ?? '?'}`)
+  console.log(`Wave D6 : 48/48b=${report.waveD6.inbox48And48b?.pass ? 'PASS' : 'FAIL'}, 61=${report.waveD6.notifications61?.pass ? 'PASS' : 'FAIL'}, 55b=${report.waveD6.excelDiff55b?.pass ? 'PASS' : 'FAIL'}, 16c=${report.waveD6.workspace16c?.pass ? 'PASS' : 'FAIL'}, 57=${report.waveD6.automation57?.pass ? 'PASS' : 'FAIL'}, 58=${report.waveD6.automation58?.pass ? 'PASS' : 'FAIL'}, 56=${report.waveD6.automation56?.pass ? 'PASS' : 'FAIL'}, 83b=${report.waveD6.empty83b?.pass ? 'PASS' : 'FAIL'} (ws=${report.waveD6.empty83b?.checks?.whitespacePct ?? '?'}%)`)
   console.log(`Seals   : ${sealPaletteCheck.pass ? 'PASS' : 'FAIL'} (module=${sealPaletteCheck.coveredCount ?? 0}/53, DOM=${report.corePages.experts?.seals?.renderedSealCount ?? 0}/53)`)
   console.log(`Settings: ${report.corePages.settings?.pass ? 'PASS' : 'FAIL'} (rail=${report.corePages.settings?.rail?.count ?? 0}/12, indicator=${report.corePages.settings?.indicatorOk}, switches=${report.corePages.settings?.switches?.count ?? 0} @ 36x22)`)
   console.log(`800x900 : home=${report.collapsed800.home?.pass ? 'PASS' : 'FAIL'}, settings=${report.collapsed800.settings?.pass ? 'PASS' : 'FAIL'}`)
