@@ -9,6 +9,7 @@ import { DesktopErrorBoundary } from '../product/app/desktop/ui/error-boundary.j
 import { HarnessInspectorBar } from './HarnessInspectorBar.js'
 import { HarnessOnionSkinLayer } from './HarnessOnionSkinOverlay.js'
 import { M4_SETTINGS_INITIAL_PANE, type M4ScenarioId } from './harness-scenario-presets-m4.js'
+import { D85_SETTINGS_INITIAL_PANE, type D85ScenarioId } from './harness-scenario-presets-d85.js'
 import { writeSessionWindowBag } from '../product/app/desktop/session/session-window-bag.js'
 import { createHarnessFixtureStore } from './harness-fixtures.js'
 import { H2_EXCEL_DIFF_REVIEW_FIXTURE } from './harness-scenario-presets-h2.js'
@@ -237,6 +238,7 @@ function HarnessShell(): ReactNode {
   }
 
   const m4InitialPane = M4_SETTINGS_INITIAL_PANE[urlState.scenario as M4ScenarioId]
+    ?? D85_SETTINGS_INITIAL_PANE[urlState.scenario as D85ScenarioId]
   const h1PageProps = {
     ...(m4InitialPane !== undefined ? { initialSettingsPane: m4InitialPane } : {}),
     ...(urlState.scenario === '81-enterprise-offboarding' ? { initialSettingsPane: 'enterprise-offboarding' as const } : {}),

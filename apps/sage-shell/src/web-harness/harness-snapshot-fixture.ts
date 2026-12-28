@@ -36,6 +36,7 @@ export function buildDesktopStateEnvelope(options: {
     onboarding: { state: 'read', completed: urlState.scenario !== 'm61-02-onboarding' },
     activeContext: urlState.scenario === '03b-credential-guide'
       || urlState.scenario === '03c-home-sage'
+      || urlState.scenario === '03d-local-byok-activation'
       || urlState.scenario === 'ds1-a3-first-account-modal'
       || M61_HOME_INACTIVE_SCENARIOS.has(urlState.scenario)
       ? { state: 'inactive', contextGeneration: 3 }

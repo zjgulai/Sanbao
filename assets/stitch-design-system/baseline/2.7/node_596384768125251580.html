@@ -3,7 +3,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>App端 · A08e 工作流三件交付、样本三档与律衡复核门禁页（用户情绪分析）</title>
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-  <script id="tailwind-config" data-stitch-original-src="d8e8c97f0fb39332===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+  <script id="tailwind-config" data-stitch-original-src="8f9ce41da471915c===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
 globalThis.tailwind = globalThis.tailwind || {};
 globalThis.tailwind.config = {
   darkMode: 'class',
@@ -28,45 +28,47 @@ globalThis.tailwind.config = {
         'quaternary': 'rgb(var(--sage-quaternary-rgb) / <alpha-value>)',
         'border': 'rgb(var(--sage-border-rgb) / <alpha-value>)',
         'border-tertiary': 'rgb(var(--sage-border-tertiary-rgb) / <alpha-value>)',
+        'stage-divider': 'rgb(var(--sage-stage-divider-rgb, 231 225 214) / <alpha-value>)',
+        'floating-border': '#e2dcd2',
         'success': 'rgb(var(--sage-success-rgb) / <alpha-value>)',
         'warning': 'rgb(var(--sage-warning-rgb) / <alpha-value>)',
         'danger': 'rgb(var(--sage-danger-rgb) / <alpha-value>)',
         'success-soft': 'rgb(var(--sage-success-soft-rgb) / <alpha-value>)',
         'warning-soft': 'rgb(var(--sage-warning-soft-rgb) / <alpha-value>)',
         'danger-soft': 'rgb(var(--sage-danger-soft-rgb) / <alpha-value>)',
-        'disabled': '#f4f0e8',
-        'disabled-text': '#656058',
-        'divider-hairline': '#f0ebe2',
+        'disabled': '#f1ede5',
+        'disabled-text': '#756e65',
+        'divider-hairline': '#efeae1',
         'action-pressed': '#d2cbbe',
         'tag-text': '#6b3f2e',
-        'dark-canvas': '#0e0d0c',
-        'dark-sidebar': '#161412',
-        'dark-surface': '#1a1815',
-        'dark-raised': '#221f1b',
-        'dark-overlay': '#2b2722',
-        'dark-ink': '#f3f0ea',
+        'dark-canvas': '#12110f',
+        'dark-sidebar': '#0b0a09',
+        'dark-surface': '#181613',
+        'dark-raised': '#1f1c18',
+        'dark-overlay': '#23201b',
+        'dark-ink': '#f2ede6',
         'dark-muted': '#bdb6aa',
         'dark-quaternary': '#6e685f',
-        'dark-primary': '#f3f0ea',
-        'dark-on-primary': '#111111',
-        'dark-brand': '#f25f71',
+        'dark-primary': '#f2ede6',
+        'dark-on-primary': '#12110f',
+        'dark-brand': '#d97b5b',
         'dark-success': '#5bb98c',
         'dark-warning': '#e0a458',
         'dark-danger': '#f28b8b',
         'dark-success-soft': '#17261f',
         'dark-warning-soft': '#282015',
         'dark-danger-soft': '#2a1919',
-        'dark-disabled': '#221f1b',
-        'dark-disabled-text': '#9c9589',
-        'dark-divider-hairline': '#25221d',
+        'dark-disabled': '#201d19',
+        'dark-disabled-text': '#8e867b',
+        'dark-divider-hairline': '#221f1b',
         'dark-action-pressed': '#c8c0b4',
         'dark-tag-text': '#e8b4bc',
       },
       borderRadius: {
-        'control': 'var(--sage-radius-control, 6px)',
+        'control': 'var(--sage-radius-control, 8px)',
         'block': 'var(--sage-radius-block, 10px)',
-        'card': 'var(--sage-radius, var(--sage-radius-card, 14px))',
-        'card-fixed': 'var(--sage-radius-card-fixed, 14px)',
+        'card': 'var(--sage-radius, var(--sage-radius-card, 12px))',
+        'card-fixed': 'var(--sage-radius-card-fixed, 16px)',
         'pill': 'var(--sage-radius-pill, 999px)',
       },
       spacing: {
@@ -120,39 +122,40 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     }
     .tabular-nums { font-variant-numeric: tabular-nums; }
   </style>
-  <style data-stitch-original-href="be924e09a6738c2c===../../sage-craft.css">/* Sage Desktop 2.7 — Unified Craft, Theme Token Matrix, Optical Precision & WCAG 2.2 AA Layer */
+  <style data-stitch-original-href="56832038f8cffce8===../../sage-craft.css">/* Sage Desktop 3.0 (Atelier) — Unified Craft, Theme Token Matrix, Optical Precision & WCAG 2.2 AA Layer */
 :root {
-  /* Default theme: fashion-editorial (light) */
-  --sage-primary-rgb: 17 17 17;
-  --sage-on-primary-rgb: 255 255 255;
-  --sage-primary-hover-rgb: 43 43 43;
-  --sage-brand-rgb: 200 30 52;
-  --sage-unread-rgb: 200 16 46;
-  --sage-on-brand-rgb: 255 255 255;
+  /* Default theme: fashion-editorial / Editorial Alabaster (Atelier 3.0 Light) */
+  --sage-primary-rgb: 28 25 23;       /* #1C1917 */
+  --sage-on-primary-rgb: 252 251 248; /* #FCFBF8 */
+  --sage-primary-hover-rgb: 46 42 38; /* #2E2A26 */
+  --sage-brand-rgb: 184 90 58;        /* #B85A3A 朱泥陶红 (<2% area) */
+  --sage-unread-rgb: 184 90 58;       /* #B85A3A */
+  --sage-on-brand-rgb: 252 251 248;   /* #FCFBF8 */
   --sage-accent-lime-rgb: 198 244 50;
-  --sage-canvas-rgb: 251 250 247;
-  --sage-sidebar-rgb: 243 240 234;
-  --sage-surface-rgb: 255 255 255;
-  --sage-raised-rgb: 244 240 232;
-  --sage-overlay-rgb: 236 232 224;
-  --sage-ink-rgb: 17 17 17;
-  --sage-muted-rgb: 79 74 67;
-  --sage-faint-rgb: 101 96 88;
-  --sage-quaternary-rgb: 154 148 139;
-  --sage-border-rgb: 223 217 206;
-  --sage-border-tertiary-rgb: 235 230 221;
-  --sage-success-rgb: 36 110 79;
-  --sage-warning-rgb: 141 82 14;
-  --sage-danger-rgb: 168 62 62;
+  --sage-canvas-rgb: 252 251 248;     /* S1 画布纸面 #FCFBF8 */
+  --sage-sidebar-rgb: 243 240 234;    /* S0 侧栏基底 #F3F0EA */
+  --sage-surface-rgb: 255 255 255;    /* S2 主卡片 #FFFFFF */
+  --sage-raised-rgb: 239 236 229;     /* S3 内嵌凹槽 #EFECE5 (零边框) */
+  --sage-overlay-rgb: 231 225 214;    /* #E7E1D6 */
+  --sage-ink-rgb: 28 25 23;           /* #1C1917 */
+  --sage-muted-rgb: 87 82 75;         /* #57524B */
+  --sage-faint-rgb: 117 110 101;      /* #756E65 */
+  --sage-quaternary-rgb: 158 150 140; /* #9E968C */
+  --sage-border-rgb: 234 228 218;     /* #EAE4DA 极细暖边 */
+  --sage-border-tertiary-rgb: 239 234 225; /* #EFEAE1 发丝线 */
+  --sage-stage-divider-rgb: 231 225 214;   /* #E7E1D6 结构舞台分隔 */
+  --sage-success-rgb: 31 122 84;
+  --sage-warning-rgb: 180 105 20;
+  --sage-danger-rgb: 181 61 36;
   --sage-success-soft-rgb: 237 246 241;
   --sage-warning-soft-rgb: 251 244 233;
   --sage-danger-soft-rgb: 250 237 237;
 
-  --sage-radius: 10px;
-  --sage-radius-control: 6px;
+  --sage-radius: 12px;
+  --sage-radius-control: 8px;
   --sage-radius-block: 10px;
-  --sage-radius-card: var(--sage-radius);
-  --sage-radius-card-fixed: 14px;
+  --sage-radius-card: 12px;
+  --sage-radius-card-fixed: 16px;
   --sage-radius-pill: 999px;
 
   --sage-font-display: "Manrope", "Noto Sans SC", sans-serif;
@@ -171,9 +174,10 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-fs-display: 28px;
 
   --sage-avatar-pack: "collage";
-  --sage-shadow-floating: 0 12px 32px rgba(17, 17, 17, 0.08), 0 2px 6px rgba(17, 17, 17, 0.04);
-  --sage-focus: rgb(var(--sage-ink-rgb));
-  --sage-focus-dark: #f3f0ea;
+  --sage-shadow-card: 0 1px 2px rgba(24, 20, 16, 0.035);
+  --sage-shadow-floating: 0 8px 24px -4px rgba(24, 20, 16, 0.06), 0 2px 6px -1px rgba(24, 20, 16, 0.04);
+  --sage-focus: rgb(var(--sage-brand-rgb));
+  --sage-focus-dark: #f2ede6;
   --sage-motion-duration: 160ms;
   --sage-motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --sage-spring-ease: linear(0, 0.009, 0.035 2.1%, 0.141 4.4%, 0.723 12.9%, 0.938 18.2%, 1.017 22%, 1.031 25.3%, 1.007 34.4%, 0.998 44.3%, 1);
@@ -216,32 +220,34 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-fs-display: 34px;
 }
 
-/* Theme 0: fashion-editorial (dark when explicitly opted in via data-sage-style) */
+/* Theme 0: fashion-editorial / Anodized Obsidian (Atelier 3.0 Dark) */
 [data-sage-style="fashion-editorial"].dark,
 [data-sage-style="fashion-editorial"][data-theme="dark"] {
-  --sage-primary-rgb: 243 240 234;
-  --sage-on-primary-rgb: 17 17 17;
-  --sage-primary-hover-rgb: 220 215 206;
-  --sage-brand-rgb: 242 95 113;
-  --sage-unread-rgb: 242 95 113;
-  --sage-on-brand-rgb: 17 17 17;
-  --sage-canvas-rgb: 14 13 12;
-  --sage-sidebar-rgb: 22 20 18;
-  --sage-surface-rgb: 26 24 21;
-  --sage-raised-rgb: 34 31 27;
-  --sage-overlay-rgb: 43 39 34;
-  --sage-ink-rgb: 243 240 234;
+  --sage-primary-rgb: 242 237 230;    /* #F2EDE6 */
+  --sage-on-primary-rgb: 18 17 15;    /* #12110F */
+  --sage-primary-hover-rgb: 225 219 210;
+  --sage-brand-rgb: 217 123 91;       /* #D97B5B */
+  --sage-unread-rgb: 217 123 91;
+  --sage-on-brand-rgb: 18 17 15;
+  --sage-canvas-rgb: 18 17 15;        /* S1 #12110F */
+  --sage-sidebar-rgb: 11 10 9;        /* S0 #0B0A09 */
+  --sage-surface-rgb: 24 22 19;       /* S2 #181613 */
+  --sage-raised-rgb: 31 28 24;        /* S3 #1F1C18 */
+  --sage-overlay-rgb: 35 32 27;       /* S4 #23201B */
+  --sage-ink-rgb: 242 237 230;
   --sage-muted-rgb: 189 182 170;
-  --sage-faint-rgb: 156 149 137;
+  --sage-faint-rgb: 142 134 123;      /* #8E867B */
   --sage-quaternary-rgb: 110 104 95;
-  --sage-border-rgb: 52 47 41;
-  --sage-border-tertiary-rgb: 37 34 29;
-  --sage-success-rgb: 91 185 140;
-  --sage-warning-rgb: 224 164 88;
-  --sage-danger-rgb: 242 139 139;
+  --sage-border-rgb: 40 36 31;        /* #28241F */
+  --sage-border-tertiary-rgb: 34 31 27; /* #221F1B */
+  --sage-stage-divider-rgb: 40 36 31;
+  --sage-success-rgb: 63 184 132;
+  --sage-warning-rgb: 226 154 59;
+  --sage-danger-rgb: 232 111 84;
   --sage-success-soft-rgb: 23 38 31;
   --sage-warning-soft-rgb: 40 32 21;
   --sage-danger-soft-rgb: 42 25 25;
+  --sage-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.25);
   --sage-shadow-floating: 0 14px 36px rgba(6, 5, 4, 0.5), 0 2px 8px rgba(6, 5, 4, 0.35);
 }
 
@@ -265,8 +271,8 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-border-rgb: 213 221 231;
   --sage-border-tertiary-rgb: 230 235 242;
   --sage-success-rgb: 31 111 80;
-  --sage-warning-rgb: 141 82 14;
-  --sage-danger-rgb: 168 62 62;
+  --sage-warning-rgb: 180 105 20;
+  --sage-danger-rgb: 181 61 36;
   --sage-success-soft-rgb: 235 246 241;
   --sage-warning-soft-rgb: 251 244 233;
   --sage-danger-soft-rgb: 250 237 237;
@@ -300,9 +306,9 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-quaternary-rgb: 112 126 144;
   --sage-border-rgb: 46 60 78;
   --sage-border-tertiary-rgb: 36 47 62;
-  --sage-success-rgb: 91 185 140;
-  --sage-warning-rgb: 224 164 88;
-  --sage-danger-rgb: 242 139 139;
+  --sage-success-rgb: 63 184 132;
+  --sage-warning-rgb: 226 154 59;
+  --sage-danger-rgb: 232 111 84;
   --sage-success-soft-rgb: 20 38 32;
   --sage-warning-soft-rgb: 39 32 21;
   --sage-danger-soft-rgb: 41 26 30;
@@ -330,8 +336,8 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-border-rgb: 213 209 234;
   --sage-border-tertiary-rgb: 231 228 244;
   --sage-success-rgb: 31 111 80;
-  --sage-warning-rgb: 141 82 14;
-  --sage-danger-rgb: 168 62 62;
+  --sage-warning-rgb: 180 105 20;
+  --sage-danger-rgb: 181 61 36;
   --sage-success-soft-rgb: 235 246 241;
   --sage-warning-soft-rgb: 251 244 233;
   --sage-danger-soft-rgb: 250 237 237;
@@ -366,9 +372,9 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-quaternary-rgb: 114 108 148;
   --sage-border-rgb: 50 44 82;
   --sage-border-tertiary-rgb: 37 32 64;
-  --sage-success-rgb: 91 185 140;
-  --sage-warning-rgb: 224 164 88;
-  --sage-danger-rgb: 242 139 139;
+  --sage-success-rgb: 63 184 132;
+  --sage-warning-rgb: 226 154 59;
+  --sage-danger-rgb: 232 111 84;
   --sage-success-soft-rgb: 20 38 32;
   --sage-warning-soft-rgb: 39 32 21;
   --sage-danger-soft-rgb: 41 26 30;
@@ -395,8 +401,8 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-border-rgb: 205 224 226;
   --sage-border-tertiary-rgb: 225 236 238;
   --sage-success-rgb: 31 111 80;
-  --sage-warning-rgb: 141 82 14;
-  --sage-danger-rgb: 168 62 62;
+  --sage-warning-rgb: 180 105 20;
+  --sage-danger-rgb: 181 61 36;
   --sage-success-soft-rgb: 235 246 241;
   --sage-warning-soft-rgb: 251 244 233;
   --sage-danger-soft-rgb: 250 237 237;
@@ -430,9 +436,9 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-quaternary-rgb: 108 130 134;
   --sage-border-rgb: 46 68 74;
   --sage-border-tertiary-rgb: 34 51 56;
-  --sage-success-rgb: 91 185 140;
-  --sage-warning-rgb: 224 164 88;
-  --sage-danger-rgb: 242 139 139;
+  --sage-success-rgb: 63 184 132;
+  --sage-warning-rgb: 226 154 59;
+  --sage-danger-rgb: 232 111 84;
   --sage-success-soft-rgb: 20 38 32;
   --sage-warning-soft-rgb: 39 32 21;
   --sage-danger-soft-rgb: 41 26 30;
@@ -458,9 +464,9 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-quaternary-rgb: 145 145 145;
   --sage-border-rgb: 216 216 216;
   --sage-border-tertiary-rgb: 234 234 234;
-  --sage-success-rgb: 36 110 79;
-  --sage-warning-rgb: 141 82 14;
-  --sage-danger-rgb: 168 62 62;
+  --sage-success-rgb: 31 122 84;
+  --sage-warning-rgb: 180 105 20;
+  --sage-danger-rgb: 181 61 36;
   --sage-success-soft-rgb: 237 246 241;
   --sage-warning-soft-rgb: 251 244 233;
   --sage-danger-soft-rgb: 250 237 237;
@@ -494,9 +500,9 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-quaternary-rgb: 112 112 112;
   --sage-border-rgb: 48 48 48;
   --sage-border-tertiary-rgb: 34 34 34;
-  --sage-success-rgb: 91 185 140;
-  --sage-warning-rgb: 224 164 88;
-  --sage-danger-rgb: 242 139 139;
+  --sage-success-rgb: 63 184 132;
+  --sage-warning-rgb: 226 154 59;
+  --sage-danger-rgb: 232 111 84;
   --sage-success-soft-rgb: 20 38 32;
   --sage-warning-soft-rgb: 39 32 21;
   --sage-danger-soft-rgb: 41 26 30;
@@ -652,398 +658,581 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
     background-color: color-mix(in oklab, rgb(var(--sage-primary-rgb)), rgb(var(--sage-on-primary-rgb)) 12%);
   }
   .dark .bg-dark-primary:hover {
-    background-color: color-mix(in oklab, #f3f0ea, #111111 10%);
+    background-color: color-mix(in oklab, #f2ede6, #12110f 10%);
   }
 }
+
+/* 7. Sage Design System 3.0 (Atelier) Surface Ladder & Mineral Seals */
+.sage-s2-card {
+  background-color: rgb(var(--sage-surface-rgb));
+  border: 1px solid rgb(var(--sage-border-rgb));
+  box-shadow: var(--sage-shadow-card);
+  border-radius: var(--sage-radius-card, 12px);
+}
+.sage-s3-well {
+  background-color: rgb(var(--sage-raised-rgb));
+  border: none;
+  border-radius: var(--sage-radius-control, 8px);
+}
+.sage-s4-floating {
+  background-color: rgb(var(--sage-surface-rgb));
+  border: 1px solid #e2dcd2;
+  box-shadow: var(--sage-shadow-floating);
+  border-radius: var(--sage-radius-card-fixed, 16px);
+}
+.sage-disabled-solid {
+  background-color: #f1ede5;
+  color: #756e65;
+  border: none;
+  cursor: not-allowed;
+}
+.dark .sage-disabled-solid {
+  background-color: #201d19;
+  color: #8e867b;
+}
+
+/* 6-Domain Low-Saturation Mineral Seals */
+.seal-pine { background-color: #e4edea; color: #245343; border-radius: 8px; line-height: 1; }
+.seal-terracotta { background-color: #f4e8e3; color: #8c3f26; border-radius: 8px; line-height: 1; }
+.seal-amber { background-color: #f5ede0; color: #7c5116; border-radius: 8px; line-height: 1; }
+.seal-mist { background-color: #ece8f2; color: #4d3f69; border-radius: 8px; line-height: 1; }
+.seal-moss { background-color: #e7eee6; color: #365632; border-radius: 8px; line-height: 1; }
+.seal-charcoal { background-color: #eae6de; color: #38332d; border-radius: 8px; line-height: 1; }
+
+/* 8. Atelier 3.0 Hardening: 9-Layer Z-Index, Focus Ring, Zero-Overflow & 3-State Avatars */
+.sage-z-canvas { z-index: 0; }
+.sage-z-sticky { z-index: 10; }
+.sage-z-chrome { z-index: 20; }
+.sage-z-dock { z-index: 30; }
+.sage-z-drawer { z-index: 40; }
+.sage-backdrop-drawer {
+  z-index: 40;
+  background-color: rgba(28, 25, 23, 0.24);
+}
+.dark .sage-backdrop-drawer,
+[data-theme="dark"] .sage-backdrop-drawer {
+  background-color: rgba(11, 10, 9, 0.36);
+}
+.sage-z-modal { z-index: 50; }
+.sage-backdrop-modal {
+  z-index: 50;
+  background-color: rgba(28, 25, 23, 0.48);
+  backdrop-filter: blur(8px);
+}
+.dark .sage-backdrop-modal,
+[data-theme="dark"] .sage-backdrop-modal {
+  background-color: rgba(11, 10, 9, 0.48);
+}
+.sage-z-portal { z-index: 60; }
+.sage-z-toast { z-index: 70; }
+.sage-z-lock { z-index: 80; }
+
+/* Global Keyboard Focus Ring (Atelier Warm Terracotta) */
+:is(a, button, input, select, textarea, summary, [tabindex], [role="button"], [role="tab"], [role="menuitem"], [role="switch"], [role="checkbox"], [role="radio"]):focus-visible {
+  outline: 2px solid #B85A3A;
+  outline-offset: 2px;
+}
+.dark :is(a, button, input, select, textarea, summary, [tabindex], [role="button"], [role="tab"], [role="menuitem"], [role="switch"], [role="checkbox"], [role="radio"]):focus-visible,
+[data-theme="dark"] :is(a, button, input, select, textarea, summary, [tabindex], [role="button"], [role="tab"], [role="menuitem"], [role="switch"], [role="checkbox"], [role="radio"]):focus-visible {
+  outline: 2px solid #E07A57;
+  outline-offset: 2px;
+}
+
+/* Split-Pane Zero-Overflow Containment & Safe Hit Targets */
+main, aside, section, [role="main"], [role="dialog"] {
+  min-width: 0;
+  min-height: 0;
+}
+.overflow-y-auto, .overflow-auto {
+  overscroll-behavior: contain;
+}
+[role="dialog"] button, aside button {
+  white-space: nowrap;
+}
+button[aria-label], a[aria-label] {
+  min-width: 28px;
+  min-height: 28px;
+}
+
+/* 3-State Avatar Geometry & CJK Single-Char Optical Centering */
+.sage-avatar-human { border-radius: 999px; }
+.sage-avatar-expert { border-radius: 8px; line-height: 1; }
+.sage-avatar-expert > span,
+[class*="seal-"] > span {
+  display: inline-block;
+  line-height: 1;
+  transform: translateY(-0.5px);
+}
+.sage-avatar-connector { border-radius: 6px; }
+
 </style>
 </head>
 <body class="bg-canvas text-ink antialiased">
+  <!-- Dual-Stage Spatial Formula: 52px Icon Rail + 548px Narrative Stream + 840px Live Artifact Stage = 1440px -->
   <div class="w-[1440px] h-[900px] max-h-[900px] overflow-hidden flex bg-canvas">
 
-    <!-- 256px Sidebar Rail -->
-    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] overflow-y-auto flex flex-col justify-between p-md select-none">
-      <div class="flex flex-col gap-md">
-        <div class="flex items-center justify-between px-sm py-xs">
-          <div class="flex items-center gap-sm">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="-28 -5 225 230" class="w-6 h-6 shrink-0" fill="none" aria-hidden="true"><defs><linearGradient id="ribbon-body-fashion-light" x1="19" y1="55" x2="133" y2="193" gradientUnits="userSpaceOnUse"><stop stop-color="#D9D3C7"></stop><stop offset="1" stop-color="#6B665E"></stop></linearGradient><linearGradient id="ribbon-upper-fashion-light" x1="61" y1="89" x2="117" y2="27" gradientUnits="userSpaceOnUse"><stop stop-color="#111111"></stop><stop offset="1" stop-color="#6B665E"></stop></linearGradient><linearGradient id="ribbon-fold-fashion-light" x1="68" y1="94" x2="96" y2="146" gradientUnits="userSpaceOnUse"><stop stop-color="#6B665E"></stop><stop offset="1" stop-color="#111111"></stop></linearGradient><linearGradient id="ribbon-lower-fashion-light" x1="17" y1="207" x2="99" y2="151" gradientUnits="userSpaceOnUse"><stop stop-color="#6B665E"></stop><stop offset="1" stop-color="#111111"></stop></linearGradient></defs><g><path fill="url(#ribbon-body-fashion-light)" d="M101 27C72 32 38 49 18 72C3 89 3 108 20 121C35 133 58 141 79 147C54 157 28 164 12 176C-7 189-3 209 16 217C39 227 85 213 117 194C142 179 151 160 139 143C128 126 104 112 63 95C85 85 111 76 125 61C143 42 132 22 101 27Z"></path><path fill="url(#ribbon-upper-fashion-light)" d="M101 27C87 29 76 33 65 39C43 52 34 69 43 82C47 88 54 92 63 95C85 85 111 76 125 61C143 42 132 22 101 27Z"></path><path fill="url(#ribbon-fold-fashion-light)" d="M63 95C84 103 107 112 117 120C124 133 106 145 79 147C85 136 57 109 63 95Z"></path><path fill="url(#ribbon-lower-fashion-light)" d="M79 147C105 153 120 165 112 183C104 201 76 212 45 219C33 222 23 220 16 217C-3 209-7 189 12 176C28 164 54 157 79 147Z"></path><path fill="#C8102E" d="M144 0C148 15 150 18 165 22C150 26 148 29 144 44C140 29 138 26 123 22C138 18 140 15 144 0Z"></path></g></svg>
-            <span class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">Sage</span>
-          </div>
-          <span class="w-2 h-2 rounded-pill bg-brand" aria-hidden="true"></span>
-        </div>
+    <!-- S0: 52px Collapsed Icon Rail (#F3F0EA) -->
+    <aside class="w-[52px] shrink-0 h-[900px] bg-sidebar border-r border-stage-divider flex flex-col items-center justify-between py-md select-none">
+      <div class="flex flex-col items-center gap-md">
+        <!-- Solid Atelier Monogram -->
+        <a href="#" title="展开侧栏 (⌘\)" aria-label="Sage 主页" class="w-8 h-8 rounded-control flex items-center justify-center hover:bg-overlay/60 transition-colors">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="w-5 h-5 shrink-0" fill="none" aria-hidden="true">
+            <path d="M15.5 5.5C11.5 5.5 7 7.8 7 10.6C7 13.2 17 11.4 17 14.5C17 17.3 12.5 19 8.5 18.5" stroke="#1C1917" stroke-width="2.1" stroke-linecap="round"></path>
+            <circle cx="17.5" cy="6" r="2.2" fill="#B85A3A"></circle>
+          </svg>
+        </a>
 
-        <nav aria-label="主导航" class="flex flex-col gap-xs">
-          <a href="#" class="flex items-center justify-between px-md py-xs rounded-control text-muted hover:bg-overlay font-body text-body-sm">
-            <span class="flex items-center gap-sm">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"></path></svg>
-              <span data-design-text-token="body-sm">新任务</span>
-            </span>
-            <span class="font-mono text-mono-code text-faint" data-design-text-token="mono-code">⌘N</span>
+        <div class="w-6 h-[1px] bg-border-tertiary" aria-hidden="true"></div>
+
+        <nav aria-label="主导航（折叠态）" class="flex flex-col items-center gap-xs">
+          <a href="#" title="新任务 (⌘N)" aria-label="新任务" class="w-8 h-8 rounded-control text-muted hover:bg-overlay/60 hover:text-ink flex items-center justify-center transition-colors">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"></path></svg>
           </a>
-          <a href="#" class="flex items-center justify-between px-md py-xs rounded-control text-muted hover:bg-overlay font-body text-body-sm">
-            <span class="flex items-center gap-sm">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
-              <span data-design-text-token="body-sm">搜索</span>
-            </span>
-            <span class="font-mono text-mono-code text-faint" data-design-text-token="mono-code">⌘K</span>
+          <a href="#" title="搜索 (⌘K)" aria-label="搜索" class="w-8 h-8 rounded-control text-muted hover:bg-overlay/60 hover:text-ink flex items-center justify-center transition-colors">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
           </a>
-          <div class="pt-sm px-md font-badge text-badge-xs text-faint" data-design-text-token="badge-xs">工作</div>
-          <a href="#" class="flex items-center gap-sm px-md py-xs rounded-control text-muted hover:bg-overlay font-body text-body-sm">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"></circle><circle cx="18" cy="6" r="3"></circle><circle cx="12" cy="18" r="3"></circle><path d="M6 9v2a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V9"></path><path d="M12 13v2"></path></svg>
-            <span data-design-text-token="body-sm">工作流</span>
+          <a href="#" title="工作流" aria-label="工作流" class="w-8 h-8 rounded-control text-muted hover:bg-overlay/60 hover:text-ink flex items-center justify-center transition-colors">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"></circle><circle cx="18" cy="6" r="3"></circle><circle cx="12" cy="18" r="3"></circle><path d="M6 9v2a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V9"></path><path d="M12 13v2"></path></svg>
           </a>
-          <a href="#" class="flex items-center justify-between px-md py-xs rounded-control text-muted hover:bg-overlay font-body text-body-sm">
-            <span class="flex items-center gap-sm">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>
-              <span data-design-text-token="body-sm">进行中</span>
-            </span>
-            <span class="px-sm py-xs rounded-pill bg-unread text-on-brand font-badge text-badge-xs tabular-nums" data-design-text-token="badge-xs">6</span>
+          <a href="#" title="进行中 (6)" aria-label="进行中" aria-current="page" class="w-8 h-8 rounded-control bg-surface border border-border shadow-[0_1px_2px_rgba(24,20,16,0.035)] text-ink flex items-center justify-center transition-colors">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>
           </a>
-          <a href="#" class="flex items-center justify-between px-md py-xs rounded-control text-muted hover:bg-overlay font-body text-body-sm">
-            <span class="flex items-center gap-sm">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"></rect><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path></svg>
-              <span data-design-text-token="body-sm">收件</span>
-            </span>
-            <span class="px-sm py-xs rounded-pill bg-unread text-on-brand font-badge text-badge-xs tabular-nums" data-design-text-token="badge-xs">9</span>
+          <a href="#" title="收件 (9)" aria-label="收件" class="w-8 h-8 rounded-control text-muted hover:bg-overlay/60 hover:text-ink flex items-center justify-center transition-colors">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"></rect><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path></svg>
           </a>
-          <a href="#" class="flex items-center gap-sm px-md py-xs rounded-control text-muted hover:bg-overlay font-body text-body-sm">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6"></path></svg>
-            <span data-design-text-token="body-sm">成果</span>
+          <a href="#" title="成果" aria-label="成果" class="w-8 h-8 rounded-control text-muted hover:bg-overlay/60 hover:text-ink flex items-center justify-center transition-colors">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6"></path></svg>
           </a>
-          <div class="pt-sm px-md font-badge text-badge-xs text-faint" data-design-text-token="badge-xs">资源</div>
-          <a href="#" class="flex items-center gap-sm px-md py-xs rounded-control text-muted hover:bg-overlay font-body text-body-sm">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle></svg>
-            <span data-design-text-token="body-sm">专家</span>
+          <a href="#" title="专家" aria-label="专家" class="w-8 h-8 rounded-control text-muted hover:bg-overlay/60 hover:text-ink flex items-center justify-center transition-colors">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle></svg>
           </a>
-          <a href="#" class="flex items-center gap-sm px-md py-xs rounded-control text-muted hover:bg-overlay font-body text-body-sm">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"></path></svg>
-            <span data-design-text-token="body-sm">知识中心</span>
+          <a href="#" title="知识中心" aria-label="知识中心" class="w-8 h-8 rounded-control text-muted hover:bg-overlay/60 hover:text-ink flex items-center justify-center transition-colors">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"></path></svg>
           </a>
-          <a href="#" class="flex items-center gap-sm px-md py-xs rounded-control text-muted hover:bg-overlay font-body text-body-sm">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="8" x="3" y="3" rx="2"></rect><path d="M7 11v4a2 2 0 0 0 2 2h4"></path><rect width="8" height="8" x="13" y="13" rx="2"></rect></svg>
-            <span data-design-text-token="body-sm">扩展</span>
-          </a>
-          <a href="#" class="flex items-center gap-sm px-md py-xs rounded-control text-muted hover:bg-overlay font-body text-body-sm">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"></path></svg>
-            <span data-design-text-token="body-sm">自动化</span>
-          </a>
-          <div class="pt-sm px-md font-badge text-badge-xs text-faint" data-design-text-token="badge-xs">工作区</div>
-          <a href="#" class="px-md py-xs rounded-control text-muted hover:bg-overlay font-caption text-caption-sm truncate" data-design-text-token="caption-sm">全部任务</a>
-          <a href="#" class="px-md py-xs rounded-control bg-overlay text-ink font-caption text-caption-sm truncate" data-design-text-token="caption-sm">电动吸奶器用户情绪分析</a>
         </nav>
       </div>
 
-      <div class="pt-md border-t border-border-tertiary flex items-center gap-sm px-sm">
-        <div class="w-7 h-7 rounded-pill bg-overlay text-ink flex items-center justify-center font-badge text-badge-xs shrink-0" data-design-text-token="badge-xs">李</div>
-        <div class="flex flex-col min-w-0">
-          <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">账号与设置</span>
-          <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">本期已用 1,180 credits</span>
-        </div>
-      </div>
+      <!-- Bottom-left Chinese Seal 李 -->
+      <button type="button" title="账号与设置 · 本期已用 1,180 credits" aria-label="账号与设置" class="w-7 h-7 rounded-pill seal-charcoal flex items-center justify-center font-badge text-[11px] font-semibold shrink-0 hover:ring-1 hover:ring-border transition-all">李</button>
     </aside>
 
-    <!-- Main Delivery & Compliance Gate Page (Strictly NO ledger entry) -->
-    <div class="flex-1 min-w-0 h-full flex flex-col bg-canvas">
-      <header class="h-[42px] shrink-0 px-lg border-b border-border-tertiary bg-canvas flex items-center justify-between gap-md">
-        <div class="flex items-center gap-sm min-w-0">
-          <h1 class="font-headline text-headline-section text-ink truncate" data-design-text-token="headline-section">电动吸奶器用户情绪分析</h1>
-          <span class="px-sm py-xs rounded-pill bg-surface border border-success/40 text-success font-badge text-badge-xs shrink-0" data-design-text-token="badge-xs">已交付三件产物</span>
+    <!-- S1: 548px Left Narrative Conversation Stream (#FCFBF8) -->
+    <div class="w-[548px] shrink-0 h-[900px] flex flex-col bg-canvas">
+      <!-- 48px Session Header -->
+      <header class="h-[48px] shrink-0 px-xl border-b border-border-tertiary flex items-center justify-between gap-sm">
+        <h1 class="font-headline text-[15px] font-semibold text-ink truncate">电动吸奶器用户情绪分析</h1>
+        <span class="font-caption text-[12px] text-faint shrink-0 tabular-nums">15:48</span>
+      </header>
+
+      <!-- Clean Narrative Conversation Stream -->
+      <main class="flex-1 min-h-0 overflow-y-auto px-xl py-lg flex flex-col gap-md">
+        <!-- User Turn: Borderless S3 #EFECE5 Well -->
+        <div class="flex justify-end">
+          <div class="max-w-[440px] sage-s3-well rounded-[12px] px-lg py-md font-body text-[14px] leading-[22px] text-ink">
+            对德国站「电动吸奶器」近 90 天评论做用户情绪分析，输出三件交付产物并由律衡复核对外文案风险。
+          </div>
+        </div>
+
+        <!-- Assistant Prose on Paper (Zero Bubble, 24px Pine-Ink Seal 听 · 听澜) -->
+        <article class="flex flex-col gap-md">
+          <div class="flex items-center gap-sm">
+            <span class="w-6 h-6 rounded-pill seal-pine flex items-center justify-center font-badge text-[11px] font-semibold shrink-0">听</span>
+            <span class="font-body text-[13px] font-semibold text-ink">听澜</span>
+            <span class="font-caption text-[12px] text-faint">主责专家 · 用户洞察 · 协同 律衡</span>
+          </div>
+
+          <!-- 1-Line Collapsed Thinking Track -->
+          <button id="thinking-toggle-btn" type="button" aria-expanded="false" class="self-start inline-flex items-center gap-[6px] font-caption text-[12px] text-faint hover:text-ink transition-colors">
+            <span class="w-[6px] h-[6px] rounded-pill bg-success shrink-0"></span>
+            <span class="tabular-nums">已完成 86 条有效评论清洗与 5 维情绪归因 · 耗时 2.4s</span>
+            <span id="thinking-caret" aria-hidden="true">▸</span>
+          </button>
+          <div id="thinking-detail" class="hidden sage-s3-well px-md py-sm font-caption text-[12px] leading-[20px] text-muted">
+            已剔除 12 条混款变体与刷单水军，按实际有效评论 86 条完成《深度情绪分析报告》《清洗后评论明细.csv》《主题编码表.xlsx》三件交付；律衡同步拦截 2 处平台医疗宣称风险词。
+          </div>
+
+          <!-- Clean Narrative Prose -->
+          <div class="font-body text-[14px] leading-[24px] text-ink flex flex-col gap-xs">
+            <p>已基于 <strong class="font-semibold tabular-nums">86</strong> 条清洗后有效评论生成三件标准交付产物，并同步派生 <span class="font-semibold tabular-nums">5</span> 项专家接力动作。</p>
+            <p class="text-[13.5px] leading-[22px] text-muted">对外草稿中有 2 处可能触发平台医疗审核的表述，已送交「律衡」复核门禁；替换或通过复核前，复制与导出保持安全锁定。</p>
+          </div>
+
+          <!-- 5 Experts Relay Micro-Seal Bar (觅 / 叙 / 同 / 回 / 北) -->
+          <div class="flex flex-col gap-xs">
+            <span class="font-caption text-[11px] text-faint">5 位专家协作接力</span>
+            <div class="grid grid-cols-5 gap-xs">
+              <button type="button" class="sage-s3-well px-xs py-sm flex flex-col items-center gap-[4px] hover:bg-overlay transition-colors text-center">
+                <span class="w-5 h-5 rounded-pill seal-pine flex items-center justify-center font-badge text-[10px] font-semibold">觅</span>
+                <span class="font-caption text-[11px] font-medium text-ink">觅位</span>
+                <span class="font-caption text-[10px] text-faint truncate w-full">静音卖点</span>
+              </button>
+              <button type="button" class="sage-s3-well px-xs py-sm flex flex-col items-center gap-[4px] hover:bg-overlay transition-colors text-center">
+                <span class="w-5 h-5 rounded-pill seal-terracotta flex items-center justify-center font-badge text-[10px] font-semibold">叙</span>
+                <span class="font-caption text-[11px] font-medium text-ink">叙事</span>
+                <span class="font-caption text-[10px] text-faint truncate w-full">五点重写</span>
+              </button>
+              <button type="button" class="sage-s3-well px-xs py-sm flex flex-col items-center gap-[4px] hover:bg-overlay transition-colors text-center">
+                <span class="w-5 h-5 rounded-pill seal-amber flex items-center justify-center font-badge text-[10px] font-semibold">同</span>
+                <span class="font-caption text-[11px] font-medium text-ink">同行</span>
+                <span class="font-caption text-[10px] text-faint truncate w-full">漏奶对标</span>
+              </button>
+              <button type="button" class="sage-s3-well px-xs py-sm flex flex-col items-center gap-[4px] hover:bg-overlay transition-colors text-center">
+                <span class="w-5 h-5 rounded-pill seal-mist flex items-center justify-center font-badge text-[10px] font-semibold">回</span>
+                <span class="font-caption text-[11px] font-medium text-ink">回声</span>
+                <span class="font-caption text-[10px] text-faint truncate w-full">阀件质检</span>
+              </button>
+              <button type="button" class="sage-s3-well px-xs py-sm flex flex-col items-center gap-[4px] hover:bg-overlay transition-colors text-center">
+                <span class="w-5 h-5 rounded-pill seal-moss flex items-center justify-center font-badge text-[10px] font-semibold">北</span>
+                <span class="font-caption text-[11px] font-medium text-ink">北辰</span>
+                <span class="font-caption text-[10px] text-faint truncate w-full">配件复购</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Compact Artifact Trigger Card -->
+          <button type="button" class="w-full sage-s2-card px-lg py-md flex items-center justify-between gap-md text-left hover:border-ink/30 transition-colors">
+            <div class="flex items-center gap-md min-w-0">
+              <span class="w-8 h-8 rounded-control sage-s3-well text-ink flex items-center justify-center shrink-0">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6"></path></svg>
+              </span>
+              <div class="flex flex-col min-w-0">
+                <span class="font-body text-[13px] font-semibold text-ink truncate">用户情绪分析 · 三件交付</span>
+                <span class="font-caption text-[12px] text-faint tabular-nums truncate">3 份标准产物 · 样本三档 · 律衡复核门禁</span>
+              </div>
+            </div>
+            <span class="font-caption text-[12px] text-brand font-medium shrink-0">查看中 ›</span>
+          </button>
+
+          <!-- Compact Surfaced Memory Feedback Strip -->
+          <div id="sentiment-memory-strip" class="sage-s3-well px-md py-sm flex items-center justify-between gap-sm">
+            <span id="sentiment-memory-text" class="font-caption text-[11.5px] text-muted truncate">沿用「德语禁用医疗宣称」· 新记住：优先输出三件套</span>
+            <div class="flex items-center gap-sm shrink-0">
+              <button id="sentiment-memory-undo-btn" type="button" class="font-caption text-[11.5px] text-faint hover:text-ink transition-colors">撤回</button>
+              <button id="sentiment-memory-manage-btn" type="button" class="font-caption text-[11.5px] text-brand hover:underline transition-colors">管理</button>
+            </div>
+          </div>
+        </article>
+      </main>
+
+      <!-- Bottom S4 Mini Composer -->
+      <div class="shrink-0 px-xl pb-lg pt-xs bg-canvas">
+        <div class="sage-s4-floating px-lg py-md flex flex-col gap-sm">
+          <textarea rows="1" placeholder="追问情绪聚类细节，或指定拉起某位接力专家…" class="w-full resize-none border-0 bg-transparent p-0 text-ink placeholder:text-quaternary font-body text-[14px] leading-[22px] focus:ring-0 focus:outline-none"></textarea>
+          <div class="flex items-center justify-between pt-xs">
+            <div class="flex items-center gap-xs">
+              <button type="button" class="h-7 px-sm rounded-control hover:bg-raised text-muted hover:text-ink font-caption text-[12px] inline-flex items-center gap-xs transition-colors">+ 资料</button>
+              <button type="button" class="h-7 px-sm rounded-control hover:bg-raised text-muted hover:text-ink font-caption text-[12px] inline-flex items-center gap-xs transition-colors">@ 专家</button>
+              <button type="button" class="h-7 px-sm rounded-control hover:bg-raised text-muted hover:text-ink font-caption text-[12px] inline-flex items-center gap-xs transition-colors">/ 技能</button>
+              <span class="pl-sm font-caption text-[12px] text-faint">主责：听澜 · 模型：自动</span>
+            </div>
+            <div class="flex items-center gap-sm shrink-0">
+              <button type="button" class="h-7 px-sm rounded-control bg-raised hover:bg-overlay text-muted hover:text-ink font-caption text-[12px] transition-colors whitespace-nowrap">工作区可写 · 需审批 ▾</button>
+              <button type="button" aria-label="发送" class="w-8 h-8 rounded-full bg-primary hover:bg-primary-hover text-on-primary flex items-center justify-center shrink-0 transition-colors" title="发送">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"></path></svg>
+            </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- S1: 840px Right Live Artifact Stage (1px solid #E7E1D6 structural divider, Strictly NO ledger entry) -->
+    <section aria-label="用户情绪分析三件交付工作台" class="w-[840px] shrink-0 h-[900px] border-l border-stage-divider bg-canvas flex flex-col">
+      <!-- 48px Stage Toolbar -->
+      <header class="h-[48px] shrink-0 px-xl border-b border-border-tertiary flex items-center justify-between gap-md">
+        <div class="flex items-center gap-md min-w-0">
+          <h2 class="font-headline text-[15px] font-semibold text-ink truncate">用户情绪分析 · 三件交付</h2>
+          <span id="stage-status-chip" class="inline-flex items-center gap-[6px] font-caption text-[12px] text-warning font-medium shrink-0">
+            <span id="stage-status-dot" class="w-[6px] h-[6px] rounded-pill bg-warning shrink-0"></span>
+            <span id="stage-status-text">律衡复核中</span>
+          </span>
         </div>
         <div class="flex items-center gap-sm shrink-0">
-          <button type="button" class="px-md py-xs rounded-control border border-border bg-surface hover:bg-raised text-ink font-body text-body-sm transition-colors" data-design-text-token="body-sm">发起申诉（3 天内）</button>
-          <button type="button" class="px-lg py-xs rounded-control bg-primary hover:bg-primary-hover text-on-primary font-body text-body-sm transition-colors" data-design-text-token="body-sm">设为定期</button>
+          <button id="copy-draft-btn" type="button" disabled title="律衡复核通过后方可复制草稿" class="h-8 px-md rounded-control bg-disabled-bg text-disabled-ink font-body text-[13px] font-medium cursor-not-allowed whitespace-nowrap">复制草稿</button>
+          <button id="export-draft-btn" type="button" disabled title="律衡复核通过后方可导出文件" class="h-8 px-md rounded-control bg-disabled-bg text-disabled-ink font-body text-[13px] font-medium cursor-not-allowed whitespace-nowrap">导出文件</button>
+          <button type="button" aria-label="关闭工作台" class="w-8 h-8 rounded-control hover:bg-raised text-muted hover:text-ink flex items-center justify-center transition-colors shrink-0" title="关闭工作台">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"></path></svg>
+          </button>
         </div>
       </header>
 
-      <div class="flex-1 min-h-0 grid grid-cols-[1fr_300px]">
-      <main class="h-full min-h-0 overflow-y-auto px-xl py-lg">
-        <div class="w-full max-w-[760px] mx-auto flex flex-col gap-xl">
+      <!-- Stage Content -->
+      <div class="flex-1 min-h-0 overflow-y-auto p-xl flex flex-col justify-between gap-lg">
 
-          <!-- Zero-Auth Sample Run Banner (Shown when launched via Sample Run entry) -->
-          <section id="sample-run-banner" class="hidden bg-surface border border-brand/40 rounded-card p-md flex items-center justify-between gap-md flex-wrap">
+        <!-- 1. Sliding Pill Sample Tier Switcher -->
+        <section aria-label="样本量三档结算规则" class="flex flex-col gap-md">
+          <div class="flex items-center justify-between gap-md">
+            <div class="flex flex-col gap-[2px]">
+              <h3 class="font-headline text-[14px] font-semibold text-ink">样本量三档结算规则</h3>
+              <span class="font-caption text-[12px] text-faint">按实际清洗后有效评论量结算</span>
+            </div>
+
+            <!-- Concentric Sliding Pill: 10px track (bg-raised p-[3px]) + 7px active #FFFFFF thumb -->
+            <div role="tablist" aria-label="样本档位切换" class="inline-flex items-center bg-raised p-[3px] rounded-[10px]">
+              <button type="button" role="tab" aria-selected="true" data-tier="high" class="tier-pill px-md py-[5px] rounded-[7px] bg-surface text-ink shadow-[0_1px_2px_rgba(24,20,16,0.06)] font-caption text-[12px] font-medium tabular-nums transition-all">≥50 条</button>
+              <button type="button" role="tab" aria-selected="false" data-tier="mid" class="tier-pill px-md py-[5px] rounded-[7px] text-muted hover:text-ink font-caption text-[12px] font-medium tabular-nums transition-all">30–49 条</button>
+              <button type="button" role="tab" aria-selected="false" data-tier="low" class="tier-pill px-md py-[5px] rounded-[7px] text-muted hover:text-ink font-caption text-[12px] font-medium tabular-nums transition-all">≤29 条免计费</button>
+            </div>
+          </div>
+
+          <!-- Dynamic Tier Settlement Summary Well (Borderless S3) -->
+          <div id="tier-summary-well" class="sage-s3-well px-lg py-md flex items-center justify-between gap-md">
             <div class="flex items-center gap-sm min-w-0">
-              <span class="w-2 h-2 rounded-pill bg-brand shrink-0" aria-hidden="true"></span>
-              <span class="font-body text-body-sm font-medium text-ink" data-design-text-token="body-sm">当前为官方示例店铺（电动吸奶器 · 86 条样本）零授权试跑结果 · 0 扣费</span>
+              <span id="tier-dot" class="w-[6px] h-[6px] rounded-pill bg-success shrink-0"></span>
+              <span id="tier-title" class="font-body text-[13px] font-medium text-ink tabular-nums">样本充足（86 条有效评论）</span>
+              <span id="tier-desc" class="font-caption text-[12px] text-muted truncate">正常计费 · 已完成三件标准交付</span>
             </div>
-            <button id="sample-connect-real-btn" type="button" class="px-md py-xs rounded-control bg-primary hover:bg-primary-hover text-on-primary font-body text-body-sm whitespace-nowrap transition-colors" data-design-text-token="body-sm">连接我的真实店铺跑一单 →</button>
-          </section>
+            <button id="tier-rerun-btn" type="button" class="hidden h-7 px-md rounded-control bg-primary hover:bg-primary-hover text-on-primary font-caption text-[12px] font-medium whitespace-nowrap transition-colors">一键改近 90 天重跑</button>
+          </div>
+        </section>
 
-          <!-- 1. Three Sample Tiers Real Settlement Cards -->
-          <section aria-label="样本三档真实结算对照" class="flex flex-col gap-sm">
-            <div class="flex items-center justify-between gap-md flex-wrap">
-              <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">样本量三档结算规则（点击切换预览）</h2>
-              <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">按实际清洗后有效评论量结算</span>
-            </div>
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-md">
-              <button type="button" data-tier="high" class="tier-card text-left p-lg rounded-block bg-surface border-2 border-primary flex flex-col gap-xs cursor-pointer">
-                <div class="flex items-center justify-between gap-xs">
-                  <span class="font-body text-body-sm font-medium text-ink" data-design-text-token="body-sm">样本充足（≥50 条）</span>
-                  <span class="px-sm py-xs rounded-pill bg-success-soft text-success font-badge text-badge-xs" data-design-text-token="badge-xs">正常计费</span>
-                </div>
-                <span class="font-caption text-caption-sm text-muted tabular-nums" data-design-text-token="caption-sm">本次有效评论 86 条 · 已完成三件标准交付（内测期免扣额度）</span>
-              </button>
-
-              <button type="button" data-tier="mid" class="tier-card text-left p-lg rounded-block bg-surface border border-border hover:border-ink/50 flex flex-col gap-xs cursor-pointer">
-                <div class="flex items-center justify-between gap-xs">
-                  <span class="font-body text-body-sm font-medium text-ink" data-design-text-token="body-sm">样本偏少（30–49 条）</span>
-                  <span class="px-sm py-xs rounded-pill bg-warning-soft text-warning font-badge text-badge-xs" data-design-text-token="badge-xs">黄标提示</span>
-                </div>
-                <span class="font-caption text-caption-sm text-muted tabular-nums" data-design-text-token="caption-sm">有效评论 38 条 · 正常交付但标注“结论置信度偏低，建议拉长周期”</span>
-              </button>
-
-              <button type="button" data-tier="low" class="tier-card text-left p-lg rounded-block bg-surface border border-border hover:border-ink/50 flex flex-col gap-xs cursor-pointer">
-                <div class="flex items-center justify-between gap-xs">
-                  <span class="font-body text-body-sm font-medium text-ink" data-design-text-token="body-sm">样本不足 · 未计费（≤29 条）</span>
-                  <span class="px-sm py-xs rounded-pill bg-raised text-ink font-badge text-badge-xs" data-design-text-token="badge-xs">100% 解冻</span>
-                </div>
-                <span class="font-caption text-caption-sm text-muted tabular-nums" data-design-text-token="caption-sm">有效评论 18 条 · 额度 100% 解冻退回，支持一键改近 90 天重跑</span>
-              </button>
-            </div>
-            <div id="tier-low-action" class="hidden px-lg py-md rounded-block bg-warning-soft border border-warning/30 flex items-center justify-between gap-md flex-wrap">
-              <span class="font-body text-body-sm text-warning" data-design-text-token="body-sm">当前预览「样本不足 · 未计费」态：有效样本 ≤29 条，已自动 100% 解冻额度（0 credits 扣除）。</span>
-              <button type="button" class="px-md py-xs rounded-control bg-primary hover:bg-primary-hover text-on-primary font-body text-body-sm transition-colors" data-design-text-token="body-sm">一键改近 90 天重跑</button>
-            </div>
-          </section>
-
-          <!-- 2. Three Standard Deliverables -->
-          <section aria-label="三件标准产物" class="flex flex-col gap-sm">
-            <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">三件标准交付产物</h2>
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-md">
-              <article class="bg-surface border border-border rounded-block p-lg flex flex-col justify-between gap-md">
-                <div class="flex flex-col gap-xs">
-                  <span class="font-badge text-badge-xs text-faint" data-design-text-token="badge-xs">产物 1 · 报告</span>
-                  <h3 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">深度情绪分析报告</h3>
-                  <p class="font-caption text-caption-sm text-muted tabular-nums" data-design-text-token="caption-sm">86 条有效评论 · 5 大情绪维度与痛点归因</p>
-                </div>
-                <button type="button" class="px-md py-xs rounded-control bg-surface border border-border hover:bg-raised text-ink font-body text-body-sm transition-colors self-start" data-design-text-token="body-sm">在「成果」中打开</button>
-              </article>
-
-              <article class="bg-surface border border-border rounded-block p-lg flex flex-col justify-between gap-md">
-                <div class="flex flex-col gap-xs">
-                  <span class="font-badge text-badge-xs text-faint" data-design-text-token="badge-xs">产物 2 · 明细</span>
-                  <h3 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">清洗后评论明细.csv</h3>
-                  <p class="font-caption text-caption-sm text-muted tabular-nums" data-design-text-token="caption-sm">已剔除 12 条混款变体与水军评论</p>
-                </div>
-                <button type="button" class="px-md py-xs rounded-control bg-surface border border-border hover:bg-raised text-ink font-body text-body-sm transition-colors self-start" data-design-text-token="body-sm">在「成果」中打开</button>
-              </article>
-
-              <article class="bg-surface border border-border rounded-block p-lg flex flex-col justify-between gap-md">
-                <div class="flex flex-col gap-xs">
-                  <span class="font-badge text-badge-xs text-faint" data-design-text-token="badge-xs">产物 3 · 编码表</span>
-                  <h3 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">主题编码表.xlsx</h3>
-                  <p class="font-caption text-caption-sm text-muted tabular-nums" data-design-text-token="caption-sm">14 个一级/二级标签频次与情感极性矩阵</p>
-                </div>
-                <button type="button" class="px-md py-xs rounded-control bg-surface border border-border hover:bg-raised text-ink font-body text-body-sm transition-colors self-start" data-design-text-token="body-sm">在「成果」中打开</button>
-              </article>
-            </div>
-          </section>
-
-          <!-- 3. Five Insight Follow-up Actions (5 Experts Relay) + Lvheng Compliance Hard Gate -->
-          <section aria-label="5 条业务洞察后续动作与律衡合规硬门禁" class="bg-surface border border-border rounded-card p-xl flex flex-col gap-lg">
-            <div class="flex items-center justify-between gap-md flex-wrap">
-              <div class="flex flex-col gap-xs">
-                <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">5 条业务洞察后续动作 · 专家接力</h2>
-                <span class="font-caption text-caption-sm text-muted" data-design-text-token="caption-sm">基于本次情绪报告自动生成 5 项可执行接力；对外草稿需经「律衡」合规复核</span>
-              </div>
-              <button id="lvheng-verify-btn" type="button" class="px-md py-xs rounded-control bg-surface border border-border hover:bg-raised text-ink font-caption text-caption-sm" data-design-text-token="caption-sm">模拟：完成律衡合规复核</button>
-            </div>
-
-            <!-- 5 Expert Relay Cards -->
-            <div class="grid grid-cols-1 md:grid-cols-5 gap-sm">
-              <div class="p-md rounded-block bg-canvas border border-border-tertiary flex flex-col justify-between gap-sm">
-                <div class="flex flex-col gap-xs">
-                  <span class="px-sm py-xs rounded-pill bg-raised text-ink font-badge text-badge-xs self-start" data-design-text-token="badge-xs">觅位 · 选品定位</span>
-                  <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">补齐“低噪静音”卖点人群切分</span>
-                </div>
-                <button type="button" class="font-caption text-caption-sm text-brand hover:underline text-left" data-design-text-token="caption-sm">拉起觅位 →</button>
-              </div>
-              <div class="p-md rounded-block bg-canvas border border-border-tertiary flex flex-col justify-between gap-sm">
-                <div class="flex flex-col gap-xs">
-                  <span class="px-sm py-xs rounded-pill bg-raised text-ink font-badge text-badge-xs self-start" data-design-text-token="badge-xs">叙事 · 文案草稿</span>
-                  <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">重写五点描述痛点响应句式</span>
-                </div>
-                <button type="button" class="font-caption text-caption-sm text-brand hover:underline text-left" data-design-text-token="caption-sm">拉起叙事 →</button>
-              </div>
-              <div class="p-md rounded-block bg-canvas border border-border-tertiary flex flex-col justify-between gap-sm">
-                <div class="flex flex-col gap-xs">
-                  <span class="px-sm py-xs rounded-pill bg-raised text-ink font-badge text-badge-xs self-start" data-design-text-token="badge-xs">同行 · 竞品对标</span>
-                  <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">比对 Top3 竞品漏奶差评率</span>
-                </div>
-                <button type="button" class="font-caption text-caption-sm text-brand hover:underline text-left" data-design-text-token="caption-sm">拉起同行 →</button>
-              </div>
-              <div class="p-md rounded-block bg-canvas border border-border-tertiary flex flex-col justify-between gap-sm">
-                <div class="flex flex-col gap-xs">
-                  <span class="px-sm py-xs rounded-pill bg-raised text-ink font-badge text-badge-xs self-start" data-design-text-token="badge-xs">回声 → 批次转质守</span>
-                  <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">硅胶阀松动差评转质检追踪</span>
-                </div>
-                <button type="button" class="font-caption text-caption-sm text-brand hover:underline text-left" data-design-text-token="caption-sm">拉起回声 →</button>
-              </div>
-              <div class="p-md rounded-block bg-canvas border border-border-tertiary flex flex-col justify-between gap-sm">
-                <div class="flex flex-col gap-xs">
-                  <span class="px-sm py-xs rounded-pill bg-raised text-ink font-badge text-badge-xs self-start" data-design-text-token="badge-xs">北辰 · 经营决策</span>
-                  <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">评估配件包捆绑与复购策略</span>
-                </div>
-                <button type="button" class="font-caption text-caption-sm text-brand hover:underline text-left" data-design-text-token="caption-sm">拉起北辰 →</button>
-              </div>
-            </div>
-
-            <!-- Lvheng Compliance Hard Gate Status Bar (WP4 / A6) -->
-            <div id="lvheng-gate-bar" class="p-lg rounded-block bg-warning-soft border border-warning/30 flex items-center justify-between gap-md flex-wrap">
-              <div class="flex flex-col gap-xs min-w-0">
-                <div class="flex items-center gap-sm flex-wrap">
-                  <span id="lvheng-badge" class="px-sm py-xs rounded-pill bg-surface border border-warning/40 text-warning font-badge text-badge-xs" data-design-text-token="badge-xs">宣称风险提示 · 律衡复核中</span>
-                  <span class="font-body text-body-sm font-medium text-ink" data-design-text-token="body-sm">检测到 2 处可能触发平台医疗宣称审核的表述：「彻底缓解乳腺堵塞」「医疗级无痛吸乳」</span>
-                </div>
-                <span id="lvheng-desc" class="font-caption text-caption-sm text-muted" data-design-text-token="caption-sm">已送交合规专家「律衡」复核；替换上述风险词或完成复核后方可复制/导出（本期仅生成草稿，不直接发布至店铺）</span>
-              </div>
-              <div class="flex items-center gap-sm shrink-0 flex-wrap">
-                <button id="lvheng-autofix-btn" type="button" class="px-md py-xs rounded-control bg-surface border border-border hover:bg-raised text-ink font-body text-body-sm transition-colors" data-design-text-token="body-sm">一键替换为安全表达</button>
-                <button id="copy-draft-btn" type="button" disabled title="当前为未付费预览态，解锁完整报告后可复制" class="px-md py-xs rounded-control bg-disabled-bg text-disabled-ink font-body text-body-sm cursor-not-allowed" data-design-text-token="body-sm">复制草稿</button>
-                <button id="export-draft-btn" type="button" disabled title="当前为未付费预览态，解锁完整报告后可导出" class="px-md py-xs rounded-control bg-disabled-bg text-disabled-ink font-body text-body-sm cursor-not-allowed" data-design-text-token="body-sm">导出文件</button>
-              </div>
-            </div>
-          </section>
-
-          <!-- 4. Surfaced Memory Feedback Strip -->
-          <section id="sentiment-memory-strip" aria-label="记忆引用与沉淀" class="bg-surface border border-border rounded-block px-lg py-md flex items-center justify-between gap-md flex-wrap">
-            <div class="flex items-center gap-sm min-w-0 flex-wrap">
-              <span class="w-1.5 h-1.5 rounded-pill bg-brand shrink-0" aria-hidden="true"></span>
-              <span id="sentiment-memory-text" class="font-caption text-caption-sm text-ink" data-design-text-token="caption-sm">已沿用记忆「德语/海外文案禁用医疗宣称」· 本次新记住：情绪分析优先输出三件套并经律衡复核</span>
-            </div>
-            <div class="flex items-center gap-md shrink-0">
-              <button id="sentiment-memory-undo-btn" type="button" class="font-caption text-caption-sm text-muted hover:text-ink transition-colors" data-design-text-token="caption-sm">撤回这条新记忆</button>
-              <button id="sentiment-memory-manage-btn" type="button" class="font-caption text-caption-sm text-brand hover:underline transition-colors" data-design-text-token="caption-sm">管理记忆</button>
-            </div>
-          </section>
-
-        </div>
-      </main>
-
-      <!-- Right-Side Task Progress & Compliance Gate Rail (300px) -->
-      <aside class="w-[300px] shrink-0 h-full overflow-y-auto border-l border-border-tertiary bg-canvas p-lg flex flex-col gap-xl">
-        <div class="flex flex-col gap-md">
+        <!-- 2. Three Standard Deliverable S2 Cards (24px tabular-nums metrics, zero box-in-box) -->
+        <section aria-label="三件标准交付产物" class="flex flex-col gap-sm">
           <div class="flex items-center justify-between">
-            <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">进度</h2>
-            <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">产物 3 · 门禁 1</span>
+            <h3 class="font-headline text-[14px] font-semibold text-ink">三件标准交付产物</h3>
+            <span class="font-caption text-[12px] text-faint tabular-nums">产物 3 · 同步归档至「成果」</span>
           </div>
-          <span class="px-sm py-xs rounded-control bg-surface border border-warning/40 text-warning font-caption text-caption-sm" data-design-text-token="caption-sm">待律衡合规复核放行</span>
+          <div class="grid grid-cols-3 gap-md">
+            <article class="sage-s2-card p-[20px] flex flex-col justify-between gap-md">
+              <div class="flex flex-col gap-xs">
+                <span class="font-caption text-[12px] text-faint">产物 1 · 报告</span>
+                <h4 class="font-headline text-[15px] font-semibold text-ink">深度情绪分析报告</h4>
+              </div>
+              <div class="flex items-baseline gap-xs">
+                <span id="metric-report-val" class="font-headline text-[24px] leading-[30px] font-semibold text-ink tabular-nums">68.6%</span>
+                <span id="metric-report-sub" class="font-caption text-[12px] text-faint tabular-nums">正向 · 86 条</span>
+              </div>
+              <p class="font-caption text-[12px] leading-[18px] text-muted">5 大情绪维度与漏奶/静音痛点归因</p>
+              <button type="button" class="h-8 px-md rounded-control sage-s3-well hover:bg-overlay text-ink font-body text-[13px] font-medium transition-colors self-start">在「成果」中打开</button>
+            </article>
 
-          <div class="flex flex-col gap-md pt-xs">
+            <article class="sage-s2-card p-[20px] flex flex-col justify-between gap-md">
+              <div class="flex flex-col gap-xs">
+                <span class="font-caption text-[12px] text-faint">产物 2 · 明细</span>
+                <h4 class="font-headline text-[15px] font-semibold text-ink">清洗后评论明细.csv</h4>
+              </div>
+              <div class="flex items-baseline gap-xs">
+                <span class="font-headline text-[24px] leading-[30px] font-semibold text-ink tabular-nums">12 条</span>
+                <span class="font-caption text-[12px] text-faint">已剔除噪音</span>
+              </div>
+              <p class="font-caption text-[12px] leading-[18px] text-muted">已过滤混款变体与疑似水军评论</p>
+              <button type="button" class="h-8 px-md rounded-control sage-s3-well hover:bg-overlay text-ink font-body text-[13px] font-medium transition-colors self-start">在「成果」中打开</button>
+            </article>
+
+            <article class="sage-s2-card p-[20px] flex flex-col justify-between gap-md">
+              <div class="flex flex-col gap-xs">
+                <span class="font-caption text-[12px] text-faint">产物 3 · 编码表</span>
+                <h4 class="font-headline text-[15px] font-semibold text-ink">主题编码表.xlsx</h4>
+              </div>
+              <div class="flex items-baseline gap-xs">
+                <span class="font-headline text-[24px] leading-[30px] font-semibold text-ink tabular-nums">14 项</span>
+                <span class="font-caption text-[12px] text-faint">一级/二级标签</span>
+              </div>
+              <p class="font-caption text-[12px] leading-[18px] text-muted">标签频次与情感极性交叉统计矩阵</p>
+              <button type="button" class="h-8 px-md rounded-control sage-s3-well hover:bg-overlay text-ink font-body text-[13px] font-medium transition-colors self-start">在「成果」中打开</button>
+            </article>
+          </div>
+        </section>
+
+        <!-- 3. Bottom Lvheng Compliance Checklist (S2 Card) -->
+        <section id="lvheng-gate-card" aria-label="律衡合规复核门禁" class="sage-s2-card p-[20px] flex flex-col gap-md">
+          <div class="flex items-center justify-between gap-md">
             <div class="flex items-center gap-sm">
-              <span class="w-5 h-5 rounded-pill bg-success-soft text-success flex items-center justify-center shrink-0">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.0"><path d="M20 6 9 17l-5-5"></path></svg>
-              </span>
+              <span class="w-6 h-6 rounded-pill seal-terracotta flex items-center justify-center font-badge text-[11px] font-semibold shrink-0">律</span>
               <div class="flex flex-col">
-                <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">情绪聚类与洞察</span>
-                <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">听澜 · 已交付三件套</span>
+                <div class="flex items-center gap-sm">
+                  <h3 class="font-headline text-[15px] font-semibold text-ink">律衡合规复核门禁</h3>
+                  <span id="lvheng-badge" class="inline-flex items-center gap-[6px] font-caption text-[12px] text-warning font-medium">
+                    <span id="lvheng-dot" class="w-[6px] h-[6px] rounded-pill bg-warning shrink-0"></span>
+                    <span id="lvheng-badge-text">待复核放行</span>
+                  </span>
+                </div>
+                <span id="lvheng-desc" class="font-caption text-[12px] text-muted">替换风险医疗宣称或完成复核后，顶栏「复制草稿」与「导出文件」将自动解锁（仅生成草稿，不直接发布至店铺）</span>
               </div>
             </div>
+            <div class="flex items-center gap-sm shrink-0">
+              <button id="lvheng-autofix-btn" type="button" class="h-8 px-md rounded-control bg-primary hover:bg-primary-hover text-on-primary font-body text-[13px] font-medium transition-colors whitespace-nowrap">一键替换为安全表达</button>
+              <button id="lvheng-verify-btn" type="button" class="h-8 px-md rounded-control sage-s3-well hover:bg-overlay text-ink font-body text-[13px] font-medium transition-colors whitespace-nowrap">模拟：完成复核</button>
+            </div>
+          </div>
 
-            <div class="flex items-center gap-sm">
-              <span class="w-5 h-5 rounded-pill bg-warning-soft text-warning flex items-center justify-center shrink-0">
-                <span class="w-2 h-2 rounded-pill bg-warning"></span>
-              </span>
-              <div class="flex flex-col">
-                <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">合规复核门禁</span>
-                <span class="font-caption text-caption-sm text-warning" data-design-text-token="caption-sm">律衡 · 拦截 1 处医疗宣称</span>
+          <!-- Borderless S3 Risk Checklist -->
+          <div class="sage-s3-well px-lg py-md grid grid-cols-2 gap-md">
+            <div class="flex items-start gap-sm">
+              <span id="risk-dot-1" class="w-[6px] h-[6px] rounded-pill bg-warning mt-[7px] shrink-0"></span>
+              <div class="flex flex-col gap-[2px]">
+                <span id="risk-text-1" class="font-body text-[13px] font-medium text-ink">风险词 1：「彻底缓解乳腺堵塞」</span>
+                <span id="risk-sub-1" class="font-caption text-[12px] text-muted">建议改为「温和舒缓日常使用体验」</span>
+              </div>
+            </div>
+            <div class="flex items-start gap-sm">
+              <span id="risk-dot-2" class="w-[6px] h-[6px] rounded-pill bg-warning mt-[7px] shrink-0"></span>
+              <div class="flex flex-col gap-[2px]">
+                <span id="risk-text-2" class="font-body text-[13px] font-medium text-ink">风险词 2：「医疗级无痛吸乳」</span>
+                <span id="risk-sub-2" class="font-caption text-[12px] text-muted">建议改为「柔和低噪舒适吸乳节奏」</span>
               </div>
             </div>
           </div>
-        </div>
+        </section>
 
-        <div class="pt-lg border-t border-border-tertiary flex flex-col gap-sm">
-          <span class="font-badge text-badge-xs text-faint tabular-nums" data-design-text-token="badge-xs">参与者 · 2</span>
-          <div class="flex items-center gap-sm">
-            <span class="w-7 h-7 rounded-pill bg-primary text-on-primary flex items-center justify-center font-badge text-badge-xs shrink-0" data-design-text-token="badge-xs">听</span>
-            <div class="flex flex-col">
-              <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">听澜</span>
-              <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">主责专家 · 用户洞察</span>
-            </div>
-          </div>
-          <div class="flex items-center gap-sm">
-            <span class="w-7 h-7 rounded-pill bg-overlay text-ink flex items-center justify-center font-badge text-badge-xs shrink-0" data-design-text-token="badge-xs">律</span>
-            <div class="flex flex-col">
-              <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">律衡</span>
-              <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">合规复核门禁</span>
-            </div>
-          </div>
-        </div>
-      </aside>
       </div>
-    </div>
+    </section>
+
   </div>
 
   <script>
     (() => {
-      const tierCards = document.querySelectorAll('.tier-card');
-      const lowAction = document.getElementById('tier-low-action');
-      tierCards.forEach((c) => {
-        c.addEventListener('click', () => {
-          const t = c.getAttribute('data-tier');
-          tierCards.forEach((x) => {
-            x.className = x === c
-              ? 'tier-card text-left p-lg rounded-block bg-surface border-2 border-primary flex flex-col gap-xs cursor-pointer'
-              : 'tier-card text-left p-lg rounded-block bg-surface border border-border hover:border-ink/50 flex flex-col gap-xs cursor-pointer';
+      // Thinking track toggle
+      const thinkBtn = document.getElementById('thinking-toggle-btn');
+      const thinkDetail = document.getElementById('thinking-detail');
+      const thinkCaret = document.getElementById('thinking-caret');
+      thinkBtn?.addEventListener('click', () => {
+        const expanded = thinkBtn.getAttribute('aria-expanded') === 'true';
+        thinkBtn.setAttribute('aria-expanded', String(!expanded));
+        thinkDetail?.classList.toggle('hidden', expanded);
+        if (thinkCaret) thinkCaret.textContent = expanded ? '▸' : '▾';
+      });
+
+      // Sliding Pill Tier Switcher
+      const tierPills = document.querySelectorAll('.tier-pill');
+      const tierDot = document.getElementById('tier-dot');
+      const tierTitle = document.getElementById('tier-title');
+      const tierDesc = document.getElementById('tier-desc');
+      const tierRerunBtn = document.getElementById('tier-rerun-btn');
+      const metricReportVal = document.getElementById('metric-report-val');
+      const metricReportSub = document.getElementById('metric-report-sub');
+
+      const TIER_MAP = {
+        high: {
+          dot: 'w-[6px] h-[6px] rounded-pill bg-success shrink-0',
+          title: '样本充足（86 条有效评论）',
+          desc: '正常计费 · 已完成三件标准交付（内测期免扣额度）',
+          rerun: false,
+          val: '68.6%',
+          sub: '正向 · 86 条'
+        },
+        mid: {
+          dot: 'w-[6px] h-[6px] rounded-pill bg-warning shrink-0',
+          title: '样本偏少（38 条有效评论）',
+          desc: '黄标提示 · 正常交付但建议拉长周期以提升置信度',
+          rerun: false,
+          val: '63.2%',
+          sub: '正向 · 38 条'
+        },
+        low: {
+          dot: 'w-[6px] h-[6px] rounded-pill bg-warning shrink-0',
+          title: '样本不足 · 未计费（18 条有效评论）',
+          desc: '有效样本 ≤29 条，额度已 100% 解冻退回（0 credits 扣除）',
+          rerun: true,
+          val: '—',
+          sub: '样本不足 · 18 条'
+        }
+      };
+
+      tierPills.forEach((pill) => {
+        pill.addEventListener('click', () => {
+          const t = pill.getAttribute('data-tier') || 'high';
+          tierPills.forEach((p) => {
+            const active = p === pill;
+            p.setAttribute('aria-selected', String(active));
+            p.className = active
+              ? 'tier-pill px-md py-[5px] rounded-[7px] bg-surface text-ink shadow-[0_1px_2px_rgba(24,20,16,0.06)] font-caption text-[12px] font-medium tabular-nums transition-all'
+              : 'tier-pill px-md py-[5px] rounded-[7px] text-muted hover:text-ink font-caption text-[12px] font-medium tabular-nums transition-all';
           });
-          if (lowAction) lowAction.classList.toggle('hidden', t !== 'low');
+          const cfg = TIER_MAP[t];
+          if (cfg) {
+            if (tierDot) tierDot.className = cfg.dot;
+            if (tierTitle) tierTitle.textContent = cfg.title;
+            if (tierDesc) tierDesc.textContent = cfg.desc;
+            if (tierRerunBtn) tierRerunBtn.classList.toggle('hidden', !cfg.rerun);
+            if (metricReportVal) metricReportVal.textContent = cfg.val;
+            if (metricReportSub) metricReportSub.textContent = cfg.sub;
+          }
         });
       });
 
+      // Lvheng Compliance Gate Toggle
       let verified = false;
       const verifyBtn = document.getElementById('lvheng-verify-btn');
       const autofixBtn = document.getElementById('lvheng-autofix-btn');
-      const gateBar = document.getElementById('lvheng-gate-bar');
-      const badge = document.getElementById('lvheng-badge');
-      const desc = document.getElementById('lvheng-desc');
       const copyBtn = document.getElementById('copy-draft-btn');
       const exportBtn = document.getElementById('export-draft-btn');
+      const stageChip = document.getElementById('stage-status-chip');
+      const stageDot = document.getElementById('stage-status-dot');
+      const stageText = document.getElementById('stage-status-text');
+      const lvhengBadge = document.getElementById('lvheng-badge');
+      const lvhengDot = document.getElementById('lvheng-dot');
+      const lvhengBadgeText = document.getElementById('lvheng-badge-text');
+      const lvhengDesc = document.getElementById('lvheng-desc');
+      const riskDot1 = document.getElementById('risk-dot-1');
+      const riskDot2 = document.getElementById('risk-dot-2');
+      const riskText1 = document.getElementById('risk-text-1');
+      const riskText2 = document.getElementById('risk-text-2');
 
       function applyLvhengState(isOk) {
         verified = isOk;
         if (verified) {
-          gateBar.className = 'p-lg rounded-block bg-success-soft border border-success/30 flex items-center justify-between gap-md flex-wrap';
-          badge.textContent = '律衡复核已通过';
-          badge.className = 'px-sm py-xs rounded-pill bg-surface border border-success/40 text-success font-badge text-badge-xs';
-          if (desc) desc.textContent = '已替换为合规表达（「温和舒缓体验」「柔和静音吸乳」），现可安全复制或导出草稿。';
+          if (stageChip) stageChip.className = 'inline-flex items-center gap-[6px] font-caption text-[12px] text-success font-medium shrink-0';
+          if (stageDot) stageDot.className = 'w-[6px] h-[6px] rounded-pill bg-success shrink-0';
+          if (stageText) stageText.textContent = '律衡复核已通过';
+          if (lvhengBadge) lvhengBadge.className = 'inline-flex items-center gap-[6px] font-caption text-[12px] text-success font-medium';
+          if (lvhengDot) lvhengDot.className = 'w-[6px] h-[6px] rounded-pill bg-success shrink-0';
+          if (lvhengBadgeText) lvhengBadgeText.textContent = '已通过合规放行';
+          if (lvhengDesc) lvhengDesc.textContent = '已替换为安全表达（「温和舒缓日常使用体验」「柔和低噪舒适吸乳节奏」），现可复制或导出草稿。';
           if (autofixBtn) autofixBtn.classList.add('hidden');
-          copyBtn.disabled = false;
-          exportBtn.disabled = false;
-          copyBtn.className = 'px-md py-xs rounded-control bg-surface border border-border hover:bg-raised text-ink font-body text-body-sm transition-colors';
-          exportBtn.className = 'px-md py-xs rounded-control bg-primary hover:bg-primary-hover text-on-primary font-body text-body-sm transition-colors';
           if (verifyBtn) verifyBtn.textContent = '恢复：未复核拦截态';
+          if (riskDot1) riskDot1.className = 'w-[6px] h-[6px] rounded-pill bg-success mt-[7px] shrink-0';
+          if (riskDot2) riskDot2.className = 'w-[6px] h-[6px] rounded-pill bg-success mt-[7px] shrink-0';
+          if (riskText1) riskText1.textContent = '已替换：「温和舒缓日常使用体验」';
+          if (riskText2) riskText2.textContent = '已替换：「柔和低噪舒适吸乳节奏」';
+          if (copyBtn) {
+            copyBtn.disabled = false;
+            copyBtn.className = 'h-8 px-md rounded-control sage-s3-well hover:bg-overlay text-ink font-body text-[13px] font-medium transition-colors whitespace-nowrap';
+          }
+          if (exportBtn) {
+            exportBtn.disabled = false;
+            exportBtn.className = 'h-8 px-md rounded-control bg-primary hover:bg-primary-hover text-on-primary font-body text-[13px] font-medium transition-colors whitespace-nowrap';
+          }
         } else {
-          gateBar.className = 'p-lg rounded-block bg-warning-soft border border-warning/30 flex items-center justify-between gap-md flex-wrap';
-          badge.textContent = '宣称风险提示 · 律衡复核中';
-          badge.className = 'px-sm py-xs rounded-pill bg-surface border border-warning/40 text-warning font-badge text-badge-xs';
-          if (desc) desc.textContent = '已送交合规专家「律衡」复核；替换上述风险词或完成复核后方可复制/导出（本期仅生成草稿，不直接发布至店铺）';
+          if (stageChip) stageChip.className = 'inline-flex items-center gap-[6px] font-caption text-[12px] text-warning font-medium shrink-0';
+          if (stageDot) stageDot.className = 'w-[6px] h-[6px] rounded-pill bg-warning shrink-0';
+          if (stageText) stageText.textContent = '律衡复核中';
+          if (lvhengBadge) lvhengBadge.className = 'inline-flex items-center gap-[6px] font-caption text-[12px] text-warning font-medium';
+          if (lvhengDot) lvhengDot.className = 'w-[6px] h-[6px] rounded-pill bg-warning shrink-0';
+          if (lvhengBadgeText) lvhengBadgeText.textContent = '待复核放行';
+          if (lvhengDesc) lvhengDesc.textContent = '替换风险医疗宣称或完成复核后，顶栏「复制草稿」与「导出文件」将自动解锁（仅生成草稿，不直接发布至店铺）';
           if (autofixBtn) autofixBtn.classList.remove('hidden');
-          copyBtn.disabled = true;
-          exportBtn.disabled = true;
-          copyBtn.className = 'px-md py-xs rounded-control bg-disabled-bg text-disabled-ink font-body text-body-sm cursor-not-allowed';
-          exportBtn.className = 'px-md py-xs rounded-control bg-disabled-bg text-disabled-ink font-body text-body-sm cursor-not-allowed';
-          if (verifyBtn) verifyBtn.textContent = '模拟：完成律衡合规复核';
+          if (verifyBtn) verifyBtn.textContent = '模拟：完成复核';
+          if (riskDot1) riskDot1.className = 'w-[6px] h-[6px] rounded-pill bg-warning mt-[7px] shrink-0';
+          if (riskDot2) riskDot2.className = 'w-[6px] h-[6px] rounded-pill bg-warning mt-[7px] shrink-0';
+          if (riskText1) riskText1.textContent = '风险词 1：「彻底缓解乳腺堵塞」';
+          if (riskText2) riskText2.textContent = '风险词 2：「医疗级无痛吸乳」';
+          if (copyBtn) {
+            copyBtn.disabled = true;
+            copyBtn.className = 'h-8 px-md rounded-control bg-disabled-bg text-disabled-ink font-body text-[13px] font-medium cursor-not-allowed whitespace-nowrap';
+          }
+          if (exportBtn) {
+            exportBtn.disabled = true;
+            exportBtn.className = 'h-8 px-md rounded-control bg-disabled-bg text-disabled-ink font-body text-[13px] font-medium cursor-not-allowed whitespace-nowrap';
+          }
         }
       }
 
       verifyBtn?.addEventListener('click', () => applyLvhengState(!verified));
       autofixBtn?.addEventListener('click', () => applyLvhengState(true));
 
+      // Memory strip undo
       const sMemUndoBtn = document.getElementById('sentiment-memory-undo-btn');
       const sMemText = document.getElementById('sentiment-memory-text');
       let sMemUndone = false;
       sMemUndoBtn?.addEventListener('click', () => {
         sMemUndone = !sMemUndone;
         if (sMemUndone) {
-          if (sMemText) {
-            sMemText.textContent = '已沿用记忆「德语/海外文案禁用医疗宣称」· 新记忆已撤回，不写入长期偏好';
-            sMemText.className = 'font-caption text-caption-sm text-muted';
-          }
-          sMemUndoBtn.textContent = '重新记住';
+          if (sMemText) sMemText.textContent = '沿用「德语禁用医疗宣称」· 新记忆已撤回';
+          if (sMemUndoBtn) sMemUndoBtn.textContent = '恢复';
         } else {
-          if (sMemText) {
-            sMemText.textContent = '已沿用记忆「德语/海外文案禁用医疗宣称」· 本次新记住：情绪分析优先输出三件套并经律衡复核';
-            sMemText.className = 'font-caption text-caption-sm text-ink';
-          }
-          sMemUndoBtn.textContent = '撤回这条新记忆';
+          if (sMemText) sMemText.textContent = '沿用「德语禁用医疗宣称」· 新记住：优先输出三件套';
+          if (sMemUndoBtn) sMemUndoBtn.textContent = '撤回';
         }
       });
     })();

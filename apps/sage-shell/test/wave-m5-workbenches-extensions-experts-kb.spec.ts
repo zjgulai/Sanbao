@@ -19,7 +19,7 @@ const FROZEN_SHA256: ReadonlyArray<readonly [string, string]> = [
   ['docs/specs/2026-11-26-billing-accounts-asset-admission.json', 'aeb7428a1dbc9390919f0edb6479c59e013612e93948d266d7d6a6e0e96dcb01'],
   ['docs/specs/2026-11-26-billing-accounts-desktop-surface-map.json', '8ae9ab7087cf052d93be5233a1b849ade2b89a913f26e909ac8e543e370f744c'],
   ['packaging-sage/product.json', '3965d2f16b8f076086c7639bdc80e10259d6ac73f139407915e9ebf26986df4f'],
-  ['apps/sage-shell/DESIGN.md', 'a0d63f87f82936b24c94933d0f41c7322e63eef520bff79a271b37bfa21ef518'],
+  ['apps/sage-shell/DESIGN.md', '607a95947474dcdcb999d540c027518b2e210fe336a4d9441994318a597ff0cd'],
 ]
 
 function buildWorkbook(sheetXml: string, shared: readonly string[]): Buffer {

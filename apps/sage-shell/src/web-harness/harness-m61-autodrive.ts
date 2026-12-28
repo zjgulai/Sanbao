@@ -308,6 +308,26 @@ export function scheduleM61ScenarioAutoDrive(
       })
       return true
 
+    case 'd85-70b-add-model-modal':
+      pollUntil(() => {
+        if (document.querySelector('[data-modal-70b="true"]') !== null) return true
+        const btn = document.querySelector<HTMLButtonElement>('button[aria-label="添加模型"]')
+        if (btn === null) return false
+        btn.click()
+        return document.querySelector('[data-modal-70b="true"]') !== null
+      })
+      return true
+
+    case 'd85-69b-workspace-lockscreen':
+      pollUntil(() => {
+        if (document.querySelector('[data-workspace-lock="true"]') !== null) return true
+        const btn = document.querySelector<HTMLButtonElement>('button[aria-label="立即锁定工作台"]')
+        if (btn === null) return false
+        btn.click()
+        return document.querySelector('[data-workspace-lock="true"]') !== null
+      })
+      return true
+
     default:
       return false
   }

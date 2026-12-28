@@ -1,9 +1,9 @@
 <!DOCTYPE html><html lang="zh-CN"><head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Sage 2.7 导航栏、交互控件与主题矩阵规范</title>
+  <title>Sage Desktop 3.0 (Atelier) 导航、控件与 6 域矿物印章矩阵规范</title>
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-  <script id="tailwind-config" data-stitch-original-src="d8e8c97f0fb39332===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+  <script id="tailwind-config" data-stitch-original-src="8f9ce41da471915c===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
 globalThis.tailwind = globalThis.tailwind || {};
 globalThis.tailwind.config = {
   darkMode: 'class',
@@ -28,45 +28,47 @@ globalThis.tailwind.config = {
         'quaternary': 'rgb(var(--sage-quaternary-rgb) / <alpha-value>)',
         'border': 'rgb(var(--sage-border-rgb) / <alpha-value>)',
         'border-tertiary': 'rgb(var(--sage-border-tertiary-rgb) / <alpha-value>)',
+        'stage-divider': 'rgb(var(--sage-stage-divider-rgb, 231 225 214) / <alpha-value>)',
+        'floating-border': '#e2dcd2',
         'success': 'rgb(var(--sage-success-rgb) / <alpha-value>)',
         'warning': 'rgb(var(--sage-warning-rgb) / <alpha-value>)',
         'danger': 'rgb(var(--sage-danger-rgb) / <alpha-value>)',
         'success-soft': 'rgb(var(--sage-success-soft-rgb) / <alpha-value>)',
         'warning-soft': 'rgb(var(--sage-warning-soft-rgb) / <alpha-value>)',
         'danger-soft': 'rgb(var(--sage-danger-soft-rgb) / <alpha-value>)',
-        'disabled': '#f4f0e8',
-        'disabled-text': '#656058',
-        'divider-hairline': '#f0ebe2',
+        'disabled': '#f1ede5',
+        'disabled-text': '#756e65',
+        'divider-hairline': '#efeae1',
         'action-pressed': '#d2cbbe',
         'tag-text': '#6b3f2e',
-        'dark-canvas': '#0e0d0c',
-        'dark-sidebar': '#161412',
-        'dark-surface': '#1a1815',
-        'dark-raised': '#221f1b',
-        'dark-overlay': '#2b2722',
-        'dark-ink': '#f3f0ea',
+        'dark-canvas': '#12110f',
+        'dark-sidebar': '#0b0a09',
+        'dark-surface': '#181613',
+        'dark-raised': '#1f1c18',
+        'dark-overlay': '#23201b',
+        'dark-ink': '#f2ede6',
         'dark-muted': '#bdb6aa',
         'dark-quaternary': '#6e685f',
-        'dark-primary': '#f3f0ea',
-        'dark-on-primary': '#111111',
-        'dark-brand': '#f25f71',
+        'dark-primary': '#f2ede6',
+        'dark-on-primary': '#12110f',
+        'dark-brand': '#d97b5b',
         'dark-success': '#5bb98c',
         'dark-warning': '#e0a458',
         'dark-danger': '#f28b8b',
         'dark-success-soft': '#17261f',
         'dark-warning-soft': '#282015',
         'dark-danger-soft': '#2a1919',
-        'dark-disabled': '#221f1b',
-        'dark-disabled-text': '#9c9589',
-        'dark-divider-hairline': '#25221d',
+        'dark-disabled': '#201d19',
+        'dark-disabled-text': '#8e867b',
+        'dark-divider-hairline': '#221f1b',
         'dark-action-pressed': '#c8c0b4',
         'dark-tag-text': '#e8b4bc',
       },
       borderRadius: {
-        'control': 'var(--sage-radius-control, 6px)',
+        'control': 'var(--sage-radius-control, 8px)',
         'block': 'var(--sage-radius-block, 10px)',
-        'card': 'var(--sage-radius, var(--sage-radius-card, 14px))',
-        'card-fixed': 'var(--sage-radius-card-fixed, 14px)',
+        'card': 'var(--sage-radius, var(--sage-radius-card, 12px))',
+        'card-fixed': 'var(--sage-radius-card-fixed, 16px)',
         'pill': 'var(--sage-radius-pill, 999px)',
       },
       spacing: {
@@ -122,39 +124,40 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     }
     .tabular-nums { font-variant-numeric: tabular-nums; }
   </style>
-  <style data-stitch-original-href="be924e09a6738c2c===../../sage-craft.css">/* Sage Desktop 2.7 — Unified Craft, Theme Token Matrix, Optical Precision & WCAG 2.2 AA Layer */
+  <style data-stitch-original-href="56832038f8cffce8===../../sage-craft.css">/* Sage Desktop 3.0 (Atelier) — Unified Craft, Theme Token Matrix, Optical Precision & WCAG 2.2 AA Layer */
 :root {
-  /* Default theme: fashion-editorial (light) */
-  --sage-primary-rgb: 17 17 17;
-  --sage-on-primary-rgb: 255 255 255;
-  --sage-primary-hover-rgb: 43 43 43;
-  --sage-brand-rgb: 200 30 52;
-  --sage-unread-rgb: 200 16 46;
-  --sage-on-brand-rgb: 255 255 255;
+  /* Default theme: fashion-editorial / Editorial Alabaster (Atelier 3.0 Light) */
+  --sage-primary-rgb: 28 25 23;       /* #1C1917 */
+  --sage-on-primary-rgb: 252 251 248; /* #FCFBF8 */
+  --sage-primary-hover-rgb: 46 42 38; /* #2E2A26 */
+  --sage-brand-rgb: 184 90 58;        /* #B85A3A 朱泥陶红 (<2% area) */
+  --sage-unread-rgb: 184 90 58;       /* #B85A3A */
+  --sage-on-brand-rgb: 252 251 248;   /* #FCFBF8 */
   --sage-accent-lime-rgb: 198 244 50;
-  --sage-canvas-rgb: 251 250 247;
-  --sage-sidebar-rgb: 243 240 234;
-  --sage-surface-rgb: 255 255 255;
-  --sage-raised-rgb: 244 240 232;
-  --sage-overlay-rgb: 236 232 224;
-  --sage-ink-rgb: 17 17 17;
-  --sage-muted-rgb: 79 74 67;
-  --sage-faint-rgb: 101 96 88;
-  --sage-quaternary-rgb: 154 148 139;
-  --sage-border-rgb: 223 217 206;
-  --sage-border-tertiary-rgb: 235 230 221;
-  --sage-success-rgb: 36 110 79;
-  --sage-warning-rgb: 141 82 14;
-  --sage-danger-rgb: 168 62 62;
+  --sage-canvas-rgb: 252 251 248;     /* S1 画布纸面 #FCFBF8 */
+  --sage-sidebar-rgb: 243 240 234;    /* S0 侧栏基底 #F3F0EA */
+  --sage-surface-rgb: 255 255 255;    /* S2 主卡片 #FFFFFF */
+  --sage-raised-rgb: 239 236 229;     /* S3 内嵌凹槽 #EFECE5 (零边框) */
+  --sage-overlay-rgb: 231 225 214;    /* #E7E1D6 */
+  --sage-ink-rgb: 28 25 23;           /* #1C1917 */
+  --sage-muted-rgb: 87 82 75;         /* #57524B */
+  --sage-faint-rgb: 117 110 101;      /* #756E65 */
+  --sage-quaternary-rgb: 158 150 140; /* #9E968C */
+  --sage-border-rgb: 234 228 218;     /* #EAE4DA 极细暖边 */
+  --sage-border-tertiary-rgb: 239 234 225; /* #EFEAE1 发丝线 */
+  --sage-stage-divider-rgb: 231 225 214;   /* #E7E1D6 结构舞台分隔 */
+  --sage-success-rgb: 31 122 84;
+  --sage-warning-rgb: 180 105 20;
+  --sage-danger-rgb: 181 61 36;
   --sage-success-soft-rgb: 237 246 241;
   --sage-warning-soft-rgb: 251 244 233;
   --sage-danger-soft-rgb: 250 237 237;
 
-  --sage-radius: 10px;
-  --sage-radius-control: 6px;
+  --sage-radius: 12px;
+  --sage-radius-control: 8px;
   --sage-radius-block: 10px;
-  --sage-radius-card: var(--sage-radius);
-  --sage-radius-card-fixed: 14px;
+  --sage-radius-card: 12px;
+  --sage-radius-card-fixed: 16px;
   --sage-radius-pill: 999px;
 
   --sage-font-display: "Manrope", "Noto Sans SC", sans-serif;
@@ -173,9 +176,10 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-fs-display: 28px;
 
   --sage-avatar-pack: "collage";
-  --sage-shadow-floating: 0 12px 32px rgba(17, 17, 17, 0.08), 0 2px 6px rgba(17, 17, 17, 0.04);
-  --sage-focus: rgb(var(--sage-ink-rgb));
-  --sage-focus-dark: #f3f0ea;
+  --sage-shadow-card: 0 1px 2px rgba(24, 20, 16, 0.035);
+  --sage-shadow-floating: 0 8px 24px -4px rgba(24, 20, 16, 0.06), 0 2px 6px -1px rgba(24, 20, 16, 0.04);
+  --sage-focus: rgb(var(--sage-brand-rgb));
+  --sage-focus-dark: #f2ede6;
   --sage-motion-duration: 160ms;
   --sage-motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --sage-spring-ease: linear(0, 0.009, 0.035 2.1%, 0.141 4.4%, 0.723 12.9%, 0.938 18.2%, 1.017 22%, 1.031 25.3%, 1.007 34.4%, 0.998 44.3%, 1);
@@ -218,32 +222,34 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-fs-display: 34px;
 }
 
-/* Theme 0: fashion-editorial (dark when explicitly opted in via data-sage-style) */
+/* Theme 0: fashion-editorial / Anodized Obsidian (Atelier 3.0 Dark) */
 [data-sage-style="fashion-editorial"].dark,
 [data-sage-style="fashion-editorial"][data-theme="dark"] {
-  --sage-primary-rgb: 243 240 234;
-  --sage-on-primary-rgb: 17 17 17;
-  --sage-primary-hover-rgb: 220 215 206;
-  --sage-brand-rgb: 242 95 113;
-  --sage-unread-rgb: 242 95 113;
-  --sage-on-brand-rgb: 17 17 17;
-  --sage-canvas-rgb: 14 13 12;
-  --sage-sidebar-rgb: 22 20 18;
-  --sage-surface-rgb: 26 24 21;
-  --sage-raised-rgb: 34 31 27;
-  --sage-overlay-rgb: 43 39 34;
-  --sage-ink-rgb: 243 240 234;
+  --sage-primary-rgb: 242 237 230;    /* #F2EDE6 */
+  --sage-on-primary-rgb: 18 17 15;    /* #12110F */
+  --sage-primary-hover-rgb: 225 219 210;
+  --sage-brand-rgb: 217 123 91;       /* #D97B5B */
+  --sage-unread-rgb: 217 123 91;
+  --sage-on-brand-rgb: 18 17 15;
+  --sage-canvas-rgb: 18 17 15;        /* S1 #12110F */
+  --sage-sidebar-rgb: 11 10 9;        /* S0 #0B0A09 */
+  --sage-surface-rgb: 24 22 19;       /* S2 #181613 */
+  --sage-raised-rgb: 31 28 24;        /* S3 #1F1C18 */
+  --sage-overlay-rgb: 35 32 27;       /* S4 #23201B */
+  --sage-ink-rgb: 242 237 230;
   --sage-muted-rgb: 189 182 170;
-  --sage-faint-rgb: 156 149 137;
+  --sage-faint-rgb: 142 134 123;      /* #8E867B */
   --sage-quaternary-rgb: 110 104 95;
-  --sage-border-rgb: 52 47 41;
-  --sage-border-tertiary-rgb: 37 34 29;
-  --sage-success-rgb: 91 185 140;
-  --sage-warning-rgb: 224 164 88;
-  --sage-danger-rgb: 242 139 139;
+  --sage-border-rgb: 40 36 31;        /* #28241F */
+  --sage-border-tertiary-rgb: 34 31 27; /* #221F1B */
+  --sage-stage-divider-rgb: 40 36 31;
+  --sage-success-rgb: 63 184 132;
+  --sage-warning-rgb: 226 154 59;
+  --sage-danger-rgb: 232 111 84;
   --sage-success-soft-rgb: 23 38 31;
   --sage-warning-soft-rgb: 40 32 21;
   --sage-danger-soft-rgb: 42 25 25;
+  --sage-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.25);
   --sage-shadow-floating: 0 14px 36px rgba(6, 5, 4, 0.5), 0 2px 8px rgba(6, 5, 4, 0.35);
 }
 
@@ -267,8 +273,8 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-border-rgb: 213 221 231;
   --sage-border-tertiary-rgb: 230 235 242;
   --sage-success-rgb: 31 111 80;
-  --sage-warning-rgb: 141 82 14;
-  --sage-danger-rgb: 168 62 62;
+  --sage-warning-rgb: 180 105 20;
+  --sage-danger-rgb: 181 61 36;
   --sage-success-soft-rgb: 235 246 241;
   --sage-warning-soft-rgb: 251 244 233;
   --sage-danger-soft-rgb: 250 237 237;
@@ -302,9 +308,9 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-quaternary-rgb: 112 126 144;
   --sage-border-rgb: 46 60 78;
   --sage-border-tertiary-rgb: 36 47 62;
-  --sage-success-rgb: 91 185 140;
-  --sage-warning-rgb: 224 164 88;
-  --sage-danger-rgb: 242 139 139;
+  --sage-success-rgb: 63 184 132;
+  --sage-warning-rgb: 226 154 59;
+  --sage-danger-rgb: 232 111 84;
   --sage-success-soft-rgb: 20 38 32;
   --sage-warning-soft-rgb: 39 32 21;
   --sage-danger-soft-rgb: 41 26 30;
@@ -332,8 +338,8 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-border-rgb: 213 209 234;
   --sage-border-tertiary-rgb: 231 228 244;
   --sage-success-rgb: 31 111 80;
-  --sage-warning-rgb: 141 82 14;
-  --sage-danger-rgb: 168 62 62;
+  --sage-warning-rgb: 180 105 20;
+  --sage-danger-rgb: 181 61 36;
   --sage-success-soft-rgb: 235 246 241;
   --sage-warning-soft-rgb: 251 244 233;
   --sage-danger-soft-rgb: 250 237 237;
@@ -368,9 +374,9 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-quaternary-rgb: 114 108 148;
   --sage-border-rgb: 50 44 82;
   --sage-border-tertiary-rgb: 37 32 64;
-  --sage-success-rgb: 91 185 140;
-  --sage-warning-rgb: 224 164 88;
-  --sage-danger-rgb: 242 139 139;
+  --sage-success-rgb: 63 184 132;
+  --sage-warning-rgb: 226 154 59;
+  --sage-danger-rgb: 232 111 84;
   --sage-success-soft-rgb: 20 38 32;
   --sage-warning-soft-rgb: 39 32 21;
   --sage-danger-soft-rgb: 41 26 30;
@@ -397,8 +403,8 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-border-rgb: 205 224 226;
   --sage-border-tertiary-rgb: 225 236 238;
   --sage-success-rgb: 31 111 80;
-  --sage-warning-rgb: 141 82 14;
-  --sage-danger-rgb: 168 62 62;
+  --sage-warning-rgb: 180 105 20;
+  --sage-danger-rgb: 181 61 36;
   --sage-success-soft-rgb: 235 246 241;
   --sage-warning-soft-rgb: 251 244 233;
   --sage-danger-soft-rgb: 250 237 237;
@@ -432,9 +438,9 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-quaternary-rgb: 108 130 134;
   --sage-border-rgb: 46 68 74;
   --sage-border-tertiary-rgb: 34 51 56;
-  --sage-success-rgb: 91 185 140;
-  --sage-warning-rgb: 224 164 88;
-  --sage-danger-rgb: 242 139 139;
+  --sage-success-rgb: 63 184 132;
+  --sage-warning-rgb: 226 154 59;
+  --sage-danger-rgb: 232 111 84;
   --sage-success-soft-rgb: 20 38 32;
   --sage-warning-soft-rgb: 39 32 21;
   --sage-danger-soft-rgb: 41 26 30;
@@ -460,9 +466,9 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-quaternary-rgb: 145 145 145;
   --sage-border-rgb: 216 216 216;
   --sage-border-tertiary-rgb: 234 234 234;
-  --sage-success-rgb: 36 110 79;
-  --sage-warning-rgb: 141 82 14;
-  --sage-danger-rgb: 168 62 62;
+  --sage-success-rgb: 31 122 84;
+  --sage-warning-rgb: 180 105 20;
+  --sage-danger-rgb: 181 61 36;
   --sage-success-soft-rgb: 237 246 241;
   --sage-warning-soft-rgb: 251 244 233;
   --sage-danger-soft-rgb: 250 237 237;
@@ -496,9 +502,9 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-quaternary-rgb: 112 112 112;
   --sage-border-rgb: 48 48 48;
   --sage-border-tertiary-rgb: 34 34 34;
-  --sage-success-rgb: 91 185 140;
-  --sage-warning-rgb: 224 164 88;
-  --sage-danger-rgb: 242 139 139;
+  --sage-success-rgb: 63 184 132;
+  --sage-warning-rgb: 226 154 59;
+  --sage-danger-rgb: 232 111 84;
   --sage-success-soft-rgb: 20 38 32;
   --sage-warning-soft-rgb: 39 32 21;
   --sage-danger-soft-rgb: 41 26 30;
@@ -654,195 +660,402 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
     background-color: color-mix(in oklab, rgb(var(--sage-primary-rgb)), rgb(var(--sage-on-primary-rgb)) 12%);
   }
   .dark .bg-dark-primary:hover {
-    background-color: color-mix(in oklab, #f3f0ea, #111111 10%);
+    background-color: color-mix(in oklab, #f2ede6, #12110f 10%);
   }
 }
+
+/* 7. Sage Design System 3.0 (Atelier) Surface Ladder & Mineral Seals */
+.sage-s2-card {
+  background-color: rgb(var(--sage-surface-rgb));
+  border: 1px solid rgb(var(--sage-border-rgb));
+  box-shadow: var(--sage-shadow-card);
+  border-radius: var(--sage-radius-card, 12px);
+}
+.sage-s3-well {
+  background-color: rgb(var(--sage-raised-rgb));
+  border: none;
+  border-radius: var(--sage-radius-control, 8px);
+}
+.sage-s4-floating {
+  background-color: rgb(var(--sage-surface-rgb));
+  border: 1px solid #e2dcd2;
+  box-shadow: var(--sage-shadow-floating);
+  border-radius: var(--sage-radius-card-fixed, 16px);
+}
+.sage-disabled-solid {
+  background-color: #f1ede5;
+  color: #756e65;
+  border: none;
+  cursor: not-allowed;
+}
+.dark .sage-disabled-solid {
+  background-color: #201d19;
+  color: #8e867b;
+}
+
+/* 6-Domain Low-Saturation Mineral Seals */
+.seal-pine { background-color: #e4edea; color: #245343; border-radius: 8px; line-height: 1; }
+.seal-terracotta { background-color: #f4e8e3; color: #8c3f26; border-radius: 8px; line-height: 1; }
+.seal-amber { background-color: #f5ede0; color: #7c5116; border-radius: 8px; line-height: 1; }
+.seal-mist { background-color: #ece8f2; color: #4d3f69; border-radius: 8px; line-height: 1; }
+.seal-moss { background-color: #e7eee6; color: #365632; border-radius: 8px; line-height: 1; }
+.seal-charcoal { background-color: #eae6de; color: #38332d; border-radius: 8px; line-height: 1; }
+
+/* 8. Atelier 3.0 Hardening: 9-Layer Z-Index, Focus Ring, Zero-Overflow & 3-State Avatars */
+.sage-z-canvas { z-index: 0; }
+.sage-z-sticky { z-index: 10; }
+.sage-z-chrome { z-index: 20; }
+.sage-z-dock { z-index: 30; }
+.sage-z-drawer { z-index: 40; }
+.sage-backdrop-drawer {
+  z-index: 40;
+  background-color: rgba(28, 25, 23, 0.24);
+}
+.dark .sage-backdrop-drawer,
+[data-theme="dark"] .sage-backdrop-drawer {
+  background-color: rgba(11, 10, 9, 0.36);
+}
+.sage-z-modal { z-index: 50; }
+.sage-backdrop-modal {
+  z-index: 50;
+  background-color: rgba(28, 25, 23, 0.48);
+  backdrop-filter: blur(8px);
+}
+.dark .sage-backdrop-modal,
+[data-theme="dark"] .sage-backdrop-modal {
+  background-color: rgba(11, 10, 9, 0.48);
+}
+.sage-z-portal { z-index: 60; }
+.sage-z-toast { z-index: 70; }
+.sage-z-lock { z-index: 80; }
+
+/* Global Keyboard Focus Ring (Atelier Warm Terracotta) */
+:is(a, button, input, select, textarea, summary, [tabindex], [role="button"], [role="tab"], [role="menuitem"], [role="switch"], [role="checkbox"], [role="radio"]):focus-visible {
+  outline: 2px solid #B85A3A;
+  outline-offset: 2px;
+}
+.dark :is(a, button, input, select, textarea, summary, [tabindex], [role="button"], [role="tab"], [role="menuitem"], [role="switch"], [role="checkbox"], [role="radio"]):focus-visible,
+[data-theme="dark"] :is(a, button, input, select, textarea, summary, [tabindex], [role="button"], [role="tab"], [role="menuitem"], [role="switch"], [role="checkbox"], [role="radio"]):focus-visible {
+  outline: 2px solid #E07A57;
+  outline-offset: 2px;
+}
+
+/* Split-Pane Zero-Overflow Containment & Safe Hit Targets */
+main, aside, section, [role="main"], [role="dialog"] {
+  min-width: 0;
+  min-height: 0;
+}
+.overflow-y-auto, .overflow-auto {
+  overscroll-behavior: contain;
+}
+[role="dialog"] button, aside button {
+  white-space: nowrap;
+}
+button[aria-label], a[aria-label] {
+  min-width: 28px;
+  min-height: 28px;
+}
+
+/* 3-State Avatar Geometry & CJK Single-Char Optical Centering */
+.sage-avatar-human { border-radius: 999px; }
+.sage-avatar-expert { border-radius: 8px; line-height: 1; }
+.sage-avatar-expert > span,
+[class*="seal-"] > span {
+  display: inline-block;
+  line-height: 1;
+  transform: translateY(-0.5px);
+}
+.sage-avatar-connector { border-radius: 6px; }
+
 </style>
 </head>
 <body class="bg-canvas text-ink w-[1440px] h-[900px] max-h-[900px] overflow-hidden antialiased">
-  <div class="w-[1440px] h-[900px] max-h-[900px] overflow-y-auto p-2xl">
-  <div class="max-w-[1360px] mx-auto flex flex-col gap-xl">
+  <div class="w-[1440px] h-[900px] max-h-[900px] overflow-hidden px-2xl py-xl flex flex-col justify-between">
+    <div class="max-w-[1376px] w-full mx-auto flex flex-col gap-md">
 
-    <!-- Header -->
-    <header class="flex items-end justify-between border-b border-border-tertiary pb-md">
-      <div class="flex flex-col gap-xs">
-        <span class="font-badge text-badge-xs text-brand uppercase" data-design-text-token="badge-xs">LAYER 0 · EXTRACTED SURFACE CONTRACTS</span>
-        <h1 class="font-headline text-display-lg text-ink" data-design-text-token="display-lg">Sage 2.7 导航栏、交互控件与主题矩阵规范</h1>
-        <p class="font-body text-body-sm text-muted" data-design-text-token="body-sm">从 81 个页面与仓库门禁萃取的三级响应式侧栏、设置页无障碍控件原语、状态胶囊内边距底线及 5 套三元主题矩阵</p>
-      </div>
-      <span class="px-sm py-xs rounded-pill bg-surface border border-success/40 text-success font-badge text-badge-xs tabular-nums" data-design-text-token="badge-xs">WCAG 2.2 AA · VERIFIED</span>
-    </header>
-
-    <!-- 3-Column Spec Matrix -->
-    <div class="grid grid-cols-3 gap-xl items-start">
-
-      <!-- Column 1: Locked Sidebar & Responsive Collapse -->
-      <section class="bg-surface border border-border rounded-card p-xl flex flex-col gap-md">
-        <div class="flex items-center justify-between">
-          <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">1. 锁定左侧栏与三级折叠</h2>
-          <span class="px-sm py-xs rounded-pill bg-raised text-ink font-badge text-badge-xs tabular-nums" data-design-text-token="badge-xs">256 / 1024 / 56px</span>
-        </div>
-        <p class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">固定拓扑：新任务/搜索 → 工作 → 资源 → 工作区（严格位于自动化下方）→ 左下角「账号与设置」。</p>
-
-        <div class="flex gap-md items-stretch">
-          <!-- Mini 256px Rail -->
-          <div class="flex-1 bg-sidebar border border-border-tertiary rounded-block p-md flex flex-col justify-between gap-md">
-            <div class="flex flex-col gap-xs font-body text-body-sm">
-              <div class="px-sm py-xs rounded-control bg-overlay text-ink flex items-center justify-between">
-                <span>新任务</span>
-                <span class="font-mono text-mono-code text-faint">⌘N</span>
-              </div>
-              <div class="pt-xs px-sm font-badge text-badge-xs text-faint">工作</div>
-              <div class="px-sm py-xs text-muted flex items-center justify-between">
-                <span>工作流 / 进行中 / 收件 / 成果</span>
-                <span class="px-xs py-xs rounded-pill bg-unread text-on-brand font-badge text-badge-xs tabular-nums">6</span>
-              </div>
-              <div class="pt-xs px-sm font-badge text-badge-xs text-faint">资源</div>
-              <div class="px-sm py-xs text-muted">专家 · 知识 · 扩展 · 自动化</div>
-              <div class="pt-xs px-sm font-badge text-badge-xs text-faint">工作区（自动化下方）</div>
-              <div class="px-sm py-xs text-muted truncate font-caption text-caption-sm">德国站 Listing 批量发布</div>
-            </div>
-            <div class="pt-sm border-t border-border-tertiary flex items-center gap-sm px-xs">
-              <span class="w-6 h-6 rounded-pill bg-primary text-on-primary flex items-center justify-center font-badge text-badge-xs shrink-0">李</span>
-              <div class="flex flex-col min-w-0">
-                <span class="font-body text-body-sm text-ink">账号与设置</span>
-                <span class="font-caption text-caption-sm text-faint tabular-nums">1,180 credits</span>
-              </div>
-            </div>
+      <!-- Header -->
+      <header class="flex items-end justify-between border-b border-border-tertiary pb-sm">
+        <div class="flex flex-col gap-xs">
+          <div class="flex items-center gap-sm">
+            <span class="font-badge text-badge-xs text-brand uppercase tracking-wider" data-design-text-token="badge-xs">LAYER 0 · SAGE DESIGN SYSTEM 3.0 ATELIER</span>
+            <span class="inline-flex items-center gap-xs font-caption text-caption-sm text-faint">
+              <span class="w-[6px] h-[6px] rounded-pill bg-brand"></span>
+              <span>宣纸暖石 Editorial Alabaster</span>
+            </span>
           </div>
-
-          <!-- Mini 56px Compact Rail (800px) -->
-          <div class="w-[56px] shrink-0 bg-sidebar border border-border-tertiary rounded-block py-md flex flex-col items-center justify-between">
-            <div class="flex flex-col items-center gap-sm">
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="-28 -5 225 230" class="w-6 h-6 shrink-0" fill="none" aria-hidden="true"><defs><linearGradient id="ribbon-body-fashion-light" x1="19" y1="55" x2="133" y2="193" gradientUnits="userSpaceOnUse"><stop stop-color="#D9D3C7"></stop><stop offset="1" stop-color="#6B665E"></stop></linearGradient><linearGradient id="ribbon-upper-fashion-light" x1="61" y1="89" x2="117" y2="27" gradientUnits="userSpaceOnUse"><stop stop-color="#111111"></stop><stop offset="1" stop-color="#6B665E"></stop></linearGradient><linearGradient id="ribbon-fold-fashion-light" x1="68" y1="94" x2="96" y2="146" gradientUnits="userSpaceOnUse"><stop stop-color="#6B665E"></stop><stop offset="1" stop-color="#111111"></stop></linearGradient><linearGradient id="ribbon-lower-fashion-light" x1="17" y1="207" x2="99" y2="151" gradientUnits="userSpaceOnUse"><stop stop-color="#6B665E"></stop><stop offset="1" stop-color="#111111"></stop></linearGradient></defs><g><path fill="url(#ribbon-body-fashion-light)" d="M101 27C72 32 38 49 18 72C3 89 3 108 20 121C35 133 58 141 79 147C54 157 28 164 12 176C-7 189-3 209 16 217C39 227 85 213 117 194C142 179 151 160 139 143C128 126 104 112 63 95C85 85 111 76 125 61C143 42 132 22 101 27Z"></path><path fill="url(#ribbon-upper-fashion-light)" d="M101 27C87 29 76 33 65 39C43 52 34 69 43 82C47 88 54 92 63 95C85 85 111 76 125 61C143 42 132 22 101 27Z"></path><path fill="url(#ribbon-fold-fashion-light)" d="M63 95C84 103 107 112 117 120C124 133 106 145 79 147C85 136 57 109 63 95Z"></path><path fill="url(#ribbon-lower-fashion-light)" d="M79 147C105 153 120 165 112 183C104 201 76 212 45 219C33 222 23 220 16 217C-3 209-7 189 12 176C28 164 54 157 79 147Z"></path><path fill="#C8102E" d="M144 0C148 15 150 18 165 22C150 26 148 29 144 44C140 29 138 26 123 22C138 18 140 15 144 0Z"></path></g></svg>
-              <span class="w-7 h-7 rounded-control bg-overlay flex items-center justify-center text-ink font-caption text-caption-sm">+</span>
-              <span class="w-7 h-7 rounded-control flex items-center justify-center text-muted font-caption text-caption-sm">⌘</span>
-            </div>
-            <span title="账号与设置" aria-label="账号与设置" class="w-7 h-7 rounded-pill bg-primary text-on-primary flex items-center justify-center font-badge text-badge-xs">李</span>
+          <h1 class="font-headline text-display-lg text-ink" data-design-text-token="display-lg">Sage Desktop 3.0 (Atelier) 导航、控件与 6 域矿物印章矩阵规范</h1>
+        </div>
+        <div class="flex items-center gap-md">
+          <div class="sage-s3-well px-md py-xs flex items-center gap-sm font-caption text-caption-sm text-muted">
+            <span class="w-[6px] h-[6px] rounded-pill bg-success"></span>
+            <span>零渐变 · 零盒套盒 · 零 opacity 禁用态 · WCAG 2.2 AA</span>
           </div>
         </div>
-      </section>
+      </header>
 
-      <!-- Column 2: Interactive Controls & Pill Padding Floor -->
-      <section class="bg-surface border border-border rounded-card p-xl flex flex-col gap-md">
-        <div class="flex items-center justify-between">
-          <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">2. 交互控件与胶囊底线</h2>
-          <span class="px-sm py-xs rounded-pill bg-surface border border-success/40 text-success font-badge text-badge-xs" data-design-text-token="badge-xs">ARIA 原生语义</span>
-        </div>
-        <p class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">开关、单选分段与下拉框均使用原生语义与足量内边距；所有带框状态胶囊强制 py-xs（4px）禁止 py-0。</p>
+      <!-- Row 1: 3-Column Spec Matrix -->
+      <div class="grid grid-cols-3 gap-lg items-stretch">
 
-        <div class="flex flex-col gap-md pt-xs">
-          <!-- Interactive Switches -->
-          <div class="flex items-center justify-between gap-sm pb-sm border-b border-border-tertiary">
-            <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">可切换开关 (`role=&#34;switch&#34;`)</span>
-            <button type="button" role="switch" aria-checked="true" aria-label="示例开关" class="w-10 h-6 rounded-pill bg-primary p-xs flex items-center justify-end shrink-0">
-              <span class="w-4 h-4 rounded-pill bg-on-primary"></span>
-            </button>
-          </div>
-          <div class="flex items-center justify-between gap-sm pb-sm border-b border-border-tertiary">
+        <!-- Column 1: Locked Sidebar & 5-Level Surface Ladder -->
+        <section class="sage-s2-card p-lg flex flex-col gap-md">
+          <div class="flex items-center justify-between">
             <div class="flex items-center gap-xs">
-              <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">企业策略锁定</span>
-              <span class="px-sm py-xs rounded-pill bg-surface border border-success/40 text-success font-badge text-badge-xs" data-design-text-token="badge-xs">已锁定</span>
+              <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">1. 锁定左侧栏与 5 级色调表面</h2>
+              <span title="固定拓扑：新任务/搜索 → 工作 → 资源 → 工作区（严格位于自动化下方）→ 左下角账号与设置" class="w-4 h-4 rounded-pill bg-raised text-faint inline-flex items-center justify-center font-badge text-badge-xs cursor-help">i</span>
             </div>
-            <button type="button" role="switch" aria-checked="true" aria-disabled="true" disabled aria-label="企业策略锁定开关" title="企业策略已锁定，无法在本地关闭" class="w-10 h-6 rounded-pill bg-raised border border-border-tertiary p-xs flex items-center justify-end shrink-0 cursor-not-allowed">
-              <span class="w-4 h-4 rounded-pill bg-faint"></span>
-            </button>
+            <span class="font-mono text-mono-code text-faint tabular-nums">256 / 52px</span>
           </div>
 
-          <!-- Segmented & Select -->
-          <div class="flex items-center justify-between gap-sm pb-sm border-b border-border-tertiary">
-            <div role="radiogroup" aria-label="示例分段" class="p-xs rounded-control bg-raised flex items-center gap-xs">
-              <button type="button" role="radio" aria-checked="true" class="px-sm py-xs rounded-control bg-surface text-ink font-body text-body-sm">浅色</button>
-              <button type="button" role="radio" aria-checked="false" class="px-sm py-xs rounded-control text-muted font-body text-body-sm">深色</button>
+          <div class="flex gap-sm items-stretch">
+            <!-- Mini 256px Rail -->
+            <div class="flex-1 bg-sidebar rounded-card p-sm flex flex-col justify-between gap-sm">
+              <div class="flex flex-col gap-xs font-body text-body-sm">
+                <div class="px-sm py-xs rounded-control bg-surface text-ink flex items-center justify-between" style="box-shadow: var(--sage-shadow-card);">
+                  <span>新任务</span>
+                  <span class="font-mono text-mono-code text-faint">⌘N</span>
+                </div>
+                <div class="pt-xs px-sm font-badge text-badge-xs text-faint">工作</div>
+                <div class="px-sm py-xs text-muted flex items-center justify-between">
+                  <span>进行中 / 收件</span>
+                  <span class="font-caption text-caption-sm text-faint tabular-nums">6 · 9</span>
+                </div>
+                <div class="pt-xs px-sm font-badge text-badge-xs text-faint">资源 · 工作区</div>
+                <div class="px-sm py-xs text-muted truncate font-caption text-caption-sm">德国站 Listing 批量发布</div>
+              </div>
+              <div class="pt-xs border-t border-border-tertiary flex items-center gap-sm px-xs">
+                <span class="w-6 h-6 rounded-pill bg-primary text-on-primary flex items-center justify-center font-badge text-badge-xs shrink-0">李</span>
+                <div class="flex flex-col min-w-0">
+                  <span class="font-body text-body-sm text-ink">账号与设置</span>
+                  <span class="font-caption text-caption-sm text-faint tabular-nums">1,180 credits</span>
+                </div>
+              </div>
             </div>
-            <select aria-label="示例下拉" class="pl-md pr-2xl py-xs rounded-control bg-canvas border border-border font-body text-body-sm text-ink">
-              <option selected>Claude 3.7 Sonnet</option>
-            </select>
+
+            <!-- Mini 52px Compact Rail -->
+            <div class="w-[52px] shrink-0 bg-sidebar rounded-card py-sm flex flex-col items-center justify-between">
+              <div class="flex flex-col items-center gap-xs">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="w-5 h-5 shrink-0" fill="none" aria-hidden="true">
+                  <path d="M15.5 5.5C11.5 5.5 7 7.8 7 10.6C7 13.2 17 11.4 17 14.5C17 17.3 12.5 19 8.5 18.5" stroke="#1C1917" stroke-width="2.1" stroke-linecap="round"></path>
+                  <circle cx="17.5" cy="6" r="2.2" fill="#B85A3A"></circle>
+                </svg>
+                <span class="w-7 h-7 rounded-control bg-surface flex items-center justify-center text-ink font-caption text-caption-sm" style="box-shadow: var(--sage-shadow-card);">+</span>
+                <span class="w-7 h-7 rounded-control flex items-center justify-center text-muted font-caption text-caption-sm">⌘</span>
+              </div>
+              <span class="w-6 h-6 rounded-pill bg-primary text-on-primary flex items-center justify-center font-badge text-badge-xs">李</span>
+            </div>
           </div>
 
-          <!-- Status Pills with py-xs -->
-          <div class="flex flex-wrap items-center gap-xs">
-            <span class="px-sm py-xs rounded-pill bg-surface border border-success/40 text-success font-badge text-badge-xs" data-design-text-token="badge-xs">低风险只读</span>
-            <span class="px-sm py-xs rounded-pill bg-surface border border-warning/50 text-warning font-badge text-badge-xs" data-design-text-token="badge-xs">需要确认</span>
-            <span class="px-sm py-xs rounded-pill bg-raised text-danger font-badge text-badge-xs" data-design-text-token="badge-xs">高危写入</span>
-            <span class="px-sm py-xs rounded-pill bg-primary text-on-primary font-badge text-badge-xs" data-design-text-token="badge-xs">使用中</span>
+          <!-- 5-Level Solid Surface Ladder Swatches -->
+          <div class="flex flex-col gap-xs pt-xs border-t border-border-tertiary">
+            <span class="font-badge text-badge-xs text-faint">5 级纯实色色调表面阶梯（零渐变）</span>
+            <div class="grid grid-cols-5 gap-xs text-center font-mono text-mono-code">
+              <div class="p-xs rounded-control bg-sidebar text-ink"><div class="text-[11px] font-semibold">S0</div><div class="text-[10px] text-faint">#F3F0EA</div></div>
+              <div class="p-xs rounded-control bg-canvas border border-border-tertiary text-ink"><div class="text-[11px] font-semibold">S1</div><div class="text-[10px] text-faint">#FCFBF8</div></div>
+              <div class="p-xs rounded-control bg-surface border border-border text-ink"><div class="text-[11px] font-semibold">S2</div><div class="text-[10px] text-faint">#FFFFFF</div></div>
+              <div class="p-xs rounded-control sage-s3-well text-ink"><div class="text-[11px] font-semibold">S3</div><div class="text-[10px] text-faint">#EFECE5</div></div>
+              <div class="p-xs rounded-control bg-surface border border-[#E2DCD2] text-ink" style="box-shadow: var(--sage-shadow-floating);"><div class="text-[11px] font-semibold">S4</div><div class="text-[10px] text-faint">#FFFFFF</div></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Column 2: 4-Tier Buttons, 8-State Lifecycle, Sliding Pill & Micro-Dots -->
+        <section class="sage-s2-card p-lg flex flex-col gap-3">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-xs">
+              <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">2. 四档按钮、8 态闭环与微圆点</h2>
+              <span title="全部开关与分段采用原生 ARIA 语义；禁用态采用实底低对比度色块，禁止使用 opacity" class="w-4 h-4 rounded-pill bg-raised text-faint inline-flex items-center justify-center font-badge text-badge-xs cursor-help">i</span>
+            </div>
+            <span class="inline-flex items-center gap-xs font-caption text-caption-sm text-success">
+              <span class="w-[6px] h-[6px] rounded-pill bg-success"></span>
+              <span>ARIA 原生</span>
+            </span>
           </div>
 
-          <!-- Submit-Lock State & Balance Sync Placeholder Rule -->
-          <div class="pt-sm border-t border-border-tertiary flex flex-col gap-xs">
-            <div class="flex items-center justify-between gap-sm">
-              <span class="font-caption text-caption-sm text-faint">防连点提交锁（实底态 · 禁 opacity）</span>
-              <button type="button" disabled aria-busy="true" class="px-md py-xs rounded-control bg-disabled text-disabled-text border border-border font-body text-body-sm inline-flex items-center gap-xs cursor-wait shrink-0">
-                <span class="w-2 h-2 rounded-pill bg-faint"></span>
+          <!-- 4-Tier Button Hierarchy (>=12px gap) -->
+          <div class="flex flex-wrap items-center gap-3 pb-3 border-b border-border-tertiary">
+            <button type="button" class="px-md py-xs rounded-control bg-primary text-on-primary font-body text-body-sm shrink-0">Filled 主钮</button>
+            <button type="button" class="px-md py-xs rounded-control sage-s3-well text-ink font-body text-body-sm shrink-0">S3 Tonal</button>
+            <button type="button" class="px-md py-xs rounded-control bg-surface border border-border text-ink font-body text-body-sm shrink-0">Outlined</button>
+            <button type="button" class="px-md py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm shrink-0">Ghost</button>
+          </div>
+
+          <!-- 8-State Button Lifecycle Closure -->
+          <div class="flex flex-col gap-2 pb-3 border-b border-border-tertiary">
+            <span class="font-badge text-badge-xs text-faint">按钮点击全状态闭环（零 opacity）</span>
+            <div class="flex flex-wrap items-center gap-3">
+              <button type="button" class="px-sm py-1 rounded-control sage-s3-well text-ink font-caption text-caption-sm shrink-0">Default</button>
+              <button type="button" class="px-sm py-1 rounded-control bg-[#EBE6DC] text-ink font-caption text-caption-sm shrink-0">Hover</button>
+              <button type="button" class="px-sm py-1 rounded-control bg-[#E4DED2] text-ink font-caption text-caption-sm scale-[0.985] shrink-0">Pressed</button>
+              <button type="button" class="px-sm py-1 rounded-control sage-s3-well text-ink font-caption text-caption-sm ring-2 ring-brand ring-offset-2 ring-offset-surface shrink-0">Focus-Visible</button>
+              <button type="button" disabled aria-busy="true" class="px-sm py-1 rounded-control sage-disabled-solid font-caption text-caption-sm inline-flex items-center gap-xs shrink-0">
+                <span class="w-2.5 h-2.5 rounded-pill border-[1.5px] border-[#6B655D] border-t-transparent"></span>
                 <span>提交中…</span>
               </button>
-            </div>
-            <div class="flex items-center justify-between gap-sm">
-              <span class="font-caption text-caption-sm text-faint">余额同步前占位（禁提前渲染 0）</span>
-              <span class="px-sm py-xs rounded-control bg-raised text-faint font-mono text-mono-code tabular-nums">同步中 · — credits</span>
+              <button type="button" class="px-sm py-1 rounded-control bg-[#EAF3EE] text-success font-caption text-caption-sm inline-flex items-center gap-xs shrink-0">
+                <span>✓ 已复制</span>
+              </button>
             </div>
           </div>
+
+          <!-- 36x22px Switch & Sliding Pill (>=12px gap) -->
+          <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-border-tertiary">
+            <div class="flex items-center gap-3 shrink-0">
+              <button type="button" role="switch" aria-checked="true" aria-label="示例开关" class="w-9 h-[22px] rounded-pill bg-primary p-[3px] flex items-center justify-end shrink-0" title="示例开关">
+                <span class="w-4 h-4 rounded-pill bg-on-primary"></span>
+              </button>
+              <span class="font-body text-body-sm text-ink">36×22px 开关</span>
+            </div>
+            <div role="radiogroup" aria-label="Sliding Pill 分段" class="p-[3px] rounded-[10px] bg-raised flex items-center gap-[2px] shrink-0">
+              <button type="button" role="radio" aria-checked="true" class="px-sm py-1 rounded-[7px] bg-surface text-ink font-caption text-caption-sm" style="box-shadow: var(--sage-shadow-card);">宣纸暖石</button>
+              <button type="button" role="radio" aria-checked="false" class="px-sm py-1 rounded-[7px] text-muted font-caption text-caption-sm">黑曜石</button>
+            </div>
+          </div>
+
+          <!-- 6px Semantic Micro-Dots (>=12px gap) -->
+          <div class="flex flex-wrap items-center gap-3 pb-3 border-b border-border-tertiary font-caption text-caption-sm">
+            <span class="inline-flex items-center gap-xs text-success shrink-0"><span class="w-[6px] h-[6px] rounded-pill bg-success"></span><span>低风险只读</span></span>
+            <span class="inline-flex items-center gap-xs text-warning shrink-0"><span class="w-[6px] h-[6px] rounded-pill bg-warning"></span><span>需要确认</span></span>
+            <span class="inline-flex items-center gap-xs text-danger shrink-0"><span class="w-[6px] h-[6px] rounded-pill bg-danger"></span><span>高危写入</span></span>
+            <span class="inline-flex items-center gap-xs text-brand shrink-0"><span class="w-[6px] h-[6px] rounded-pill bg-brand"></span><span>当前焦点</span></span>
+          </div>
+
+          <!-- Auto-Update Progress Micro-Pill & Balance Placeholder -->
+          <div class="flex flex-col gap-2">
+            <div class="flex items-center justify-between gap-3">
+              <span class="inline-flex items-center gap-xs px-sm py-1 rounded-pill sage-s3-well font-caption text-caption-sm text-ink tabular-nums shrink-0">
+                <span class="w-[6px] h-[6px] rounded-pill bg-brand"></span>
+                <span>下载更新 64%</span>
+              </span>
+              <span class="text-faint font-caption text-caption-sm">→</span>
+              <span class="inline-flex items-center gap-xs px-sm py-1 rounded-pill bg-[#EAF3EE] font-caption text-caption-sm text-success tabular-nums shrink-0">
+                <span class="w-[6px] h-[6px] rounded-pill bg-success"></span>
+                <span>更新已就绪 v0.3.5</span>
+              </span>
+            </div>
+            <div class="flex items-center justify-between gap-3">
+              <span class="font-caption text-caption-sm text-faint">余额同步前占位</span>
+              <span class="sage-s3-well px-sm py-1 text-faint font-mono text-mono-code tabular-nums shrink-0">同步中 · — credits</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Column 3: 6-Domain Mineral Seal Palette & 5-Theme Matrix -->
+        <section class="sage-s2-card p-lg flex flex-col gap-md">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-xs">
+              <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">3. 53 专家 6 域矿物印章与主题</h2>
+              <span title="53 位跨境专家按 6 个业务域分配低饱和矿物色，严守零渐变与高对比度" class="w-4 h-4 rounded-pill bg-raised text-faint inline-flex items-center justify-center font-badge text-badge-xs cursor-help">i</span>
+            </div>
+            <span class="font-mono text-mono-code text-faint tabular-nums">6 Seals · 5 Themes</span>
+          </div>
+
+          <!-- 6-Domain Mineral Seals -->
+          <div class="grid grid-cols-3 gap-xs">
+            <div class="sage-s3-well p-xs flex items-center gap-xs">
+              <span class="w-6 h-6 rounded-pill seal-pine flex items-center justify-center font-badge text-badge-xs shrink-0">望</span>
+              <span class="font-caption text-caption-sm text-ink truncate">增长洞察 · 松烟青</span>
+            </div>
+            <div class="sage-s3-well p-xs flex items-center gap-xs">
+              <span class="w-6 h-6 rounded-pill seal-terracotta flex items-center justify-center font-badge text-badge-xs shrink-0">律</span>
+              <span class="font-caption text-caption-sm text-ink truncate">合规风控 · 陶土红</span>
+            </div>
+            <div class="sage-s3-well p-xs flex items-center gap-xs">
+              <span class="w-6 h-6 rounded-pill seal-amber flex items-center justify-center font-badge text-badge-xs shrink-0">知</span>
+              <span class="font-caption text-caption-sm text-ink truncate">财务供应链 · 琥珀檀</span>
+            </div>
+            <div class="sage-s3-well p-xs flex items-center gap-xs">
+              <span class="w-6 h-6 rounded-pill seal-mist flex items-center justify-center font-badge text-badge-xs shrink-0">叙</span>
+              <span class="font-caption text-caption-sm text-ink truncate">内容视觉 · 烟霞紫</span>
+            </div>
+            <div class="sage-s3-well p-xs flex items-center gap-xs">
+              <span class="w-6 h-6 rounded-pill seal-moss flex items-center justify-center font-badge text-badge-xs shrink-0">同</span>
+              <span class="font-caption text-caption-sm text-ink truncate">运营履约 · 苔藓绿</span>
+            </div>
+            <div class="sage-s3-well p-xs flex items-center gap-xs">
+              <span class="w-6 h-6 rounded-pill seal-charcoal flex items-center justify-center font-badge text-badge-xs shrink-0">枢</span>
+              <span class="font-caption text-caption-sm text-ink truncate">总控编排 · 暖炭墨</span>
+            </div>
+          </div>
+
+          <!-- 5-Theme Matrix (Updated Default: fashion-editorial #B85A3A · 12px) -->
+          <div class="flex flex-col gap-xs pt-xs border-t border-border-tertiary">
+            <div class="px-sm py-xs rounded-control bg-raised flex items-center justify-between">
+              <span class="font-body text-body-sm text-ink font-medium">时尚 · 编辑（宣纸暖石 Editorial Alabaster）</span>
+              <span class="font-mono text-mono-code text-brand tabular-nums">#B85A3A · 12px</span>
+            </div>
+            <div class="px-sm py-xs rounded-control bg-raised flex items-center justify-between">
+              <span class="font-body text-body-sm text-ink">sage（标准·稳重）</span>
+              <span class="font-mono text-mono-code text-muted tabular-nums">#396397 · 14px</span>
+            </div>
+            <div class="px-sm py-xs rounded-control bg-raised flex items-center justify-between">
+              <span class="font-body text-body-sm text-ink">sharp-electric（新锐·电光）</span>
+              <span class="font-mono text-mono-code text-muted tabular-nums">#5b3df5 · 18px</span>
+            </div>
+            <div class="px-sm py-xs rounded-control bg-raised flex items-center justify-between">
+              <span class="font-body text-body-sm text-ink">comfortable-legible / minimal-focus</span>
+              <span class="font-mono text-mono-code text-muted tabular-nums">12px / 7px</span>
+            </div>
+          </div>
+        </section>
+
+      </div>
+
+      <!-- Row 2: Session Workflow Billing 8-State Constraint Matrix -->
+      <section class="sage-s2-card p-lg flex flex-col gap-sm">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-xs">
+            <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">4. 会话工作流计费卡 8 态约束矩阵</h2>
+            <span title="全小写 credits · tabular-nums · 零 ERR_* 裸码 · 余额同步前显示骨架/—" class="w-4 h-4 rounded-pill bg-raised text-faint inline-flex items-center justify-center font-badge text-badge-xs cursor-help">i</span>
+          </div>
+          <span class="font-caption text-caption-sm text-faint tabular-nums">全小写 credits · tabular-nums · 零 ERR_* 裸码 · 余额同步前显示 —</span>
+        </div>
+        <div class="grid grid-cols-4 gap-sm font-caption text-caption-sm">
+          <div class="sage-s3-well px-md py-sm flex items-center justify-between"><span class="text-ink">1. 报价确认</span><span class="text-muted">预留额度 · 防连点锁</span></div>
+          <div class="sage-s3-well px-md py-sm flex items-center justify-between"><span class="text-ink">2. 报价过期重算</span><span class="inline-flex items-center gap-xs text-warning"><span class="w-[6px] h-[6px] rounded-pill bg-warning"></span>刷新报价</span></div>
+          <div class="sage-s3-well px-md py-sm flex items-center justify-between"><span class="text-ink">3. 加购到账续跑</span><span class="inline-flex items-center gap-xs text-success"><span class="w-[6px] h-[6px] rounded-pill bg-success"></span>自动解锁</span></div>
+          <div class="sage-s3-well px-md py-sm flex items-center justify-between"><span class="text-ink">4. 异常中断重试</span><span class="inline-flex items-center gap-xs text-danger"><span class="w-[6px] h-[6px] rounded-pill bg-danger"></span>免重传</span></div>
+          <div class="sage-s3-well px-md py-sm flex items-center justify-between"><span class="text-ink">5. 部分交付计费</span><span class="inline-flex items-center gap-xs text-success"><span class="w-[6px] h-[6px] rounded-pill bg-success"></span>按合格数实扣</span></div>
+          <div class="sage-s3-well px-md py-sm flex items-center justify-between"><span class="text-ink">6. 申诉补充材料</span><span class="text-muted">律 · 律衡复核</span></div>
+          <div class="sage-s3-well px-md py-sm flex items-center justify-between"><span class="text-ink">7. 申诉成立退费</span><span class="inline-flex items-center gap-xs text-success"><span class="w-[6px] h-[6px] rounded-pill bg-success"></span>退回共享池</span></div>
+          <div class="sage-s3-well px-md py-sm flex items-center justify-between"><span class="text-ink">8. 申诉维持原判</span><span class="text-muted">附证据链说明</span></div>
         </div>
       </section>
 
-      <!-- Column 3: 5-Theme Matrix, Dynamic Type & Resilience -->
-      <section class="bg-surface border border-border rounded-card p-xl flex flex-col gap-md">
+      <!-- Row 3: Concentric Radii, Tri-State Avatar Geometry, Optical Typography & Tactile Keycaps -->
+      <section class="sage-s3-well px-lg py-sm flex flex-col gap-1.5 font-caption text-caption-sm">
         <div class="flex items-center justify-between">
-          <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">3. 主题矩阵、字号与韧性态</h2>
-          <span class="px-sm py-xs rounded-pill bg-raised text-ink font-badge text-badge-xs tabular-nums" data-design-text-token="badge-xs">5 Themes · 13–34px</span>
-        </div>
-        <p class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">五套主题 × 浅/深双色面均满足 &gt;=4.5:1 对比度；x-large 下单行控件解锁 min-height: 36px；断网保留本地草稿。</p>
-
-        <div class="flex flex-col gap-xs">
-          <div class="p-sm rounded-block bg-raised flex items-center justify-between">
-            <span class="font-body text-body-sm text-ink">fashion-editorial（时尚·编辑）</span>
-            <span class="font-mono text-mono-code text-brand tabular-nums">#c81e34 · 10px</span>
+          <div class="flex items-center gap-md text-muted tabular-nums">
+            <span class="text-ink font-medium">同心圆角阶梯</span>
+            <span>Tier 1 控件/内槽 <strong class="font-mono text-ink">8px</strong></span>
+            <span>Tier 2 卡片/浮层 <strong class="font-mono text-ink">12px</strong></span>
+            <span>Tier 3 模态/悬浮岛 <strong class="font-mono text-ink">16px</strong></span>
+            <span>Tier 4 胶囊/微点 <strong class="font-mono text-ink">999px</strong></span>
           </div>
-          <div class="p-sm rounded-block bg-raised flex items-center justify-between">
-            <span class="font-body text-body-sm text-ink">sage（标准·稳重）</span>
-            <span class="font-mono text-mono-code text-muted tabular-nums">#396397 · 14px</span>
-          </div>
-          <div class="p-sm rounded-block bg-raised flex items-center justify-between">
-            <span class="font-body text-body-sm text-ink">sharp-electric（新锐·电光）</span>
-            <span class="font-mono text-mono-code text-muted tabular-nums">#5b3df5 · 18px</span>
-          </div>
-          <div class="p-sm rounded-block bg-raised flex items-center justify-between">
-            <span class="font-body text-body-sm text-ink">comfortable-legible（舒适·易读）</span>
-            <span class="font-mono text-mono-code text-muted tabular-nums">#0f5e6b · 12px</span>
-          </div>
-          <div class="p-sm rounded-block bg-raised flex items-center justify-between">
-            <span class="font-body text-body-sm text-ink">minimal-focus（极简·专注）</span>
-            <span class="font-mono text-mono-code text-muted tabular-nums">#b53508 · 7px</span>
+          <div class="flex items-center gap-md text-muted">
+            <span class="text-ink font-medium">三态几何头像</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-5 h-5 rounded-full bg-primary text-on-primary inline-flex items-center justify-center text-[10px] font-medium">李</span><span>人类 <strong class="font-mono text-ink">999px</strong></span></span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-5 h-5 rounded-[8px] seal-terracotta inline-flex items-center justify-center text-[10px] font-medium"><span style="transform:translateY(-0.5px)">律</span></span><span>53 专家 <strong class="font-mono text-ink">8px</strong></span></span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-5 h-5 rounded-[6px] bg-surface border border-border text-ink inline-flex items-center justify-center text-[10px] font-mono">⚙</span><span>器物/扩展 <strong class="font-mono text-ink">6px</strong></span></span>
           </div>
         </div>
-
-        <div class="pt-sm border-t border-border-tertiary flex items-center justify-between font-caption text-caption-sm text-muted">
-          <span>断网只读 + 本地草稿保底</span>
-          <span class="px-sm py-xs rounded-pill bg-surface border border-warning/50 text-warning font-badge text-badge-xs">stale-offline</span>
+        <div class="pt-1.5 border-t border-border-tertiary flex items-center justify-between text-muted tabular-nums">
+          <div class="flex items-center gap-md">
+            <span class="text-ink font-medium">CJK × Latin 光学字距</span>
+            <span>标题 <strong class="font-mono text-ink">-0.02em</strong></span>
+            <span>正文 <strong class="font-mono text-ink">14px · +0.01em · 1.72</strong></span>
+            <span>微眉标 <strong class="font-mono text-ink">11.5px · +0.06em</strong></span>
+            <span>Icon 热区 <strong class="font-mono text-ink">≥ 28×28px</strong></span>
+          </div>
+          <div class="flex items-center gap-sm">
+            <span class="text-ink font-medium">实色底沿键帽</span>
+            <kbd class="px-1.5 py-0.5 rounded-[5px] bg-surface border border-[#DDD6CA] border-b-2 text-[11px] font-mono text-ink leading-none">⌘K</kbd>
+            <kbd class="px-1.5 py-0.5 rounded-[5px] bg-surface border border-[#DDD6CA] border-b-2 text-[11px] font-mono text-ink leading-none">Esc</kbd>
+            <kbd class="px-1.5 py-0.5 rounded-[5px] bg-surface border border-[#DDD6CA] border-b-2 text-[11px] font-mono text-ink leading-none">Shift+↵</kbd>
+          </div>
         </div>
       </section>
 
     </div>
-
-    <!-- Session Workflow Billing 8-State Constraint Matrix -->
-    <section class="bg-surface border border-border rounded-card p-lg flex flex-col gap-sm">
-      <div class="flex items-center justify-between">
-        <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">4. 会话工作流计费卡 8 态约束矩阵</h2>
-        <span class="font-caption text-caption-sm text-faint tabular-nums">全小写 credits · tabular-nums · 零 ERR_* 裸码 · 余额同步前显示骨架/—</span>
-      </div>
-      <div class="grid grid-cols-4 gap-sm font-caption text-caption-sm">
-        <div class="p-sm rounded-block bg-raised flex items-center justify-between"><span class="text-ink">1. 报价确认</span><span class="text-muted">预留额度 · 防连点锁</span></div>
-        <div class="p-sm rounded-block bg-raised flex items-center justify-between"><span class="text-ink">2. 报价过期重算</span><span class="text-warning">刷新报价 · 0 重复扣费</span></div>
-        <div class="p-sm rounded-block bg-raised flex items-center justify-between"><span class="text-ink">3. 加购到账续跑</span><span class="text-success">自动解锁 · 一键继续</span></div>
-        <div class="p-sm rounded-block bg-raised flex items-center justify-between"><span class="text-ink">4. 异常中断重试</span><span class="text-danger">免重传 · 中文诊断</span></div>
-        <div class="p-sm rounded-block bg-raised flex items-center justify-between"><span class="text-ink">5. 部分交付计费</span><span class="text-success">仅按合格数实扣</span></div>
-        <div class="p-sm rounded-block bg-raised flex items-center justify-between"><span class="text-ink">6. 申诉补充材料</span><span class="text-muted">律 · 律衡复核</span></div>
-        <div class="p-sm rounded-block bg-raised flex items-center justify-between"><span class="text-ink">7. 申诉成立退费</span><span class="text-success">原路退回共享池</span></div>
-        <div class="p-sm rounded-block bg-raised flex items-center justify-between"><span class="text-ink">8. 申诉维持原判</span><span class="text-muted">附证据链说明</span></div>
-      </div>
-    </section>
-
-  </div>
   </div>
 
 

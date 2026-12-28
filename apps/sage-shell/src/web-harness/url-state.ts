@@ -8,6 +8,7 @@ import { M4_SCENARIO_DEFAULT_PAGE, M4_SCENARIO_IDS, type M4ScenarioId } from './
 import { M5_SCENARIO_DEFAULT_PAGE, M5_SCENARIO_IDS, type M5ScenarioId } from './harness-scenario-presets-m5.js'
 import { M61_SCENARIO_DEFAULT_PAGE, M61_SCENARIO_IDS, type M61ScenarioId } from './harness-scenario-presets-m61.js'
 import { U3_SCENARIO_DEFAULT_PAGE, U3_SCENARIO_IDS, type U3ScenarioId } from './harness-scenario-presets-u3.js'
+import { D85_SCENARIO_DEFAULT_PAGE, D85_SCENARIO_IDS, type D85ScenarioId } from './harness-scenario-presets-d85.js'
 
 declare const __SAGE_HARNESS_LOCK_OFFLINE__: boolean | undefined
 
@@ -63,6 +64,7 @@ export type HarnessScenarioId =
   | M5ScenarioId
   | M61ScenarioId
   | U3ScenarioId
+  | D85ScenarioId
 
 export interface HarnessUrlState {
   readonly mode: HarnessMode
@@ -158,6 +160,7 @@ export const HARNESS_SCENARIO_IDS: readonly HarnessScenarioId[] = [
   ...M5_SCENARIO_IDS,
   ...M61_SCENARIO_IDS,
   ...U3_SCENARIO_IDS,
+  ...D85_SCENARIO_IDS,
 ]
 
 const SCENARIO_DEFAULT_PAGE: Readonly<Partial<Record<HarnessScenarioId, Page>>> = {
@@ -173,6 +176,7 @@ const SCENARIO_DEFAULT_PAGE: Readonly<Partial<Record<HarnessScenarioId, Page>>> 
   ...M5_SCENARIO_DEFAULT_PAGE,
   ...M61_SCENARIO_DEFAULT_PAGE,
   ...U3_SCENARIO_DEFAULT_PAGE,
+  ...D85_SCENARIO_DEFAULT_PAGE,
 }
 
 export const DEFAULT_HARNESS_URL_STATE: HarnessUrlState = {
@@ -230,11 +234,13 @@ export function readHarnessUrlState(search: string): HarnessUrlState {
   const stageModeRaw = params.get('stageMode')
   const stageMode: HarnessStageMode = stageModeRaw === 'companion-browser' || stageModeRaw === 'parallel-subruns' || stageModeRaw === 'artifact'
     ? stageModeRaw
-    : ''
+    : (scenarioRaw === 'd85-101b-narrow-1024-dual-stage' ? 'companion-browser' : '')
   const d4Raw = params.get('d4Scene')
   const d4Scene: HarnessD4Scene = d4Raw === 'a08g' || d4Raw === 'a08h'
     ? d4Raw
-    : (scenarioRaw === 'a08g' || scenarioRaw === 'a08h' ? scenarioRaw : '')
+    : (scenarioRaw === 'a08g' || scenarioRaw === 'a08g-multimodal-stage'
+      ? 'a08g'
+      : (scenarioRaw === 'a08h' || scenarioRaw === 'a08h-visual-clarify-draft' ? 'a08h' : ''))
 
   const overlay: HarnessOverlayMode = overlayRaw === 'onion' || overlayRaw === 'diff' ? overlayRaw : 'off'
   const opacityNum = opacityRaw === null ? Number.NaN : Number(opacityRaw)

@@ -268,22 +268,22 @@ describe('Wave M1: Stitch V2 (11167952065278097692) Baseline, CSS Slimming, Mono
 
     expect(baselineIndex.authority.projectId).toBe('11167952065278097692')
     expect(baselineIndex.authority.projectName).toBe('SageOS_APP_V2.0')
-    expect(baselineIndex.counts.expected).toBe(165)
-    expect(baselineIndex.counts.synced).toBe(165)
-    expect(baselineIndex.screens).toHaveLength(165)
+    expect(baselineIndex.counts.expected).toBe(172)
+    expect(baselineIndex.counts.synced).toBe(172)
+    expect(baselineIndex.screens).toHaveLength(172)
 
     const appScreens = baselineIndex.screens.filter((item) => item.title.startsWith('App端'))
-    expect(appScreens).toHaveLength(155)
-    expect(Object.keys(viewportManifest.screens)).toHaveLength(165)
+    expect(appScreens).toHaveLength(162)
+    expect(Object.keys(viewportManifest.screens)).toHaveLength(172)
 
     const node03c = baselineIndex.screens.find((item) => item.screenId === 'node_14815701862067649235')
     expect(node03c?.title).toBe('App端 · 03c 新建任务（标准 · 稳重主题对照）')
 
     expect(coverageMap.authorityProject).toBe('projects/11167952065278097692')
-    expect(coverageMap.totalAppScreens).toBe(155)
-    expect(coverageMap.coveredCount).toBe(155)
-    expect(coverageMap.screens).toHaveLength(155)
-    expect(STITCH_V2_APP_SCREENS).toHaveLength(155)
+    expect(coverageMap.totalAppScreens).toBe(162)
+    expect(coverageMap.coveredCount).toBe(162)
+    expect(coverageMap.screens).toHaveLength(162)
+    expect(STITCH_V2_APP_SCREENS).toHaveLength(162)
 
     const attrs = new Map<string, string>()
     applyDevicePreferencesToRoot(

@@ -52,7 +52,7 @@ const GHOST_NAMES = ['林溪', '言觅', '周宁', '望舒', '青崖', '知微',
 
 const CHINESE_CHAR_RE = /[\u4e00-\u9fff]/u
 
-const NO_SIDEBAR_CODES = new Set(['01', '01b', '02', '83'])
+const NO_SIDEBAR_CODES = new Set(['01', '01b', '02', '83', '83b'])
 const DETAIL_DRAWER_CODES = new Set([
   'A01c', 'A02', 'A02b', 'A02c', 'A03', 'A04', '48b',
   'A16', 'A16b', 'A20c', 'A21', 'A21b', 'A18', '45',
@@ -73,6 +73,9 @@ const MODAL_SPEC_WIDTHS: Readonly<Partial<Record<string, number>>> = {
   '56': 520,
   '39b': 640,
   '26': 580,
+  // Wave D8.5 adds 70b (520px S4 add-model modal) and 69b (440px z-80 workspace lockscreen modal).
+  '70b': 520,
+  '69b': 440,
 }
 const MODAL_CODES = new Set([...Object.keys(MODAL_SPEC_WIDTHS), '04'])
 const THEME_RADIUS_CODES = new Set(['03', '03c', 'T01', 'T02', 'T03', 'T04', 'T06', 'T07', 'T08', 'T09'])
@@ -507,10 +510,10 @@ describe('Wave M6 (ADR-0697): 148/148 Stitch V2 grand slam coverage, 120-combo m
 
     expect(HARNESS_SCENARIO_IDS.length).toBeGreaterThanOrEqual(82)
     expect(D04_05_FORBIDDEN_RULES).toHaveLength(24)
-    expect(coverageMap.totalAppScreens).toBe(155)
-    expect(coverageMap.coveredCount).toBe(155)
-    expect(coverageMap.screens).toHaveLength(155)
-    expect(STITCH_V2_APP_SCREENS).toHaveLength(155)
+    expect(coverageMap.totalAppScreens).toBe(162)
+    expect(coverageMap.coveredCount).toBe(162)
+    expect(coverageMap.screens).toHaveLength(162)
+    expect(STITCH_V2_APP_SCREENS).toHaveLength(162)
 
     const danglingScenarios: string[] = []
     const invalidPages: string[] = []
@@ -552,7 +555,7 @@ describe('Wave M6 (ADR-0697): 148/148 Stitch V2 grand slam coverage, 120-combo m
     expect(missingIdx, 'missing baseline-index entries').toEqual([])
     expect(missingV2, 'missing stitch-v2-screen-states.ts entries').toEqual([])
     expect(stateMismatches, 'coverage-map vs stitch-v2-screen-states drift').toEqual([])
-    expect(uniqueStateKeys.size, 'expected 155 unique full screen states').toBe(155)
+    expect(uniqueStateKeys.size, 'expected 162 unique full screen states').toBe(162)
     expect(missingPng, `missing baseline PNGs in ${baselinePngDir}`).toEqual([])
 
     const failedRoutes: string[] = []
@@ -944,6 +947,8 @@ describe('Wave M6 (ADR-0697): 148/148 Stitch V2 grand slam coverage, 120-combo m
         readinessPredicates.push('document.querySelector(".onboarding-card") !== null')
       } else if (screen.code === '83') {
         readinessPredicates.push('document.querySelectorAll(".s83-matrix .state-panel").length >= 4')
+      } else if (screen.code === '83b') {
+        readinessPredicates.push('document.querySelectorAll(".s83b-empty-matrix .s83b-grid > div").length >= 4')
       } else if (screen.code === '55b') {
         readinessPredicates.push('document.querySelector("[data-surface=\\"55b\\"]") !== null')
       } else {
@@ -1033,7 +1038,9 @@ describe('Wave M6 (ADR-0697): 148/148 Stitch V2 grand slam coverage, 120-combo m
                 ? document.querySelector('.onboarding-card')
                 : ${JSON.stringify(screen.code)} === '83'
                   ? document.querySelector('.s83-matrix-main')
-                  : null;
+                  : ${JSON.stringify(screen.code)} === '83b'
+                    ? document.querySelector('.s83b-grid')
+                    : null;
           const cardR = isVisible(cardEl) ? cardEl.getBoundingClientRect() : null;
           const drawerSel = ${JSON.stringify(DETAIL_DRAWER_CODES.has(screen.code) ? DETAIL_DRAWER_SELECTOR : DRAWER_SELECTOR)};
           const drawerEl = Array.from(document.querySelectorAll(drawerSel)).find(isVisible) || null;
@@ -1042,7 +1049,9 @@ describe('Wave M6 (ADR-0697): 148/148 Stitch V2 grand slam coverage, 120-combo m
           const modalCandidates = Array.from(document.querySelectorAll(${JSON.stringify(`${MODAL_SELECTOR}, ${modalRoleSelector}`)}))
             .filter((el) => ${JSON.stringify(modalAllowedRoles)}.includes(el.getAttribute('role') || '') && isVisible(el))
             .filter((el) => !el.matches('.sage-side-chat-drawer, .composer-advanced-popover, .small-menu, .settings-nav-panel, .wf-detail-drawer, .plugin-drawer, .connector-drawer, .inbox-channels-drawer'));
-          const modalEl = modalCandidates.find((el) => el.matches(${JSON.stringify(MODAL_SELECTOR)})) || modalCandidates[0] || null;
+          const modalEl = ${JSON.stringify(screen.code)} === '69b'
+            ? (Array.from(document.querySelectorAll('.sage-lockscreen-card')).find(isVisible) || null)
+            : (modalCandidates.find((el) => el.matches(${JSON.stringify(MODAL_SELECTOR)})) || modalCandidates[0] || null);
           const modalCs = modalEl ? getComputedStyle(modalEl) : null;
           const modalR = modalEl ? modalEl.getBoundingClientRect() : null;
           const desktopEl = document.querySelector('.sage-desktop');
@@ -1155,12 +1164,12 @@ describe('Wave M6 (ADR-0697): 148/148 Stitch V2 grand slam coverage, 120-combo m
         if (probe.scrollWidth > probe.clientWidth) {
           screenErrors.push(`overflow ${String(probe.scrollWidth)}>${String(probe.clientWidth)}`)
         }
-      } else if (screen.width === 800) {
+      } else if (screen.width === 800 || screen.code === '101b') {
         if (probe.sidebar === null || probe.sidebar.width < 51 || probe.sidebar.width > 53) {
-          screenErrors.push(`narrow-800 sidebar w=${probe.sidebar === null ? 'missing' : String(Math.round(probe.sidebar.width))}`)
+          screenErrors.push(`collapsed sidebar w=${probe.sidebar === null ? 'missing' : String(Math.round(probe.sidebar.width))}`)
         }
         if (probe.scrollWidth > probe.clientWidth) {
-          screenErrors.push(`narrow-800 overflow ${String(probe.scrollWidth)}>${String(probe.clientWidth)}`)
+          screenErrors.push(`narrow overflow ${String(probe.scrollWidth)}>${String(probe.clientWidth)}`)
         }
       } else {
         if (probe.sidebar === null || probe.sidebar.width < 255 || probe.sidebar.width > 257) {

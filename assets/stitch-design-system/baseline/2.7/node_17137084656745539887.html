@@ -3,7 +3,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>App端 · 83 四类通用异常态</title>
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-  <script id="tailwind-config" data-stitch-original-src="d8e8c97f0fb39332===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+  <script id="tailwind-config" data-stitch-original-src="8f9ce41da471915c===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
 globalThis.tailwind = globalThis.tailwind || {};
 globalThis.tailwind.config = {
   darkMode: 'class',
@@ -28,45 +28,47 @@ globalThis.tailwind.config = {
         'quaternary': 'rgb(var(--sage-quaternary-rgb) / <alpha-value>)',
         'border': 'rgb(var(--sage-border-rgb) / <alpha-value>)',
         'border-tertiary': 'rgb(var(--sage-border-tertiary-rgb) / <alpha-value>)',
+        'stage-divider': 'rgb(var(--sage-stage-divider-rgb, 231 225 214) / <alpha-value>)',
+        'floating-border': '#e2dcd2',
         'success': 'rgb(var(--sage-success-rgb) / <alpha-value>)',
         'warning': 'rgb(var(--sage-warning-rgb) / <alpha-value>)',
         'danger': 'rgb(var(--sage-danger-rgb) / <alpha-value>)',
         'success-soft': 'rgb(var(--sage-success-soft-rgb) / <alpha-value>)',
         'warning-soft': 'rgb(var(--sage-warning-soft-rgb) / <alpha-value>)',
         'danger-soft': 'rgb(var(--sage-danger-soft-rgb) / <alpha-value>)',
-        'disabled': '#f4f0e8',
-        'disabled-text': '#656058',
-        'divider-hairline': '#f0ebe2',
+        'disabled': '#f1ede5',
+        'disabled-text': '#756e65',
+        'divider-hairline': '#efeae1',
         'action-pressed': '#d2cbbe',
         'tag-text': '#6b3f2e',
-        'dark-canvas': '#0e0d0c',
-        'dark-sidebar': '#161412',
-        'dark-surface': '#1a1815',
-        'dark-raised': '#221f1b',
-        'dark-overlay': '#2b2722',
-        'dark-ink': '#f3f0ea',
+        'dark-canvas': '#12110f',
+        'dark-sidebar': '#0b0a09',
+        'dark-surface': '#181613',
+        'dark-raised': '#1f1c18',
+        'dark-overlay': '#23201b',
+        'dark-ink': '#f2ede6',
         'dark-muted': '#bdb6aa',
         'dark-quaternary': '#6e685f',
-        'dark-primary': '#f3f0ea',
-        'dark-on-primary': '#111111',
-        'dark-brand': '#f25f71',
+        'dark-primary': '#f2ede6',
+        'dark-on-primary': '#12110f',
+        'dark-brand': '#d97b5b',
         'dark-success': '#5bb98c',
         'dark-warning': '#e0a458',
         'dark-danger': '#f28b8b',
         'dark-success-soft': '#17261f',
         'dark-warning-soft': '#282015',
         'dark-danger-soft': '#2a1919',
-        'dark-disabled': '#221f1b',
-        'dark-disabled-text': '#9c9589',
-        'dark-divider-hairline': '#25221d',
+        'dark-disabled': '#201d19',
+        'dark-disabled-text': '#8e867b',
+        'dark-divider-hairline': '#221f1b',
         'dark-action-pressed': '#c8c0b4',
         'dark-tag-text': '#e8b4bc',
       },
       borderRadius: {
-        'control': 'var(--sage-radius-control, 6px)',
+        'control': 'var(--sage-radius-control, 8px)',
         'block': 'var(--sage-radius-block, 10px)',
-        'card': 'var(--sage-radius, var(--sage-radius-card, 14px))',
-        'card-fixed': 'var(--sage-radius-card-fixed, 14px)',
+        'card': 'var(--sage-radius, var(--sage-radius-card, 12px))',
+        'card-fixed': 'var(--sage-radius-card-fixed, 16px)',
         'pill': 'var(--sage-radius-pill, 999px)',
       },
       spacing: {
@@ -120,39 +122,40 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     }
     .tabular-nums { font-variant-numeric: tabular-nums; }
   </style>
-  <style data-stitch-original-href="be924e09a6738c2c===../../sage-craft.css">/* Sage Desktop 2.7 — Unified Craft, Theme Token Matrix, Optical Precision & WCAG 2.2 AA Layer */
+  <style data-stitch-original-href="56832038f8cffce8===../../sage-craft.css">/* Sage Desktop 3.0 (Atelier) — Unified Craft, Theme Token Matrix, Optical Precision & WCAG 2.2 AA Layer */
 :root {
-  /* Default theme: fashion-editorial (light) */
-  --sage-primary-rgb: 17 17 17;
-  --sage-on-primary-rgb: 255 255 255;
-  --sage-primary-hover-rgb: 43 43 43;
-  --sage-brand-rgb: 200 30 52;
-  --sage-unread-rgb: 200 16 46;
-  --sage-on-brand-rgb: 255 255 255;
+  /* Default theme: fashion-editorial / Editorial Alabaster (Atelier 3.0 Light) */
+  --sage-primary-rgb: 28 25 23;       /* #1C1917 */
+  --sage-on-primary-rgb: 252 251 248; /* #FCFBF8 */
+  --sage-primary-hover-rgb: 46 42 38; /* #2E2A26 */
+  --sage-brand-rgb: 184 90 58;        /* #B85A3A 朱泥陶红 (<2% area) */
+  --sage-unread-rgb: 184 90 58;       /* #B85A3A */
+  --sage-on-brand-rgb: 252 251 248;   /* #FCFBF8 */
   --sage-accent-lime-rgb: 198 244 50;
-  --sage-canvas-rgb: 251 250 247;
-  --sage-sidebar-rgb: 243 240 234;
-  --sage-surface-rgb: 255 255 255;
-  --sage-raised-rgb: 244 240 232;
-  --sage-overlay-rgb: 236 232 224;
-  --sage-ink-rgb: 17 17 17;
-  --sage-muted-rgb: 79 74 67;
-  --sage-faint-rgb: 101 96 88;
-  --sage-quaternary-rgb: 154 148 139;
-  --sage-border-rgb: 223 217 206;
-  --sage-border-tertiary-rgb: 235 230 221;
-  --sage-success-rgb: 36 110 79;
-  --sage-warning-rgb: 141 82 14;
-  --sage-danger-rgb: 168 62 62;
+  --sage-canvas-rgb: 252 251 248;     /* S1 画布纸面 #FCFBF8 */
+  --sage-sidebar-rgb: 243 240 234;    /* S0 侧栏基底 #F3F0EA */
+  --sage-surface-rgb: 255 255 255;    /* S2 主卡片 #FFFFFF */
+  --sage-raised-rgb: 239 236 229;     /* S3 内嵌凹槽 #EFECE5 (零边框) */
+  --sage-overlay-rgb: 231 225 214;    /* #E7E1D6 */
+  --sage-ink-rgb: 28 25 23;           /* #1C1917 */
+  --sage-muted-rgb: 87 82 75;         /* #57524B */
+  --sage-faint-rgb: 117 110 101;      /* #756E65 */
+  --sage-quaternary-rgb: 158 150 140; /* #9E968C */
+  --sage-border-rgb: 234 228 218;     /* #EAE4DA 极细暖边 */
+  --sage-border-tertiary-rgb: 239 234 225; /* #EFEAE1 发丝线 */
+  --sage-stage-divider-rgb: 231 225 214;   /* #E7E1D6 结构舞台分隔 */
+  --sage-success-rgb: 31 122 84;
+  --sage-warning-rgb: 180 105 20;
+  --sage-danger-rgb: 181 61 36;
   --sage-success-soft-rgb: 237 246 241;
   --sage-warning-soft-rgb: 251 244 233;
   --sage-danger-soft-rgb: 250 237 237;
 
-  --sage-radius: 10px;
-  --sage-radius-control: 6px;
+  --sage-radius: 12px;
+  --sage-radius-control: 8px;
   --sage-radius-block: 10px;
-  --sage-radius-card: var(--sage-radius);
-  --sage-radius-card-fixed: 14px;
+  --sage-radius-card: 12px;
+  --sage-radius-card-fixed: 16px;
   --sage-radius-pill: 999px;
 
   --sage-font-display: "Manrope", "Noto Sans SC", sans-serif;
@@ -171,9 +174,10 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-fs-display: 28px;
 
   --sage-avatar-pack: "collage";
-  --sage-shadow-floating: 0 12px 32px rgba(17, 17, 17, 0.08), 0 2px 6px rgba(17, 17, 17, 0.04);
-  --sage-focus: rgb(var(--sage-ink-rgb));
-  --sage-focus-dark: #f3f0ea;
+  --sage-shadow-card: 0 1px 2px rgba(24, 20, 16, 0.035);
+  --sage-shadow-floating: 0 8px 24px -4px rgba(24, 20, 16, 0.06), 0 2px 6px -1px rgba(24, 20, 16, 0.04);
+  --sage-focus: rgb(var(--sage-brand-rgb));
+  --sage-focus-dark: #f2ede6;
   --sage-motion-duration: 160ms;
   --sage-motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --sage-spring-ease: linear(0, 0.009, 0.035 2.1%, 0.141 4.4%, 0.723 12.9%, 0.938 18.2%, 1.017 22%, 1.031 25.3%, 1.007 34.4%, 0.998 44.3%, 1);
@@ -216,32 +220,34 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-fs-display: 34px;
 }
 
-/* Theme 0: fashion-editorial (dark when explicitly opted in via data-sage-style) */
+/* Theme 0: fashion-editorial / Anodized Obsidian (Atelier 3.0 Dark) */
 [data-sage-style="fashion-editorial"].dark,
 [data-sage-style="fashion-editorial"][data-theme="dark"] {
-  --sage-primary-rgb: 243 240 234;
-  --sage-on-primary-rgb: 17 17 17;
-  --sage-primary-hover-rgb: 220 215 206;
-  --sage-brand-rgb: 242 95 113;
-  --sage-unread-rgb: 242 95 113;
-  --sage-on-brand-rgb: 17 17 17;
-  --sage-canvas-rgb: 14 13 12;
-  --sage-sidebar-rgb: 22 20 18;
-  --sage-surface-rgb: 26 24 21;
-  --sage-raised-rgb: 34 31 27;
-  --sage-overlay-rgb: 43 39 34;
-  --sage-ink-rgb: 243 240 234;
+  --sage-primary-rgb: 242 237 230;    /* #F2EDE6 */
+  --sage-on-primary-rgb: 18 17 15;    /* #12110F */
+  --sage-primary-hover-rgb: 225 219 210;
+  --sage-brand-rgb: 217 123 91;       /* #D97B5B */
+  --sage-unread-rgb: 217 123 91;
+  --sage-on-brand-rgb: 18 17 15;
+  --sage-canvas-rgb: 18 17 15;        /* S1 #12110F */
+  --sage-sidebar-rgb: 11 10 9;        /* S0 #0B0A09 */
+  --sage-surface-rgb: 24 22 19;       /* S2 #181613 */
+  --sage-raised-rgb: 31 28 24;        /* S3 #1F1C18 */
+  --sage-overlay-rgb: 35 32 27;       /* S4 #23201B */
+  --sage-ink-rgb: 242 237 230;
   --sage-muted-rgb: 189 182 170;
-  --sage-faint-rgb: 156 149 137;
+  --sage-faint-rgb: 142 134 123;      /* #8E867B */
   --sage-quaternary-rgb: 110 104 95;
-  --sage-border-rgb: 52 47 41;
-  --sage-border-tertiary-rgb: 37 34 29;
-  --sage-success-rgb: 91 185 140;
-  --sage-warning-rgb: 224 164 88;
-  --sage-danger-rgb: 242 139 139;
+  --sage-border-rgb: 40 36 31;        /* #28241F */
+  --sage-border-tertiary-rgb: 34 31 27; /* #221F1B */
+  --sage-stage-divider-rgb: 40 36 31;
+  --sage-success-rgb: 63 184 132;
+  --sage-warning-rgb: 226 154 59;
+  --sage-danger-rgb: 232 111 84;
   --sage-success-soft-rgb: 23 38 31;
   --sage-warning-soft-rgb: 40 32 21;
   --sage-danger-soft-rgb: 42 25 25;
+  --sage-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.25);
   --sage-shadow-floating: 0 14px 36px rgba(6, 5, 4, 0.5), 0 2px 8px rgba(6, 5, 4, 0.35);
 }
 
@@ -265,8 +271,8 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-border-rgb: 213 221 231;
   --sage-border-tertiary-rgb: 230 235 242;
   --sage-success-rgb: 31 111 80;
-  --sage-warning-rgb: 141 82 14;
-  --sage-danger-rgb: 168 62 62;
+  --sage-warning-rgb: 180 105 20;
+  --sage-danger-rgb: 181 61 36;
   --sage-success-soft-rgb: 235 246 241;
   --sage-warning-soft-rgb: 251 244 233;
   --sage-danger-soft-rgb: 250 237 237;
@@ -300,9 +306,9 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-quaternary-rgb: 112 126 144;
   --sage-border-rgb: 46 60 78;
   --sage-border-tertiary-rgb: 36 47 62;
-  --sage-success-rgb: 91 185 140;
-  --sage-warning-rgb: 224 164 88;
-  --sage-danger-rgb: 242 139 139;
+  --sage-success-rgb: 63 184 132;
+  --sage-warning-rgb: 226 154 59;
+  --sage-danger-rgb: 232 111 84;
   --sage-success-soft-rgb: 20 38 32;
   --sage-warning-soft-rgb: 39 32 21;
   --sage-danger-soft-rgb: 41 26 30;
@@ -330,8 +336,8 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-border-rgb: 213 209 234;
   --sage-border-tertiary-rgb: 231 228 244;
   --sage-success-rgb: 31 111 80;
-  --sage-warning-rgb: 141 82 14;
-  --sage-danger-rgb: 168 62 62;
+  --sage-warning-rgb: 180 105 20;
+  --sage-danger-rgb: 181 61 36;
   --sage-success-soft-rgb: 235 246 241;
   --sage-warning-soft-rgb: 251 244 233;
   --sage-danger-soft-rgb: 250 237 237;
@@ -366,9 +372,9 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-quaternary-rgb: 114 108 148;
   --sage-border-rgb: 50 44 82;
   --sage-border-tertiary-rgb: 37 32 64;
-  --sage-success-rgb: 91 185 140;
-  --sage-warning-rgb: 224 164 88;
-  --sage-danger-rgb: 242 139 139;
+  --sage-success-rgb: 63 184 132;
+  --sage-warning-rgb: 226 154 59;
+  --sage-danger-rgb: 232 111 84;
   --sage-success-soft-rgb: 20 38 32;
   --sage-warning-soft-rgb: 39 32 21;
   --sage-danger-soft-rgb: 41 26 30;
@@ -395,8 +401,8 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-border-rgb: 205 224 226;
   --sage-border-tertiary-rgb: 225 236 238;
   --sage-success-rgb: 31 111 80;
-  --sage-warning-rgb: 141 82 14;
-  --sage-danger-rgb: 168 62 62;
+  --sage-warning-rgb: 180 105 20;
+  --sage-danger-rgb: 181 61 36;
   --sage-success-soft-rgb: 235 246 241;
   --sage-warning-soft-rgb: 251 244 233;
   --sage-danger-soft-rgb: 250 237 237;
@@ -430,9 +436,9 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-quaternary-rgb: 108 130 134;
   --sage-border-rgb: 46 68 74;
   --sage-border-tertiary-rgb: 34 51 56;
-  --sage-success-rgb: 91 185 140;
-  --sage-warning-rgb: 224 164 88;
-  --sage-danger-rgb: 242 139 139;
+  --sage-success-rgb: 63 184 132;
+  --sage-warning-rgb: 226 154 59;
+  --sage-danger-rgb: 232 111 84;
   --sage-success-soft-rgb: 20 38 32;
   --sage-warning-soft-rgb: 39 32 21;
   --sage-danger-soft-rgb: 41 26 30;
@@ -458,9 +464,9 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-quaternary-rgb: 145 145 145;
   --sage-border-rgb: 216 216 216;
   --sage-border-tertiary-rgb: 234 234 234;
-  --sage-success-rgb: 36 110 79;
-  --sage-warning-rgb: 141 82 14;
-  --sage-danger-rgb: 168 62 62;
+  --sage-success-rgb: 31 122 84;
+  --sage-warning-rgb: 180 105 20;
+  --sage-danger-rgb: 181 61 36;
   --sage-success-soft-rgb: 237 246 241;
   --sage-warning-soft-rgb: 251 244 233;
   --sage-danger-soft-rgb: 250 237 237;
@@ -494,9 +500,9 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-quaternary-rgb: 112 112 112;
   --sage-border-rgb: 48 48 48;
   --sage-border-tertiary-rgb: 34 34 34;
-  --sage-success-rgb: 91 185 140;
-  --sage-warning-rgb: 224 164 88;
-  --sage-danger-rgb: 242 139 139;
+  --sage-success-rgb: 63 184 132;
+  --sage-warning-rgb: 226 154 59;
+  --sage-danger-rgb: 232 111 84;
   --sage-success-soft-rgb: 20 38 32;
   --sage-warning-soft-rgb: 39 32 21;
   --sage-danger-soft-rgb: 41 26 30;
@@ -652,176 +658,296 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
     background-color: color-mix(in oklab, rgb(var(--sage-primary-rgb)), rgb(var(--sage-on-primary-rgb)) 12%);
   }
   .dark .bg-dark-primary:hover {
-    background-color: color-mix(in oklab, #f3f0ea, #111111 10%);
+    background-color: color-mix(in oklab, #f2ede6, #12110f 10%);
   }
 }
+
+/* 7. Sage Design System 3.0 (Atelier) Surface Ladder & Mineral Seals */
+.sage-s2-card {
+  background-color: rgb(var(--sage-surface-rgb));
+  border: 1px solid rgb(var(--sage-border-rgb));
+  box-shadow: var(--sage-shadow-card);
+  border-radius: var(--sage-radius-card, 12px);
+}
+.sage-s3-well {
+  background-color: rgb(var(--sage-raised-rgb));
+  border: none;
+  border-radius: var(--sage-radius-control, 8px);
+}
+.sage-s4-floating {
+  background-color: rgb(var(--sage-surface-rgb));
+  border: 1px solid #e2dcd2;
+  box-shadow: var(--sage-shadow-floating);
+  border-radius: var(--sage-radius-card-fixed, 16px);
+}
+.sage-disabled-solid {
+  background-color: #f1ede5;
+  color: #756e65;
+  border: none;
+  cursor: not-allowed;
+}
+.dark .sage-disabled-solid {
+  background-color: #201d19;
+  color: #8e867b;
+}
+
+/* 6-Domain Low-Saturation Mineral Seals */
+.seal-pine { background-color: #e4edea; color: #245343; border-radius: 8px; line-height: 1; }
+.seal-terracotta { background-color: #f4e8e3; color: #8c3f26; border-radius: 8px; line-height: 1; }
+.seal-amber { background-color: #f5ede0; color: #7c5116; border-radius: 8px; line-height: 1; }
+.seal-mist { background-color: #ece8f2; color: #4d3f69; border-radius: 8px; line-height: 1; }
+.seal-moss { background-color: #e7eee6; color: #365632; border-radius: 8px; line-height: 1; }
+.seal-charcoal { background-color: #eae6de; color: #38332d; border-radius: 8px; line-height: 1; }
+
+/* 8. Atelier 3.0 Hardening: 9-Layer Z-Index, Focus Ring, Zero-Overflow & 3-State Avatars */
+.sage-z-canvas { z-index: 0; }
+.sage-z-sticky { z-index: 10; }
+.sage-z-chrome { z-index: 20; }
+.sage-z-dock { z-index: 30; }
+.sage-z-drawer { z-index: 40; }
+.sage-backdrop-drawer {
+  z-index: 40;
+  background-color: rgba(28, 25, 23, 0.24);
+}
+.dark .sage-backdrop-drawer,
+[data-theme="dark"] .sage-backdrop-drawer {
+  background-color: rgba(11, 10, 9, 0.36);
+}
+.sage-z-modal { z-index: 50; }
+.sage-backdrop-modal {
+  z-index: 50;
+  background-color: rgba(28, 25, 23, 0.48);
+  backdrop-filter: blur(8px);
+}
+.dark .sage-backdrop-modal,
+[data-theme="dark"] .sage-backdrop-modal {
+  background-color: rgba(11, 10, 9, 0.48);
+}
+.sage-z-portal { z-index: 60; }
+.sage-z-toast { z-index: 70; }
+.sage-z-lock { z-index: 80; }
+
+/* Global Keyboard Focus Ring (Atelier Warm Terracotta) */
+:is(a, button, input, select, textarea, summary, [tabindex], [role="button"], [role="tab"], [role="menuitem"], [role="switch"], [role="checkbox"], [role="radio"]):focus-visible {
+  outline: 2px solid #B85A3A;
+  outline-offset: 2px;
+}
+.dark :is(a, button, input, select, textarea, summary, [tabindex], [role="button"], [role="tab"], [role="menuitem"], [role="switch"], [role="checkbox"], [role="radio"]):focus-visible,
+[data-theme="dark"] :is(a, button, input, select, textarea, summary, [tabindex], [role="button"], [role="tab"], [role="menuitem"], [role="switch"], [role="checkbox"], [role="radio"]):focus-visible {
+  outline: 2px solid #E07A57;
+  outline-offset: 2px;
+}
+
+/* Split-Pane Zero-Overflow Containment & Safe Hit Targets */
+main, aside, section, [role="main"], [role="dialog"] {
+  min-width: 0;
+  min-height: 0;
+}
+.overflow-y-auto, .overflow-auto {
+  overscroll-behavior: contain;
+}
+[role="dialog"] button, aside button {
+  white-space: nowrap;
+}
+button[aria-label], a[aria-label] {
+  min-width: 28px;
+  min-height: 28px;
+}
+
+/* 3-State Avatar Geometry & CJK Single-Char Optical Centering */
+.sage-avatar-human { border-radius: 999px; }
+.sage-avatar-expert { border-radius: 8px; line-height: 1; }
+.sage-avatar-expert > span,
+[class*="seal-"] > span {
+  display: inline-block;
+  line-height: 1;
+  transform: translateY(-0.5px);
+}
+.sage-avatar-connector { border-radius: 6px; }
+
 </style>
 </head>
 <body class="bg-canvas text-ink antialiased">
   <div class="w-[1440px] h-[900px] max-h-[900px] overflow-hidden flex flex-col bg-canvas">
 
     <!-- 42px Desktop Window Title / Drag Bar -->
-    <header class="h-[42px] shrink-0 px-md flex items-center justify-between border-b border-border-tertiary bg-canvas select-none">
+    <header class="h-[42px] shrink-0 px-lg flex items-center justify-between border-b border-border-tertiary bg-canvas select-none">
       <div class="flex items-center gap-sm">
         <div class="flex items-center gap-[6px] mr-xs" aria-hidden="true">
           <span class="w-[10px] h-[10px] rounded-pill bg-border"></span>
           <span class="w-[10px] h-[10px] rounded-pill bg-border"></span>
           <span class="w-[10px] h-[10px] rounded-pill bg-border"></span>
         </div>
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="-28 -5 225 230" class="w-4 h-4 shrink-0" fill="none" aria-hidden="true"><defs><linearGradient id="ribbon-body-fashion-light" x1="19" y1="55" x2="133" y2="193" gradientUnits="userSpaceOnUse"><stop stop-color="#D9D3C7"></stop><stop offset="1" stop-color="#6B665E"></stop></linearGradient><linearGradient id="ribbon-upper-fashion-light" x1="61" y1="89" x2="117" y2="27" gradientUnits="userSpaceOnUse"><stop stop-color="#111111"></stop><stop offset="1" stop-color="#6B665E"></stop></linearGradient><linearGradient id="ribbon-fold-fashion-light" x1="68" y1="94" x2="96" y2="146" gradientUnits="userSpaceOnUse"><stop stop-color="#6B665E"></stop><stop offset="1" stop-color="#111111"></stop></linearGradient><linearGradient id="ribbon-lower-fashion-light" x1="17" y1="207" x2="99" y2="151" gradientUnits="userSpaceOnUse"><stop stop-color="#6B665E"></stop><stop offset="1" stop-color="#111111"></stop></linearGradient></defs><g><path fill="url(#ribbon-body-fashion-light)" d="M101 27C72 32 38 49 18 72C3 89 3 108 20 121C35 133 58 141 79 147C54 157 28 164 12 176C-7 189-3 209 16 217C39 227 85 213 117 194C142 179 151 160 139 143C128 126 104 112 63 95C85 85 111 76 125 61C143 42 132 22 101 27Z"></path><path fill="url(#ribbon-upper-fashion-light)" d="M101 27C87 29 76 33 65 39C43 52 34 69 43 82C47 88 54 92 63 95C85 85 111 76 125 61C143 42 132 22 101 27Z"></path><path fill="url(#ribbon-fold-fashion-light)" d="M63 95C84 103 107 112 117 120C124 133 106 145 79 147C85 136 57 109 63 95Z"></path><path fill="url(#ribbon-lower-fashion-light)" d="M79 147C105 153 120 165 112 183C104 201 76 212 45 219C33 222 23 220 16 217C-3 209-7 189 12 176C28 164 54 157 79 147Z"></path><path fill="#C8102E" d="M144 0C148 15 150 18 165 22C150 26 148 29 144 44C140 29 138 26 123 22C138 18 140 15 144 0Z"></path></g></svg>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" aria-hidden="true">
+          <path d="M15.5 5.5C11.5 5.5 7 7.8 7 10.6C7 13.2 17 11.4 17 14.5C17 17.3 12.5 19 8.5 18.5" stroke="#1C1917" stroke-width="2.1" stroke-linecap="round"></path>
+          <circle cx="17.5" cy="6" r="2.2" fill="#B85A3A"></circle>
+        </svg>
         <span class="font-caption text-caption-sm text-ink">Sage 桌面端 · 通用异常态规范</span>
       </div>
-      <span class="font-badge text-badge-xs text-faint">StatePanel 2×2 矩阵</span>
+      <span class="font-badge text-badge-xs text-faint">Atelier 2×2 陈列矩阵</span>
     </header>
 
-    <!-- Main 1440×858 Content -->
-    <main class="flex-1 min-h-0 px-2xl py-lg flex flex-col gap-md overflow-hidden">
+    <!-- Main Content -->
+    <main class="flex-1 min-h-0 px-2xl py-xl flex flex-col gap-lg overflow-hidden max-w-[1376px] w-full mx-auto">
 
       <!-- Page Header -->
       <div class="flex items-end justify-between border-b border-border-tertiary pb-md shrink-0">
         <div class="flex flex-col gap-xs">
-          <span class="font-badge text-badge-xs text-faint">通用组件与状态规范</span>
+          <span class="font-badge text-badge-xs text-brand uppercase tracking-wider">STATEPANEL · ZERO BOX-IN-BOX</span>
           <h1 class="font-headline text-[24px] leading-[32px] font-semibold text-ink">四类通用异常态 · 空 / 加载 / 错误 / 无权限</h1>
-          <p class="font-body text-body-sm text-muted">每类状态只写用户能看懂的原因，并给出唯一的下一步动作。空 ≠ 读不到——服务不可用时绝不显示“还没有…”。</p>
+          <p class="font-body text-body-sm text-muted">只写卖家能看懂的原因与唯一出口。空 ≠ 读不到——服务不可用时绝不显示“还没有…”。</p>
         </div>
-        <span class="px-sm py-xs rounded-pill bg-raised border border-border-tertiary font-caption text-caption-sm text-muted shrink-0">10px 圆角 · 零阴影卡片</span>
+        <div class="sage-s3-well px-md py-xs flex items-center gap-sm font-caption text-caption-sm text-muted shrink-0">
+          <span class="w-[6px] h-[6px] rounded-pill bg-ink"></span>
+          <span>12px S2 宣纸暖石主卡 · S3 无边框内槽</span>
+        </div>
       </div>
 
-      <!-- 2×2 StatePanel Matrix (Strictly fits within 900px height) -->
-      <div class="flex-1 min-h-0 grid grid-cols-2 grid-rows-2 gap-md overflow-hidden">
+      <!-- Museum-Grade 2×2 S2 Alabaster Card Matrix (Zero Box-in-Box) -->
+      <div class="flex-1 min-h-0 grid grid-cols-2 grid-rows-2 gap-xl overflow-hidden">
 
         <!-- Quadrant 1: 空状态 (Empty) -->
-        <section class="bg-surface border border-border rounded-[10px] p-lg flex flex-col justify-between">
-          <div class="flex items-center justify-between border-b border-border-tertiary pb-sm">
+        <section class="sage-s2-card p-xl flex flex-col justify-between">
+          <div class="flex items-center justify-between pb-sm border-b border-border-tertiary">
             <div class="flex items-center gap-sm">
-              <span class="px-sm py-xs rounded-pill bg-raised text-ink font-badge text-badge-xs">01 · 空状态</span>
-              <h2 class="font-headline text-headline-section text-ink">还没有任务或成果</h2>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="text-muted"><rect width="18" height="18" x="3" y="3" rx="3"></rect><path d="M9 12h6"></path></svg>
+              <h2 class="font-headline text-headline-section text-ink">01 · 空状态（还没有任务或成果）</h2>
             </div>
-            <span class="font-caption text-caption-sm text-faint">正常空态</span>
+            <span class="inline-flex items-center gap-xs font-caption text-caption-sm text-faint">
+              <span class="w-[6px] h-[6px] rounded-pill bg-faint"></span>
+              <span>正常空态</span>
+            </span>
           </div>
 
-          <div class="grid grid-cols-2 gap-sm my-auto">
-            <div class="p-md rounded-control bg-canvas border border-border-tertiary flex flex-col justify-between gap-sm">
+          <div class="grid grid-cols-2 gap-md my-auto">
+            <div class="sage-s3-well p-md flex flex-col justify-between gap-md">
               <div class="flex flex-col gap-xs">
                 <span class="font-body text-body-sm font-medium text-ink">工作区还没有任务</span>
                 <span class="font-caption text-caption-sm text-muted">在输入框描述目标，专家会开始工作</span>
               </div>
               <div class="flex items-center gap-xs">
                 <button type="button" class="state-btn px-md py-xs rounded-control bg-primary text-on-primary font-caption text-caption-sm whitespace-nowrap">新建任务</button>
-                <button type="button" class="state-btn px-md py-xs rounded-control bg-surface border border-border hover:bg-raised text-ink font-caption text-caption-sm whitespace-nowrap">聚焦输入框</button>
+                <button type="button" class="state-btn px-md py-xs rounded-control bg-surface border border-border hover:bg-overlay text-ink font-caption text-caption-sm whitespace-nowrap">聚焦输入框</button>
               </div>
             </div>
-            <div class="p-md rounded-control bg-canvas border border-border-tertiary flex flex-col justify-between gap-sm">
+            <div class="sage-s3-well p-md flex flex-col justify-between gap-md">
               <div class="flex flex-col gap-xs">
                 <span class="font-body text-body-sm font-medium text-ink">尚未登记外部知识库</span>
                 <span class="font-caption text-caption-sm text-muted">先在扩展中配置连接器，再按需登记</span>
               </div>
-              <button type="button" class="state-btn self-start px-md py-xs rounded-control bg-surface border border-border hover:bg-raised text-ink font-caption text-caption-sm">接入外部库</button>
+              <button type="button" class="state-btn self-start px-md py-xs rounded-control bg-surface border border-border hover:bg-overlay text-ink font-caption text-caption-sm">接入外部库</button>
             </div>
           </div>
 
-          <p class="font-caption text-caption-sm text-faint border-t border-border-tertiary pt-sm">仅当接口明确返回为空时展示；给出单一明确的下一步行动。</p>
+          <p class="font-caption text-caption-sm text-faint pt-sm border-t border-border-tertiary">仅当接口明确返回为空时展示；给出单一明确的下一步行动。</p>
         </section>
 
         <!-- Quadrant 2: 加载与 10 秒超时取消 (Loading & 10s Timeout) -->
-        <section class="bg-surface border border-border rounded-[10px] p-lg flex flex-col justify-between">
-          <div class="flex items-center justify-between border-b border-border-tertiary pb-sm">
+        <section class="sage-s2-card p-xl flex flex-col justify-between">
+          <div class="flex items-center justify-between pb-sm border-b border-border-tertiary">
             <div class="flex items-center gap-sm">
-              <span class="px-sm py-xs rounded-pill bg-raised text-ink font-badge text-badge-xs">02 · 加载与超时</span>
-              <h2 class="font-headline text-headline-section text-ink">300ms 骨架 · 10 秒超时可取消</h2>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="text-muted"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>
+              <h2 class="font-headline text-headline-section text-ink">02 · 300ms 骨架与 10 秒超时</h2>
             </div>
             <span class="font-caption text-caption-sm text-faint tabular-nums">10s 阈值</span>
           </div>
 
-          <div class="grid grid-cols-2 gap-sm my-auto">
-            <div class="p-md rounded-control bg-canvas border border-border-tertiary flex flex-col justify-between gap-sm">
+          <div class="grid grid-cols-2 gap-md my-auto">
+            <div class="sage-s3-well p-md flex flex-col justify-between gap-md">
               <div class="flex flex-col gap-xs">
-                <div class="h-3 w-4/5 rounded-control bg-raised"></div>
-                <div class="h-3 w-3/5 rounded-control bg-raised"></div>
+                <div class="h-3 w-4/5 rounded-control bg-surface"></div>
+                <div class="h-3 w-3/5 rounded-control bg-surface"></div>
                 <span class="font-caption text-caption-sm text-muted mt-xs">加载超过 300ms 显示骨架</span>
               </div>
               <span class="font-caption text-caption-sm text-faint">避免瞬时闪烁</span>
             </div>
-            <div class="p-md rounded-control bg-canvas border border-border-tertiary flex flex-col justify-between gap-sm">
+            <div class="sage-s3-well p-md flex flex-col justify-between gap-md">
               <div class="flex flex-col gap-xs">
                 <span class="font-body text-body-sm font-medium text-ink">仍在加载外部知识库…</span>
                 <span class="font-caption text-caption-sm text-muted">超过 10 秒提供取消，不缓存未完成结果</span>
               </div>
-              <button type="button" class="state-btn self-start px-md py-xs rounded-control bg-surface border border-border hover:bg-raised text-ink font-caption text-caption-sm">取消加载</button>
+              <button type="button" class="state-btn self-start px-md py-xs rounded-control bg-surface border border-border hover:bg-overlay text-ink font-caption text-caption-sm">取消加载</button>
             </div>
           </div>
 
-          <p class="font-caption text-caption-sm text-faint border-t border-border-tertiary pt-sm">超时后保留用户已输入上下文，支持随时中止并重试。</p>
+          <p class="font-caption text-caption-sm text-faint pt-sm border-t border-border-tertiary">超时后保留用户已输入上下文，支持随时中止并重试。</p>
         </section>
 
         <!-- Quadrant 3: 读取失败保留缓存 (Read Error Preserving Cache) -->
-        <section class="bg-surface border border-border rounded-[10px] p-lg flex flex-col justify-between">
-          <div class="flex items-center justify-between border-b border-border-tertiary pb-sm">
+        <section class="sage-s2-card p-xl flex flex-col justify-between">
+          <div class="flex items-center justify-between pb-sm border-b border-border-tertiary">
             <div class="flex items-center gap-sm">
-              <span class="px-sm py-xs rounded-pill bg-danger-soft text-danger font-badge text-badge-xs">03 · 读取失败</span>
-              <h2 class="font-headline text-headline-section text-ink">保留已加载缓存，绝不清空</h2>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="text-danger"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v4"></path><path d="M12 16h.01"></path></svg>
+              <h2 class="font-headline text-headline-section text-ink">03 · 读取失败（保留已加载缓存）</h2>
             </div>
-            <span class="font-caption text-caption-sm text-faint">非阻塞重试</span>
+            <span class="inline-flex items-center gap-xs font-caption text-caption-sm text-danger">
+              <span class="w-[6px] h-[6px] rounded-pill bg-danger"></span>
+              <span>非阻塞重试</span>
+            </span>
           </div>
 
-          <div class="grid grid-cols-2 gap-sm my-auto">
-            <div class="p-md rounded-control bg-canvas border border-border-tertiary flex flex-col justify-between gap-sm">
+          <div class="grid grid-cols-2 gap-md my-auto">
+            <div class="sage-s3-well p-md flex flex-col justify-between gap-md">
               <div class="flex flex-col gap-xs">
                 <span class="font-body text-body-sm font-medium text-danger">任务列表暂时无法读取</span>
-                <span class="font-caption text-caption-sm text-muted">底层错误码不在界面展示，仅记录在『设置 › 帮助与诊断』脱敏诊断包中</span>
+                <span class="font-caption text-caption-sm text-muted">底层错误码仅记入本地诊断包</span>
               </div>
-              <button type="button" class="state-btn self-start px-md py-xs rounded-control bg-surface border border-border hover:bg-raised text-ink font-caption text-caption-sm whitespace-nowrap">重试</button>
+              <button type="button" class="state-btn self-start px-md py-xs rounded-control bg-primary text-on-primary font-caption text-caption-sm whitespace-nowrap">重试</button>
             </div>
-            <div class="p-md rounded-control bg-canvas border border-border-tertiary flex flex-col justify-between gap-sm">
+            <div class="sage-s3-well p-md flex flex-col justify-between gap-md">
               <div class="flex flex-col gap-xs">
                 <span class="font-body text-body-sm font-medium text-danger">连接授权已过期，无法访问</span>
-                <span class="font-caption text-caption-sm text-muted">保留已选范围与阻塞原因，绝不静默回退全工作区</span>
+                <span class="font-caption text-caption-sm text-muted">保留已选范围与阻塞原因</span>
               </div>
-              <button type="button" class="state-btn self-start px-md py-xs rounded-control bg-surface border border-border hover:bg-raised text-ink font-caption text-caption-sm whitespace-nowrap">重新授权</button>
+              <button type="button" class="state-btn self-start px-md py-xs rounded-control bg-surface border border-border hover:bg-overlay text-ink font-caption text-caption-sm whitespace-nowrap">重新授权</button>
             </div>
           </div>
 
-          <p class="font-caption text-caption-sm text-faint border-t border-border-tertiary pt-sm">服务不可用时绝不显示“还没有…”；用量读不到时显示“—”而非 0；错误码仅记入诊断包。</p>
+          <p class="font-caption text-caption-sm text-faint pt-sm border-t border-border-tertiary">用量读不到时显示“—”而非 0；底层错误码仅记入本地诊断包。</p>
         </section>
 
         <!-- Quadrant 4: 无权限隔离 (Permission Isolation) -->
-        <section class="bg-surface border border-border rounded-[10px] p-lg flex flex-col justify-between">
-          <div class="flex items-center justify-between border-b border-border-tertiary pb-sm">
+        <section class="sage-s2-card p-xl flex flex-col justify-between">
+          <div class="flex items-center justify-between pb-sm border-b border-border-tertiary">
             <div class="flex items-center gap-sm">
-              <span class="px-sm py-xs rounded-pill bg-warning-soft text-warning font-badge text-badge-xs">04 · 无权限隔离</span>
-              <h2 class="font-headline text-headline-section text-ink">不泄露无权对象名称与存在性</h2>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="text-warning"><rect width="18" height="11" x="3" y="11" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+              <h2 class="font-headline text-headline-section text-ink">04 · 无权限隔离（最小暴露）</h2>
             </div>
-            <span class="font-caption text-caption-sm text-faint">最小暴露</span>
+            <span class="inline-flex items-center gap-xs font-caption text-caption-sm text-warning">
+              <span class="w-[6px] h-[6px] rounded-pill bg-warning"></span>
+              <span>不泄露对象名</span>
+            </span>
           </div>
 
-          <div class="grid grid-cols-2 gap-sm my-auto">
-            <div class="p-md rounded-control bg-canvas border border-border-tertiary flex flex-col justify-between gap-sm">
+          <div class="grid grid-cols-2 gap-md my-auto">
+            <div class="sage-s3-well p-md flex flex-col justify-between gap-md">
               <div class="flex flex-col gap-xs">
                 <span class="font-body text-body-sm font-medium text-ink">你还不是这个工作区的成员</span>
-                <span class="font-caption text-caption-sm text-muted">失权任务直接移出列表，不显示对象内容</span>
+                <span class="font-caption text-caption-sm text-muted">失权任务直接移出列表，不显示内容</span>
               </div>
               <div class="flex items-center gap-xs">
-                <button type="button" class="state-btn px-md py-xs rounded-control bg-surface border border-border hover:bg-raised text-ink font-caption text-caption-sm whitespace-nowrap">申请加入</button>
-                <button type="button" class="state-btn px-md py-xs rounded-control bg-surface border border-border hover:bg-raised text-muted hover:text-ink font-caption text-caption-sm whitespace-nowrap">返回</button>
+                <button type="button" class="state-btn px-md py-xs rounded-control bg-surface border border-border hover:bg-overlay text-ink font-caption text-caption-sm whitespace-nowrap">申请加入</button>
+                <button type="button" class="state-btn px-md py-xs rounded-control text-muted hover:bg-overlay hover:text-ink font-caption text-caption-sm whitespace-nowrap">返回</button>
               </div>
             </div>
-            <div class="p-md rounded-control bg-canvas border border-border-tertiary flex flex-col justify-between gap-sm">
+            <div class="sage-s3-well p-md flex flex-col justify-between gap-md">
               <div class="flex flex-col gap-xs">
                 <span class="font-body text-body-sm font-medium text-ink">目标容器无读取权限</span>
-                <span class="font-caption text-caption-sm text-muted">仅标明覆盖缺口与部分结果，不泄露容器名称</span>
+                <span class="font-caption text-caption-sm text-muted">仅标明覆盖缺口与部分结果</span>
               </div>
-              <button type="button" class="state-btn self-start px-md py-xs rounded-control bg-surface border border-border hover:bg-raised text-ink font-caption text-caption-sm whitespace-nowrap">调整范围</button>
+              <button type="button" class="state-btn self-start px-md py-xs rounded-control bg-surface border border-border hover:bg-overlay text-ink font-caption text-caption-sm whitespace-nowrap">调整范围</button>
             </div>
           </div>
 
-          <p class="font-caption text-caption-sm text-faint border-t border-border-tertiary pt-sm">无权访问时提供“申请加入 / 调整范围 / 返回”，严禁暴露内部权限字段。</p>
+          <p class="font-caption text-caption-sm text-faint pt-sm border-t border-border-tertiary">无权访问时提供“申请加入 / 调整范围 / 返回”，严禁暴露内部权限字段。</p>
         </section>
 
       </div>
 
       <!-- Bottom Rule Strip -->
-      <footer class="px-md py-sm rounded-[10px] bg-raised border border-border-tertiary font-caption text-caption-sm text-faint shrink-0">
-        统一准则：空 ≠ 读不到——服务不可用时绝不显示“还没有…”；数量读不到时显示“数量未知”或“—”而不是 0；外部连接失效时保留已选与阻塞原因；底层错误码不在界面展示，仅记录在『设置 › 帮助与诊断』脱敏诊断包中。
+      <footer class="sage-s3-well px-lg py-sm font-caption text-caption-sm text-faint shrink-0 flex items-center justify-between">
+        <span>统一准则：空 ≠ 读不到 · 数量读不到时显示“—”而非 0 · 外部连接失效时保留已选与阻塞原因</span>
+        <span>底层错误码仅记入本地诊断包</span>
       </footer>
 
     </main>
@@ -836,13 +962,16 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
           if (original === '重试') {
             btn.textContent = '重试中…';
             btn.disabled = true;
+            btn.classList.add('sage-disabled-solid');
             setTimeout(() => {
               btn.textContent = '重试';
               btn.disabled = false;
+              btn.classList.remove('sage-disabled-solid');
             }, 1200);
           } else if (original === '申请加入') {
             btn.textContent = '已发送申请';
             btn.disabled = true;
+            btn.classList.add('sage-disabled-solid');
           } else {
             btn.textContent = '已触发：' + original;
             setTimeout(() => { btn.textContent = original; }, 1200);

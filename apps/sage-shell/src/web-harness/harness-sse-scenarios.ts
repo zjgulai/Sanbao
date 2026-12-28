@@ -52,6 +52,13 @@ import {
   U3_STREAM_FRAMES,
   type U3ScenarioId,
 } from './harness-scenario-presets-u3.js'
+import {
+  buildD85ScenarioWireState,
+  D85_SCENARIO_IDS,
+  D85_SCENARIO_META,
+  D85_STREAM_FRAMES,
+  type D85ScenarioId,
+} from './harness-scenario-presets-d85.js'
 import type { HarnessScenarioId } from './url-state.js'
 
 export interface HarnessScenarioMeta {
@@ -79,6 +86,7 @@ export const HARNESS_SCENARIOS: readonly HarnessScenarioMeta[] = [
   ...M5_SCENARIO_META,
   ...M61_SCENARIO_META,
   ...U3_SCENARIO_META,
+  ...D85_SCENARIO_META,
 ]
 
 const STREAM_FRAMES_BY_SCENARIO: Readonly<Record<HarnessScenarioId, readonly Record<string, unknown>[]>> = {
@@ -90,6 +98,7 @@ const STREAM_FRAMES_BY_SCENARIO: Readonly<Record<HarnessScenarioId, readonly Rec
   ...M5_STREAM_FRAMES,
   ...M61_STREAM_FRAMES,
   ...U3_STREAM_FRAMES,
+  ...D85_STREAM_FRAMES,
   'streaming-chat': [
     { reasoning: '正在检索德国站点 90 天退货记录与头程材积基准，避免经验值估算。', block: 0 },
     { event: 'tool', callId: 'call-calc-01', name: 'gross_margin_breakeven_roas', state: 'running' },
@@ -224,6 +233,9 @@ export function buildScenarioWireState(
   }
   if ((U3_SCENARIO_IDS as readonly string[]).includes(scenarioId)) {
     return buildU3ScenarioWireState(scenarioId as U3ScenarioId)
+  }
+  if ((D85_SCENARIO_IDS as readonly string[]).includes(scenarioId)) {
+    return buildD85ScenarioWireState(scenarioId as D85ScenarioId, streamingSettled)
   }
   if ((M2_SCENARIO_IDS as readonly string[]).includes(scenarioId)) {
     return buildM2ScenarioWireState(scenarioId as M2ScenarioId)

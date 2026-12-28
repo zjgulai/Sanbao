@@ -3,7 +3,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>App端 · 23 内容审核结果卡</title>
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-  <script id="tailwind-config" data-stitch-original-src="d8e8c97f0fb39332===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+  <script id="tailwind-config" data-stitch-original-src="8f9ce41da471915c===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
 globalThis.tailwind = globalThis.tailwind || {};
 globalThis.tailwind.config = {
   darkMode: 'class',
@@ -28,45 +28,47 @@ globalThis.tailwind.config = {
         'quaternary': 'rgb(var(--sage-quaternary-rgb) / <alpha-value>)',
         'border': 'rgb(var(--sage-border-rgb) / <alpha-value>)',
         'border-tertiary': 'rgb(var(--sage-border-tertiary-rgb) / <alpha-value>)',
+        'stage-divider': 'rgb(var(--sage-stage-divider-rgb, 231 225 214) / <alpha-value>)',
+        'floating-border': '#e2dcd2',
         'success': 'rgb(var(--sage-success-rgb) / <alpha-value>)',
         'warning': 'rgb(var(--sage-warning-rgb) / <alpha-value>)',
         'danger': 'rgb(var(--sage-danger-rgb) / <alpha-value>)',
         'success-soft': 'rgb(var(--sage-success-soft-rgb) / <alpha-value>)',
         'warning-soft': 'rgb(var(--sage-warning-soft-rgb) / <alpha-value>)',
         'danger-soft': 'rgb(var(--sage-danger-soft-rgb) / <alpha-value>)',
-        'disabled': '#f4f0e8',
-        'disabled-text': '#656058',
-        'divider-hairline': '#f0ebe2',
+        'disabled': '#f1ede5',
+        'disabled-text': '#756e65',
+        'divider-hairline': '#efeae1',
         'action-pressed': '#d2cbbe',
         'tag-text': '#6b3f2e',
-        'dark-canvas': '#0e0d0c',
-        'dark-sidebar': '#161412',
-        'dark-surface': '#1a1815',
-        'dark-raised': '#221f1b',
-        'dark-overlay': '#2b2722',
-        'dark-ink': '#f3f0ea',
+        'dark-canvas': '#12110f',
+        'dark-sidebar': '#0b0a09',
+        'dark-surface': '#181613',
+        'dark-raised': '#1f1c18',
+        'dark-overlay': '#23201b',
+        'dark-ink': '#f2ede6',
         'dark-muted': '#bdb6aa',
         'dark-quaternary': '#6e685f',
-        'dark-primary': '#f3f0ea',
-        'dark-on-primary': '#111111',
-        'dark-brand': '#f25f71',
+        'dark-primary': '#f2ede6',
+        'dark-on-primary': '#12110f',
+        'dark-brand': '#d97b5b',
         'dark-success': '#5bb98c',
         'dark-warning': '#e0a458',
         'dark-danger': '#f28b8b',
         'dark-success-soft': '#17261f',
         'dark-warning-soft': '#282015',
         'dark-danger-soft': '#2a1919',
-        'dark-disabled': '#221f1b',
-        'dark-disabled-text': '#9c9589',
-        'dark-divider-hairline': '#25221d',
+        'dark-disabled': '#201d19',
+        'dark-disabled-text': '#8e867b',
+        'dark-divider-hairline': '#221f1b',
         'dark-action-pressed': '#c8c0b4',
         'dark-tag-text': '#e8b4bc',
       },
       borderRadius: {
-        'control': 'var(--sage-radius-control, 6px)',
+        'control': 'var(--sage-radius-control, 8px)',
         'block': 'var(--sage-radius-block, 10px)',
-        'card': 'var(--sage-radius, var(--sage-radius-card, 14px))',
-        'card-fixed': 'var(--sage-radius-card-fixed, 14px)',
+        'card': 'var(--sage-radius, var(--sage-radius-card, 12px))',
+        'card-fixed': 'var(--sage-radius-card-fixed, 16px)',
         'pill': 'var(--sage-radius-pill, 999px)',
       },
       spacing: {
@@ -120,39 +122,40 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     }
     .tabular-nums { font-variant-numeric: tabular-nums; }
   </style>
-  <style data-stitch-original-href="be924e09a6738c2c===../../sage-craft.css">/* Sage Desktop 2.7 — Unified Craft, Theme Token Matrix, Optical Precision & WCAG 2.2 AA Layer */
+  <style data-stitch-original-href="56832038f8cffce8===../../sage-craft.css">/* Sage Desktop 3.0 (Atelier) — Unified Craft, Theme Token Matrix, Optical Precision & WCAG 2.2 AA Layer */
 :root {
-  /* Default theme: fashion-editorial (light) */
-  --sage-primary-rgb: 17 17 17;
-  --sage-on-primary-rgb: 255 255 255;
-  --sage-primary-hover-rgb: 43 43 43;
-  --sage-brand-rgb: 200 30 52;
-  --sage-unread-rgb: 200 16 46;
-  --sage-on-brand-rgb: 255 255 255;
+  /* Default theme: fashion-editorial / Editorial Alabaster (Atelier 3.0 Light) */
+  --sage-primary-rgb: 28 25 23;       /* #1C1917 */
+  --sage-on-primary-rgb: 252 251 248; /* #FCFBF8 */
+  --sage-primary-hover-rgb: 46 42 38; /* #2E2A26 */
+  --sage-brand-rgb: 184 90 58;        /* #B85A3A 朱泥陶红 (<2% area) */
+  --sage-unread-rgb: 184 90 58;       /* #B85A3A */
+  --sage-on-brand-rgb: 252 251 248;   /* #FCFBF8 */
   --sage-accent-lime-rgb: 198 244 50;
-  --sage-canvas-rgb: 251 250 247;
-  --sage-sidebar-rgb: 243 240 234;
-  --sage-surface-rgb: 255 255 255;
-  --sage-raised-rgb: 244 240 232;
-  --sage-overlay-rgb: 236 232 224;
-  --sage-ink-rgb: 17 17 17;
-  --sage-muted-rgb: 79 74 67;
-  --sage-faint-rgb: 101 96 88;
-  --sage-quaternary-rgb: 154 148 139;
-  --sage-border-rgb: 223 217 206;
-  --sage-border-tertiary-rgb: 235 230 221;
-  --sage-success-rgb: 36 110 79;
-  --sage-warning-rgb: 141 82 14;
-  --sage-danger-rgb: 168 62 62;
+  --sage-canvas-rgb: 252 251 248;     /* S1 画布纸面 #FCFBF8 */
+  --sage-sidebar-rgb: 243 240 234;    /* S0 侧栏基底 #F3F0EA */
+  --sage-surface-rgb: 255 255 255;    /* S2 主卡片 #FFFFFF */
+  --sage-raised-rgb: 239 236 229;     /* S3 内嵌凹槽 #EFECE5 (零边框) */
+  --sage-overlay-rgb: 231 225 214;    /* #E7E1D6 */
+  --sage-ink-rgb: 28 25 23;           /* #1C1917 */
+  --sage-muted-rgb: 87 82 75;         /* #57524B */
+  --sage-faint-rgb: 117 110 101;      /* #756E65 */
+  --sage-quaternary-rgb: 158 150 140; /* #9E968C */
+  --sage-border-rgb: 234 228 218;     /* #EAE4DA 极细暖边 */
+  --sage-border-tertiary-rgb: 239 234 225; /* #EFEAE1 发丝线 */
+  --sage-stage-divider-rgb: 231 225 214;   /* #E7E1D6 结构舞台分隔 */
+  --sage-success-rgb: 31 122 84;
+  --sage-warning-rgb: 180 105 20;
+  --sage-danger-rgb: 181 61 36;
   --sage-success-soft-rgb: 237 246 241;
   --sage-warning-soft-rgb: 251 244 233;
   --sage-danger-soft-rgb: 250 237 237;
 
-  --sage-radius: 10px;
-  --sage-radius-control: 6px;
+  --sage-radius: 12px;
+  --sage-radius-control: 8px;
   --sage-radius-block: 10px;
-  --sage-radius-card: var(--sage-radius);
-  --sage-radius-card-fixed: 14px;
+  --sage-radius-card: 12px;
+  --sage-radius-card-fixed: 16px;
   --sage-radius-pill: 999px;
 
   --sage-font-display: "Manrope", "Noto Sans SC", sans-serif;
@@ -171,9 +174,10 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-fs-display: 28px;
 
   --sage-avatar-pack: "collage";
-  --sage-shadow-floating: 0 12px 32px rgba(17, 17, 17, 0.08), 0 2px 6px rgba(17, 17, 17, 0.04);
-  --sage-focus: rgb(var(--sage-ink-rgb));
-  --sage-focus-dark: #f3f0ea;
+  --sage-shadow-card: 0 1px 2px rgba(24, 20, 16, 0.035);
+  --sage-shadow-floating: 0 8px 24px -4px rgba(24, 20, 16, 0.06), 0 2px 6px -1px rgba(24, 20, 16, 0.04);
+  --sage-focus: rgb(var(--sage-brand-rgb));
+  --sage-focus-dark: #f2ede6;
   --sage-motion-duration: 160ms;
   --sage-motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --sage-spring-ease: linear(0, 0.009, 0.035 2.1%, 0.141 4.4%, 0.723 12.9%, 0.938 18.2%, 1.017 22%, 1.031 25.3%, 1.007 34.4%, 0.998 44.3%, 1);
@@ -216,32 +220,34 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-fs-display: 34px;
 }
 
-/* Theme 0: fashion-editorial (dark when explicitly opted in via data-sage-style) */
+/* Theme 0: fashion-editorial / Anodized Obsidian (Atelier 3.0 Dark) */
 [data-sage-style="fashion-editorial"].dark,
 [data-sage-style="fashion-editorial"][data-theme="dark"] {
-  --sage-primary-rgb: 243 240 234;
-  --sage-on-primary-rgb: 17 17 17;
-  --sage-primary-hover-rgb: 220 215 206;
-  --sage-brand-rgb: 242 95 113;
-  --sage-unread-rgb: 242 95 113;
-  --sage-on-brand-rgb: 17 17 17;
-  --sage-canvas-rgb: 14 13 12;
-  --sage-sidebar-rgb: 22 20 18;
-  --sage-surface-rgb: 26 24 21;
-  --sage-raised-rgb: 34 31 27;
-  --sage-overlay-rgb: 43 39 34;
-  --sage-ink-rgb: 243 240 234;
+  --sage-primary-rgb: 242 237 230;    /* #F2EDE6 */
+  --sage-on-primary-rgb: 18 17 15;    /* #12110F */
+  --sage-primary-hover-rgb: 225 219 210;
+  --sage-brand-rgb: 217 123 91;       /* #D97B5B */
+  --sage-unread-rgb: 217 123 91;
+  --sage-on-brand-rgb: 18 17 15;
+  --sage-canvas-rgb: 18 17 15;        /* S1 #12110F */
+  --sage-sidebar-rgb: 11 10 9;        /* S0 #0B0A09 */
+  --sage-surface-rgb: 24 22 19;       /* S2 #181613 */
+  --sage-raised-rgb: 31 28 24;        /* S3 #1F1C18 */
+  --sage-overlay-rgb: 35 32 27;       /* S4 #23201B */
+  --sage-ink-rgb: 242 237 230;
   --sage-muted-rgb: 189 182 170;
-  --sage-faint-rgb: 156 149 137;
+  --sage-faint-rgb: 142 134 123;      /* #8E867B */
   --sage-quaternary-rgb: 110 104 95;
-  --sage-border-rgb: 52 47 41;
-  --sage-border-tertiary-rgb: 37 34 29;
-  --sage-success-rgb: 91 185 140;
-  --sage-warning-rgb: 224 164 88;
-  --sage-danger-rgb: 242 139 139;
+  --sage-border-rgb: 40 36 31;        /* #28241F */
+  --sage-border-tertiary-rgb: 34 31 27; /* #221F1B */
+  --sage-stage-divider-rgb: 40 36 31;
+  --sage-success-rgb: 63 184 132;
+  --sage-warning-rgb: 226 154 59;
+  --sage-danger-rgb: 232 111 84;
   --sage-success-soft-rgb: 23 38 31;
   --sage-warning-soft-rgb: 40 32 21;
   --sage-danger-soft-rgb: 42 25 25;
+  --sage-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.25);
   --sage-shadow-floating: 0 14px 36px rgba(6, 5, 4, 0.5), 0 2px 8px rgba(6, 5, 4, 0.35);
 }
 
@@ -265,8 +271,8 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-border-rgb: 213 221 231;
   --sage-border-tertiary-rgb: 230 235 242;
   --sage-success-rgb: 31 111 80;
-  --sage-warning-rgb: 141 82 14;
-  --sage-danger-rgb: 168 62 62;
+  --sage-warning-rgb: 180 105 20;
+  --sage-danger-rgb: 181 61 36;
   --sage-success-soft-rgb: 235 246 241;
   --sage-warning-soft-rgb: 251 244 233;
   --sage-danger-soft-rgb: 250 237 237;
@@ -300,9 +306,9 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-quaternary-rgb: 112 126 144;
   --sage-border-rgb: 46 60 78;
   --sage-border-tertiary-rgb: 36 47 62;
-  --sage-success-rgb: 91 185 140;
-  --sage-warning-rgb: 224 164 88;
-  --sage-danger-rgb: 242 139 139;
+  --sage-success-rgb: 63 184 132;
+  --sage-warning-rgb: 226 154 59;
+  --sage-danger-rgb: 232 111 84;
   --sage-success-soft-rgb: 20 38 32;
   --sage-warning-soft-rgb: 39 32 21;
   --sage-danger-soft-rgb: 41 26 30;
@@ -330,8 +336,8 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-border-rgb: 213 209 234;
   --sage-border-tertiary-rgb: 231 228 244;
   --sage-success-rgb: 31 111 80;
-  --sage-warning-rgb: 141 82 14;
-  --sage-danger-rgb: 168 62 62;
+  --sage-warning-rgb: 180 105 20;
+  --sage-danger-rgb: 181 61 36;
   --sage-success-soft-rgb: 235 246 241;
   --sage-warning-soft-rgb: 251 244 233;
   --sage-danger-soft-rgb: 250 237 237;
@@ -366,9 +372,9 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-quaternary-rgb: 114 108 148;
   --sage-border-rgb: 50 44 82;
   --sage-border-tertiary-rgb: 37 32 64;
-  --sage-success-rgb: 91 185 140;
-  --sage-warning-rgb: 224 164 88;
-  --sage-danger-rgb: 242 139 139;
+  --sage-success-rgb: 63 184 132;
+  --sage-warning-rgb: 226 154 59;
+  --sage-danger-rgb: 232 111 84;
   --sage-success-soft-rgb: 20 38 32;
   --sage-warning-soft-rgb: 39 32 21;
   --sage-danger-soft-rgb: 41 26 30;
@@ -395,8 +401,8 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-border-rgb: 205 224 226;
   --sage-border-tertiary-rgb: 225 236 238;
   --sage-success-rgb: 31 111 80;
-  --sage-warning-rgb: 141 82 14;
-  --sage-danger-rgb: 168 62 62;
+  --sage-warning-rgb: 180 105 20;
+  --sage-danger-rgb: 181 61 36;
   --sage-success-soft-rgb: 235 246 241;
   --sage-warning-soft-rgb: 251 244 233;
   --sage-danger-soft-rgb: 250 237 237;
@@ -430,9 +436,9 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-quaternary-rgb: 108 130 134;
   --sage-border-rgb: 46 68 74;
   --sage-border-tertiary-rgb: 34 51 56;
-  --sage-success-rgb: 91 185 140;
-  --sage-warning-rgb: 224 164 88;
-  --sage-danger-rgb: 242 139 139;
+  --sage-success-rgb: 63 184 132;
+  --sage-warning-rgb: 226 154 59;
+  --sage-danger-rgb: 232 111 84;
   --sage-success-soft-rgb: 20 38 32;
   --sage-warning-soft-rgb: 39 32 21;
   --sage-danger-soft-rgb: 41 26 30;
@@ -458,9 +464,9 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-quaternary-rgb: 145 145 145;
   --sage-border-rgb: 216 216 216;
   --sage-border-tertiary-rgb: 234 234 234;
-  --sage-success-rgb: 36 110 79;
-  --sage-warning-rgb: 141 82 14;
-  --sage-danger-rgb: 168 62 62;
+  --sage-success-rgb: 31 122 84;
+  --sage-warning-rgb: 180 105 20;
+  --sage-danger-rgb: 181 61 36;
   --sage-success-soft-rgb: 237 246 241;
   --sage-warning-soft-rgb: 251 244 233;
   --sage-danger-soft-rgb: 250 237 237;
@@ -494,9 +500,9 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-quaternary-rgb: 112 112 112;
   --sage-border-rgb: 48 48 48;
   --sage-border-tertiary-rgb: 34 34 34;
-  --sage-success-rgb: 91 185 140;
-  --sage-warning-rgb: 224 164 88;
-  --sage-danger-rgb: 242 139 139;
+  --sage-success-rgb: 63 184 132;
+  --sage-warning-rgb: 226 154 59;
+  --sage-danger-rgb: 232 111 84;
   --sage-success-soft-rgb: 20 38 32;
   --sage-warning-soft-rgb: 39 32 21;
   --sage-danger-soft-rgb: 41 26 30;
@@ -652,392 +658,457 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
     background-color: color-mix(in oklab, rgb(var(--sage-primary-rgb)), rgb(var(--sage-on-primary-rgb)) 12%);
   }
   .dark .bg-dark-primary:hover {
-    background-color: color-mix(in oklab, #f3f0ea, #111111 10%);
+    background-color: color-mix(in oklab, #f2ede6, #12110f 10%);
   }
 }
+
+/* 7. Sage Design System 3.0 (Atelier) Surface Ladder & Mineral Seals */
+.sage-s2-card {
+  background-color: rgb(var(--sage-surface-rgb));
+  border: 1px solid rgb(var(--sage-border-rgb));
+  box-shadow: var(--sage-shadow-card);
+  border-radius: var(--sage-radius-card, 12px);
+}
+.sage-s3-well {
+  background-color: rgb(var(--sage-raised-rgb));
+  border: none;
+  border-radius: var(--sage-radius-control, 8px);
+}
+.sage-s4-floating {
+  background-color: rgb(var(--sage-surface-rgb));
+  border: 1px solid #e2dcd2;
+  box-shadow: var(--sage-shadow-floating);
+  border-radius: var(--sage-radius-card-fixed, 16px);
+}
+.sage-disabled-solid {
+  background-color: #f1ede5;
+  color: #756e65;
+  border: none;
+  cursor: not-allowed;
+}
+.dark .sage-disabled-solid {
+  background-color: #201d19;
+  color: #8e867b;
+}
+
+/* 6-Domain Low-Saturation Mineral Seals */
+.seal-pine { background-color: #e4edea; color: #245343; border-radius: 8px; line-height: 1; }
+.seal-terracotta { background-color: #f4e8e3; color: #8c3f26; border-radius: 8px; line-height: 1; }
+.seal-amber { background-color: #f5ede0; color: #7c5116; border-radius: 8px; line-height: 1; }
+.seal-mist { background-color: #ece8f2; color: #4d3f69; border-radius: 8px; line-height: 1; }
+.seal-moss { background-color: #e7eee6; color: #365632; border-radius: 8px; line-height: 1; }
+.seal-charcoal { background-color: #eae6de; color: #38332d; border-radius: 8px; line-height: 1; }
+
+/* 8. Atelier 3.0 Hardening: 9-Layer Z-Index, Focus Ring, Zero-Overflow & 3-State Avatars */
+.sage-z-canvas { z-index: 0; }
+.sage-z-sticky { z-index: 10; }
+.sage-z-chrome { z-index: 20; }
+.sage-z-dock { z-index: 30; }
+.sage-z-drawer { z-index: 40; }
+.sage-backdrop-drawer {
+  z-index: 40;
+  background-color: rgba(28, 25, 23, 0.24);
+}
+.dark .sage-backdrop-drawer,
+[data-theme="dark"] .sage-backdrop-drawer {
+  background-color: rgba(11, 10, 9, 0.36);
+}
+.sage-z-modal { z-index: 50; }
+.sage-backdrop-modal {
+  z-index: 50;
+  background-color: rgba(28, 25, 23, 0.48);
+  backdrop-filter: blur(8px);
+}
+.dark .sage-backdrop-modal,
+[data-theme="dark"] .sage-backdrop-modal {
+  background-color: rgba(11, 10, 9, 0.48);
+}
+.sage-z-portal { z-index: 60; }
+.sage-z-toast { z-index: 70; }
+.sage-z-lock { z-index: 80; }
+
+/* Global Keyboard Focus Ring (Atelier Warm Terracotta) */
+:is(a, button, input, select, textarea, summary, [tabindex], [role="button"], [role="tab"], [role="menuitem"], [role="switch"], [role="checkbox"], [role="radio"]):focus-visible {
+  outline: 2px solid #B85A3A;
+  outline-offset: 2px;
+}
+.dark :is(a, button, input, select, textarea, summary, [tabindex], [role="button"], [role="tab"], [role="menuitem"], [role="switch"], [role="checkbox"], [role="radio"]):focus-visible,
+[data-theme="dark"] :is(a, button, input, select, textarea, summary, [tabindex], [role="button"], [role="tab"], [role="menuitem"], [role="switch"], [role="checkbox"], [role="radio"]):focus-visible {
+  outline: 2px solid #E07A57;
+  outline-offset: 2px;
+}
+
+/* Split-Pane Zero-Overflow Containment & Safe Hit Targets */
+main, aside, section, [role="main"], [role="dialog"] {
+  min-width: 0;
+  min-height: 0;
+}
+.overflow-y-auto, .overflow-auto {
+  overscroll-behavior: contain;
+}
+[role="dialog"] button, aside button {
+  white-space: nowrap;
+}
+button[aria-label], a[aria-label] {
+  min-width: 28px;
+  min-height: 28px;
+}
+
+/* 3-State Avatar Geometry & CJK Single-Char Optical Centering */
+.sage-avatar-human { border-radius: 999px; }
+.sage-avatar-expert { border-radius: 8px; line-height: 1; }
+.sage-avatar-expert > span,
+[class*="seal-"] > span {
+  display: inline-block;
+  line-height: 1;
+  transform: translateY(-0.5px);
+}
+.sage-avatar-connector { border-radius: 6px; }
+
 </style>
 </head>
 <body class="bg-canvas text-ink antialiased">
+  <!-- Dual-Stage: 52px Icon Rail + 548px Narrative Stream + 840px Live Artifact Stage = 1440px -->
   <div class="w-[1440px] h-[900px] max-h-[900px] overflow-hidden flex bg-canvas">
 
-    <!-- 256px Sidebar Rail -->
-    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] overflow-y-auto flex flex-col justify-between p-md select-none">
-      <div class="flex flex-col gap-md">
-        <div class="flex items-center justify-between px-sm py-xs">
-          <div class="flex items-center gap-sm">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="-28 -5 225 230" class="w-6 h-6 shrink-0" fill="none" aria-hidden="true"><defs><linearGradient id="ribbon-body-fashion-light" x1="19" y1="55" x2="133" y2="193" gradientUnits="userSpaceOnUse"><stop stop-color="#D9D3C7"></stop><stop offset="1" stop-color="#6B665E"></stop></linearGradient><linearGradient id="ribbon-upper-fashion-light" x1="61" y1="89" x2="117" y2="27" gradientUnits="userSpaceOnUse"><stop stop-color="#111111"></stop><stop offset="1" stop-color="#6B665E"></stop></linearGradient><linearGradient id="ribbon-fold-fashion-light" x1="68" y1="94" x2="96" y2="146" gradientUnits="userSpaceOnUse"><stop stop-color="#6B665E"></stop><stop offset="1" stop-color="#111111"></stop></linearGradient><linearGradient id="ribbon-lower-fashion-light" x1="17" y1="207" x2="99" y2="151" gradientUnits="userSpaceOnUse"><stop stop-color="#6B665E"></stop><stop offset="1" stop-color="#111111"></stop></linearGradient></defs><g><path fill="url(#ribbon-body-fashion-light)" d="M101 27C72 32 38 49 18 72C3 89 3 108 20 121C35 133 58 141 79 147C54 157 28 164 12 176C-7 189-3 209 16 217C39 227 85 213 117 194C142 179 151 160 139 143C128 126 104 112 63 95C85 85 111 76 125 61C143 42 132 22 101 27Z"></path><path fill="url(#ribbon-upper-fashion-light)" d="M101 27C87 29 76 33 65 39C43 52 34 69 43 82C47 88 54 92 63 95C85 85 111 76 125 61C143 42 132 22 101 27Z"></path><path fill="url(#ribbon-fold-fashion-light)" d="M63 95C84 103 107 112 117 120C124 133 106 145 79 147C85 136 57 109 63 95Z"></path><path fill="url(#ribbon-lower-fashion-light)" d="M79 147C105 153 120 165 112 183C104 201 76 212 45 219C33 222 23 220 16 217C-3 209-7 189 12 176C28 164 54 157 79 147Z"></path><path fill="#C8102E" d="M144 0C148 15 150 18 165 22C150 26 148 29 144 44C140 29 138 26 123 22C138 18 140 15 144 0Z"></path></g></svg>
-            <span class="font-headline text-headline-section text-ink">Sage</span>
-          </div>
-          <span class="w-2 h-2 rounded-pill bg-brand" aria-hidden="true"></span>
-        </div>
-
-        <nav aria-label="主导航" class="flex flex-col gap-xs">
-          <a href="#" class="flex items-center justify-between px-md py-xs rounded-control text-muted hover:bg-overlay font-body text-body-sm">
-            <span class="flex items-center gap-sm">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"></path></svg>
-              <span>新任务</span>
-            </span>
-            <span class="font-mono text-mono-code text-faint">⌘N</span>
+    <!-- S0: 52px Collapsed Icon Rail (#F3F0EA) -->
+    <aside class="w-[52px] shrink-0 h-[900px] bg-sidebar border-r border-stage-divider flex flex-col items-center justify-between py-md select-none">
+      <div class="flex flex-col items-center gap-md">
+        <a href="#" title="展开侧栏 (⌘\)" aria-label="Sage 主页" class="w-8 h-8 rounded-control flex items-center justify-center hover:bg-overlay/60 transition-colors">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="w-5 h-5 shrink-0" fill="none" aria-hidden="true">
+            <path d="M15.5 5.5C11.5 5.5 7 7.8 7 10.6C7 13.2 17 11.4 17 14.5C17 17.3 12.5 19 8.5 18.5" stroke="#1C1917" stroke-width="2.1" stroke-linecap="round"></path>
+            <circle cx="17.5" cy="6" r="2.2" fill="#B85A3A"></circle>
+          </svg>
+        </a>
+        <div class="w-6 h-[1px] bg-border-tertiary" aria-hidden="true"></div>
+        <nav aria-label="主导航（折叠态）" class="flex flex-col items-center gap-xs">
+          <a href="#" title="新任务 (⌘N)" aria-label="新任务" class="w-8 h-8 rounded-control text-muted hover:bg-overlay/60 hover:text-ink flex items-center justify-center transition-colors">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"></path></svg>
           </a>
-          <a href="#" class="flex items-center justify-between px-md py-xs rounded-control text-muted hover:bg-overlay font-body text-body-sm">
-            <span class="flex items-center gap-sm">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
-              <span>搜索</span>
-            </span>
-            <span class="font-mono text-mono-code text-faint">⌘K</span>
+          <a href="#" title="搜索 (⌘K)" aria-label="搜索" class="w-8 h-8 rounded-control text-muted hover:bg-overlay/60 hover:text-ink flex items-center justify-center transition-colors">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
           </a>
-          <div class="pt-sm px-md font-badge text-badge-xs text-faint">工作</div>
-          <a href="#" class="flex items-center gap-sm px-md py-xs rounded-control text-muted hover:bg-overlay font-body text-body-sm">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"></circle><circle cx="18" cy="6" r="3"></circle><circle cx="12" cy="18" r="3"></circle><path d="M6 9v2a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V9"></path><path d="M12 13v2"></path></svg>
-            <span>工作流</span>
+          <a href="#" title="工作流" aria-label="工作流" class="w-8 h-8 rounded-control text-muted hover:bg-overlay/60 hover:text-ink flex items-center justify-center transition-colors">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"></circle><circle cx="18" cy="6" r="3"></circle><circle cx="12" cy="18" r="3"></circle><path d="M6 9v2a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V9"></path><path d="M12 13v2"></path></svg>
           </a>
-          <a href="#" class="flex items-center justify-between px-md py-xs rounded-control text-muted hover:bg-overlay font-body text-body-sm">
-            <span class="flex items-center gap-sm">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>
-              <span>进行中</span>
-            </span>
-            <span class="px-sm py-xs rounded-pill bg-unread text-on-brand font-badge text-badge-xs tabular-nums">6</span>
+          <a href="#" title="进行中 (6)" aria-label="进行中" aria-current="page" class="w-8 h-8 rounded-control bg-surface border border-border shadow-[0_1px_2px_rgba(24,20,16,0.035)] text-ink flex items-center justify-center transition-colors">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>
           </a>
-          <a href="#" class="flex items-center justify-between px-md py-xs rounded-control text-muted hover:bg-overlay font-body text-body-sm">
-            <span class="flex items-center gap-sm">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"></rect><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path></svg>
-              <span>收件</span>
-            </span>
-            <span class="px-sm py-xs rounded-pill bg-unread text-on-brand font-badge text-badge-xs tabular-nums">9</span>
+          <a href="#" title="收件 (9)" aria-label="收件" class="w-8 h-8 rounded-control text-muted hover:bg-overlay/60 hover:text-ink flex items-center justify-center transition-colors">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"></rect><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path></svg>
           </a>
-          <a href="#" class="flex items-center gap-sm px-md py-xs rounded-control text-muted hover:bg-overlay font-body text-body-sm">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6"></path></svg>
-            <span>成果</span>
+          <a href="#" title="成果" aria-label="成果" class="w-8 h-8 rounded-control text-muted hover:bg-overlay/60 hover:text-ink flex items-center justify-center transition-colors">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6"></path></svg>
           </a>
-          <div class="pt-sm px-md font-badge text-badge-xs text-faint">资源</div>
-          <a href="#" class="flex items-center gap-sm px-md py-xs rounded-control text-muted hover:bg-overlay font-body text-body-sm">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle></svg>
-            <span>专家</span>
+          <a href="#" title="专家" aria-label="专家" class="w-8 h-8 rounded-control text-muted hover:bg-overlay/60 hover:text-ink flex items-center justify-center transition-colors">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle></svg>
           </a>
-          <a href="#" class="flex items-center gap-sm px-md py-xs rounded-control text-muted hover:bg-overlay font-body text-body-sm">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"></path></svg>
-            <span>知识中心</span>
+          <a href="#" title="知识中心" aria-label="知识中心" class="w-8 h-8 rounded-control text-muted hover:bg-overlay/60 hover:text-ink flex items-center justify-center transition-colors">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"></path></svg>
           </a>
-          <a href="#" class="flex items-center gap-sm px-md py-xs rounded-control text-muted hover:bg-overlay font-body text-body-sm">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="8" x="3" y="3" rx="2"></rect><path d="M7 11v4a2 2 0 0 0 2 2h4"></path><rect width="8" height="8" x="13" y="13" rx="2"></rect></svg>
-            <span>扩展</span>
-          </a>
-          <a href="#" class="flex items-center gap-sm px-md py-xs rounded-control text-muted hover:bg-overlay font-body text-body-sm">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"></path></svg>
-            <span>自动化</span>
-          </a>
-          <div class="pt-sm px-md font-badge text-badge-xs text-faint">工作区</div>
-          <a href="#" class="px-md py-xs rounded-control bg-overlay text-ink font-caption text-caption-sm truncate" data-design-text-token="caption-sm">全部任务</a>
-          <a href="#" class="px-md py-xs rounded-control bg-overlay text-ink font-caption text-caption-sm truncate">X1 德语 Listing 上架前审核</a>
-          <a href="#" class="px-md py-xs rounded-control text-muted hover:bg-overlay font-caption text-caption-sm truncate">德国站竞品格局调研</a>
         </nav>
       </div>
-
-      <div class="pt-md border-t border-border-tertiary flex items-center gap-sm px-sm">
-        <div class="w-7 h-7 rounded-pill bg-overlay text-ink flex items-center justify-center font-badge text-badge-xs shrink-0">李</div>
-        <div class="flex flex-col min-w-0">
-          <span class="font-body text-body-sm text-ink">账号与设置</span>
-          <span class="font-caption text-caption-sm text-faint tabular-nums">本期已用 1,180 credits</span>
-        </div>
-      </div>
+      <button type="button" title="账号与设置 · 本期已用 1,180 credits" aria-label="账号与设置" class="w-7 h-7 rounded-pill seal-charcoal flex items-center justify-center font-badge text-[11px] font-semibold shrink-0">李</button>
     </aside>
 
-    <!-- Main Session + Right Rail -->
-    <div class="flex-1 min-w-0 h-full flex flex-col bg-canvas">
-      <header class="h-[42px] shrink-0 px-lg border-b border-border-tertiary bg-canvas flex items-center justify-between">
-        <div class="flex items-center gap-md">
-          <h1 class="font-headline text-headline-section text-ink">X1 德语 Listing 上架前审核</h1>
-          <span class="px-sm py-xs rounded-pill bg-raised text-muted font-badge text-badge-xs">德国市场进入</span>
-          <span class="px-sm py-xs rounded-pill bg-warning-soft text-warning font-badge text-badge-xs">待你确认</span>
+    <!-- S1: 548px Left Narrative Stream (#FCFBF8) -->
+    <div class="w-[548px] shrink-0 h-[900px] flex flex-col bg-canvas">
+      <header class="h-[48px] shrink-0 px-xl border-b border-border-tertiary flex items-center justify-between gap-sm">
+        <h1 class="font-headline text-[15px] font-semibold text-ink truncate">X1 空气净化器德国站 Listing 审核</h1>
+        <span class="font-caption text-[12px] text-faint shrink-0 tabular-nums">14:11</span>
+      </header>
+
+      <main class="flex-1 min-h-0 overflow-y-auto px-xl py-lg flex flex-col gap-md">
+        <!-- User Turn: Borderless S3 #EFECE5 -->
+        <div class="flex justify-end">
+          <div class="max-w-[440px] sage-s3-well rounded-[12px] px-lg py-md font-body text-[14px] leading-[22px] text-ink">
+            帮我审核 X1 德国站 Listing v2 文案与主图，看看有没有平台政策、德国法规或品牌规范风险。
+          </div>
         </div>
-        <div class="flex items-center gap-sm">
-          <button type="button" class="px-md py-xs rounded-control bg-surface border border-border-tertiary text-caption-sm text-ink hover:bg-raised">编排</button>
-          <button type="button" class="px-md py-xs rounded-control bg-surface border border-border-tertiary text-caption-sm text-ink hover:bg-raised">+ 邀请</button>
+
+        <!-- Assistant Prose on Paper (Zero Bubble, 24px Terracotta Seal 律 · 律衡) -->
+        <article class="flex flex-col gap-md">
+          <div class="flex items-center gap-sm">
+            <span class="w-6 h-6 rounded-pill seal-terracotta flex items-center justify-center font-badge text-[11px] font-semibold shrink-0">律</span>
+            <span class="font-body text-[13px] font-semibold text-ink">律衡</span>
+            <span class="font-caption text-[12px] text-faint">主责专家 · 合规与认证</span>
+          </div>
+
+          <!-- Collapsible Thinking Track -->
+          <button id="thinking-toggle-btn" type="button" aria-expanded="false" class="self-start inline-flex items-center gap-[6px] font-caption text-[12px] text-faint hover:text-ink transition-colors">
+            <span class="w-[6px] h-[6px] rounded-pill bg-warning shrink-0"></span>
+            <span class="tabular-nums">已协同 3 位专家完成 4/5 维度校验 · 耗时 3.1s</span>
+            <span id="thinking-caret" aria-hidden="true">▸</span>
+          </button>
+          <div id="thinking-detail" class="hidden sage-s3-well px-md py-sm font-caption text-[12px] leading-[20px] text-muted">
+            已对照 Amazon.de 除菌宣称政策、德国 UWG §5 反不正当竞争法及品牌视觉手册完成逐行比对，标出 3 处高风险句段并生成定位改写建议。
+          </div>
+
+          <!-- 1-Sentence Clear Summary -->
+          <p class="font-body text-[14px] leading-[24px] text-ink">
+            已由律衡协同立言、译境、绘影完成并行审核：共发现 <strong class="font-semibold tabular-nums">3</strong> 处需修改后再上架的风险项，已在右侧工作台逐行标出改写对照。
+          </p>
+
+          <!-- Collaboration Micro-Seal Strip (立 / 译 / 绘) -->
+          <div class="flex flex-col gap-xs">
+            <span class="font-caption text-[11px] text-faint">协作专家接力</span>
+            <div class="grid grid-cols-3 gap-xs">
+              <div class="sage-s3-well px-sm py-sm flex items-center gap-sm">
+                <span class="w-5 h-5 rounded-pill seal-pine flex items-center justify-center font-badge text-[10px] font-semibold shrink-0">立</span>
+                <div class="flex flex-col min-w-0">
+                  <span class="font-caption text-[11.5px] font-medium text-ink">立言</span>
+                  <span class="font-caption text-[10.5px] text-faint truncate">德语法规核验</span>
+                </div>
+              </div>
+              <div class="sage-s3-well px-sm py-sm flex items-center gap-sm">
+                <span class="w-5 h-5 rounded-pill seal-moss flex items-center justify-center font-badge text-[10px] font-semibold shrink-0">译</span>
+                <div class="flex flex-col min-w-0">
+                  <span class="font-caption text-[11.5px] font-medium text-ink">译境</span>
+                  <span class="font-caption text-[10.5px] text-faint truncate">本土措辞改写</span>
+                </div>
+              </div>
+              <div class="sage-s3-well px-sm py-sm flex items-center gap-sm">
+                <span class="w-5 h-5 rounded-pill seal-amber flex items-center justify-center font-badge text-[10px] font-semibold shrink-0">绘</span>
+                <div class="flex flex-col min-w-0">
+                  <span class="font-caption text-[11.5px] font-medium text-ink">绘影</span>
+                  <span class="font-caption text-[10.5px] text-faint truncate">主图角标审查</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Compact Artifact Trigger Card -->
+          <button type="button" class="w-full sage-s2-card px-lg py-md flex items-center justify-between gap-md text-left hover:border-ink/30 transition-colors">
+            <div class="flex items-center gap-md min-w-0">
+              <span class="w-8 h-8 rounded-control sage-s3-well text-ink flex items-center justify-center shrink-0">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
+              </span>
+              <div class="flex flex-col min-w-0">
+                <span class="font-body text-[13px] font-semibold text-ink truncate">内容审核工作台 · X1 Listing DE v2</span>
+                <span class="font-caption text-[12px] text-faint tabular-nums truncate">3 处风险 · 原文与改写定位对照</span>
+              </div>
+            </div>
+            <span class="font-caption text-[12px] text-brand font-medium shrink-0">查看中 ›</span>
+          </button>
+        </article>
+      </main>
+
+      <!-- Bottom S4 Mini Composer -->
+      <div class="shrink-0 px-xl pb-lg pt-xs bg-canvas">
+        <div class="sage-s4-floating px-lg py-md flex flex-col gap-sm">
+          <textarea rows="1" placeholder="补充检测报告编号，或让律衡继续调整德语文案…" class="w-full resize-none border-0 bg-transparent p-0 text-ink placeholder:text-quaternary font-body text-[14px] leading-[22px] focus:ring-0 focus:outline-none"></textarea>
+          <div class="flex items-center justify-between pt-xs">
+            <div class="flex items-center gap-xs">
+              <button type="button" class="h-7 px-sm rounded-control hover:bg-raised text-muted hover:text-ink font-caption text-[12px] transition-colors">+ 资料</button>
+              <button type="button" class="h-7 px-sm rounded-control hover:bg-raised text-muted hover:text-ink font-caption text-[12px] transition-colors">@ 专家</button>
+              <button type="button" class="h-7 px-sm rounded-control hover:bg-raised text-muted hover:text-ink font-caption text-[12px] transition-colors">/ 技能</button>
+              <span class="pl-sm font-caption text-[12px] text-faint">主责：律衡 · 模型：自动</span>
+            </div>
+            <div class="flex items-center gap-sm shrink-0">
+              <button type="button" class="h-7 px-sm rounded-control bg-raised hover:bg-overlay text-muted hover:text-ink font-caption text-[12px] transition-colors whitespace-nowrap">工作区可写 · 需审批 ▾</button>
+              <button type="button" aria-label="发送" class="w-8 h-8 rounded-full bg-primary hover:bg-primary-hover text-on-primary flex items-center justify-center shrink-0 transition-colors" title="发送">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"></path></svg>
+            </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- S1: 840px Right Live Artifact Stage -->
+    <section aria-label="内容审核工作台" class="w-[840px] shrink-0 h-[900px] border-l border-stage-divider bg-canvas flex flex-col">
+      <!-- 48px Minimal Stage Toolbar -->
+      <header class="h-[48px] shrink-0 px-xl border-b border-border-tertiary flex items-center justify-between gap-md">
+        <div class="flex items-center gap-md min-w-0">
+          <h2 class="font-headline text-[15px] font-semibold text-ink truncate">内容审核工作台 · X1 Listing DE v2</h2>
+          <span id="stage-status-chip" class="inline-flex items-center gap-[6px] font-caption text-[12px] text-warning font-medium shrink-0">
+            <span id="stage-status-dot" class="w-[6px] h-[6px] rounded-pill bg-warning shrink-0"></span>
+            <span id="stage-status-text">发现 3 处风险 · 状态待核定</span>
+          </span>
+        </div>
+        <div class="flex items-center gap-sm shrink-0">
+          <button type="button" class="h-8 px-md rounded-control bg-raised hover:bg-overlay text-ink font-body text-[12.5px] font-medium transition-colors whitespace-nowrap">导出报告</button>
+          <button id="apply-all-btn" type="button" class="h-8 px-md rounded-control bg-primary hover:bg-primary-hover text-on-primary font-body text-[12.5px] font-medium transition-colors whitespace-nowrap">采用全部</button>
+          <button type="button" aria-label="关闭工作台" class="w-8 h-8 rounded-control hover:bg-raised text-muted hover:text-ink flex items-center justify-center transition-colors" title="关闭工作台">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"></path></svg>
+          </button>
         </div>
       </header>
 
-      <div class="flex-1 min-h-0 grid grid-cols-[1fr_300px]">
-        <!-- Session Stream -->
-        <div class="h-full min-h-0 flex flex-col justify-between">
-          <div class="flex-1 min-h-0 overflow-y-auto px-xl py-lg">
-          <div class="w-full max-w-[760px] mx-auto flex flex-col gap-lg">
-            <!-- User Message -->
-            <div class="flex items-start gap-md">
-              <span class="w-7 h-7 rounded-pill bg-primary text-on-primary text-badge-xs flex items-center justify-center shrink-0">李</span>
-              <div class="flex flex-col gap-xs">
-                <div class="text-caption-sm text-faint">李琳 · 今天 14:05</div>
-                <div class="text-body-md text-ink">上架前帮我审核这份德语 Listing 和主图，看看有没有违反 Amazon.de 政策和德国法规的地方。</div>
-                <div class="flex flex-wrap items-center gap-xs mt-1">
-                  <span class="px-sm py-0.5 rounded-control bg-raised border border-border-tertiary text-caption-sm text-muted">X1 Listing DE v2.docx</span>
-                  <span class="px-sm py-0.5 rounded-control bg-raised border border-border-tertiary text-caption-sm text-muted">X1 主图.png</span>
-                </div>
-              </div>
-            </div>
-
-            <!-- Agent Response with Content Audit Result Card -->
-            <div class="flex items-start gap-md">
-              <span class="w-7 h-7 rounded-pill bg-raised border border-border text-ink text-badge-xs flex items-center justify-center shrink-0">律</span>
-              <div class="flex-1 flex flex-col gap-md">
-                <div class="flex items-center gap-sm text-caption-sm">
-                  <span class="font-medium text-ink">律衡</span>
-                  <span class="px-sm py-xs rounded-pill bg-raised text-muted text-badge-xs">主责</span>
-                  <span class="text-faint">合规与认证 · 14:11</span>
-                </div>
-                <div class="text-body-md text-ink">已由律衡、立言、译境、绘影四位专家并行审核，呈交汇总。结论：需要修改 3 处后再上架。</div>
-
-                <!-- Content Audit Result Card (Screen 23 · UI-T18 防误报与版本流转改造) -->
-                <div class="bg-surface border border-border rounded-card overflow-hidden">
-                  <div class="px-lg py-md border-b border-border-tertiary flex flex-wrap items-center justify-between gap-sm">
-                    <div class="flex flex-col gap-xs">
-                      <div class="flex flex-wrap items-baseline gap-sm">
-                        <span class="font-headline text-headline-section text-ink">内容审核结果</span>
-                        <span class="text-caption-sm text-faint tabular-nums">X1 Listing DE v2 · 主图 · Amazon.de</span>
-                      </div>
-                      <div class="flex flex-wrap items-center gap-sm text-caption-sm tabular-nums">
-                        <span id="audit-verdict-badge" class="font-badge text-badge-xs text-danger">发现 3 处风险</span>
-                        <span class="text-border">·</span>
-                        <span id="audit-coverage-badge" class="font-badge text-badge-xs text-warning">部分覆盖 4/5 维度</span>
-                        <span class="text-border">·</span>
-                        <span id="audit-op-badge" class="font-badge text-badge-xs text-muted">状态待核定</span>
-                        <span class="text-border">·</span>
-                        <span class="font-mono text-mono-code text-faint">基线版本 v1</span>
-                      </div>
-                    </div>
-                    <div class="flex items-center gap-xs">
-                      <button type="button" id="toggle-partial-pass-btn" class="px-sm py-xs rounded-control bg-surface border border-border-tertiary text-caption-sm text-muted hover:text-ink hover:bg-raised">模拟部分通过态</button>
-                      <button type="button" class="px-sm py-xs rounded-control bg-surface border border-border-tertiary text-caption-sm text-ink hover:bg-raised">导出报告</button>
-                      <button type="button" id="apply-all-btn" class="px-md py-xs rounded-control bg-primary text-on-primary text-caption-sm font-medium hover:bg-primary-hover transition-colors">采用全部</button>
-                    </div>
-                  </div>
-
-                  <!-- State Separation Notice -->
-                  <div id="audit-partial-banner" class="px-lg py-sm border-b border-border-tertiary bg-raised/60 flex flex-wrap items-center justify-between gap-sm text-caption-sm">
-                    <span class="text-muted">覆盖率提示：<span class="font-medium text-ink">德国本土文化语境</span> 本期未完成校验；仅当覆盖率为完整且无已知风险时，才展示绿色“审核通过”。</span>
-                    <span id="audit-revision-readout" class="font-mono text-mono-code text-faint">等待新版本保存确认</span>
-                  </div>
-
-                  <!-- Category Filter Chips -->
-                  <div class="px-lg py-sm border-b border-border-tertiary flex flex-wrap items-center gap-xs text-caption-sm">
-                    <button type="button" class="px-md py-xs rounded-pill bg-primary text-on-primary font-medium tabular-nums">全部 3</button>
-                    <button type="button" class="px-md py-xs rounded-pill bg-raised text-ink tabular-nums">平台政策 1</button>
-                    <button type="button" class="px-md py-xs rounded-pill bg-raised text-ink tabular-nums">目标市场法规 1</button>
-                    <button type="button" class="px-md py-xs rounded-pill bg-raised text-ink tabular-nums">品牌规范 1</button>
-                    <button type="button" class="px-md py-xs rounded-pill bg-raised text-faint tabular-nums">事实与数据 0</button>
-                  </div>
-
-                  <!-- Issue Rows -->
-                  <div class="divide-y divide-border-tertiary">
-                    <!-- Issue 1 -->
-                    <div class="p-lg flex flex-col gap-sm">
-                      <div class="flex flex-wrap items-center justify-between gap-sm">
-                        <div class="flex items-center gap-xs">
-                          <span class="w-2 h-2 rounded-pill bg-brand shrink-0"></span>
-                          <span class="font-medium text-body-sm text-ink">健康功效宣称超出允许范围</span>
-                        </div>
-                        <div class="flex items-center gap-sm text-caption-sm tabular-nums">
-                          <span class="font-mono text-mono-code text-muted">商品标题 · 第 14 行</span>
-                          <span class="text-border">·</span>
-                          <span class="text-faint">平台政策</span>
-                        </div>
-                      </div>
-                      <div class="rounded-block border border-border-tertiary overflow-hidden bg-surface text-body-sm">
-                        <div class="flex items-stretch bg-danger-soft/45 border-b border-border-tertiary">
-                          <span class="w-16 shrink-0 px-sm py-xs bg-raised/70 border-r border-border-tertiary font-mono text-mono-code whitespace-nowrap text-faint text-right tabular-nums select-none">- L14</span>
-                          <div class="px-md py-xs text-ink line-through decoration-danger/60">Luftreiniger X1 - tötet 99,9 % aller Viren...</div>
-                        </div>
-                        <div class="flex items-stretch bg-success-soft/55">
-                          <span class="w-16 shrink-0 px-sm py-xs bg-raised/70 border-r border-border-tertiary font-mono text-mono-code whitespace-nowrap text-success text-right tabular-nums select-none">+ L14</span>
-                          <div class="px-md py-xs text-ink font-medium">Luftreiniger X1 - filtert bis zu 99,9 % der Partikel ab 0,3 µm (经第三方检测)</div>
-                        </div>
-                      </div>
-                      <div class="text-caption-sm text-faint">依据：德国《反不正当竞争法》(UWG §5) · Amazon 除菌产品政策 · 医疗宣称</div>
-                      <div class="flex items-center gap-xs">
-                        <button type="button" class="issue-action px-md py-xs rounded-control bg-primary text-on-primary text-caption-sm hover:bg-primary-hover" data-msg="已提交第 1 处定位替换提案，等待新版本保存确认">提交定位替换</button>
-                        <button type="button" class="issue-action px-md py-xs rounded-control bg-surface border border-border-tertiary text-caption-sm text-ink hover:bg-raised" data-msg="已复制改写文案">复制</button>
-                        <button type="button" class="issue-action px-md py-xs rounded-control text-caption-sm text-muted hover:text-ink" data-msg="已忽略该提示">忽略</button>
-                      </div>
-                    </div>
-
-                    <!-- Issue 2 -->
-                    <div class="p-lg flex flex-col gap-sm">
-                      <div class="flex flex-wrap items-center justify-between gap-sm">
-                        <div class="flex items-center gap-xs">
-                          <span class="w-2 h-2 rounded-pill bg-warning shrink-0"></span>
-                          <span class="font-medium text-body-sm text-ink">品牌规范：对外内容应使用正式称谓 &#34;Sie&#34;</span>
-                        </div>
-                        <div class="flex items-center gap-sm text-caption-sm tabular-nums">
-                          <span class="font-mono text-mono-code text-muted">五点描述第 2 条 · 第 42 行</span>
-                          <span class="text-border">·</span>
-                          <span class="text-faint">品牌规范</span>
-                        </div>
-                      </div>
-                      <div class="rounded-block border border-border-tertiary overflow-hidden bg-surface text-body-sm">
-                        <div class="flex items-stretch bg-danger-soft/45 border-b border-border-tertiary">
-                          <span class="w-16 shrink-0 px-sm py-xs bg-raised/70 border-r border-border-tertiary font-mono text-mono-code whitespace-nowrap text-faint text-right tabular-nums select-none">- L42</span>
-                          <div class="px-md py-xs text-ink line-through decoration-danger/60">Du wirst die frische Luft lieben...</div>
-                        </div>
-                        <div class="flex items-stretch bg-success-soft/55">
-                          <span class="w-12 shrink-0 px-sm py-xs bg-raised/70 border-r border-border-tertiary font-mono text-mono-code text-success text-right tabular-nums select-none">+ L42</span>
-                          <div class="px-md py-xs text-ink font-medium">Sie werden die frische Luft lieben...</div>
-                        </div>
-                      </div>
-                      <div class="text-caption-sm text-faint">依据：工作区「德国市场进入」规则第 3 条</div>
-                      <div class="flex items-center gap-xs">
-                        <button type="button" class="issue-action px-md py-xs rounded-control bg-primary text-on-primary text-caption-sm hover:bg-primary-hover" data-msg="已提交第 2 处定位替换提案，等待新版本保存确认">提交定位替换</button>
-                        <button type="button" class="issue-action px-md py-xs rounded-control bg-surface border border-border-tertiary text-caption-sm text-ink hover:bg-raised" data-msg="已复制改写文案">复制</button>
-                        <button type="button" class="issue-action px-md py-xs rounded-control text-caption-sm text-muted hover:text-ink" data-msg="已忽略该提示">忽略</button>
-                      </div>
-                    </div>
-
-                    <!-- Issue 3 -->
-                    <div class="p-lg flex items-center justify-between gap-md">
-                      <div class="flex items-center gap-sm">
-                        <span class="w-2 h-2 rounded-pill bg-brand shrink-0"></span>
-                        <span class="font-medium text-body-sm text-ink">主图右上角含促销文字</span>
-                        <span class="font-mono text-mono-code text-faint tabular-nums">主图 1 · 第 1 版</span>
-                      </div>
-                      <div class="flex items-center gap-sm text-caption-sm">
-                        <span class="text-faint">图片 · 已生成修改版</span>
-                        <button type="button" class="issue-action px-md py-xs rounded-control bg-surface border border-border-tertiary text-ink hover:bg-raised" data-msg="正在对比原图与 X1 主图（修改版）.png">查看对比</button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
+      <!-- Stage Content -->
+      <div class="flex-1 min-h-0 overflow-y-auto px-xl py-lg flex flex-col gap-md">
+        <!-- Sliding Pill Dimension Filter -->
+        <div class="flex items-center justify-between gap-md shrink-0">
+          <div role="tablist" aria-label="风险维度筛选" class="inline-flex items-center bg-raised p-[3px] rounded-[10px] gap-[2px]">
+            <button type="button" role="tab" aria-selected="true" data-dim="all" class="dim-tab h-[28px] px-[12px] rounded-[7px] bg-surface text-ink shadow-[0_1px_2px_rgba(24,20,16,0.06)] font-caption text-[12px] font-medium tabular-nums transition-all">全部 3</button>
+            <button type="button" role="tab" aria-selected="false" data-dim="policy" class="dim-tab h-[28px] px-[12px] rounded-[7px] text-muted hover:text-ink font-caption text-[12px] tabular-nums transition-all">平台政策 1</button>
+            <button type="button" role="tab" aria-selected="false" data-dim="law" class="dim-tab h-[28px] px-[12px] rounded-[7px] text-muted hover:text-ink font-caption text-[12px] tabular-nums transition-all">法规 1</button>
+            <button type="button" role="tab" aria-selected="false" data-dim="brand" class="dim-tab h-[28px] px-[12px] rounded-[7px] text-muted hover:text-ink font-caption text-[12px] tabular-nums transition-all">品牌 1</button>
           </div>
-          </div>
-
-          <!-- Composer -->
-          <div class="shrink-0 px-xl pb-md pt-xs">
-            <div class="w-full max-w-[760px] mx-auto bg-surface border border-border-tertiary rounded-card p-md">
-              <div class="text-body-sm text-faint px-sm py-xs">回复律衡，或补充要求…</div>
-              <div class="flex items-center justify-between pt-sm border-t border-border-tertiary">
-                <div class="flex items-center gap-xs text-caption-sm text-muted">
-                  <span class="px-sm py-0.5 rounded-control bg-raised">资料</span>
-                  <span class="px-sm py-0.5 rounded-control bg-raised">专家</span>
-                  <span class="px-sm py-0.5 rounded-control bg-raised">技能</span>
-                </div>
-                <button type="button" aria-label="发送" title="发送" class="w-7 h-7 rounded-pill bg-primary text-on-primary flex items-center justify-center text-body-sm">↑</button>
-              </div>
-            </div>
-          </div>
+          <span id="audit-feedback" class="font-caption text-[12px] text-faint">点击单条「提交定位替换」或右上「采用全部」生成新版本</span>
         </div>
 
-        <!-- Right Progress Rail -->
-        <aside class="w-[300px] shrink-0 h-full overflow-y-auto border-l border-border-tertiary bg-surface/50 p-lg flex flex-col gap-lg">
-          <div class="flex items-center gap-lg border-b border-border-tertiary pb-sm text-caption-sm">
-            <span class="font-medium text-ink border-b-2 border-primary pb-sm -mb-sm">进度</span>
-            <span class="text-faint">成果 <span class="tabular-nums">2</span></span>
-            <span class="text-faint">资料 <span class="tabular-nums">3</span></span>
-          </div>
-          <div class="flex flex-col gap-md text-body-sm">
-            <div class="flex items-start gap-sm">
-              <span class="w-4 h-4 rounded-pill bg-success-soft text-success flex items-center justify-center text-badge-xs mt-0.5">✓</span>
-              <div>
-                <div class="text-ink">拆分审核对象与维度</div>
-                <div class="text-caption-sm text-faint">律衡 · 1 分钟</div>
-              </div>
-            </div>
-            <div class="flex items-start gap-sm">
-              <span class="w-4 h-4 rounded-pill bg-success-soft text-success flex items-center justify-center text-badge-xs mt-0.5">✓</span>
-              <div>
-                <div class="text-ink">平台政策审核</div>
-                <div class="text-caption-sm text-faint">立言 · 2 分钟</div>
-              </div>
-            </div>
-            <div class="flex items-start gap-sm">
-              <span class="w-4 h-4 rounded-pill bg-success-soft text-success flex items-center justify-center text-badge-xs mt-0.5">✓</span>
-              <div>
-                <div class="text-ink">法规与品牌规范审核</div>
-                <div class="text-caption-sm text-faint">律衡 · 译境 · 4 分钟</div>
-              </div>
-            </div>
-            <div class="flex items-start gap-sm">
-              <span class="w-4 h-4 rounded-pill bg-warning-soft text-warning flex items-center justify-center text-badge-xs mt-0.5">•</span>
-              <div>
-                <div class="text-ink font-medium">汇总结果待你拍板</div>
-                <div class="text-caption-sm text-warning">3 处待确认</div>
-              </div>
-            </div>
-          </div>
+        <!-- 3 Clean S2 Risk Cards with Borderless S3 Red/Green Diff Wells -->
+        <div class="flex flex-col gap-md">
 
-          <div class="pt-md border-t border-border-tertiary flex flex-col gap-sm">
-            <div class="text-caption-sm text-faint">参与者 · 4</div>
-            <div class="flex flex-col gap-xs text-caption-sm text-ink">
-              <div class="flex items-center gap-sm"><span class="w-5 h-5 rounded-pill bg-overlay flex items-center justify-center text-badge-xs">律</span><span>律衡 · 合规与风险控制</span></div>
-              <div class="flex items-center gap-sm"><span class="w-5 h-5 rounded-pill bg-overlay flex items-center justify-center text-badge-xs">立</span><span>立言 · Amazon 政策文案</span></div>
-              <div class="flex items-center gap-sm"><span class="w-5 h-5 rounded-pill bg-overlay flex items-center justify-center text-badge-xs">译</span><span>译境 · 德语本地化</span></div>
-              <div class="flex items-center gap-sm"><span class="w-5 h-5 rounded-pill bg-overlay flex items-center justify-center text-badge-xs">绘</span><span>绘影 · 主图视觉规范</span></div>
+          <!-- Risk 1: 平台政策 -->
+          <article data-dim="policy" class="risk-card sage-s2-card rounded-card p-[18px] flex flex-col gap-[12px]">
+            <div class="flex items-center justify-between gap-sm">
+              <div class="flex items-center gap-[6px]">
+                <span class="w-[6px] h-[6px] rounded-pill bg-danger shrink-0"></span>
+                <h3 class="font-headline text-[14.5px] font-semibold text-ink">健康功效宣称超出允许范围</h3>
+              </div>
+              <span class="font-mono text-[11.5px] text-faint tabular-nums">商品标题 · 第 14 行 · 平台政策</span>
             </div>
-          </div>
-        </aside>
+
+            <!-- Borderless S3 Diff Well -->
+            <div class="sage-s3-well rounded-control overflow-hidden text-[13px] leading-[20px]">
+              <div class="px-md py-[8px] flex items-baseline gap-md bg-danger-soft/55 border-b border-border-tertiary">
+                <span class="font-mono text-[11.5px] text-danger shrink-0 tabular-nums">- L14</span>
+                <span class="text-ink line-through decoration-danger/60">Luftreiniger X1 - tötet 99,9 % aller Viren und Bakterien sofort</span>
+              </div>
+              <div class="px-md py-[8px] flex items-baseline gap-md bg-success-soft/60">
+                <span class="font-mono text-[11.5px] text-success shrink-0 tabular-nums">+ L14</span>
+                <span class="text-ink font-medium">Luftreiniger X1 - filtert bis zu 99,9 % der Partikel ab 0,3 µm (经第三方检测)</span>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-md pt-[2px]">
+              <span class="font-caption text-[11.5px] text-faint">依据：Amazon.de 除菌产品政策 · 德国《反不正当竞争法》(UWG §5)</span>
+              <div class="flex items-center gap-xs shrink-0">
+                <button type="button" class="issue-btn h-7 px-sm rounded-control text-muted hover:bg-raised hover:text-ink font-caption text-[12px] transition-colors" data-msg="已忽略第 1 条风险提示">忽略</button>
+                <button type="button" class="issue-btn h-7 px-sm rounded-control bg-raised hover:bg-overlay text-ink font-caption text-[12px] transition-colors" data-msg="已复制第 1 条改写文案">复制</button>
+                <button type="button" class="issue-btn h-7 px-md rounded-control bg-primary hover:bg-primary-hover text-on-primary font-caption text-[12px] font-medium transition-colors" data-msg="已提交第 1 处定位替换，等待版本核定">提交定位替换</button>
+              </div>
+            </div>
+          </article>
+
+          <!-- Risk 2: 法规 -->
+          <article data-dim="law" class="risk-card sage-s2-card rounded-card p-[18px] flex flex-col gap-[12px]">
+            <div class="flex items-center justify-between gap-sm">
+              <div class="flex items-center gap-[6px]">
+                <span class="w-[6px] h-[6px] rounded-pill bg-warning shrink-0"></span>
+                <h3 class="font-headline text-[14.5px] font-semibold text-ink">能耗与静音数值缺少测试标准标注</h3>
+              </div>
+              <span class="font-mono text-[11.5px] text-faint tabular-nums">五点描述 · 第 3 条 · 法规</span>
+            </div>
+
+            <div class="sage-s3-well rounded-control overflow-hidden text-[13px] leading-[20px]">
+              <div class="px-md py-[8px] flex items-baseline gap-md bg-danger-soft/55 border-b border-border-tertiary">
+                <span class="font-mono text-[11.5px] text-danger shrink-0 tabular-nums">- B03</span>
+                <span class="text-ink line-through decoration-danger/60">Flüsterleise 18 dB im Schlafmodus – absolut geräuschlos</span>
+              </div>
+              <div class="px-md py-[8px] flex items-baseline gap-md bg-success-soft/60">
+                <span class="font-mono text-[11.5px] text-success shrink-0 tabular-nums">+ B03</span>
+                <span class="text-ink font-medium">Leiser Schlafmodus ab 21 dB(A) (1 m 距离声学实验室实测)</span>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-md pt-[2px]">
+              <span class="font-caption text-[11.5px] text-faint">依据：欧盟生态设计指令 (EU) 2023/826 · 禁止绝对化零噪音表述</span>
+              <div class="flex items-center gap-xs shrink-0">
+                <button type="button" class="issue-btn h-7 px-sm rounded-control text-muted hover:bg-raised hover:text-ink font-caption text-[12px] transition-colors" data-msg="已忽略第 2 条风险提示">忽略</button>
+                <button type="button" class="issue-btn h-7 px-sm rounded-control bg-raised hover:bg-overlay text-ink font-caption text-[12px] transition-colors" data-msg="已复制第 2 条改写文案">复制</button>
+                <button type="button" class="issue-btn h-7 px-md rounded-control bg-primary hover:bg-primary-hover text-on-primary font-caption text-[12px] font-medium transition-colors" data-msg="已提交第 2 处定位替换，等待版本核定">提交定位替换</button>
+              </div>
+            </div>
+          </article>
+
+          <!-- Risk 3: 品牌 -->
+          <article data-dim="brand" class="risk-card sage-s2-card rounded-card p-[18px] flex flex-col gap-[12px]">
+            <div class="flex items-center justify-between gap-sm">
+              <div class="flex items-center gap-[6px]">
+                <span class="w-[6px] h-[6px] rounded-pill bg-warning shrink-0"></span>
+                <h3 class="font-headline text-[14.5px] font-semibold text-ink">主图角标出现第三方奖项未授权徽章</h3>
+              </div>
+              <span class="font-mono text-[11.5px] text-faint tabular-nums">主图-01.png · 右上角 · 品牌</span>
+            </div>
+
+            <div class="sage-s3-well rounded-control overflow-hidden text-[13px] leading-[20px]">
+              <div class="px-md py-[8px] flex items-baseline gap-md bg-danger-soft/55 border-b border-border-tertiary">
+                <span class="font-mono text-[11.5px] text-danger shrink-0 tabular-nums">- IMG</span>
+                <span class="text-ink line-through decoration-danger/60">主图右上角含「Testsieger 2026」红色徽章与白底阴影溢出</span>
+              </div>
+              <div class="px-md py-[8px] flex items-baseline gap-md bg-success-soft/60">
+                <span class="font-mono text-[11.5px] text-success shrink-0 tabular-nums">+ IMG</span>
+                <span class="text-ink font-medium">移除未授权评测角标，保留纯白底产品本体及原厂认证编码</span>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-md pt-[2px]">
+              <span class="font-caption text-[11.5px] text-faint">依据：Amazon 主图纯白底规范 · 品牌视觉手册 v2.4</span>
+              <div class="flex items-center gap-xs shrink-0">
+                <button type="button" class="issue-btn h-7 px-sm rounded-control text-muted hover:bg-raised hover:text-ink font-caption text-[12px] transition-colors" data-msg="已忽略第 3 条风险提示">忽略</button>
+                <button type="button" class="issue-btn h-7 px-sm rounded-control bg-raised hover:bg-overlay text-ink font-caption text-[12px] transition-colors" data-msg="已复制第 3 条修改说明">复制</button>
+                <button type="button" class="issue-btn h-7 px-md rounded-control bg-primary hover:bg-primary-hover text-on-primary font-caption text-[12px] font-medium transition-colors" data-msg="已提交第 3 处主图重绘指令">提交定位替换</button>
+              </div>
+            </div>
+          </article>
+
+        </div>
       </div>
-    </div>
+    </section>
+
   </div>
 
-  <div id="toast" class="hidden fixed bottom-6 right-6 px-lg py-sm rounded-control bg-primary text-on-primary text-body-sm sage-shadow-floating z-50"></div>
   <script>
-    const toast = document.getElementById('toast');
-    const applyAllBtn = document.getElementById('apply-all-btn');
-    const opBadge = document.getElementById('audit-op-badge');
-    const revReadout = document.getElementById('audit-revision-readout');
-    const verdictBadge = document.getElementById('audit-verdict-badge');
-    const coverageBadge = document.getElementById('audit-coverage-badge');
-    const togglePartialBtn = document.getElementById('toggle-partial-pass-btn');
-
-    function showToast(msg) {
-      toast.textContent = msg;
-      toast.classList.remove('hidden');
-      clearTimeout(toast._t);
-      toast._t = setTimeout(() => toast.classList.add('hidden'), 2600);
-    }
-
-    applyAllBtn.addEventListener('click', () => {
-      if (applyAllBtn.disabled) return;
-      applyAllBtn.disabled = true;
-      applyAllBtn.textContent = '落盘核定中…';
-      applyAllBtn.className = 'px-md py-xs rounded-control bg-raised border border-border-tertiary text-faint text-caption-sm font-medium cursor-not-allowed';
-      opBadge.textContent = '状态待核定';
-      opBadge.className = 'font-badge text-badge-xs text-warning tabular-nums';
-      revReadout.textContent = '正在等待新版本保存确认…';
-      showToast('已提交替换提案，正在等待文件保存确认');
-
-      setTimeout(() => {
-        const revId = 'v2';
-        opBadge.textContent = '已保存 · 待复核';
-        opBadge.className = 'font-badge text-badge-xs text-success tabular-nums';
-        revReadout.textContent = '已保存版本：' + revId;
-        applyAllBtn.textContent = '已保存 · 待复核';
-        showToast('已保存为版本 ' + revId + '，进入待复核状态');
-      }, 1100);
-    });
-
-    let partialDemoState = 0;
-    togglePartialBtn.addEventListener('click', () => {
-      partialDemoState = (partialDemoState + 1) % 3;
-      if (partialDemoState === 1) {
-        verdictBadge.textContent = '已检查范围内未发现';
-        verdictBadge.className = 'font-badge text-badge-xs text-warning tabular-nums';
-        coverageBadge.textContent = '部分覆盖 4/5 维度';
-        coverageBadge.className = 'font-badge text-badge-xs text-warning tabular-nums';
-        togglePartialBtn.textContent = '模拟完整通过态';
-      } else if (partialDemoState === 2) {
-        verdictBadge.textContent = '审核通过';
-        verdictBadge.className = 'font-badge text-badge-xs text-success tabular-nums';
-        coverageBadge.textContent = '完整覆盖 5/5 维度';
-        coverageBadge.className = 'font-badge text-badge-xs text-success tabular-nums';
-        togglePartialBtn.textContent = '恢复风险态';
-      } else {
-        verdictBadge.textContent = '发现 3 处风险';
-        verdictBadge.className = 'font-badge text-badge-xs text-danger tabular-nums';
-        coverageBadge.textContent = '部分覆盖 4/5 维度';
-        coverageBadge.className = 'font-badge text-badge-xs text-warning tabular-nums';
-        togglePartialBtn.textContent = '模拟部分通过态';
+    (function () {
+      var thinkBtn = document.getElementById('thinking-toggle-btn');
+      var thinkDetail = document.getElementById('thinking-detail');
+      var thinkCaret = document.getElementById('thinking-caret');
+      if (thinkBtn && thinkDetail) {
+        thinkBtn.addEventListener('click', function () {
+          var open = thinkBtn.getAttribute('aria-expanded') === 'true';
+          thinkBtn.setAttribute('aria-expanded', open ? 'false' : 'true');
+          thinkDetail.classList.toggle('hidden', open);
+          if (thinkCaret) thinkCaret.textContent = open ? '▸' : '▾';
+        });
       }
-    });
 
-    document.querySelectorAll('.issue-action').forEach(b => b.addEventListener('click', () => showToast(b.dataset.msg)));
+      var tabs = document.querySelectorAll('.dim-tab');
+      var cards = document.querySelectorAll('.risk-card');
+      tabs.forEach(function (tab) {
+        tab.addEventListener('click', function () {
+          var dim = tab.getAttribute('data-dim');
+          tabs.forEach(function (t) {
+            var active = t === tab;
+            t.setAttribute('aria-selected', active ? 'true' : 'false');
+            t.className = active
+              ? 'dim-tab h-[28px] px-[12px] rounded-[7px] bg-surface text-ink shadow-[0_1px_2px_rgba(24,20,16,0.06)] font-caption text-[12px] font-medium tabular-nums transition-all'
+              : 'dim-tab h-[28px] px-[12px] rounded-[7px] text-muted hover:text-ink font-caption text-[12px] tabular-nums transition-all';
+          });
+          cards.forEach(function (c) {
+            c.classList.toggle('hidden', dim !== 'all' && c.getAttribute('data-dim') !== dim);
+          });
+        });
+      });
+
+      var fb = document.getElementById('audit-feedback');
+      document.querySelectorAll('.issue-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          if (fb) {
+            fb.textContent = btn.getAttribute('data-msg');
+            fb.className = 'font-caption text-[12px] text-success';
+          }
+        });
+      });
+
+      var applyAllBtn = document.getElementById('apply-all-btn');
+      var statusDot = document.getElementById('stage-status-dot');
+      var statusText = document.getElementById('stage-status-text');
+      var statusChip = document.getElementById('stage-status-chip');
+      if (applyAllBtn) {
+        applyAllBtn.addEventListener('click', function () {
+          if (statusDot) statusDot.className = 'w-[6px] h-[6px] rounded-pill bg-success shrink-0';
+          if (statusText) statusText.textContent = '已采用全部改写 · 生成 v3 草稿';
+          if (statusChip) statusChip.className = 'inline-flex items-center gap-[6px] font-caption text-[12px] text-success font-medium shrink-0';
+          if (fb) {
+            fb.textContent = '已批量应用 3 处替换建议，请复核后发布';
+            fb.className = 'font-caption text-[12px] text-success';
+          }
+        });
+      }
+    })();
   </script>
 
 

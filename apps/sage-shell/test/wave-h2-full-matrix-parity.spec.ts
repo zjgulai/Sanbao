@@ -255,15 +255,15 @@ describe('Wave H2 (ADR-0691 / ADR-0692): 148 App Screens, Craft 2.7 Inline-Style
     }
 
     const appBaseline = baseline.screens.filter((s) => s.title.startsWith('App端 · '))
-    expect(appBaseline).toHaveLength(155)
-    expect(coverage.totalAppScreens).toBe(155)
-    expect(coverage.coveredCount).toBe(155)
-    expect(coverage.screens).toHaveLength(155)
+    expect(appBaseline).toHaveLength(162)
+    expect(coverage.totalAppScreens).toBe(162)
+    expect(coverage.coveredCount).toBe(162)
+    expect(coverage.screens).toHaveLength(162)
 
     const validPages = new Set<string>(HARNESS_PAGES)
     const validScenarios = new Set<string>(HARNESS_SCENARIO_IDS)
-    // ADR-0726 D2 registers 83b-first-day-empty as a standalone preset without expanding STITCH_V2_APP_SCREENS (155).
-    expect(HARNESS_SCENARIO_IDS).toHaveLength(156)
+    // Wave D8.5 seals all 162 App端 Stitch V2 screens (including 03d / 83b / A08g / A08h / 70b / 69b / 101b).
+    expect(HARNESS_SCENARIO_IDS).toHaveLength(162)
     expect(validScenarios.has('83b-first-day-empty')).toBe(true)
 
     const baselineIds = appBaseline.map((s) => s.screenId)

@@ -1,17 +1,17 @@
 {
   "schema": "sage.stitch-27-viewport-manifest.v1",
   "kind": "stitch-sageos-2.7-viewport-manifest",
-  "createdAt": "2026-12-25",
-  "source": "docs/specs/stitch-27-baseline-index.json → screens[].viewport（2026-12-25 Wave U3.5 165 屏 live_mcp 原子封印：145 桌面 App + 3 规范 + 2 Prototype 锁定 1440×900，3 中窄屏锁定 1024×900，7 极窄屏锁定 800×900，5 网站端归档保持 1440×1024）",
+  "createdAt": "2026-12-28",
+  "source": "docs/specs/stitch-27-baseline-index.json → screens[].viewport（2026-12-28 Wave D8.5 172 屏 Atelier 3.0 live_mcp 原子封印：151 桌面 App + 3 Layer 0 规范板锁定 1440×900，4 中窄屏锁定 1024×900，7 极窄屏锁定 800×900，5 网站端归档 + 2 Prototype 锁定 1440×1024）",
   "counts": {
-    "expected": 165,
+    "expected": 172,
     "distinctViewports": 4
   },
   "viewports": [
     {
       "width": 1440,
       "height": 900,
-      "count": 150
+      "count": 154
     },
     {
       "width": 800,
@@ -21,24 +21,24 @@
     {
       "width": 1440,
       "height": 1024,
-      "count": 5
+      "count": 7
     },
     {
       "width": 1024,
       "height": 900,
-      "count": 3
+      "count": 4
     }
   ],
   "screens": {
     "node_4377864920773457872": {
       "width": 1440,
       "height": 900,
-      "title": "Sage 2.7 圆角模态对话框体系"
+      "title": "Sage Desktop 3.0 (Atelier) 圆角模态对话框体系"
     },
     "node_15036800567861827009": {
       "width": 1440,
       "height": 900,
-      "title": "Sage 2.7 圆角会话画布与输入区"
+      "title": "Sage Desktop 3.0 (Atelier) 圆角会话画布与输入区"
     },
     "node_8551278938256812716": {
       "width": 1440,
@@ -433,7 +433,7 @@
     "node_6358413986448849587": {
       "width": 1440,
       "height": 900,
-      "title": "Sage 2.7 导航栏、交互控件与主题矩阵规范"
+      "title": "Sage Desktop 3.0 (Atelier) 导航栏、交互控件与主题矩阵规范"
     },
     "node_1181037901457448563": {
       "width": 1440,
@@ -657,7 +657,7 @@
     },
     "node_10394297870910960979": {
       "width": 1440,
-      "height": 900,
+      "height": 1024,
       "title": "Prototype · SageOS 核心全景交互原型（桌面端 1440×900）"
     },
     "node_7974395619070671668": {
@@ -672,7 +672,7 @@
     },
     "node_209455617696326538": {
       "width": 1440,
-      "height": 900,
+      "height": 1024,
       "title": "Prototype · SageOS 启动门控与扩展知识库联调原型"
     },
     "node_17938895866999323449": {
@@ -813,7 +813,7 @@
     "node_13241942479274263746": {
       "width": 1440,
       "height": 900,
-      "title": "App端 · A20c 扩展管理 › Store 接入计划核验与四态回执抽屉（ADR-0687）"
+      "title": "App端 · A20c 扩展管理 › Store 接入计划核验与四态回执抽屉"
     },
     "node_3373369438450972353": {
       "width": 1440,
@@ -854,6 +854,41 @@
       "width": 1440,
       "height": 900,
       "title": "App端 · DS3-A10c 会话 · 申诉判定结果（成立退费与维持原判对照）"
+    },
+    "node_17337777721405136829": {
+      "width": 1440,
+      "height": 900,
+      "title": "App端 · A08g 会话多模态数据可视化、可交互表格与代码块渲染舞台"
+    },
+    "node_3752244717967137227": {
+      "width": 1440,
+      "height": 900,
+      "title": "App端 · A08h 会话视觉图文标注对比、主动澄清卡与可编辑草稿卡"
+    },
+    "node_16046983414958048659": {
+      "width": 1440,
+      "height": 900,
+      "title": "App端 · 03d 首页 · 本机密钥直连与未关联官网激活态"
+    },
+    "node_3262652604913290825": {
+      "width": 1440,
+      "height": 900,
+      "title": "App端 · 83b 新用户首日零数据空状态规范矩阵（进行中 / 收件 / 成果 / 自动化）"
+    },
+    "node_18414090497997630258": {
+      "width": 1440,
+      "height": 900,
+      "title": "App端 · 70b 设置 › 添加模型凭证弹窗"
+    },
+    "node_2668451478556573142": {
+      "width": 1440,
+      "height": 900,
+      "title": "App端 · 69b 工作区安全锁屏模态（不可 Esc 退出）"
+    },
+    "node_12558690705953314765": {
+      "width": 1024,
+      "height": 900,
+      "title": "App端 · 101b 窄窗口 1024 双舞台展开态（52+412+560）"
     }
   }
 }

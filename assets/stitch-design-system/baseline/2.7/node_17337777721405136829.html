@@ -1,0 +1,1401 @@
+<!DOCTYPE html><html lang="zh-CN"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>App端 · A08g 会话多模态数据可视化、可交互表格与代码块渲染舞台</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="8f9ce41da471915c===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': 'rgb(var(--sage-primary-rgb) / <alpha-value>)',
+        'on-primary': 'rgb(var(--sage-on-primary-rgb) / <alpha-value>)',
+        'primary-hover': 'rgb(var(--sage-primary-hover-rgb) / <alpha-value>)',
+        'brand': 'rgb(var(--sage-brand-rgb) / <alpha-value>)',
+        'unread': 'rgb(var(--sage-unread-rgb) / <alpha-value>)',
+        'on-brand': 'rgb(var(--sage-on-brand-rgb) / <alpha-value>)',
+        'accent-lime': 'rgb(var(--sage-accent-lime-rgb) / <alpha-value>)',
+        'canvas': 'rgb(var(--sage-canvas-rgb) / <alpha-value>)',
+        'sidebar': 'rgb(var(--sage-sidebar-rgb) / <alpha-value>)',
+        'surface': 'rgb(var(--sage-surface-rgb) / <alpha-value>)',
+        'raised': 'rgb(var(--sage-raised-rgb) / <alpha-value>)',
+        'overlay': 'rgb(var(--sage-overlay-rgb) / <alpha-value>)',
+        'ink': 'rgb(var(--sage-ink-rgb) / <alpha-value>)',
+        'muted': 'rgb(var(--sage-muted-rgb) / <alpha-value>)',
+        'faint': 'rgb(var(--sage-faint-rgb) / <alpha-value>)',
+        'quaternary': 'rgb(var(--sage-quaternary-rgb) / <alpha-value>)',
+        'border': 'rgb(var(--sage-border-rgb) / <alpha-value>)',
+        'border-tertiary': 'rgb(var(--sage-border-tertiary-rgb) / <alpha-value>)',
+        'stage-divider': 'rgb(var(--sage-stage-divider-rgb, 231 225 214) / <alpha-value>)',
+        'floating-border': '#e2dcd2',
+        'success': 'rgb(var(--sage-success-rgb) / <alpha-value>)',
+        'warning': 'rgb(var(--sage-warning-rgb) / <alpha-value>)',
+        'danger': 'rgb(var(--sage-danger-rgb) / <alpha-value>)',
+        'success-soft': 'rgb(var(--sage-success-soft-rgb) / <alpha-value>)',
+        'warning-soft': 'rgb(var(--sage-warning-soft-rgb) / <alpha-value>)',
+        'danger-soft': 'rgb(var(--sage-danger-soft-rgb) / <alpha-value>)',
+        'disabled': '#f1ede5',
+        'disabled-text': '#756e65',
+        'divider-hairline': '#efeae1',
+        'action-pressed': '#d2cbbe',
+        'tag-text': '#6b3f2e',
+        'dark-canvas': '#12110f',
+        'dark-sidebar': '#0b0a09',
+        'dark-surface': '#181613',
+        'dark-raised': '#1f1c18',
+        'dark-overlay': '#23201b',
+        'dark-ink': '#f2ede6',
+        'dark-muted': '#bdb6aa',
+        'dark-quaternary': '#6e685f',
+        'dark-primary': '#f2ede6',
+        'dark-on-primary': '#12110f',
+        'dark-brand': '#d97b5b',
+        'dark-success': '#5bb98c',
+        'dark-warning': '#e0a458',
+        'dark-danger': '#f28b8b',
+        'dark-success-soft': '#17261f',
+        'dark-warning-soft': '#282015',
+        'dark-danger-soft': '#2a1919',
+        'dark-disabled': '#201d19',
+        'dark-disabled-text': '#8e867b',
+        'dark-divider-hairline': '#221f1b',
+        'dark-action-pressed': '#c8c0b4',
+        'dark-tag-text': '#e8b4bc',
+      },
+      borderRadius: {
+        'control': 'var(--sage-radius-control, 8px)',
+        'block': 'var(--sage-radius-block, 10px)',
+        'card': 'var(--sage-radius, var(--sage-radius-card, 12px))',
+        'card-fixed': 'var(--sage-radius-card-fixed, 16px)',
+        'pill': 'var(--sage-radius-pill, 999px)',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        '2xl': '32px',
+      },
+      fontFamily: {
+        'display': ['"Manrope"', 'sans-serif'],
+        'headline': ['"Manrope"', 'sans-serif'],
+        'body': ['"Manrope"', 'sans-serif'],
+        'caption': ['"Manrope"', 'sans-serif'],
+        'badge': ['"Manrope"', 'sans-serif'],
+        'mono': ['"Cousine"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['var(--sage-fs-display, 28px)', { lineHeight: '1.25', letterSpacing: '-0.025em', fontWeight: '600' }],
+        'display': ['var(--sage-fs-display, 28px)', { lineHeight: '1.25', letterSpacing: '-0.025em', fontWeight: '600' }],
+        'headline-page': ['var(--sage-fs-page, 20px)', { lineHeight: '1.3', letterSpacing: '-0.02em', fontWeight: '600' }],
+        'title': ['var(--sage-fs-page, 20px)', { lineHeight: '1.3', letterSpacing: '-0.02em', fontWeight: '600' }],
+        'headline-section': ['var(--sage-fs-section, 16px)', { lineHeight: '1.35', letterSpacing: '-0.012em', fontWeight: '600' }],
+        'headline': ['var(--sage-fs-section, 16px)', { lineHeight: '1.35', letterSpacing: '-0.012em', fontWeight: '600' }],
+        'body-md': ['var(--sage-fs-body, 14px)', { lineHeight: '1.5', fontWeight: '400' }],
+        'body-sm': ['var(--sage-fs-body-sm, 13px)', { lineHeight: '1.45', fontWeight: '500' }],
+        'caption-sm': ['var(--sage-fs-sm, 12px)', { lineHeight: '1.4', letterSpacing: '0.01em', fontWeight: '400' }],
+        'badge-xs': ['var(--sage-fs-xs, 11px)', { lineHeight: '1.4', letterSpacing: '0.02em', fontWeight: '600' }],
+        'mono-code': ['var(--sage-fs-sm, 12px)', { lineHeight: '1.4', fontWeight: '400' }],
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <style>
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
+      font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
+      font-kerning: normal;
+      font-optical-sizing: auto;
+      -webkit-font-smoothing: antialiased;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .citation-wrap { position: relative; display: inline-block; }
+    .citation-popover {
+      display: none;
+      position: absolute;
+      left: 0;
+      bottom: calc(100% + 6px);
+      width: 280px;
+      z-index: 30;
+    }
+    .citation-wrap:hover .citation-popover,
+    .citation-wrap.is-open .citation-popover {
+      display: block;
+    }
+  </style>
+  <style data-stitch-original-href="56832038f8cffce8===../../sage-craft.css">/* Sage Desktop 3.0 (Atelier) — Unified Craft, Theme Token Matrix, Optical Precision & WCAG 2.2 AA Layer */
+:root {
+  /* Default theme: fashion-editorial / Editorial Alabaster (Atelier 3.0 Light) */
+  --sage-primary-rgb: 28 25 23;       /* #1C1917 */
+  --sage-on-primary-rgb: 252 251 248; /* #FCFBF8 */
+  --sage-primary-hover-rgb: 46 42 38; /* #2E2A26 */
+  --sage-brand-rgb: 184 90 58;        /* #B85A3A 朱泥陶红 (<2% area) */
+  --sage-unread-rgb: 184 90 58;       /* #B85A3A */
+  --sage-on-brand-rgb: 252 251 248;   /* #FCFBF8 */
+  --sage-accent-lime-rgb: 198 244 50;
+  --sage-canvas-rgb: 252 251 248;     /* S1 画布纸面 #FCFBF8 */
+  --sage-sidebar-rgb: 243 240 234;    /* S0 侧栏基底 #F3F0EA */
+  --sage-surface-rgb: 255 255 255;    /* S2 主卡片 #FFFFFF */
+  --sage-raised-rgb: 239 236 229;     /* S3 内嵌凹槽 #EFECE5 (零边框) */
+  --sage-overlay-rgb: 231 225 214;    /* #E7E1D6 */
+  --sage-ink-rgb: 28 25 23;           /* #1C1917 */
+  --sage-muted-rgb: 87 82 75;         /* #57524B */
+  --sage-faint-rgb: 117 110 101;      /* #756E65 */
+  --sage-quaternary-rgb: 158 150 140; /* #9E968C */
+  --sage-border-rgb: 234 228 218;     /* #EAE4DA 极细暖边 */
+  --sage-border-tertiary-rgb: 239 234 225; /* #EFEAE1 发丝线 */
+  --sage-stage-divider-rgb: 231 225 214;   /* #E7E1D6 结构舞台分隔 */
+  --sage-success-rgb: 31 122 84;
+  --sage-warning-rgb: 180 105 20;
+  --sage-danger-rgb: 181 61 36;
+  --sage-success-soft-rgb: 237 246 241;
+  --sage-warning-soft-rgb: 251 244 233;
+  --sage-danger-soft-rgb: 250 237 237;
+
+  --sage-radius: 12px;
+  --sage-radius-control: 8px;
+  --sage-radius-block: 10px;
+  --sage-radius-card: 12px;
+  --sage-radius-card-fixed: 16px;
+  --sage-radius-pill: 999px;
+
+  --sage-font-display: "Manrope", "Noto Sans SC", sans-serif;
+  --sage-font-headline: "Manrope", "Noto Sans SC", sans-serif;
+  --sage-font-body: "Manrope", "Noto Sans SC", sans-serif;
+  --sage-font-caption: "Manrope", "Noto Sans SC", sans-serif;
+  --sage-font-badge: "Manrope", "Noto Sans SC", sans-serif;
+  --sage-font-mono: "Cousine", monospace;
+
+  --sage-fs-xs: 11px;
+  --sage-fs-sm: 12px;
+  --sage-fs-body-sm: 13px;
+  --sage-fs-body: 14px;
+  --sage-fs-section: 16px;
+  --sage-fs-page: 20px;
+  --sage-fs-display: 28px;
+
+  --sage-avatar-pack: "collage";
+  --sage-shadow-card: 0 1px 2px rgba(24, 20, 16, 0.035);
+  --sage-shadow-floating: 0 8px 24px -4px rgba(24, 20, 16, 0.06), 0 2px 6px -1px rgba(24, 20, 16, 0.04);
+  --sage-focus: rgb(var(--sage-brand-rgb));
+  --sage-focus-dark: #f2ede6;
+  --sage-motion-duration: 160ms;
+  --sage-motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --sage-spring-ease: linear(0, 0.009, 0.035 2.1%, 0.141 4.4%, 0.723 12.9%, 0.938 18.2%, 1.017 22%, 1.031 25.3%, 1.007 34.4%, 0.998 44.3%, 1);
+}
+
+:root[data-sage-text-scale="compact"] {
+  --sage-fs-xs: 10px;
+  --sage-fs-sm: 11px;
+  --sage-fs-body-sm: 12px;
+  --sage-fs-body: 14px;
+  --sage-fs-section: 16px;
+  --sage-fs-page: 20px;
+  --sage-fs-display: 25px;
+}
+:root[data-sage-text-scale="standard"] {
+  --sage-fs-xs: 11px;
+  --sage-fs-sm: 12px;
+  --sage-fs-body-sm: 13px;
+  --sage-fs-body: 15px;
+  --sage-fs-section: 17px;
+  --sage-fs-page: 22px;
+  --sage-fs-display: 28px;
+}
+:root[data-sage-text-scale="large"] {
+  --sage-fs-xs: 12px;
+  --sage-fs-sm: 13px;
+  --sage-fs-body-sm: 14px;
+  --sage-fs-body: 16px;
+  --sage-fs-section: 18px;
+  --sage-fs-page: 23px;
+  --sage-fs-display: 30px;
+}
+:root[data-sage-text-scale="x-large"] {
+  --sage-fs-xs: 13px;
+  --sage-fs-sm: 15px;
+  --sage-fs-body-sm: 16px;
+  --sage-fs-body: 18px;
+  --sage-fs-section: 20px;
+  --sage-fs-page: 25px;
+  --sage-fs-display: 34px;
+}
+
+/* Theme 0: fashion-editorial / Anodized Obsidian (Atelier 3.0 Dark) */
+[data-sage-style="fashion-editorial"].dark,
+[data-sage-style="fashion-editorial"][data-theme="dark"] {
+  --sage-primary-rgb: 242 237 230;    /* #F2EDE6 */
+  --sage-on-primary-rgb: 18 17 15;    /* #12110F */
+  --sage-primary-hover-rgb: 225 219 210;
+  --sage-brand-rgb: 217 123 91;       /* #D97B5B */
+  --sage-unread-rgb: 217 123 91;
+  --sage-on-brand-rgb: 18 17 15;
+  --sage-canvas-rgb: 18 17 15;        /* S1 #12110F */
+  --sage-sidebar-rgb: 11 10 9;        /* S0 #0B0A09 */
+  --sage-surface-rgb: 24 22 19;       /* S2 #181613 */
+  --sage-raised-rgb: 31 28 24;        /* S3 #1F1C18 */
+  --sage-overlay-rgb: 35 32 27;       /* S4 #23201B */
+  --sage-ink-rgb: 242 237 230;
+  --sage-muted-rgb: 189 182 170;
+  --sage-faint-rgb: 142 134 123;      /* #8E867B */
+  --sage-quaternary-rgb: 110 104 95;
+  --sage-border-rgb: 40 36 31;        /* #28241F */
+  --sage-border-tertiary-rgb: 34 31 27; /* #221F1B */
+  --sage-stage-divider-rgb: 40 36 31;
+  --sage-success-rgb: 63 184 132;
+  --sage-warning-rgb: 226 154 59;
+  --sage-danger-rgb: 232 111 84;
+  --sage-success-soft-rgb: 23 38 31;
+  --sage-warning-soft-rgb: 40 32 21;
+  --sage-danger-soft-rgb: 42 25 25;
+  --sage-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --sage-shadow-floating: 0 14px 36px rgba(6, 5, 4, 0.5), 0 2px 8px rgba(6, 5, 4, 0.35);
+}
+
+/* Theme 1: sage (标准 · 稳重) */
+[data-sage-style="sage"] {
+  --sage-primary-rgb: 57 99 151;
+  --sage-on-primary-rgb: 255 255 255;
+  --sage-primary-hover-rgb: 45 81 125;
+  --sage-brand-rgb: 57 99 151;
+  --sage-unread-rgb: 200 16 46;
+  --sage-on-brand-rgb: 255 255 255;
+  --sage-canvas-rgb: 255 255 255;
+  --sage-sidebar-rgb: 244 246 249;
+  --sage-surface-rgb: 255 255 255;
+  --sage-raised-rgb: 238 242 247;
+  --sage-overlay-rgb: 229 235 243;
+  --sage-ink-rgb: 15 21 28;
+  --sage-muted-rgb: 66 78 92;
+  --sage-faint-rgb: 90 102 117;
+  --sage-quaternary-rgb: 140 151 164;
+  --sage-border-rgb: 213 221 231;
+  --sage-border-tertiary-rgb: 230 235 242;
+  --sage-success-rgb: 31 111 80;
+  --sage-warning-rgb: 180 105 20;
+  --sage-danger-rgb: 181 61 36;
+  --sage-success-soft-rgb: 235 246 241;
+  --sage-warning-soft-rgb: 251 244 233;
+  --sage-danger-soft-rgb: 250 237 237;
+  --sage-radius: 14px;
+  --sage-radius-control: 6px;
+  --sage-radius-block: 10px;
+  --sage-radius-card: var(--sage-radius);
+  --sage-font-display: "Manrope", "Noto Sans SC", sans-serif;
+  --sage-font-headline: "Manrope", "Noto Sans SC", sans-serif;
+  --sage-font-body: "Manrope", "Noto Sans SC", sans-serif;
+  --sage-font-caption: "Manrope", "Noto Sans SC", sans-serif;
+  --sage-font-badge: "Manrope", "Noto Sans SC", sans-serif;
+  --sage-shadow-floating: 0 12px 32px rgba(15, 21, 28, 0.08), 0 2px 6px rgba(15, 21, 28, 0.04);
+}
+[data-sage-style="sage"].dark,
+[data-sage-style="sage"][data-theme="dark"] {
+  --sage-primary-rgb: 122 163 217;
+  --sage-on-primary-rgb: 15 21 28;
+  --sage-primary-hover-rgb: 146 182 230;
+  --sage-brand-rgb: 122 163 217;
+  --sage-unread-rgb: 242 95 113;
+  --sage-on-brand-rgb: 15 21 28;
+  --sage-canvas-rgb: 15 21 28;
+  --sage-sidebar-rgb: 21 29 38;
+  --sage-surface-rgb: 26 35 46;
+  --sage-raised-rgb: 34 45 59;
+  --sage-overlay-rgb: 43 56 73;
+  --sage-ink-rgb: 240 244 248;
+  --sage-muted-rgb: 180 192 206;
+  --sage-faint-rgb: 152 166 184;
+  --sage-quaternary-rgb: 112 126 144;
+  --sage-border-rgb: 46 60 78;
+  --sage-border-tertiary-rgb: 36 47 62;
+  --sage-success-rgb: 63 184 132;
+  --sage-warning-rgb: 226 154 59;
+  --sage-danger-rgb: 232 111 84;
+  --sage-success-soft-rgb: 20 38 32;
+  --sage-warning-soft-rgb: 39 32 21;
+  --sage-danger-soft-rgb: 41 26 30;
+  --sage-shadow-floating: 0 14px 36px rgba(5, 10, 16, 0.45), 0 2px 8px rgba(5, 10, 16, 0.3);
+}
+
+/* Theme 2: sharp-electric (新锐 · 电光) */
+[data-sage-style="sharp-electric"] {
+  --sage-primary-rgb: 91 61 245;
+  --sage-on-primary-rgb: 255 255 255;
+  --sage-primary-hover-rgb: 72 44 214;
+  --sage-brand-rgb: 91 61 245;
+  --sage-accent-lime-rgb: 198 244 50;
+  --sage-unread-rgb: 200 16 46;
+  --sage-on-brand-rgb: 255 255 255;
+  --sage-canvas-rgb: 255 255 255;
+  --sage-sidebar-rgb: 244 243 250;
+  --sage-surface-rgb: 255 255 255;
+  --sage-raised-rgb: 236 234 247;
+  --sage-overlay-rgb: 226 223 243;
+  --sage-ink-rgb: 11 10 20;
+  --sage-muted-rgb: 66 63 84;
+  --sage-faint-rgb: 92 88 112;
+  --sage-quaternary-rgb: 138 134 160;
+  --sage-border-rgb: 213 209 234;
+  --sage-border-tertiary-rgb: 231 228 244;
+  --sage-success-rgb: 31 111 80;
+  --sage-warning-rgb: 180 105 20;
+  --sage-danger-rgb: 181 61 36;
+  --sage-success-soft-rgb: 235 246 241;
+  --sage-warning-soft-rgb: 251 244 233;
+  --sage-danger-soft-rgb: 250 237 237;
+  --sage-radius: 18px;
+  --sage-radius-control: 8px;
+  --sage-radius-block: 12px;
+  --sage-radius-card: var(--sage-radius);
+  --sage-font-display: "Space Grotesk", "Noto Sans SC", sans-serif;
+  --sage-font-headline: "Space Grotesk", "Noto Sans SC", sans-serif;
+  --sage-font-body: "Space Grotesk", "Noto Sans SC", sans-serif;
+  --sage-font-caption: "Space Grotesk", "Noto Sans SC", sans-serif;
+  --sage-font-badge: "Space Grotesk", "Noto Sans SC", sans-serif;
+  --sage-shadow-floating: 0 12px 32px rgba(11, 10, 20, 0.08), 0 2px 6px rgba(11, 10, 20, 0.04);
+}
+[data-sage-style="sharp-electric"].dark,
+[data-sage-style="sharp-electric"][data-theme="dark"] {
+  --sage-primary-rgb: 161 144 255;
+  --sage-on-primary-rgb: 11 10 20;
+  --sage-primary-hover-rgb: 183 169 255;
+  --sage-brand-rgb: 161 144 255;
+  --sage-accent-lime-rgb: 198 244 50;
+  --sage-unread-rgb: 242 95 113;
+  --sage-on-brand-rgb: 11 10 20;
+  --sage-canvas-rgb: 11 10 20;
+  --sage-sidebar-rgb: 18 16 33;
+  --sage-surface-rgb: 23 20 41;
+  --sage-raised-rgb: 32 28 56;
+  --sage-overlay-rgb: 42 37 72;
+  --sage-ink-rgb: 242 240 255;
+  --sage-muted-rgb: 189 184 219;
+  --sage-faint-rgb: 156 150 190;
+  --sage-quaternary-rgb: 114 108 148;
+  --sage-border-rgb: 50 44 82;
+  --sage-border-tertiary-rgb: 37 32 64;
+  --sage-success-rgb: 63 184 132;
+  --sage-warning-rgb: 226 154 59;
+  --sage-danger-rgb: 232 111 84;
+  --sage-success-soft-rgb: 20 38 32;
+  --sage-warning-soft-rgb: 39 32 21;
+  --sage-danger-soft-rgb: 41 26 30;
+  --sage-shadow-floating: 0 14px 36px rgba(4, 3, 12, 0.5), 0 2px 8px rgba(4, 3, 12, 0.35);
+}
+
+/* Theme 3: comfortable-legible (舒适 · 易读) */
+[data-sage-style="comfortable-legible"] {
+  --sage-primary-rgb: 15 94 107;
+  --sage-on-primary-rgb: 255 255 255;
+  --sage-primary-hover-rgb: 11 74 84;
+  --sage-brand-rgb: 15 94 107;
+  --sage-unread-rgb: 200 16 46;
+  --sage-on-brand-rgb: 255 255 255;
+  --sage-canvas-rgb: 255 255 255;
+  --sage-sidebar-rgb: 242 246 246;
+  --sage-surface-rgb: 255 255 255;
+  --sage-raised-rgb: 233 240 241;
+  --sage-overlay-rgb: 223 234 236;
+  --sage-ink-rgb: 12 20 22;
+  --sage-muted-rgb: 58 74 78;
+  --sage-faint-rgb: 81 99 103;
+  --sage-quaternary-rgb: 128 146 150;
+  --sage-border-rgb: 205 224 226;
+  --sage-border-tertiary-rgb: 225 236 238;
+  --sage-success-rgb: 31 111 80;
+  --sage-warning-rgb: 180 105 20;
+  --sage-danger-rgb: 181 61 36;
+  --sage-success-soft-rgb: 235 246 241;
+  --sage-warning-soft-rgb: 251 244 233;
+  --sage-danger-soft-rgb: 250 237 237;
+  --sage-radius: 12px;
+  --sage-radius-control: 6px;
+  --sage-radius-block: 10px;
+  --sage-radius-card: var(--sage-radius);
+  --sage-font-display: "Atkinson Hyperlegible", "Noto Sans SC", sans-serif;
+  --sage-font-headline: "Atkinson Hyperlegible", "Noto Sans SC", sans-serif;
+  --sage-font-body: "Atkinson Hyperlegible", "Noto Sans SC", sans-serif;
+  --sage-font-caption: "Atkinson Hyperlegible", "Noto Sans SC", sans-serif;
+  --sage-font-badge: "Atkinson Hyperlegible", "Noto Sans SC", sans-serif;
+  --sage-shadow-floating: 0 12px 32px rgba(12, 20, 22, 0.08), 0 2px 6px rgba(12, 20, 22, 0.04);
+}
+[data-sage-style="comfortable-legible"].dark,
+[data-sage-style="comfortable-legible"][data-theme="dark"] {
+  --sage-primary-rgb: 88 180 196;
+  --sage-on-primary-rgb: 12 20 22;
+  --sage-primary-hover-rgb: 114 197 211;
+  --sage-brand-rgb: 88 180 196;
+  --sage-unread-rgb: 242 95 113;
+  --sage-on-brand-rgb: 12 20 22;
+  --sage-canvas-rgb: 12 20 22;
+  --sage-sidebar-rgb: 18 28 31;
+  --sage-surface-rgb: 23 36 40;
+  --sage-raised-rgb: 31 48 53;
+  --sage-overlay-rgb: 40 61 67;
+  --sage-ink-rgb: 238 244 245;
+  --sage-muted-rgb: 181 198 201;
+  --sage-faint-rgb: 154 176 180;
+  --sage-quaternary-rgb: 108 130 134;
+  --sage-border-rgb: 46 68 74;
+  --sage-border-tertiary-rgb: 34 51 56;
+  --sage-success-rgb: 63 184 132;
+  --sage-warning-rgb: 226 154 59;
+  --sage-danger-rgb: 232 111 84;
+  --sage-success-soft-rgb: 20 38 32;
+  --sage-warning-soft-rgb: 39 32 21;
+  --sage-danger-soft-rgb: 41 26 30;
+  --sage-shadow-floating: 0 14px 36px rgba(4, 10, 12, 0.48), 0 2px 8px rgba(4, 10, 12, 0.32);
+}
+
+/* Theme 4: minimal-focus (极简 · 专注) */
+[data-sage-style="minimal-focus"] {
+  --sage-primary-rgb: 17 17 17;
+  --sage-on-primary-rgb: 255 255 255;
+  --sage-primary-hover-rgb: 43 43 43;
+  --sage-brand-rgb: 181 53 8;
+  --sage-unread-rgb: 181 53 8;
+  --sage-on-brand-rgb: 255 255 255;
+  --sage-canvas-rgb: 255 255 255;
+  --sage-sidebar-rgb: 246 246 246;
+  --sage-surface-rgb: 255 255 255;
+  --sage-raised-rgb: 239 239 239;
+  --sage-overlay-rgb: 229 229 229;
+  --sage-ink-rgb: 10 10 10;
+  --sage-muted-rgb: 71 71 71;
+  --sage-faint-rgb: 97 97 97;
+  --sage-quaternary-rgb: 145 145 145;
+  --sage-border-rgb: 216 216 216;
+  --sage-border-tertiary-rgb: 234 234 234;
+  --sage-success-rgb: 31 122 84;
+  --sage-warning-rgb: 180 105 20;
+  --sage-danger-rgb: 181 61 36;
+  --sage-success-soft-rgb: 237 246 241;
+  --sage-warning-soft-rgb: 251 244 233;
+  --sage-danger-soft-rgb: 250 237 237;
+  --sage-radius: 7px;
+  --sage-radius-control: 5px;
+  --sage-radius-block: 7px;
+  --sage-radius-card: var(--sage-radius);
+  --sage-font-display: "Geist", "Noto Sans SC", sans-serif;
+  --sage-font-headline: "Geist", "Noto Sans SC", sans-serif;
+  --sage-font-body: "Geist", "Noto Sans SC", sans-serif;
+  --sage-font-caption: "Geist", "Noto Sans SC", sans-serif;
+  --sage-font-badge: "Cousine", monospace;
+  --sage-shadow-floating: 0 10px 28px rgba(10, 10, 10, 0.08), 0 1px 4px rgba(10, 10, 10, 0.04);
+}
+[data-sage-style="minimal-focus"].dark,
+[data-sage-style="minimal-focus"][data-theme="dark"] {
+  --sage-primary-rgb: 245 245 245;
+  --sage-on-primary-rgb: 10 10 10;
+  --sage-primary-hover-rgb: 220 220 220;
+  --sage-brand-rgb: 255 138 92;
+  --sage-unread-rgb: 255 138 92;
+  --sage-on-brand-rgb: 10 10 10;
+  --sage-canvas-rgb: 10 10 10;
+  --sage-sidebar-rgb: 18 18 18;
+  --sage-surface-rgb: 23 23 23;
+  --sage-raised-rgb: 33 33 33;
+  --sage-overlay-rgb: 44 44 44;
+  --sage-ink-rgb: 245 245 245;
+  --sage-muted-rgb: 184 184 184;
+  --sage-faint-rgb: 155 155 155;
+  --sage-quaternary-rgb: 112 112 112;
+  --sage-border-rgb: 48 48 48;
+  --sage-border-tertiary-rgb: 34 34 34;
+  --sage-success-rgb: 63 184 132;
+  --sage-warning-rgb: 226 154 59;
+  --sage-danger-rgb: 232 111 84;
+  --sage-success-soft-rgb: 20 38 32;
+  --sage-warning-soft-rgb: 39 32 21;
+  --sage-danger-soft-rgb: 41 26 30;
+  --sage-shadow-floating: 0 14px 36px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+
+/* 1. Scroll discipline & rubber-banding containment */
+html, body {
+  overscroll-behavior: none;
+  font-kerning: normal;
+  font-optical-sizing: auto;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+[data-sage-style] body {
+  font-family: var(--sage-font-body);
+}
+
+[data-sage-style] .font-display { font-family: var(--sage-font-display); }
+[data-sage-style] .font-headline { font-family: var(--sage-font-headline); }
+[data-sage-style] .font-body { font-family: var(--sage-font-body); }
+[data-sage-style] .font-caption { font-family: var(--sage-font-caption); }
+[data-sage-style] .font-badge { font-family: var(--sage-font-badge); }
+[data-sage-style] .font-mono { font-family: var(--sage-font-mono); }
+
+.sage-shadow-floating {
+  box-shadow: var(--sage-shadow-floating);
+}
+
+/* Theme-linked expert avatar framing (5-pack visual parity) */
+.sage-expert-avatar {
+  border-radius: var(--sage-radius-pill);
+  border: 1px solid rgb(var(--sage-border-rgb));
+  background-color: rgb(var(--sage-overlay-rgb));
+  color: rgb(var(--sage-ink-rgb));
+  overflow: hidden;
+}
+[data-sage-style="sharp-electric"] .sage-expert-avatar {
+  border-radius: var(--sage-radius-block);
+  border-color: rgb(var(--sage-primary-rgb) / 0.45);
+}
+[data-sage-style="minimal-focus"] .sage-expert-avatar {
+  border-radius: var(--sage-radius-control);
+  border-color: rgb(var(--sage-ink-rgb) / 0.25);
+}
+
+main, aside, [role="dialog"], .overflow-y-auto, .overflow-auto {
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+/* 2. Optical typography & tabular numerals */
+h1, h2, h3, p {
+  hanging-punctuation: first allow-end last;
+}
+
+
+time, code, pre, kbd, table td, .tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 3. Touch tolerance, hit-slop & WCAG 2.2 SC 2.5.8 Target Size */
+:is(a, button, input, select, textarea, summary, [tabindex], [role="button"], [role="tab"], [role="menuitem"], [role="switch"], [role="checkbox"], [role="radio"]) {
+  touch-action: manipulation;
+  transition-property: color, background-color, border-color, opacity, transform;
+  transition-duration: var(--sage-motion-duration);
+  transition-timing-function: var(--sage-motion-ease);
+}
+
+button:is(.w-6, .h-6, .w-7, .h-7),
+[role="button"]:is(.w-6, .h-6, .w-7, .h-7) {
+  position: relative;
+}
+
+button:is(.w-6, .h-6, .w-7, .h-7)::before,
+[role="button"]:is(.w-6, .h-6, .w-7, .h-7)::before {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+
+@media (pointer: coarse) {
+  :is(button, [role="button"], [role="tab"], [role="menuitem"]) {
+    min-height: 44px;
+  }
+}
+
+/* 4. WCAG 2.2 Focus Visible & High-Contrast / Forced-Colors */
+:is(a, button, input, select, textarea, summary, [tabindex], [role="button"], [role="tab"], [role="menuitem"], [role="switch"], [role="checkbox"], [role="radio"]):focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: 0 0 0 2px var(--sage-focus);
+}
+
+.dark[data-sage-style] :is(a, button, input, select, textarea, summary, [tabindex], [role="button"], [role="tab"], [role="menuitem"], [role="switch"], [role="checkbox"], [role="radio"]):focus-visible {
+  box-shadow: 0 0 0 2px var(--sage-focus);
+}
+
+.dark:not([data-sage-style]) :is(a, button, input, select, textarea, summary, [tabindex], [role="button"], [role="tab"], [role="menuitem"], [role="switch"], [role="checkbox"], [role="radio"]):focus-visible {
+  box-shadow: 0 0 0 2px var(--sage-focus-dark);
+}
+
+@media (prefers-contrast: more) {
+  .border-border, .border-border-tertiary {
+    border-color: #8e8679 !important;
+  }
+  .dark .border-dark-raised, .dark .border-dark-overlay {
+    border-color: #6b6459 !important;
+  }
+}
+
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: 2px solid Highlight !important;
+    box-shadow: none !important;
+  }
+  [role="switch"], [role="checkbox"], [role="radio"] {
+    forced-color-adjust: none;
+  }
+}
+
+/* 5. Zero-idle-frame invariant & Reduced Motion (WCAG 2.3.3) */
+.animate-pulse, .animate-spin, .animate-bounce, .animate-ping {
+  animation-play-state: paused;
+}
+[data-executing="true"] .animate-pulse,
+[data-executing="true"] .animate-spin,
+[data-executing="true"].animate-pulse,
+[data-executing="true"].animate-spin {
+  animation-play-state: running;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* 5b. Standard modal/floating shadow token */
+.sage-shadow-floating {
+  box-shadow: var(--sage-shadow-floating);
+}
+
+/* 6. Perceptual OKLAB hover discipline on primary CTA */
+.bg-primary:hover, .bg-primary-hover:hover {
+  background-color: rgb(var(--sage-primary-hover-rgb));
+}
+@supports (background-color: color-mix(in oklab, #111111, white 12%)) {
+  .bg-primary:hover {
+    background-color: color-mix(in oklab, rgb(var(--sage-primary-rgb)), rgb(var(--sage-on-primary-rgb)) 12%);
+  }
+  .dark .bg-dark-primary:hover {
+    background-color: color-mix(in oklab, #f2ede6, #12110f 10%);
+  }
+}
+
+/* 7. Sage Design System 3.0 (Atelier) Surface Ladder & Mineral Seals */
+.sage-s2-card {
+  background-color: rgb(var(--sage-surface-rgb));
+  border: 1px solid rgb(var(--sage-border-rgb));
+  box-shadow: var(--sage-shadow-card);
+  border-radius: var(--sage-radius-card, 12px);
+}
+.sage-s3-well {
+  background-color: rgb(var(--sage-raised-rgb));
+  border: none;
+  border-radius: var(--sage-radius-control, 8px);
+}
+.sage-s4-floating {
+  background-color: rgb(var(--sage-surface-rgb));
+  border: 1px solid #e2dcd2;
+  box-shadow: var(--sage-shadow-floating);
+  border-radius: var(--sage-radius-card-fixed, 16px);
+}
+.sage-disabled-solid {
+  background-color: #f1ede5;
+  color: #756e65;
+  border: none;
+  cursor: not-allowed;
+}
+.dark .sage-disabled-solid {
+  background-color: #201d19;
+  color: #8e867b;
+}
+
+/* 6-Domain Low-Saturation Mineral Seals */
+.seal-pine { background-color: #e4edea; color: #245343; border-radius: 8px; line-height: 1; }
+.seal-terracotta { background-color: #f4e8e3; color: #8c3f26; border-radius: 8px; line-height: 1; }
+.seal-amber { background-color: #f5ede0; color: #7c5116; border-radius: 8px; line-height: 1; }
+.seal-mist { background-color: #ece8f2; color: #4d3f69; border-radius: 8px; line-height: 1; }
+.seal-moss { background-color: #e7eee6; color: #365632; border-radius: 8px; line-height: 1; }
+.seal-charcoal { background-color: #eae6de; color: #38332d; border-radius: 8px; line-height: 1; }
+
+/* 8. Atelier 3.0 Hardening: 9-Layer Z-Index, Focus Ring, Zero-Overflow & 3-State Avatars */
+.sage-z-canvas { z-index: 0; }
+.sage-z-sticky { z-index: 10; }
+.sage-z-chrome { z-index: 20; }
+.sage-z-dock { z-index: 30; }
+.sage-z-drawer { z-index: 40; }
+.sage-backdrop-drawer {
+  z-index: 40;
+  background-color: rgba(28, 25, 23, 0.24);
+}
+.dark .sage-backdrop-drawer,
+[data-theme="dark"] .sage-backdrop-drawer {
+  background-color: rgba(11, 10, 9, 0.36);
+}
+.sage-z-modal { z-index: 50; }
+.sage-backdrop-modal {
+  z-index: 50;
+  background-color: rgba(28, 25, 23, 0.48);
+  backdrop-filter: blur(8px);
+}
+.dark .sage-backdrop-modal,
+[data-theme="dark"] .sage-backdrop-modal {
+  background-color: rgba(11, 10, 9, 0.48);
+}
+.sage-z-portal { z-index: 60; }
+.sage-z-toast { z-index: 70; }
+.sage-z-lock { z-index: 80; }
+
+/* Global Keyboard Focus Ring (Atelier Warm Terracotta) */
+:is(a, button, input, select, textarea, summary, [tabindex], [role="button"], [role="tab"], [role="menuitem"], [role="switch"], [role="checkbox"], [role="radio"]):focus-visible {
+  outline: 2px solid #B85A3A;
+  outline-offset: 2px;
+}
+.dark :is(a, button, input, select, textarea, summary, [tabindex], [role="button"], [role="tab"], [role="menuitem"], [role="switch"], [role="checkbox"], [role="radio"]):focus-visible,
+[data-theme="dark"] :is(a, button, input, select, textarea, summary, [tabindex], [role="button"], [role="tab"], [role="menuitem"], [role="switch"], [role="checkbox"], [role="radio"]):focus-visible {
+  outline: 2px solid #E07A57;
+  outline-offset: 2px;
+}
+
+/* Split-Pane Zero-Overflow Containment & Safe Hit Targets */
+main, aside, section, [role="main"], [role="dialog"] {
+  min-width: 0;
+  min-height: 0;
+}
+.overflow-y-auto, .overflow-auto {
+  overscroll-behavior: contain;
+}
+[role="dialog"] button, aside button {
+  white-space: nowrap;
+}
+button[aria-label], a[aria-label] {
+  min-width: 28px;
+  min-height: 28px;
+}
+
+/* 3-State Avatar Geometry & CJK Single-Char Optical Centering */
+.sage-avatar-human { border-radius: 999px; }
+.sage-avatar-expert { border-radius: 8px; line-height: 1; }
+.sage-avatar-expert > span,
+[class*="seal-"] > span {
+  display: inline-block;
+  line-height: 1;
+  transform: translateY(-0.5px);
+}
+.sage-avatar-connector { border-radius: 6px; }
+
+</style>
+</head>
+<body class="bg-canvas text-ink antialiased">
+  <!-- Dual-Stage: 52px Icon Rail + 548px Narrative Stream + 840px Live Artifact Stage = 1440px -->
+  <div class="w-[1440px] h-[900px] max-h-[900px] overflow-hidden flex bg-canvas">
+
+    <!-- S0: 52px Collapsed Icon Rail (#F3F0EA) -->
+    <aside class="w-[52px] shrink-0 h-[900px] bg-sidebar border-r border-stage-divider flex flex-col items-center justify-between py-md select-none">
+      <div class="flex flex-col items-center gap-md">
+        <a href="#" title="展开侧栏 (⌘\)" aria-label="Sage 主页" class="w-8 h-8 rounded-control flex items-center justify-center hover:bg-overlay/60 transition-colors">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="w-5 h-5 shrink-0" fill="none" aria-hidden="true">
+            <path d="M15.5 5.5C11.5 5.5 7 7.8 7 10.6C7 13.2 17 11.4 17 14.5C17 17.3 12.5 19 8.5 18.5" stroke="#1C1917" stroke-width="2.1" stroke-linecap="round"></path>
+            <circle cx="17.5" cy="6" r="2.2" fill="#B85A3A"></circle>
+          </svg>
+        </a>
+        <div class="w-6 h-[1px] bg-border-tertiary" aria-hidden="true"></div>
+        <nav aria-label="主导航（折叠态）" class="flex flex-col items-center gap-xs">
+          <a href="#" title="新任务 (⌘N)" aria-label="新任务" class="w-8 h-8 rounded-control text-muted hover:bg-overlay/60 hover:text-ink flex items-center justify-center transition-colors">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"></path></svg>
+          </a>
+          <a href="#" title="搜索 (⌘K)" aria-label="搜索" class="w-8 h-8 rounded-control text-muted hover:bg-overlay/60 hover:text-ink flex items-center justify-center transition-colors">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
+          </a>
+          <a href="#" title="工作流" aria-label="工作流" class="w-8 h-8 rounded-control text-muted hover:bg-overlay/60 hover:text-ink flex items-center justify-center transition-colors">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"></circle><circle cx="18" cy="6" r="3"></circle><circle cx="12" cy="18" r="3"></circle><path d="M6 9v2a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V9"></path><path d="M12 13v2"></path></svg>
+          </a>
+          <a href="#" title="进行中 (6)" aria-label="进行中" aria-current="page" class="w-8 h-8 rounded-control bg-surface border border-border shadow-[0_1px_2px_rgba(24,20,16,0.035)] text-ink flex items-center justify-center transition-colors">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>
+          </a>
+          <a href="#" title="收件 (9)" aria-label="收件" class="w-8 h-8 rounded-control text-muted hover:bg-overlay/60 hover:text-ink flex items-center justify-center transition-colors">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"></rect><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path></svg>
+          </a>
+          <a href="#" title="成果" aria-label="成果" class="w-8 h-8 rounded-control text-muted hover:bg-overlay/60 hover:text-ink flex items-center justify-center transition-colors">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6"></path></svg>
+          </a>
+          <a href="#" title="专家" aria-label="专家" class="w-8 h-8 rounded-control text-muted hover:bg-overlay/60 hover:text-ink flex items-center justify-center transition-colors">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle></svg>
+          </a>
+          <a href="#" title="知识中心" aria-label="知识中心" class="w-8 h-8 rounded-control text-muted hover:bg-overlay/60 hover:text-ink flex items-center justify-center transition-colors">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"></path></svg>
+          </a>
+        </nav>
+      </div>
+      <button type="button" title="账号与设置 · 本期已用 1,180 credits" aria-label="账号与设置" class="w-7 h-7 rounded-pill seal-charcoal flex items-center justify-center font-badge text-[11px] font-semibold shrink-0">李</button>
+    </aside>
+
+    <!-- S1: 548px Left Narrative Stream (#FCFBF8) -->
+    <div class="w-[548px] shrink-0 h-[900px] flex flex-col bg-canvas">
+      <header class="h-[48px] shrink-0 px-xl border-b border-border-tertiary flex items-center justify-between gap-sm">
+        <h1 class="font-headline text-[15px] font-semibold text-ink truncate">德国站 Q1 利润复盘与竞品定价分析</h1>
+        <span class="font-caption text-[12px] text-faint shrink-0 tabular-nums">15:24</span>
+      </header>
+
+      <main class="flex-1 min-h-0 overflow-y-auto px-xl py-lg flex flex-col gap-md">
+        <!-- User Turn: Borderless S3 #EFECE5 -->
+        <div class="flex justify-end">
+          <div class="max-w-[440px] sage-s3-well rounded-[12px] px-lg py-md font-body text-[14px] leading-[22px] text-ink">
+            帮我拆解 X1 德国站近 30 天净利波动，对比前 4 竞品 ASIN 的价格带和毛利空间，并给出可复用的净利测算公式。
+          </div>
+        </div>
+
+        <!-- Assistant Prose on Paper (Zero Bubble, 24px Amber Seal 明 · 明镜) -->
+        <article class="flex flex-col gap-md">
+          <div class="flex items-center gap-sm">
+            <span class="w-6 h-6 rounded-pill seal-amber flex items-center justify-center font-badge text-[11px] font-semibold shrink-0">明</span>
+            <span class="font-body text-[13px] font-semibold text-ink">明镜</span>
+            <span class="font-caption text-[12px] text-faint">主责专家 · 经营分析与利润模型</span>
+          </div>
+
+          <!-- 2 Collapsible Tool-Call Pills -->
+          <div class="flex flex-wrap items-center gap-xs">
+            <button type="button" data-tool-target="tool-detail-1" aria-expanded="false" class="tool-pill h-[26px] px-[10px] rounded-pill bg-raised hover:bg-overlay text-muted hover:text-ink inline-flex items-center gap-[6px] font-caption text-[12px] transition-colors">
+              <span class="w-[6px] h-[6px] rounded-pill bg-success shrink-0"></span>
+              <span class="tabular-nums">已读取店铺 30 天成交 · 0.4s</span>
+              <span class="tool-caret text-[11px]">▸</span>
+            </button>
+            <button type="button" data-tool-target="tool-detail-2" aria-expanded="false" class="tool-pill h-[26px] px-[10px] rounded-pill bg-raised hover:bg-overlay text-muted hover:text-ink inline-flex items-center gap-[6px] font-caption text-[12px] transition-colors">
+              <span class="w-[6px] h-[6px] rounded-pill bg-success shrink-0"></span>
+              <span class="tabular-nums">已运行利润瀑布模型 · 0.3s</span>
+              <span class="tool-caret text-[11px]">▸</span>
+            </button>
+          </div>
+          <div id="tool-detail-1" class="hidden sage-s3-well px-md py-sm font-caption text-[12px] leading-[19px] text-muted tabular-nums">
+            数据源：Amazon.de 卖家中心近 30 天结算报表（1,842 笔有效订单，退货率 2.8%，已剔除站外测评单）。
+          </div>
+          <div id="tool-detail-2" class="hidden sage-s3-well px-md py-sm font-caption text-[12px] leading-[19px] text-muted tabular-nums">
+            模型参数：均价 €41.50，单品净利 €9.66（净利率 23.3%），已同步映射至右侧折线与瀑布图舞台。
+          </div>
+
+          <!-- Zero-Bubble Conclusion Prose with Inline Superscript Knowledge Citation Footnotes -->
+          <p class="font-body text-[14px] leading-[24px] text-ink">
+            X1 德国站近 30 天单台净利稳定在 <strong class="font-semibold tabular-nums">€9.66</strong>（净利率 <strong class="font-semibold tabular-nums">23.3%</strong>），第 3 周起净利走高主要得益于 FBA 附加费回落及德语长尾词 ACOS 降至 <strong class="font-semibold tabular-nums">15.4%</strong><span class="citation-wrap">
+              <button type="button" aria-label="查看知识溯源 1" class="citation-btn ml-[2px] -top-[4px] relative inline-flex items-center justify-center w-[15px] h-[15px] rounded-pill bg-raised hover:bg-brand hover:text-on-primary text-brand font-mono text-[10px] font-bold tabular-nums transition-colors">1</button>
+              <span class="citation-popover sage-s4-floating p-md text-left">
+                <span class="flex items-center justify-between gap-sm mb-[4px]">
+                  <span class="font-caption text-[11px] font-semibold text-brand">知识溯源 · 1</span>
+                  <span class="font-mono text-[10.5px] text-faint">德国站 Q1 经营表.xlsx · Sheet2</span>
+                </span>
+                <span class="block font-caption text-[12px] leading-[18px] text-ink">第 18 行：3 月第 2 周起 FBA 标准件附加费下调 €0.42，核心大词投放收缩后 ACOS 由 19.8% 回落至 15.4%。</span>
+              </span>
+            </span>。目前 €39–€45 价格带内我方售价低于头部竞品 €4.40，头程拼箱分摊控制在 €3.18/台<span class="citation-wrap">
+              <button type="button" aria-label="查看知识溯源 2" class="citation-btn ml-[2px] -top-[4px] relative inline-flex items-center justify-center w-[15px] h-[15px] rounded-pill bg-raised hover:bg-brand hover:text-on-primary text-brand font-mono text-[10px] font-bold tabular-nums transition-colors">2</button>
+              <span class="citation-popover sage-s4-floating p-md text-left">
+                <span class="flex items-center justify-between gap-sm mb-[4px]">
+                  <span class="font-caption text-[11px] font-semibold text-brand">知识溯源 · 2</span>
+                  <span class="font-mono text-[10.5px] text-faint">欧洲海运头程台账.xlsx · Q1</span>
+                </span>
+                <span class="block font-caption text-[12px] leading-[18px] text-ink">第 7 行：宁波—汉堡海运拼箱均价 ¥14.2/kg，按实重 1.85 kg 折算单台头程为 €3.18。</span>
+              </span>
+            </span>，具备 €1.50/台的促销缓冲余量。
+          </p>
+
+          <!-- Borderless S3 #EFECE5 Excel / Python Code Block -->
+          <div class="sage-s3-well rounded-[10px] overflow-hidden">
+            <div class="h-8 px-md border-b border-border-tertiary flex items-center justify-between">
+              <div class="flex items-center gap-sm">
+                <span class="w-[6px] h-[6px] rounded-pill bg-brand shrink-0"></span>
+                <span class="font-mono text-[11px] font-bold text-muted">Excel</span>
+                <span class="font-caption text-[11px] text-faint">单品净利瀑布计算公式</span>
+              </div>
+              <button id="copy-code-btn" type="button" class="h-6 px-sm rounded-control hover:bg-surface text-muted hover:text-ink font-caption text-[11.5px] transition-colors">复制</button>
+            </div>
+            <pre id="formula-code" class="px-md py-sm font-mono text-[11.5px] leading-[19px] overflow-x-auto tabular-nums m-0"><code><span class="text-faint select-none mr-md">01</span><span class="text-brand font-bold">=LET</span>(price, <span style="color:#396397">41.50</span>, vat, <span style="color:#396397">0.19</span>, net_rev, <span class="text-brand font-bold">ROUND</span>(price/(<span style="color:#B46914">1</span>+vat), <span style="color:#B46914">2</span>),
+<span class="text-faint select-none mr-md">02</span>  fee, <span class="text-brand font-bold">ROUND</span>(price*<span style="color:#B46914">0.15</span>, <span style="color:#B46914">2</span>) + <span style="color:#396397">5.80</span> + <span style="color:#396397">3.18</span>,
+<span class="text-faint select-none mr-md">03</span>  ad_cost, <span style="color:#396397">4.80</span>,
+<span class="text-faint select-none mr-md">04</span>  cogs, <span class="text-brand font-bold">ROUND</span>(<span style="color:#396397">40.82</span>/<span style="color:#B46914">7.85</span>, <span style="color:#B46914">2</span>),
+<span class="text-faint select-none mr-md">05</span>  <span class="text-success font-bold">ROUND</span>(net_rev - fee - ad_cost - cogs, <span style="color:#B46914">2</span>)
+<span class="text-faint select-none mr-md">06</span>)</code></pre>
+            <div class="px-md py-[6px] border-t border-border-tertiary bg-raised font-caption text-[11px] text-muted tabular-nums">佣金 €6.23 + FBA €5.80 + 头程 €3.18 · 广告 €4.80（11.6%）· 采购折算 €5.20 → 净利 €9.66</div>
+          </div>
+
+          <!-- Bottom File Delivery Pill -->
+          <div class="sage-s2-card rounded-[10px] px-md py-[10px] flex items-center justify-between gap-sm">
+            <div class="flex items-center gap-sm min-w-0">
+              <span class="w-8 h-8 rounded-control sage-s3-well text-success flex items-center justify-center shrink-0">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6"></path><path d="M8 13h8M8 17h5"></path></svg>
+              </span>
+              <div class="flex flex-col min-w-0">
+                <span class="font-body text-[13px] font-semibold text-ink truncate">德国站Q1利润复盘.xlsx</span>
+                <span class="font-caption text-[11.5px] text-faint tabular-nums">186 KB · 含 3 张明细工作表</span>
+              </div>
+            </div>
+            <div class="flex items-center gap-xs shrink-0">
+              <button id="preview-xlsx-btn" type="button" class="h-7 px-sm rounded-control bg-raised hover:bg-overlay text-ink font-caption text-[12px] transition-colors">预览</button>
+              <button id="open-folder-btn" type="button" class="h-7 px-sm rounded-control hover:bg-raised text-muted hover:text-ink font-caption text-[12px] transition-colors">打开文件夹</button>
+            </div>
+          </div>
+          <div id="file-feedback" class="hidden font-caption text-[11.5px] text-success"></div>
+        </article>
+      </main>
+
+      <!-- Bottom S4 Mini Composer -->
+      <div class="shrink-0 px-xl pb-lg pt-xs bg-canvas">
+        <div class="sage-s4-floating px-lg py-md flex flex-col gap-sm">
+          <textarea rows="1" placeholder="继续追问毛利敏感度，或按促销折扣重新测算…" class="w-full resize-none border-0 bg-transparent p-0 text-ink placeholder:text-quaternary font-body text-[14px] leading-[22px] focus:ring-0 focus:outline-none"></textarea>
+          <div class="flex items-center justify-between pt-xs">
+            <div class="flex items-center gap-[2px] min-w-0">
+              <button type="button" class="h-7 px-[6px] rounded-control hover:bg-raised text-muted hover:text-ink font-caption text-[11.5px] transition-colors shrink-0 whitespace-nowrap">+ 资料</button>
+              <button type="button" class="h-7 px-[6px] rounded-control hover:bg-raised text-muted hover:text-ink font-caption text-[11.5px] transition-colors shrink-0 whitespace-nowrap">@ 专家</button>
+              <button type="button" class="h-7 px-[6px] rounded-control hover:bg-raised text-muted hover:text-ink font-caption text-[11.5px] transition-colors shrink-0 whitespace-nowrap">/ 技能</button>
+              <span class="pl-xs font-caption text-[11.5px] text-faint truncate">主责：明镜 · 模型：自动</span>
+              <button type="button" class="h-6 px-[6px] ml-xs rounded-control bg-raised hover:bg-overlay text-muted font-caption text-[11px] inline-flex items-center gap-[3px] shrink-0 whitespace-nowrap">工作区可写 · 需审批 ▾</button>
+            </div>
+            <button type="button" aria-label="发送" class="w-8 h-8 rounded-full bg-primary hover:bg-primary-hover text-on-primary flex items-center justify-center shrink-0 transition-colors" title="发送">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"></path></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- S1: 840px Right Live Artifact Stage -->
+    <section aria-label="经营分析多模态舞台" class="w-[840px] shrink-0 h-[900px] border-l border-stage-divider bg-canvas flex flex-col">
+      <!-- 48px Minimal Stage Toolbar -->
+      <header class="h-[48px] shrink-0 px-xl border-b border-border-tertiary flex items-center justify-between gap-md">
+        <div class="flex items-center gap-md min-w-0">
+          <h2 class="font-headline text-[15px] font-semibold text-ink truncate">经营分析舞台 · 德国站 Q1</h2>
+          <div role="tablist" aria-label="舞台视图切换" class="inline-flex items-center bg-raised p-[3px] rounded-[10px] gap-[2px] shrink-0">
+            <button type="button" role="tab" aria-selected="true" data-stage-tab="charts" class="stage-tab h-[26px] px-[10px] rounded-[7px] bg-surface text-ink shadow-[0_1px_2px_rgba(24,20,16,0.06)] font-caption text-[12px] font-medium transition-all">趋势与瀑布图</button>
+            <button type="button" role="tab" aria-selected="false" data-stage-tab="table" class="stage-tab h-[26px] px-[10px] rounded-[7px] text-muted hover:text-ink font-caption text-[12px] transition-all">交互数据表</button>
+            <button type="button" role="tab" aria-selected="false" data-stage-tab="formula" class="stage-tab h-[26px] px-[10px] rounded-[7px] text-muted hover:text-ink font-caption text-[12px] transition-all">原始公式</button>
+          </div>
+        </div>
+        <div class="flex items-center gap-sm shrink-0">
+          <button id="export-xlsx-btn" type="button" class="h-8 px-md rounded-control bg-raised hover:bg-overlay text-ink font-body text-[12.5px] font-medium transition-colors whitespace-nowrap">导出 .xlsx</button>
+          <button type="button" aria-label="关闭工作台" class="w-8 h-8 rounded-control hover:bg-raised text-muted hover:text-ink flex items-center justify-center transition-colors" title="关闭工作台">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"></path></svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Stage Content -->
+      <div class="flex-1 min-h-0 overflow-hidden px-xl py-lg flex flex-col gap-md">
+
+        <!-- VIEW 1 (Default): Dual Charts + Compact Interactive Competitor Table -->
+        <div id="view-charts" class="flex-1 min-h-0 flex flex-col gap-md">
+          <!-- Top Dual Charts Row -->
+          <div class="grid grid-cols-2 gap-md shrink-0">
+            <!-- Left Chart: 近 30 天净利与 ROAS 折线趋势 -->
+            <div class="sage-s2-card rounded-card p-[16px] flex flex-col gap-sm">
+              <div class="flex items-center justify-between gap-sm">
+                <div class="flex flex-col">
+                  <h3 class="font-headline text-[13.5px] font-semibold text-ink">近 30 天净利与 ROAS 折线趋势</h3>
+                  <span class="font-caption text-[11px] text-faint tabular-nums">德国站全店（6 SKU）30 日累计净利 €36,480 · X1 单品贡献 €17,794（1,842 台）</span>
+                </div>
+                <div class="flex items-center gap-sm font-caption text-[11px] text-muted shrink-0">
+                  <span class="inline-flex items-center gap-[4px]"><span class="w-[7px] h-[7px] rounded-pill bg-success"></span>净利</span>
+                  <span class="inline-flex items-center gap-[4px]"><span class="w-[7px] h-[7px] rounded-pill" style="background-color:#396397"></span>ROAS</span>
+                </div>
+              </div>
+
+              <!-- SVG Line Chart (Zero Gradients, Hover Vertical Dashed Line + S4 Tooltip) -->
+              <div class="relative h-[184px] w-full select-none" id="trend-chart-box">
+                <svg viewBox="0 0 360 170" class="w-full h-full overflow-visible" aria-label="近30天净利与ROAS趋势图">
+                  <!-- Horizontal Gridlines -->
+                  <line x1="28" y1="22" x2="348" y2="22" stroke="#EFEAE1" stroke-width="1"></line>
+                  <line x1="28" y1="60" x2="348" y2="60" stroke="#EFEAE1" stroke-width="1"></line>
+                  <line x1="28" y1="98" x2="348" y2="98" stroke="#EFEAE1" stroke-width="1"></line>
+                  <line x1="28" y1="136" x2="348" y2="136" stroke="#E7E1D6" stroke-width="1"></line>
+
+                  <!-- Y Axis Labels -->
+                  <text x="0" y="26" fill="#8C857B" font-size="10" font-family="Cousine, monospace">€1.6k</text>
+                  <text x="0" y="64" fill="#8C857B" font-size="10" font-family="Cousine, monospace">€1.2k</text>
+                  <text x="0" y="102" fill="#8C857B" font-size="10" font-family="Cousine, monospace">€0.8k</text>
+                  <text x="0" y="140" fill="#8C857B" font-size="10" font-family="Cousine, monospace">€0.4k</text>
+
+                  <!-- X Axis Labels -->
+                  <text x="28" y="156" fill="#8C857B" font-size="10" font-family="Cousine, monospace">02/26</text>
+                  <text x="128" y="156" fill="#8C857B" font-size="10" font-family="Cousine, monospace">03/08</text>
+                  <text x="228" y="156" fill="#8C857B" font-size="10" font-family="Cousine, monospace">03/18</text>
+                  <text x="318" y="156" fill="#8C857B" font-size="10" font-family="Cousine, monospace">03/27</text>
+
+                  <!-- ROAS Line (#396397 Slate) -->
+                  <polyline fill="none" stroke="#396397" stroke-width="1.75" stroke-dasharray="4 3" stroke-linecap="round" stroke-linejoin="round" points="34,108 78,102 122,96 166,84 210,72 254,64 298,58 342,52"></polyline>
+
+                  <!-- Net Profit Line (#1F7A54 Pine) -->
+                  <polyline fill="none" stroke="#1F7A54" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="34,94 78,86 122,90 166,68 210,44 254,50 298,34 342,28"></polyline>
+
+                  <!-- Interactive Vertical Dashed Line -->
+                  <line id="trend-vline" x1="210" y1="18" x2="210" y2="136" stroke="#B85A3A" stroke-width="1.2" stroke-dasharray="3 3"></line>
+                  <circle id="trend-dot-profit" cx="210" cy="44" r="4" fill="#1F7A54" stroke="#FFFFFF" stroke-width="1.5"></circle>
+                  <circle id="trend-dot-roas" cx="210" cy="72" r="3.5" fill="#396397" stroke="#FFFFFF" stroke-width="1.5"></circle>
+
+                  <!-- Invisible Hover Hit Columns -->
+                  <g id="trend-hit-zones">
+                    <rect class="trend-hit cursor-crosshair" data-x="34" data-py="94" data-ry="108" data-date="02/26" data-profit="€940" data-roas="4.2x" x="18" y="16" width="40" height="124" fill="transparent"></rect>
+                    <rect class="trend-hit cursor-crosshair" data-x="78" data-py="86" data-ry="102" data-date="03/02" data-profit="€1,020" data-roas="4.5x" x="58" y="16" width="44" height="124" fill="transparent"></rect>
+                    <rect class="trend-hit cursor-crosshair" data-x="122" data-py="90" data-ry="96" data-date="03/08" data-profit="€985" data-roas="4.7x" x="102" y="16" width="44" height="124" fill="transparent"></rect>
+                    <rect class="trend-hit cursor-crosshair" data-x="166" data-py="68" data-ry="84" data-date="03/13" data-profit="€1,190" data-roas="5.2x" x="146" y="16" width="44" height="124" fill="transparent"></rect>
+                    <rect class="trend-hit cursor-crosshair" data-x="210" data-py="44" data-ry="72" data-date="03/18" data-profit="€1,420" data-roas="5.8x" x="190" y="16" width="44" height="124" fill="transparent"></rect>
+                    <rect class="trend-hit cursor-crosshair" data-x="254" data-py="50" data-ry="64" data-date="03/21" data-profit="€1,360" data-roas="6.0x" x="234" y="16" width="44" height="124" fill="transparent"></rect>
+                    <rect class="trend-hit cursor-crosshair" data-x="298" data-py="34" data-ry="58" data-date="03/24" data-profit="€1,510" data-roas="6.2x" x="278" y="16" width="44" height="124" fill="transparent"></rect>
+                    <rect class="trend-hit cursor-crosshair" data-x="342" data-py="28" data-ry="52" data-date="03/27" data-profit="€1,570" data-roas="6.4x" x="322" y="16" width="38" height="124" fill="transparent"></rect>
+                  </g>
+                </svg>
+
+                <!-- S4 Floating Monospace Callout -->
+                <div id="trend-tooltip" class="sage-s4-floating px-[10px] py-[6px] pointer-events-none font-mono text-[11px] leading-[16px] tabular-nums" style="position:absolute; top:6px; left:112px;">
+                  <div class="text-faint">03/18</div>
+                  <div class="text-success font-bold">净利 €1,420</div>
+                  <div class="text-slate">ROAS 5.8x</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right Chart: 单品毛利成本拆解瀑布图 -->
+            <div class="sage-s2-card rounded-card p-[16px] flex flex-col gap-sm">
+              <div class="flex items-center justify-between gap-sm">
+                <div class="flex flex-col">
+                  <h3 class="font-headline text-[13.5px] font-semibold text-ink">单品毛利成本拆解瀑布图</h3>
+                  <span class="font-caption text-[11px] text-faint tabular-nums">含 19% VAT 口径 · 净利率 23.3%</span>
+                </div>
+                <span class="px-[8px] py-[3px] rounded-pill bg-success-soft text-success font-mono text-[11px] font-bold tabular-nums shrink-0">净利 €9.66</span>
+              </div>
+
+              <!-- Solid Mineral Waterfall SVG (Zero Gradients) -->
+              <div class="h-[184px] w-full select-none">
+                <svg viewBox="0 0 360 170" class="w-full h-full" aria-label="单品毛利成本拆解瀑布图">
+                  <line x1="8" y1="138" x2="352" y2="138" stroke="#E7E1D6" stroke-width="1"></line>
+                  <line x1="8" y1="78" x2="352" y2="78" stroke="#EFEAE1" stroke-width="1" stroke-dasharray="2 2"></line>
+
+                  <!-- Bar 1: 售价 €41.50 (y=24..138, h=114) -->
+                  <text x="29" y="18" text-anchor="middle" fill="#1C1917" font-size="9.5" font-weight="700" font-family="Cousine, monospace">€41.50</text>
+                  <rect x="15" y="24" width="28" height="114" rx="4" fill="#1C1917"></rect>
+                  <text x="29" y="155" text-anchor="middle" fill="#57534E" font-size="9.5">售价</text>
+
+                  <!-- Connector 1->2 -->
+                  <line x1="43" y1="24" x2="58" y2="24" stroke="#D6CFC4" stroke-width="1" stroke-dasharray="2 2"></line>
+
+                  <!-- Bar 2: 增值税(19%) -€6.63 (y=24..42, h=18) -->
+                  <text x="72" y="18" text-anchor="middle" fill="#57534E" font-size="9.5" font-weight="700" font-family="Cousine, monospace">-€6.63</text>
+                  <rect x="58" y="24" width="28" height="18" rx="3" fill="#57534E"></rect>
+                  <text x="72" y="155" text-anchor="middle" fill="#57534E" font-size="9.5">19%税</text>
+
+                  <!-- Connector 2->3 -->
+                  <line x1="86" y1="42" x2="101" y2="42" stroke="#D6CFC4" stroke-width="1" stroke-dasharray="2 2"></line>
+
+                  <!-- Bar 3: 佣金(15%) -€6.23 (y=42..59, h=17) -->
+                  <text x="115" y="36" text-anchor="middle" fill="#B85A3A" font-size="9.5" font-weight="700" font-family="Cousine, monospace">-€6.23</text>
+                  <rect x="101" y="42" width="28" height="17" rx="3" fill="#B85A3A"></rect>
+                  <text x="115" y="155" text-anchor="middle" fill="#57534E" font-size="9.5">佣金</text>
+
+                  <!-- Connector 3->4 -->
+                  <line x1="129" y1="59" x2="144" y2="59" stroke="#D6CFC4" stroke-width="1" stroke-dasharray="2 2"></line>
+
+                  <!-- Bar 4: FBA -€5.80 (y=59..75, h=16) -->
+                  <text x="158" y="53" text-anchor="middle" fill="#B46914" font-size="9.5" font-weight="700" font-family="Cousine, monospace">-€5.80</text>
+                  <rect x="144" y="59" width="28" height="16" rx="3" fill="#B46914"></rect>
+                  <text x="158" y="155" text-anchor="middle" fill="#57534E" font-size="9.5">FBA</text>
+
+                  <!-- Connector 4->5 -->
+                  <line x1="172" y1="75" x2="187" y2="75" stroke="#D6CFC4" stroke-width="1" stroke-dasharray="2 2"></line>
+
+                  <!-- Bar 5: 头程 -€3.18 (y=75..84, h=9) -->
+                  <text x="201" y="69" text-anchor="middle" fill="#396397" font-size="9.5" font-weight="700" font-family="Cousine, monospace">-€3.18</text>
+                  <rect x="187" y="75" width="28" height="9" rx="2" fill="#396397"></rect>
+                  <text x="201" y="155" text-anchor="middle" fill="#57534E" font-size="9.5">头程</text>
+
+                  <!-- Connector 5->6 -->
+                  <line x1="215" y1="84" x2="230" y2="84" stroke="#D6CFC4" stroke-width="1" stroke-dasharray="2 2"></line>
+
+                  <!-- Bar 6: 广告(11.6%) -€4.80 (y=84..97, h=13) -->
+                  <text x="244" y="78" text-anchor="middle" fill="#57534E" font-size="9.5" font-weight="700" font-family="Cousine, monospace">-€4.80</text>
+                  <rect x="230" y="84" width="28" height="13" rx="3" fill="#8C857B"></rect>
+                  <text x="244" y="155" text-anchor="middle" fill="#57534E" font-size="9.5">广告</text>
+
+                  <!-- Connector 6->7 -->
+                  <line x1="258" y1="97" x2="273" y2="97" stroke="#D6CFC4" stroke-width="1" stroke-dasharray="2 2"></line>
+
+                  <!-- Bar 7: 采购 -€5.20 (y=97..111, h=14) -->
+                  <text x="287" y="91" text-anchor="middle" fill="#57534E" font-size="9.5" font-weight="700" font-family="Cousine, monospace">-€5.20</text>
+                  <rect x="273" y="97" width="28" height="14" rx="3" fill="#706960"></rect>
+                  <text x="287" y="155" text-anchor="middle" fill="#57534E" font-size="9.5">采购</text>
+
+                  <!-- Connector 7->8 -->
+                  <line x1="301" y1="111" x2="316" y2="111" stroke="#D6CFC4" stroke-width="1" stroke-dasharray="2 2"></line>
+
+                  <!-- Bar 8: 净利 €9.66 (y=111..138, h=27) -->
+                  <text x="330" y="105" text-anchor="middle" fill="#1F7A54" font-size="9.5" font-weight="700" font-family="Cousine, monospace">€9.66</text>
+                  <rect x="316" y="111" width="28" height="27" rx="4" fill="#1F7A54"></rect>
+                  <text x="330" y="155" text-anchor="middle" fill="#1F7A54" font-size="9.5" font-weight="600">净利</text>
+                </svg>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bottom: Interactive Competitor ASIN Comparison Table -->
+          <div class="sage-s2-card rounded-card flex-1 min-h-0 flex flex-col overflow-hidden">
+            <div class="px-lg py-[12px] border-b border-border-tertiary flex items-center justify-between gap-md shrink-0">
+              <div class="flex items-center gap-sm">
+                <h3 class="font-headline text-[14px] font-semibold text-ink">德国站核心竞品 ASIN 对照表</h3>
+                <span class="font-caption text-[11.5px] text-faint tabular-nums">点击列头可排序</span>
+              </div>
+              <div class="flex items-center gap-xs">
+                <button type="button" data-filter="all" class="tbl-filter h-7 px-sm rounded-pill bg-primary text-on-primary font-caption text-[11.5px] font-medium transition-colors">全部 5</button>
+                <button type="button" data-filter="direct" class="tbl-filter h-7 px-sm rounded-pill bg-raised hover:bg-overlay text-muted hover:text-ink font-caption text-[11.5px] transition-colors">直营竞品</button>
+                <button type="button" data-filter="high-margin" class="tbl-filter h-7 px-sm rounded-pill bg-raised hover:bg-overlay text-muted hover:text-ink font-caption text-[11.5px] transition-colors">毛利 &gt; 22%</button>
+              </div>
+            </div>
+
+            <div class="flex-1 min-h-0 overflow-y-auto">
+              <table class="w-full text-left border-collapse">
+                <thead class="sticky top-0 bg-raised z-10 border-b border-border-tertiary">
+                  <tr class="font-caption text-[11.5px] text-muted">
+                    <th class="py-[9px] pl-lg pr-sm font-medium">ASIN / 品牌型号</th>
+                    <th class="py-[9px] px-sm font-medium">定位</th>
+                    <th class="py-[9px] px-sm font-medium cursor-pointer hover:text-ink select-none" data-sort="price">售价 ↕</th>
+                    <th class="py-[9px] px-sm font-medium cursor-pointer hover:text-ink select-none" data-sort="sales">30天销量 ↕</th>
+                    <th class="py-[9px] px-sm font-medium cursor-pointer hover:text-ink select-none" data-sort="margin">预估净利率 ↕</th>
+                    <th class="py-[9px] pl-sm pr-lg font-medium cursor-pointer hover:text-ink select-none" data-sort="share">类目市占率 ↕</th>
+                  </tr>
+                </thead>
+                <tbody id="asin-tbody" class="divide-y divide-border-tertiary font-body text-[13px] tabular-nums">
+                  <!-- Populated by JS -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- VIEW 2: Focused Interactive Table (Tab 2) -->
+        <div id="view-table" class="hidden flex-1 min-h-0 flex-col gap-md">
+          <div class="grid grid-cols-4 gap-sm shrink-0">
+            <div class="sage-s2-card rounded-card p-md flex flex-col gap-[2px]">
+              <span class="font-caption text-[11.5px] text-faint">我方均价</span>
+              <span class="font-headline text-[18px] font-semibold text-ink tabular-nums">€41.50</span>
+            </div>
+            <div class="sage-s2-card rounded-card p-md flex flex-col gap-[2px]">
+              <span class="font-caption text-[11.5px] text-faint">头部竞品均价</span>
+              <span class="font-headline text-[18px] font-semibold text-ink tabular-nums">€45.90</span>
+            </div>
+            <div class="sage-s2-card rounded-card p-md flex flex-col gap-[2px]">
+              <span class="font-caption text-[11.5px] text-faint">价格带优势</span>
+              <span class="font-headline text-[18px] font-semibold text-success tabular-nums">-€4.40</span>
+            </div>
+            <div class="sage-s2-card rounded-card p-md flex flex-col gap-[2px]">
+              <span class="font-caption text-[11.5px] text-faint">我方 30 天市占</span>
+              <span class="font-headline text-[18px] font-semibold text-brand tabular-nums">18.4%</span>
+            </div>
+          </div>
+          <div class="sage-s2-card rounded-card flex-1 min-h-0 p-lg flex flex-col gap-sm">
+            <h3 class="font-headline text-[14px] font-semibold text-ink">完整 ASIN 盈利对照明细</h3>
+            <p class="font-caption text-[12px] text-muted">已按德国站 19% VAT 与 FBA 标准件尺寸统一折算净利率，可直接导出 .xlsx 供运营周会复盘。</p>
+            <div class="sage-s3-well rounded-control p-md font-mono text-[12px] leading-[22px] text-ink tabular-nums">
+              <div>B0D4X1DE01 · 我方 X1 空气净化器   | 售价 €41.50 | 月销 1,842 | 净利率 23.3% | 市占 18.4%</div>
+              <div>B0C8KL2910 · Levoit Vital 100S  | 售价 €45.90 | 月销 2,410 | 净利率 21.8% | 市占 24.1%</div>
+              <div>B0B9MQ4421 · Philips AC0850/11  | 售价 €52.00 | 月销 1,620 | 净利率 24.5% | 市占 16.2%</div>
+              <div>B0C1PR8830 · Bosch Air 2000     | 售价 €48.50 | 月销 1,190 | 净利率 19.6% | 市占 11.9%</div>
+              <div>B0D2ZT7714 · Morento H13 Mini   | 售价 €36.90 | 月销   980 | 净利率 15.2% | 市占  9.8%</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- VIEW 3: Full Formula Spec (Tab 3) -->
+        <div id="view-formula" class="hidden flex-1 min-h-0 flex-col gap-md">
+          <div class="sage-s2-card rounded-card p-lg flex flex-col gap-md">
+            <div class="flex items-center justify-between">
+              <h3 class="font-headline text-[14.5px] font-semibold text-ink">德国站单品净利测算模型 · 完整公式与字段映射</h3>
+              <span class="font-mono text-[11.5px] text-faint">Sheet2 · Cell G2:G50</span>
+            </div>
+            <div class="sage-s3-well rounded-control p-md font-mono text-[12px] leading-[21px] text-ink tabular-nums">
+              <div>含税售价 (Gross Price)  = B2                       → €41.50</div>
+              <div>增值税 (19% VAT)       = 含税售价 - 净收入        → -€6.63（净营收 €34.87）</div>
+              <div>平台佣金 (Referral)     = 含税售价 × 15%           → -€6.23</div>
+              <div>FBA 配送费             = 标准件基础费 + 附加费    → -€5.80</div>
+              <div>海运头程分摊           = 实重 1.85kg × ¥14.2/7.85 → -€3.18</div>
+              <div>站内广告分摊 (11.6%)   = 含税售价 × ACOS 11.6%    → -€4.80</div>
+              <div>采购成本               = ¥40.82 / 7.85            → -€5.20</div>
+              <div class="pt-xs mt-xs border-t border-border-tertiary text-success font-bold">单台净利 (Net Profit) = €41.50 - €6.63 - €6.23 - €5.80 - €3.18 - €4.80 - €5.20 = €9.66 (23.3%)</div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+  </div>
+
+  <script>
+    (function () {
+      // Tool-call pill toggle
+      document.querySelectorAll('.tool-pill').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var targetId = btn.getAttribute('data-tool-target');
+          var panel = document.getElementById(targetId);
+          var expanded = btn.getAttribute('aria-expanded') === 'true';
+          btn.setAttribute('aria-expanded', String(!expanded));
+          btn.querySelector('.tool-caret').textContent = expanded ? '▸' : '▾';
+          if (panel) panel.classList.toggle('hidden', expanded);
+        });
+      });
+
+      // Citation click toggle
+      document.querySelectorAll('.citation-btn').forEach(function (btn) {
+        btn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var wrap = btn.closest('.citation-wrap');
+          var isOpen = wrap.classList.contains('is-open');
+          document.querySelectorAll('.citation-wrap').forEach(function (w) { w.classList.remove('is-open'); });
+          if (!isOpen) wrap.classList.add('is-open');
+        });
+      });
+      document.addEventListener('click', function () {
+        document.querySelectorAll('.citation-wrap').forEach(function (w) { w.classList.remove('is-open'); });
+      });
+
+      // Copy code button
+      var copyBtn = document.getElementById('copy-code-btn');
+      copyBtn.addEventListener('click', function () {
+        copyBtn.textContent = '✓ 已复制';
+        copyBtn.classList.remove('text-muted');
+        copyBtn.classList.add('text-success', 'font-medium');
+        setTimeout(function () {
+          copyBtn.textContent = '复制';
+          copyBtn.classList.remove('text-success', 'font-medium');
+          copyBtn.classList.add('text-muted');
+        }, 1800);
+      });
+
+      // File preview / folder feedback
+      var fileFeedback = document.getElementById('file-feedback');
+      document.getElementById('preview-xlsx-btn').addEventListener('click', function () {
+        fileFeedback.textContent = '✓ 已在右侧舞台同步加载「德国站Q1利润复盘.xlsx」核心指标';
+        fileFeedback.classList.remove('hidden');
+      });
+      document.getElementById('open-folder-btn').addEventListener('click', function () {
+        fileFeedback.textContent = '✓ 已定位本地导出目录：/Outputs/DE-Q1-Profit/';
+        fileFeedback.classList.remove('hidden');
+      });
+
+      // Stage Sliding Pill Tabs
+      var views = {
+        charts: document.getElementById('view-charts'),
+        table: document.getElementById('view-table'),
+        formula: document.getElementById('view-formula')
+      };
+      document.querySelectorAll('.stage-tab').forEach(function (tab) {
+        tab.addEventListener('click', function () {
+          var key = tab.getAttribute('data-stage-tab');
+          document.querySelectorAll('.stage-tab').forEach(function (t) {
+            var active = t === tab;
+            t.setAttribute('aria-selected', String(active));
+            t.classList.toggle('bg-surface', active);
+            t.classList.toggle('text-ink', active);
+            t.classList.toggle('font-medium', active);
+            t.classList.toggle('shadow-[0_1px_2px_rgba(24,20,16,0.06)]', active);
+            t.classList.toggle('text-muted', !active);
+          });
+          Object.keys(views).forEach(function (k) {
+            views[k].classList.toggle('hidden', k !== key);
+            views[k].classList.toggle('flex', k === key);
+          });
+        });
+      });
+
+      // Trend chart hover interaction
+      var vline = document.getElementById('trend-vline');
+      var dotP = document.getElementById('trend-dot-profit');
+      var dotR = document.getElementById('trend-dot-roas');
+      var tooltip = document.getElementById('trend-tooltip');
+      document.querySelectorAll('.trend-hit').forEach(function (zone) {
+        zone.addEventListener('mouseenter', function () {
+          var x = Number(zone.getAttribute('data-x'));
+          var py = zone.getAttribute('data-py');
+          var ry = zone.getAttribute('data-ry');
+          vline.setAttribute('x1', x);
+          vline.setAttribute('x2', x);
+          dotP.setAttribute('cx', x);
+          dotP.setAttribute('cy', py);
+          dotR.setAttribute('cx', x);
+          dotR.setAttribute('cy', ry);
+          tooltip.innerHTML =
+            '<div class="text-faint">' + zone.getAttribute('data-date') + '</div>' +
+            '<div class="text-success font-bold">净利 ' + zone.getAttribute('data-profit') + '</div>' +
+            '<div style="color:#396397">ROAS ' + zone.getAttribute('data-roas') + '</div>';
+          var leftPos = x > 220 ? x - 110 : x + 12;
+          tooltip.style.left = leftPos + 'px';
+        });
+      });
+
+      // Interactive Competitor ASIN Table
+      var rows = [
+        { asin: 'B0D4X1DE01', name: '我方 X1 空气净化器', tag: '我方主推', type: 'direct', price: 41.50, sales: 1842, margin: 23.3, share: 18.4, colorHex: '#B85A3A', self: true },
+        { asin: 'B0C8KL2910', name: 'Levoit Vital 100S', tag: '直营竞品', type: 'direct', price: 45.90, sales: 2410, margin: 21.8, share: 24.1, colorHex: '#396397', self: false },
+        { asin: 'B0B9MQ4421', name: 'Philips AC0850/11', tag: '品牌标杆', type: 'brand', price: 52.00, sales: 1620, margin: 24.5, share: 16.2, colorHex: '#1F7A54', self: false },
+        { asin: 'B0C1PR8830', name: 'Bosch Air 2000', tag: '直营竞品', type: 'direct', price: 48.50, sales: 1190, margin: 19.6, share: 11.9, colorHex: '#396397', self: false },
+        { asin: 'B0D2ZT7714', name: 'Morento H13 Mini', tag: '低价引流', type: 'budget', price: 36.90, sales: 980, margin: 15.2, share: 9.8, colorHex: '#B46914', self: false }
+      ];
+      var currentFilter = 'all';
+      var sortKey = 'sales';
+      var sortAsc = false;
+
+      function renderTable() {
+        var filtered = rows.filter(function (r) {
+          if (currentFilter === 'direct') return r.type === 'direct';
+          if (currentFilter === 'high-margin') return r.margin > 22;
+          return true;
+        }).slice().sort(function (a, b) {
+          return sortAsc ? a[sortKey] - b[sortKey] : b[sortKey] - a[sortKey];
+        });
+
+        var tbody = document.getElementById('asin-tbody');
+        tbody.innerHTML = filtered.map(function (r) {
+          var rowBg = r.self ? 'bg-raised/55' : 'hover:bg-raised/35';
+          var marginCls = r.margin >= 22 ? 'text-success font-semibold' : 'text-ink';
+          return '<tr class="' + rowBg + ' transition-colors">' +
+            '<td class="py-[10px] pl-lg pr-sm">' +
+              '<div class="font-medium text-ink">' + r.name + '</div>' +
+              '<div class="font-mono text-[11px] text-faint">' + r.asin + '</div>' +
+            '</td>' +
+            '<td class="py-[10px] px-sm"><span class="inline-flex items-center px-[7px] py-[2px] rounded-pill bg-raised font-caption text-[11px] text-muted">' + r.tag + '</span></td>' +
+            '<td class="py-[10px] px-sm font-mono text-[12.5px] text-ink">€' + r.price.toFixed(2) + '</td>' +
+            '<td class="py-[10px] px-sm font-mono text-[12.5px] text-ink">' + r.sales.toLocaleString() + '</td>' +
+            '<td class="py-[10px] px-sm font-mono text-[12.5px] ' + marginCls + '">' + r.margin.toFixed(1) + '%</td>' +
+            '<td class="py-[10px] pl-sm pr-lg">' +
+              '<div class="flex items-center gap-sm">' +
+                '<div class="w-[72px] h-[4px] rounded-pill bg-raised overflow-hidden">' +
+                  '<div class="h-full rounded-pill" style="width:' + Math.min(100, r.share * 3.6) + '%;background-color:' + r.colorHex + '"></div>' +
+                '</div>' +
+                '<span class="font-mono text-[11.5px] text-muted">' + r.share.toFixed(1) + '%</span>' +
+              '</div>' +
+            '</td>' +
+          '</tr>';
+        }).join('');
+      }
+
+      document.querySelectorAll('.tbl-filter').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          currentFilter = btn.getAttribute('data-filter');
+          document.querySelectorAll('.tbl-filter').forEach(function (b) {
+            var active = b === btn;
+            b.classList.toggle('bg-primary', active);
+            b.classList.toggle('text-on-primary', active);
+            b.classList.toggle('font-medium', active);
+            b.classList.toggle('bg-raised', !active);
+            b.classList.toggle('text-muted', !active);
+          });
+          renderTable();
+        });
+      });
+
+      document.querySelectorAll('[data-sort]').forEach(function (th) {
+        th.addEventListener('click', function () {
+          var key = th.getAttribute('data-sort');
+          if (sortKey === key) sortAsc = !sortAsc;
+          else { sortKey = key; sortAsc = false; }
+          renderTable();
+        });
+      });
+
+      document.getElementById('export-xlsx-btn').addEventListener('click', function () {
+        this.textContent = '✓ 已导出 .xlsx';
+        var self = this;
+        setTimeout(function () { self.textContent = '导出 .xlsx'; }, 1800);
+      });
+
+      renderTable();
+    })();
+  </script>
+
+
+</body></html>

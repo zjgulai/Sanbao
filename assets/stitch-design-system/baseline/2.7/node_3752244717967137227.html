@@ -1,0 +1,1208 @@
+<!DOCTYPE html><html lang="zh-CN"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>App端 · A08h 会话视觉图文标注对比、主动澄清卡与可编辑草稿卡</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="8f9ce41da471915c===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': 'rgb(var(--sage-primary-rgb) / <alpha-value>)',
+        'on-primary': 'rgb(var(--sage-on-primary-rgb) / <alpha-value>)',
+        'primary-hover': 'rgb(var(--sage-primary-hover-rgb) / <alpha-value>)',
+        'brand': 'rgb(var(--sage-brand-rgb) / <alpha-value>)',
+        'unread': 'rgb(var(--sage-unread-rgb) / <alpha-value>)',
+        'on-brand': 'rgb(var(--sage-on-brand-rgb) / <alpha-value>)',
+        'accent-lime': 'rgb(var(--sage-accent-lime-rgb) / <alpha-value>)',
+        'canvas': 'rgb(var(--sage-canvas-rgb) / <alpha-value>)',
+        'sidebar': 'rgb(var(--sage-sidebar-rgb) / <alpha-value>)',
+        'surface': 'rgb(var(--sage-surface-rgb) / <alpha-value>)',
+        'raised': 'rgb(var(--sage-raised-rgb) / <alpha-value>)',
+        'overlay': 'rgb(var(--sage-overlay-rgb) / <alpha-value>)',
+        'ink': 'rgb(var(--sage-ink-rgb) / <alpha-value>)',
+        'muted': 'rgb(var(--sage-muted-rgb) / <alpha-value>)',
+        'faint': 'rgb(var(--sage-faint-rgb) / <alpha-value>)',
+        'quaternary': 'rgb(var(--sage-quaternary-rgb) / <alpha-value>)',
+        'border': 'rgb(var(--sage-border-rgb) / <alpha-value>)',
+        'border-tertiary': 'rgb(var(--sage-border-tertiary-rgb) / <alpha-value>)',
+        'stage-divider': 'rgb(var(--sage-stage-divider-rgb, 231 225 214) / <alpha-value>)',
+        'floating-border': '#e2dcd2',
+        'success': 'rgb(var(--sage-success-rgb) / <alpha-value>)',
+        'warning': 'rgb(var(--sage-warning-rgb) / <alpha-value>)',
+        'danger': 'rgb(var(--sage-danger-rgb) / <alpha-value>)',
+        'success-soft': 'rgb(var(--sage-success-soft-rgb) / <alpha-value>)',
+        'warning-soft': 'rgb(var(--sage-warning-soft-rgb) / <alpha-value>)',
+        'danger-soft': 'rgb(var(--sage-danger-soft-rgb) / <alpha-value>)',
+        'disabled': '#f1ede5',
+        'disabled-text': '#756e65',
+        'divider-hairline': '#efeae1',
+        'action-pressed': '#d2cbbe',
+        'tag-text': '#6b3f2e',
+        'dark-canvas': '#12110f',
+        'dark-sidebar': '#0b0a09',
+        'dark-surface': '#181613',
+        'dark-raised': '#1f1c18',
+        'dark-overlay': '#23201b',
+        'dark-ink': '#f2ede6',
+        'dark-muted': '#bdb6aa',
+        'dark-quaternary': '#6e685f',
+        'dark-primary': '#f2ede6',
+        'dark-on-primary': '#12110f',
+        'dark-brand': '#d97b5b',
+        'dark-success': '#5bb98c',
+        'dark-warning': '#e0a458',
+        'dark-danger': '#f28b8b',
+        'dark-success-soft': '#17261f',
+        'dark-warning-soft': '#282015',
+        'dark-danger-soft': '#2a1919',
+        'dark-disabled': '#201d19',
+        'dark-disabled-text': '#8e867b',
+        'dark-divider-hairline': '#221f1b',
+        'dark-action-pressed': '#c8c0b4',
+        'dark-tag-text': '#e8b4bc',
+      },
+      borderRadius: {
+        'control': 'var(--sage-radius-control, 8px)',
+        'block': 'var(--sage-radius-block, 10px)',
+        'card': 'var(--sage-radius, var(--sage-radius-card, 12px))',
+        'card-fixed': 'var(--sage-radius-card-fixed, 16px)',
+        'pill': 'var(--sage-radius-pill, 999px)',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        '2xl': '32px',
+      },
+      fontFamily: {
+        'display': ['"Manrope"', 'sans-serif'],
+        'headline': ['"Manrope"', 'sans-serif'],
+        'body': ['"Manrope"', 'sans-serif'],
+        'caption': ['"Manrope"', 'sans-serif'],
+        'badge': ['"Manrope"', 'sans-serif'],
+        'mono': ['"Cousine"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['var(--sage-fs-display, 28px)', { lineHeight: '1.25', letterSpacing: '-0.025em', fontWeight: '600' }],
+        'display': ['var(--sage-fs-display, 28px)', { lineHeight: '1.25', letterSpacing: '-0.025em', fontWeight: '600' }],
+        'headline-page': ['var(--sage-fs-page, 20px)', { lineHeight: '1.3', letterSpacing: '-0.02em', fontWeight: '600' }],
+        'title': ['var(--sage-fs-page, 20px)', { lineHeight: '1.3', letterSpacing: '-0.02em', fontWeight: '600' }],
+        'headline-section': ['var(--sage-fs-section, 16px)', { lineHeight: '1.35', letterSpacing: '-0.012em', fontWeight: '600' }],
+        'headline': ['var(--sage-fs-section, 16px)', { lineHeight: '1.35', letterSpacing: '-0.012em', fontWeight: '600' }],
+        'body-md': ['var(--sage-fs-body, 14px)', { lineHeight: '1.5', fontWeight: '400' }],
+        'body-sm': ['var(--sage-fs-body-sm, 13px)', { lineHeight: '1.45', fontWeight: '500' }],
+        'caption-sm': ['var(--sage-fs-sm, 12px)', { lineHeight: '1.4', letterSpacing: '0.01em', fontWeight: '400' }],
+        'badge-xs': ['var(--sage-fs-xs, 11px)', { lineHeight: '1.4', letterSpacing: '0.02em', fontWeight: '600' }],
+        'mono-code': ['var(--sage-fs-sm, 12px)', { lineHeight: '1.4', fontWeight: '400' }],
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <style>
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
+      font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
+      font-kerning: normal;
+      font-optical-sizing: auto;
+      -webkit-font-smoothing: antialiased;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    [contenteditable="true"]:focus {
+      outline: none;
+      background-color: #FCFBF8;
+    }
+  </style>
+  <style data-stitch-original-href="56832038f8cffce8===../../sage-craft.css">/* Sage Desktop 3.0 (Atelier) — Unified Craft, Theme Token Matrix, Optical Precision & WCAG 2.2 AA Layer */
+:root {
+  /* Default theme: fashion-editorial / Editorial Alabaster (Atelier 3.0 Light) */
+  --sage-primary-rgb: 28 25 23;       /* #1C1917 */
+  --sage-on-primary-rgb: 252 251 248; /* #FCFBF8 */
+  --sage-primary-hover-rgb: 46 42 38; /* #2E2A26 */
+  --sage-brand-rgb: 184 90 58;        /* #B85A3A 朱泥陶红 (<2% area) */
+  --sage-unread-rgb: 184 90 58;       /* #B85A3A */
+  --sage-on-brand-rgb: 252 251 248;   /* #FCFBF8 */
+  --sage-accent-lime-rgb: 198 244 50;
+  --sage-canvas-rgb: 252 251 248;     /* S1 画布纸面 #FCFBF8 */
+  --sage-sidebar-rgb: 243 240 234;    /* S0 侧栏基底 #F3F0EA */
+  --sage-surface-rgb: 255 255 255;    /* S2 主卡片 #FFFFFF */
+  --sage-raised-rgb: 239 236 229;     /* S3 内嵌凹槽 #EFECE5 (零边框) */
+  --sage-overlay-rgb: 231 225 214;    /* #E7E1D6 */
+  --sage-ink-rgb: 28 25 23;           /* #1C1917 */
+  --sage-muted-rgb: 87 82 75;         /* #57524B */
+  --sage-faint-rgb: 117 110 101;      /* #756E65 */
+  --sage-quaternary-rgb: 158 150 140; /* #9E968C */
+  --sage-border-rgb: 234 228 218;     /* #EAE4DA 极细暖边 */
+  --sage-border-tertiary-rgb: 239 234 225; /* #EFEAE1 发丝线 */
+  --sage-stage-divider-rgb: 231 225 214;   /* #E7E1D6 结构舞台分隔 */
+  --sage-success-rgb: 31 122 84;
+  --sage-warning-rgb: 180 105 20;
+  --sage-danger-rgb: 181 61 36;
+  --sage-success-soft-rgb: 237 246 241;
+  --sage-warning-soft-rgb: 251 244 233;
+  --sage-danger-soft-rgb: 250 237 237;
+
+  --sage-radius: 12px;
+  --sage-radius-control: 8px;
+  --sage-radius-block: 10px;
+  --sage-radius-card: 12px;
+  --sage-radius-card-fixed: 16px;
+  --sage-radius-pill: 999px;
+
+  --sage-font-display: "Manrope", "Noto Sans SC", sans-serif;
+  --sage-font-headline: "Manrope", "Noto Sans SC", sans-serif;
+  --sage-font-body: "Manrope", "Noto Sans SC", sans-serif;
+  --sage-font-caption: "Manrope", "Noto Sans SC", sans-serif;
+  --sage-font-badge: "Manrope", "Noto Sans SC", sans-serif;
+  --sage-font-mono: "Cousine", monospace;
+
+  --sage-fs-xs: 11px;
+  --sage-fs-sm: 12px;
+  --sage-fs-body-sm: 13px;
+  --sage-fs-body: 14px;
+  --sage-fs-section: 16px;
+  --sage-fs-page: 20px;
+  --sage-fs-display: 28px;
+
+  --sage-avatar-pack: "collage";
+  --sage-shadow-card: 0 1px 2px rgba(24, 20, 16, 0.035);
+  --sage-shadow-floating: 0 8px 24px -4px rgba(24, 20, 16, 0.06), 0 2px 6px -1px rgba(24, 20, 16, 0.04);
+  --sage-focus: rgb(var(--sage-brand-rgb));
+  --sage-focus-dark: #f2ede6;
+  --sage-motion-duration: 160ms;
+  --sage-motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --sage-spring-ease: linear(0, 0.009, 0.035 2.1%, 0.141 4.4%, 0.723 12.9%, 0.938 18.2%, 1.017 22%, 1.031 25.3%, 1.007 34.4%, 0.998 44.3%, 1);
+}
+
+:root[data-sage-text-scale="compact"] {
+  --sage-fs-xs: 10px;
+  --sage-fs-sm: 11px;
+  --sage-fs-body-sm: 12px;
+  --sage-fs-body: 14px;
+  --sage-fs-section: 16px;
+  --sage-fs-page: 20px;
+  --sage-fs-display: 25px;
+}
+:root[data-sage-text-scale="standard"] {
+  --sage-fs-xs: 11px;
+  --sage-fs-sm: 12px;
+  --sage-fs-body-sm: 13px;
+  --sage-fs-body: 15px;
+  --sage-fs-section: 17px;
+  --sage-fs-page: 22px;
+  --sage-fs-display: 28px;
+}
+:root[data-sage-text-scale="large"] {
+  --sage-fs-xs: 12px;
+  --sage-fs-sm: 13px;
+  --sage-fs-body-sm: 14px;
+  --sage-fs-body: 16px;
+  --sage-fs-section: 18px;
+  --sage-fs-page: 23px;
+  --sage-fs-display: 30px;
+}
+:root[data-sage-text-scale="x-large"] {
+  --sage-fs-xs: 13px;
+  --sage-fs-sm: 15px;
+  --sage-fs-body-sm: 16px;
+  --sage-fs-body: 18px;
+  --sage-fs-section: 20px;
+  --sage-fs-page: 25px;
+  --sage-fs-display: 34px;
+}
+
+/* Theme 0: fashion-editorial / Anodized Obsidian (Atelier 3.0 Dark) */
+[data-sage-style="fashion-editorial"].dark,
+[data-sage-style="fashion-editorial"][data-theme="dark"] {
+  --sage-primary-rgb: 242 237 230;    /* #F2EDE6 */
+  --sage-on-primary-rgb: 18 17 15;    /* #12110F */
+  --sage-primary-hover-rgb: 225 219 210;
+  --sage-brand-rgb: 217 123 91;       /* #D97B5B */
+  --sage-unread-rgb: 217 123 91;
+  --sage-on-brand-rgb: 18 17 15;
+  --sage-canvas-rgb: 18 17 15;        /* S1 #12110F */
+  --sage-sidebar-rgb: 11 10 9;        /* S0 #0B0A09 */
+  --sage-surface-rgb: 24 22 19;       /* S2 #181613 */
+  --sage-raised-rgb: 31 28 24;        /* S3 #1F1C18 */
+  --sage-overlay-rgb: 35 32 27;       /* S4 #23201B */
+  --sage-ink-rgb: 242 237 230;
+  --sage-muted-rgb: 189 182 170;
+  --sage-faint-rgb: 142 134 123;      /* #8E867B */
+  --sage-quaternary-rgb: 110 104 95;
+  --sage-border-rgb: 40 36 31;        /* #28241F */
+  --sage-border-tertiary-rgb: 34 31 27; /* #221F1B */
+  --sage-stage-divider-rgb: 40 36 31;
+  --sage-success-rgb: 63 184 132;
+  --sage-warning-rgb: 226 154 59;
+  --sage-danger-rgb: 232 111 84;
+  --sage-success-soft-rgb: 23 38 31;
+  --sage-warning-soft-rgb: 40 32 21;
+  --sage-danger-soft-rgb: 42 25 25;
+  --sage-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --sage-shadow-floating: 0 14px 36px rgba(6, 5, 4, 0.5), 0 2px 8px rgba(6, 5, 4, 0.35);
+}
+
+/* Theme 1: sage (标准 · 稳重) */
+[data-sage-style="sage"] {
+  --sage-primary-rgb: 57 99 151;
+  --sage-on-primary-rgb: 255 255 255;
+  --sage-primary-hover-rgb: 45 81 125;
+  --sage-brand-rgb: 57 99 151;
+  --sage-unread-rgb: 200 16 46;
+  --sage-on-brand-rgb: 255 255 255;
+  --sage-canvas-rgb: 255 255 255;
+  --sage-sidebar-rgb: 244 246 249;
+  --sage-surface-rgb: 255 255 255;
+  --sage-raised-rgb: 238 242 247;
+  --sage-overlay-rgb: 229 235 243;
+  --sage-ink-rgb: 15 21 28;
+  --sage-muted-rgb: 66 78 92;
+  --sage-faint-rgb: 90 102 117;
+  --sage-quaternary-rgb: 140 151 164;
+  --sage-border-rgb: 213 221 231;
+  --sage-border-tertiary-rgb: 230 235 242;
+  --sage-success-rgb: 31 111 80;
+  --sage-warning-rgb: 180 105 20;
+  --sage-danger-rgb: 181 61 36;
+  --sage-success-soft-rgb: 235 246 241;
+  --sage-warning-soft-rgb: 251 244 233;
+  --sage-danger-soft-rgb: 250 237 237;
+  --sage-radius: 14px;
+  --sage-radius-control: 6px;
+  --sage-radius-block: 10px;
+  --sage-radius-card: var(--sage-radius);
+  --sage-font-display: "Manrope", "Noto Sans SC", sans-serif;
+  --sage-font-headline: "Manrope", "Noto Sans SC", sans-serif;
+  --sage-font-body: "Manrope", "Noto Sans SC", sans-serif;
+  --sage-font-caption: "Manrope", "Noto Sans SC", sans-serif;
+  --sage-font-badge: "Manrope", "Noto Sans SC", sans-serif;
+  --sage-shadow-floating: 0 12px 32px rgba(15, 21, 28, 0.08), 0 2px 6px rgba(15, 21, 28, 0.04);
+}
+[data-sage-style="sage"].dark,
+[data-sage-style="sage"][data-theme="dark"] {
+  --sage-primary-rgb: 122 163 217;
+  --sage-on-primary-rgb: 15 21 28;
+  --sage-primary-hover-rgb: 146 182 230;
+  --sage-brand-rgb: 122 163 217;
+  --sage-unread-rgb: 242 95 113;
+  --sage-on-brand-rgb: 15 21 28;
+  --sage-canvas-rgb: 15 21 28;
+  --sage-sidebar-rgb: 21 29 38;
+  --sage-surface-rgb: 26 35 46;
+  --sage-raised-rgb: 34 45 59;
+  --sage-overlay-rgb: 43 56 73;
+  --sage-ink-rgb: 240 244 248;
+  --sage-muted-rgb: 180 192 206;
+  --sage-faint-rgb: 152 166 184;
+  --sage-quaternary-rgb: 112 126 144;
+  --sage-border-rgb: 46 60 78;
+  --sage-border-tertiary-rgb: 36 47 62;
+  --sage-success-rgb: 63 184 132;
+  --sage-warning-rgb: 226 154 59;
+  --sage-danger-rgb: 232 111 84;
+  --sage-success-soft-rgb: 20 38 32;
+  --sage-warning-soft-rgb: 39 32 21;
+  --sage-danger-soft-rgb: 41 26 30;
+  --sage-shadow-floating: 0 14px 36px rgba(5, 10, 16, 0.45), 0 2px 8px rgba(5, 10, 16, 0.3);
+}
+
+/* Theme 2: sharp-electric (新锐 · 电光) */
+[data-sage-style="sharp-electric"] {
+  --sage-primary-rgb: 91 61 245;
+  --sage-on-primary-rgb: 255 255 255;
+  --sage-primary-hover-rgb: 72 44 214;
+  --sage-brand-rgb: 91 61 245;
+  --sage-accent-lime-rgb: 198 244 50;
+  --sage-unread-rgb: 200 16 46;
+  --sage-on-brand-rgb: 255 255 255;
+  --sage-canvas-rgb: 255 255 255;
+  --sage-sidebar-rgb: 244 243 250;
+  --sage-surface-rgb: 255 255 255;
+  --sage-raised-rgb: 236 234 247;
+  --sage-overlay-rgb: 226 223 243;
+  --sage-ink-rgb: 11 10 20;
+  --sage-muted-rgb: 66 63 84;
+  --sage-faint-rgb: 92 88 112;
+  --sage-quaternary-rgb: 138 134 160;
+  --sage-border-rgb: 213 209 234;
+  --sage-border-tertiary-rgb: 231 228 244;
+  --sage-success-rgb: 31 111 80;
+  --sage-warning-rgb: 180 105 20;
+  --sage-danger-rgb: 181 61 36;
+  --sage-success-soft-rgb: 235 246 241;
+  --sage-warning-soft-rgb: 251 244 233;
+  --sage-danger-soft-rgb: 250 237 237;
+  --sage-radius: 18px;
+  --sage-radius-control: 8px;
+  --sage-radius-block: 12px;
+  --sage-radius-card: var(--sage-radius);
+  --sage-font-display: "Space Grotesk", "Noto Sans SC", sans-serif;
+  --sage-font-headline: "Space Grotesk", "Noto Sans SC", sans-serif;
+  --sage-font-body: "Space Grotesk", "Noto Sans SC", sans-serif;
+  --sage-font-caption: "Space Grotesk", "Noto Sans SC", sans-serif;
+  --sage-font-badge: "Space Grotesk", "Noto Sans SC", sans-serif;
+  --sage-shadow-floating: 0 12px 32px rgba(11, 10, 20, 0.08), 0 2px 6px rgba(11, 10, 20, 0.04);
+}
+[data-sage-style="sharp-electric"].dark,
+[data-sage-style="sharp-electric"][data-theme="dark"] {
+  --sage-primary-rgb: 161 144 255;
+  --sage-on-primary-rgb: 11 10 20;
+  --sage-primary-hover-rgb: 183 169 255;
+  --sage-brand-rgb: 161 144 255;
+  --sage-accent-lime-rgb: 198 244 50;
+  --sage-unread-rgb: 242 95 113;
+  --sage-on-brand-rgb: 11 10 20;
+  --sage-canvas-rgb: 11 10 20;
+  --sage-sidebar-rgb: 18 16 33;
+  --sage-surface-rgb: 23 20 41;
+  --sage-raised-rgb: 32 28 56;
+  --sage-overlay-rgb: 42 37 72;
+  --sage-ink-rgb: 242 240 255;
+  --sage-muted-rgb: 189 184 219;
+  --sage-faint-rgb: 156 150 190;
+  --sage-quaternary-rgb: 114 108 148;
+  --sage-border-rgb: 50 44 82;
+  --sage-border-tertiary-rgb: 37 32 64;
+  --sage-success-rgb: 63 184 132;
+  --sage-warning-rgb: 226 154 59;
+  --sage-danger-rgb: 232 111 84;
+  --sage-success-soft-rgb: 20 38 32;
+  --sage-warning-soft-rgb: 39 32 21;
+  --sage-danger-soft-rgb: 41 26 30;
+  --sage-shadow-floating: 0 14px 36px rgba(4, 3, 12, 0.5), 0 2px 8px rgba(4, 3, 12, 0.35);
+}
+
+/* Theme 3: comfortable-legible (舒适 · 易读) */
+[data-sage-style="comfortable-legible"] {
+  --sage-primary-rgb: 15 94 107;
+  --sage-on-primary-rgb: 255 255 255;
+  --sage-primary-hover-rgb: 11 74 84;
+  --sage-brand-rgb: 15 94 107;
+  --sage-unread-rgb: 200 16 46;
+  --sage-on-brand-rgb: 255 255 255;
+  --sage-canvas-rgb: 255 255 255;
+  --sage-sidebar-rgb: 242 246 246;
+  --sage-surface-rgb: 255 255 255;
+  --sage-raised-rgb: 233 240 241;
+  --sage-overlay-rgb: 223 234 236;
+  --sage-ink-rgb: 12 20 22;
+  --sage-muted-rgb: 58 74 78;
+  --sage-faint-rgb: 81 99 103;
+  --sage-quaternary-rgb: 128 146 150;
+  --sage-border-rgb: 205 224 226;
+  --sage-border-tertiary-rgb: 225 236 238;
+  --sage-success-rgb: 31 111 80;
+  --sage-warning-rgb: 180 105 20;
+  --sage-danger-rgb: 181 61 36;
+  --sage-success-soft-rgb: 235 246 241;
+  --sage-warning-soft-rgb: 251 244 233;
+  --sage-danger-soft-rgb: 250 237 237;
+  --sage-radius: 12px;
+  --sage-radius-control: 6px;
+  --sage-radius-block: 10px;
+  --sage-radius-card: var(--sage-radius);
+  --sage-font-display: "Atkinson Hyperlegible", "Noto Sans SC", sans-serif;
+  --sage-font-headline: "Atkinson Hyperlegible", "Noto Sans SC", sans-serif;
+  --sage-font-body: "Atkinson Hyperlegible", "Noto Sans SC", sans-serif;
+  --sage-font-caption: "Atkinson Hyperlegible", "Noto Sans SC", sans-serif;
+  --sage-font-badge: "Atkinson Hyperlegible", "Noto Sans SC", sans-serif;
+  --sage-shadow-floating: 0 12px 32px rgba(12, 20, 22, 0.08), 0 2px 6px rgba(12, 20, 22, 0.04);
+}
+[data-sage-style="comfortable-legible"].dark,
+[data-sage-style="comfortable-legible"][data-theme="dark"] {
+  --sage-primary-rgb: 88 180 196;
+  --sage-on-primary-rgb: 12 20 22;
+  --sage-primary-hover-rgb: 114 197 211;
+  --sage-brand-rgb: 88 180 196;
+  --sage-unread-rgb: 242 95 113;
+  --sage-on-brand-rgb: 12 20 22;
+  --sage-canvas-rgb: 12 20 22;
+  --sage-sidebar-rgb: 18 28 31;
+  --sage-surface-rgb: 23 36 40;
+  --sage-raised-rgb: 31 48 53;
+  --sage-overlay-rgb: 40 61 67;
+  --sage-ink-rgb: 238 244 245;
+  --sage-muted-rgb: 181 198 201;
+  --sage-faint-rgb: 154 176 180;
+  --sage-quaternary-rgb: 108 130 134;
+  --sage-border-rgb: 46 68 74;
+  --sage-border-tertiary-rgb: 34 51 56;
+  --sage-success-rgb: 63 184 132;
+  --sage-warning-rgb: 226 154 59;
+  --sage-danger-rgb: 232 111 84;
+  --sage-success-soft-rgb: 20 38 32;
+  --sage-warning-soft-rgb: 39 32 21;
+  --sage-danger-soft-rgb: 41 26 30;
+  --sage-shadow-floating: 0 14px 36px rgba(4, 10, 12, 0.48), 0 2px 8px rgba(4, 10, 12, 0.32);
+}
+
+/* Theme 4: minimal-focus (极简 · 专注) */
+[data-sage-style="minimal-focus"] {
+  --sage-primary-rgb: 17 17 17;
+  --sage-on-primary-rgb: 255 255 255;
+  --sage-primary-hover-rgb: 43 43 43;
+  --sage-brand-rgb: 181 53 8;
+  --sage-unread-rgb: 181 53 8;
+  --sage-on-brand-rgb: 255 255 255;
+  --sage-canvas-rgb: 255 255 255;
+  --sage-sidebar-rgb: 246 246 246;
+  --sage-surface-rgb: 255 255 255;
+  --sage-raised-rgb: 239 239 239;
+  --sage-overlay-rgb: 229 229 229;
+  --sage-ink-rgb: 10 10 10;
+  --sage-muted-rgb: 71 71 71;
+  --sage-faint-rgb: 97 97 97;
+  --sage-quaternary-rgb: 145 145 145;
+  --sage-border-rgb: 216 216 216;
+  --sage-border-tertiary-rgb: 234 234 234;
+  --sage-success-rgb: 31 122 84;
+  --sage-warning-rgb: 180 105 20;
+  --sage-danger-rgb: 181 61 36;
+  --sage-success-soft-rgb: 237 246 241;
+  --sage-warning-soft-rgb: 251 244 233;
+  --sage-danger-soft-rgb: 250 237 237;
+  --sage-radius: 7px;
+  --sage-radius-control: 5px;
+  --sage-radius-block: 7px;
+  --sage-radius-card: var(--sage-radius);
+  --sage-font-display: "Geist", "Noto Sans SC", sans-serif;
+  --sage-font-headline: "Geist", "Noto Sans SC", sans-serif;
+  --sage-font-body: "Geist", "Noto Sans SC", sans-serif;
+  --sage-font-caption: "Geist", "Noto Sans SC", sans-serif;
+  --sage-font-badge: "Cousine", monospace;
+  --sage-shadow-floating: 0 10px 28px rgba(10, 10, 10, 0.08), 0 1px 4px rgba(10, 10, 10, 0.04);
+}
+[data-sage-style="minimal-focus"].dark,
+[data-sage-style="minimal-focus"][data-theme="dark"] {
+  --sage-primary-rgb: 245 245 245;
+  --sage-on-primary-rgb: 10 10 10;
+  --sage-primary-hover-rgb: 220 220 220;
+  --sage-brand-rgb: 255 138 92;
+  --sage-unread-rgb: 255 138 92;
+  --sage-on-brand-rgb: 10 10 10;
+  --sage-canvas-rgb: 10 10 10;
+  --sage-sidebar-rgb: 18 18 18;
+  --sage-surface-rgb: 23 23 23;
+  --sage-raised-rgb: 33 33 33;
+  --sage-overlay-rgb: 44 44 44;
+  --sage-ink-rgb: 245 245 245;
+  --sage-muted-rgb: 184 184 184;
+  --sage-faint-rgb: 155 155 155;
+  --sage-quaternary-rgb: 112 112 112;
+  --sage-border-rgb: 48 48 48;
+  --sage-border-tertiary-rgb: 34 34 34;
+  --sage-success-rgb: 63 184 132;
+  --sage-warning-rgb: 226 154 59;
+  --sage-danger-rgb: 232 111 84;
+  --sage-success-soft-rgb: 20 38 32;
+  --sage-warning-soft-rgb: 39 32 21;
+  --sage-danger-soft-rgb: 41 26 30;
+  --sage-shadow-floating: 0 14px 36px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+
+/* 1. Scroll discipline & rubber-banding containment */
+html, body {
+  overscroll-behavior: none;
+  font-kerning: normal;
+  font-optical-sizing: auto;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+[data-sage-style] body {
+  font-family: var(--sage-font-body);
+}
+
+[data-sage-style] .font-display { font-family: var(--sage-font-display); }
+[data-sage-style] .font-headline { font-family: var(--sage-font-headline); }
+[data-sage-style] .font-body { font-family: var(--sage-font-body); }
+[data-sage-style] .font-caption { font-family: var(--sage-font-caption); }
+[data-sage-style] .font-badge { font-family: var(--sage-font-badge); }
+[data-sage-style] .font-mono { font-family: var(--sage-font-mono); }
+
+.sage-shadow-floating {
+  box-shadow: var(--sage-shadow-floating);
+}
+
+/* Theme-linked expert avatar framing (5-pack visual parity) */
+.sage-expert-avatar {
+  border-radius: var(--sage-radius-pill);
+  border: 1px solid rgb(var(--sage-border-rgb));
+  background-color: rgb(var(--sage-overlay-rgb));
+  color: rgb(var(--sage-ink-rgb));
+  overflow: hidden;
+}
+[data-sage-style="sharp-electric"] .sage-expert-avatar {
+  border-radius: var(--sage-radius-block);
+  border-color: rgb(var(--sage-primary-rgb) / 0.45);
+}
+[data-sage-style="minimal-focus"] .sage-expert-avatar {
+  border-radius: var(--sage-radius-control);
+  border-color: rgb(var(--sage-ink-rgb) / 0.25);
+}
+
+main, aside, [role="dialog"], .overflow-y-auto, .overflow-auto {
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+/* 2. Optical typography & tabular numerals */
+h1, h2, h3, p {
+  hanging-punctuation: first allow-end last;
+}
+
+
+time, code, pre, kbd, table td, .tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 3. Touch tolerance, hit-slop & WCAG 2.2 SC 2.5.8 Target Size */
+:is(a, button, input, select, textarea, summary, [tabindex], [role="button"], [role="tab"], [role="menuitem"], [role="switch"], [role="checkbox"], [role="radio"]) {
+  touch-action: manipulation;
+  transition-property: color, background-color, border-color, opacity, transform;
+  transition-duration: var(--sage-motion-duration);
+  transition-timing-function: var(--sage-motion-ease);
+}
+
+button:is(.w-6, .h-6, .w-7, .h-7),
+[role="button"]:is(.w-6, .h-6, .w-7, .h-7) {
+  position: relative;
+}
+
+button:is(.w-6, .h-6, .w-7, .h-7)::before,
+[role="button"]:is(.w-6, .h-6, .w-7, .h-7)::before {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+
+@media (pointer: coarse) {
+  :is(button, [role="button"], [role="tab"], [role="menuitem"]) {
+    min-height: 44px;
+  }
+}
+
+/* 4. WCAG 2.2 Focus Visible & High-Contrast / Forced-Colors */
+:is(a, button, input, select, textarea, summary, [tabindex], [role="button"], [role="tab"], [role="menuitem"], [role="switch"], [role="checkbox"], [role="radio"]):focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: 0 0 0 2px var(--sage-focus);
+}
+
+.dark[data-sage-style] :is(a, button, input, select, textarea, summary, [tabindex], [role="button"], [role="tab"], [role="menuitem"], [role="switch"], [role="checkbox"], [role="radio"]):focus-visible {
+  box-shadow: 0 0 0 2px var(--sage-focus);
+}
+
+.dark:not([data-sage-style]) :is(a, button, input, select, textarea, summary, [tabindex], [role="button"], [role="tab"], [role="menuitem"], [role="switch"], [role="checkbox"], [role="radio"]):focus-visible {
+  box-shadow: 0 0 0 2px var(--sage-focus-dark);
+}
+
+@media (prefers-contrast: more) {
+  .border-border, .border-border-tertiary {
+    border-color: #8e8679 !important;
+  }
+  .dark .border-dark-raised, .dark .border-dark-overlay {
+    border-color: #6b6459 !important;
+  }
+}
+
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: 2px solid Highlight !important;
+    box-shadow: none !important;
+  }
+  [role="switch"], [role="checkbox"], [role="radio"] {
+    forced-color-adjust: none;
+  }
+}
+
+/* 5. Zero-idle-frame invariant & Reduced Motion (WCAG 2.3.3) */
+.animate-pulse, .animate-spin, .animate-bounce, .animate-ping {
+  animation-play-state: paused;
+}
+[data-executing="true"] .animate-pulse,
+[data-executing="true"] .animate-spin,
+[data-executing="true"].animate-pulse,
+[data-executing="true"].animate-spin {
+  animation-play-state: running;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* 5b. Standard modal/floating shadow token */
+.sage-shadow-floating {
+  box-shadow: var(--sage-shadow-floating);
+}
+
+/* 6. Perceptual OKLAB hover discipline on primary CTA */
+.bg-primary:hover, .bg-primary-hover:hover {
+  background-color: rgb(var(--sage-primary-hover-rgb));
+}
+@supports (background-color: color-mix(in oklab, #111111, white 12%)) {
+  .bg-primary:hover {
+    background-color: color-mix(in oklab, rgb(var(--sage-primary-rgb)), rgb(var(--sage-on-primary-rgb)) 12%);
+  }
+  .dark .bg-dark-primary:hover {
+    background-color: color-mix(in oklab, #f2ede6, #12110f 10%);
+  }
+}
+
+/* 7. Sage Design System 3.0 (Atelier) Surface Ladder & Mineral Seals */
+.sage-s2-card {
+  background-color: rgb(var(--sage-surface-rgb));
+  border: 1px solid rgb(var(--sage-border-rgb));
+  box-shadow: var(--sage-shadow-card);
+  border-radius: var(--sage-radius-card, 12px);
+}
+.sage-s3-well {
+  background-color: rgb(var(--sage-raised-rgb));
+  border: none;
+  border-radius: var(--sage-radius-control, 8px);
+}
+.sage-s4-floating {
+  background-color: rgb(var(--sage-surface-rgb));
+  border: 1px solid #e2dcd2;
+  box-shadow: var(--sage-shadow-floating);
+  border-radius: var(--sage-radius-card-fixed, 16px);
+}
+.sage-disabled-solid {
+  background-color: #f1ede5;
+  color: #756e65;
+  border: none;
+  cursor: not-allowed;
+}
+.dark .sage-disabled-solid {
+  background-color: #201d19;
+  color: #8e867b;
+}
+
+/* 6-Domain Low-Saturation Mineral Seals */
+.seal-pine { background-color: #e4edea; color: #245343; border-radius: 8px; line-height: 1; }
+.seal-terracotta { background-color: #f4e8e3; color: #8c3f26; border-radius: 8px; line-height: 1; }
+.seal-amber { background-color: #f5ede0; color: #7c5116; border-radius: 8px; line-height: 1; }
+.seal-mist { background-color: #ece8f2; color: #4d3f69; border-radius: 8px; line-height: 1; }
+.seal-moss { background-color: #e7eee6; color: #365632; border-radius: 8px; line-height: 1; }
+.seal-charcoal { background-color: #eae6de; color: #38332d; border-radius: 8px; line-height: 1; }
+
+/* 8. Atelier 3.0 Hardening: 9-Layer Z-Index, Focus Ring, Zero-Overflow & 3-State Avatars */
+.sage-z-canvas { z-index: 0; }
+.sage-z-sticky { z-index: 10; }
+.sage-z-chrome { z-index: 20; }
+.sage-z-dock { z-index: 30; }
+.sage-z-drawer { z-index: 40; }
+.sage-backdrop-drawer {
+  z-index: 40;
+  background-color: rgba(28, 25, 23, 0.24);
+}
+.dark .sage-backdrop-drawer,
+[data-theme="dark"] .sage-backdrop-drawer {
+  background-color: rgba(11, 10, 9, 0.36);
+}
+.sage-z-modal { z-index: 50; }
+.sage-backdrop-modal {
+  z-index: 50;
+  background-color: rgba(28, 25, 23, 0.48);
+  backdrop-filter: blur(8px);
+}
+.dark .sage-backdrop-modal,
+[data-theme="dark"] .sage-backdrop-modal {
+  background-color: rgba(11, 10, 9, 0.48);
+}
+.sage-z-portal { z-index: 60; }
+.sage-z-toast { z-index: 70; }
+.sage-z-lock { z-index: 80; }
+
+/* Global Keyboard Focus Ring (Atelier Warm Terracotta) */
+:is(a, button, input, select, textarea, summary, [tabindex], [role="button"], [role="tab"], [role="menuitem"], [role="switch"], [role="checkbox"], [role="radio"]):focus-visible {
+  outline: 2px solid #B85A3A;
+  outline-offset: 2px;
+}
+.dark :is(a, button, input, select, textarea, summary, [tabindex], [role="button"], [role="tab"], [role="menuitem"], [role="switch"], [role="checkbox"], [role="radio"]):focus-visible,
+[data-theme="dark"] :is(a, button, input, select, textarea, summary, [tabindex], [role="button"], [role="tab"], [role="menuitem"], [role="switch"], [role="checkbox"], [role="radio"]):focus-visible {
+  outline: 2px solid #E07A57;
+  outline-offset: 2px;
+}
+
+/* Split-Pane Zero-Overflow Containment & Safe Hit Targets */
+main, aside, section, [role="main"], [role="dialog"] {
+  min-width: 0;
+  min-height: 0;
+}
+.overflow-y-auto, .overflow-auto {
+  overscroll-behavior: contain;
+}
+[role="dialog"] button, aside button {
+  white-space: nowrap;
+}
+button[aria-label], a[aria-label] {
+  min-width: 28px;
+  min-height: 28px;
+}
+
+/* 3-State Avatar Geometry & CJK Single-Char Optical Centering */
+.sage-avatar-human { border-radius: 999px; }
+.sage-avatar-expert { border-radius: 8px; line-height: 1; }
+.sage-avatar-expert > span,
+[class*="seal-"] > span {
+  display: inline-block;
+  line-height: 1;
+  transform: translateY(-0.5px);
+}
+.sage-avatar-connector { border-radius: 6px; }
+
+</style>
+</head>
+<body class="bg-canvas text-ink antialiased">
+  <!-- Dual-Stage: 52px Icon Rail + 548px Narrative Stream + 840px Live Artifact Stage = 1440px -->
+  <div class="w-[1440px] h-[900px] max-h-[900px] overflow-hidden flex bg-canvas">
+
+    <!-- S0: 52px Collapsed Icon Rail (#F3F0EA) -->
+    <aside class="w-[52px] shrink-0 h-[900px] bg-sidebar border-r border-stage-divider flex flex-col items-center justify-between py-md select-none">
+      <div class="flex flex-col items-center gap-md">
+        <a href="#" title="展开侧栏 (⌘\)" aria-label="Sage 主页" class="w-8 h-8 rounded-control flex items-center justify-center hover:bg-overlay/60 transition-colors">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="w-5 h-5 shrink-0" fill="none" aria-hidden="true">
+            <path d="M15.5 5.5C11.5 5.5 7 7.8 7 10.6C7 13.2 17 11.4 17 14.5C17 17.3 12.5 19 8.5 18.5" stroke="#1C1917" stroke-width="2.1" stroke-linecap="round"></path>
+            <circle cx="17.5" cy="6" r="2.2" fill="#B85A3A"></circle>
+          </svg>
+        </a>
+        <div class="w-6 h-[1px] bg-border-tertiary" aria-hidden="true"></div>
+        <nav aria-label="主导航（折叠态）" class="flex flex-col items-center gap-xs">
+          <a href="#" title="新任务 (⌘N)" aria-label="新任务" class="w-8 h-8 rounded-control text-muted hover:bg-overlay/60 hover:text-ink flex items-center justify-center transition-colors">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"></path></svg>
+          </a>
+          <a href="#" title="搜索 (⌘K)" aria-label="搜索" class="w-8 h-8 rounded-control text-muted hover:bg-overlay/60 hover:text-ink flex items-center justify-center transition-colors">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
+          </a>
+          <a href="#" title="工作流" aria-label="工作流" class="w-8 h-8 rounded-control text-muted hover:bg-overlay/60 hover:text-ink flex items-center justify-center transition-colors">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"></circle><circle cx="18" cy="6" r="3"></circle><circle cx="12" cy="18" r="3"></circle><path d="M6 9v2a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V9"></path><path d="M12 13v2"></path></svg>
+          </a>
+          <a href="#" title="进行中 (6)" aria-label="进行中" aria-current="page" class="w-8 h-8 rounded-control bg-surface border border-border shadow-[0_1px_2px_rgba(24,20,16,0.035)] text-ink flex items-center justify-center transition-colors">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>
+          </a>
+          <a href="#" title="收件 (9)" aria-label="收件" class="w-8 h-8 rounded-control text-muted hover:bg-overlay/60 hover:text-ink flex items-center justify-center transition-colors">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"></rect><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path></svg>
+          </a>
+          <a href="#" title="成果" aria-label="成果" class="w-8 h-8 rounded-control text-muted hover:bg-overlay/60 hover:text-ink flex items-center justify-center transition-colors">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6"></path></svg>
+          </a>
+          <a href="#" title="专家" aria-label="专家" class="w-8 h-8 rounded-control text-muted hover:bg-overlay/60 hover:text-ink flex items-center justify-center transition-colors">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle></svg>
+          </a>
+          <a href="#" title="知识中心" aria-label="知识中心" class="w-8 h-8 rounded-control text-muted hover:bg-overlay/60 hover:text-ink flex items-center justify-center transition-colors">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"></path></svg>
+          </a>
+        </nav>
+      </div>
+      <button type="button" title="账号与设置 · 本期已用 1,180 credits" aria-label="账号与设置" class="w-7 h-7 rounded-pill seal-charcoal flex items-center justify-center font-badge text-[11px] font-semibold shrink-0">李</button>
+    </aside>
+
+    <!-- S1: 548px Left Narrative Stream (#FCFBF8) -->
+    <div class="w-[548px] shrink-0 h-[900px] flex flex-col bg-canvas">
+      <header class="h-[48px] shrink-0 px-xl border-b border-border-tertiary flex items-center justify-between gap-sm">
+        <h1 class="font-headline text-[15px] font-semibold text-ink truncate">X1 德国站主图合规修正与达人开发信</h1>
+        <span class="font-caption text-[12px] text-faint shrink-0 tabular-nums">15:42</span>
+      </header>
+
+      <main class="flex-1 min-h-0 overflow-y-auto px-xl py-lg flex flex-col gap-md">
+        <!-- User Turn: Borderless S3 #EFECE5 -->
+        <div class="flex justify-end">
+          <div class="max-w-[440px] sage-s3-well rounded-[12px] px-lg py-md font-body text-[14px] leading-[22px] text-ink">
+            把 X1 德国站主图里的合规风险标出来，同时帮我起草一封德语达人合作开发信。
+          </div>
+        </div>
+
+        <!-- ③ Expert Handoff Micro-Line -->
+        <div class="flex items-center gap-[6px] font-caption text-[12px] text-muted">
+          <span class="w-5 h-5 rounded-pill seal-terracotta flex items-center justify-center font-badge text-[10px] font-semibold shrink-0">律</span>
+          <span class="font-medium text-ink">律衡</span>
+          <span class="text-faint">已交接给</span>
+          <span class="w-5 h-5 rounded-pill seal-pine flex items-center justify-center font-badge text-[10px] font-semibold shrink-0">叙</span>
+          <span class="font-medium text-ink">叙事</span>
+          <span class="text-faint">视觉修正</span>
+        </div>
+
+        <!-- ① AI Proactive Clarification Form Card (S2) -->
+        <section class="sage-s2-card rounded-card p-[16px] flex flex-col gap-sm">
+          <div class="flex items-center justify-between gap-sm">
+            <div class="flex items-center gap-[6px]">
+              <span class="w-[6px] h-[6px] rounded-pill bg-brand shrink-0"></span>
+              <h2 class="font-headline text-[13.5px] font-semibold text-ink">先确认 3 项发信与报价参数</h2>
+            </div>
+            <span class="font-caption text-[11px] text-faint">点选即生效</span>
+          </div>
+
+          <div class="grid grid-cols-3 gap-sm pt-[2px]">
+            <!-- Station -->
+            <div class="flex flex-col gap-[4px]">
+              <span class="font-caption text-[11px] text-faint">目标站点</span>
+              <div class="inline-flex bg-raised p-[2px] rounded-control gap-[2px]">
+                <button type="button" data-group="site" class="clarify-opt flex-1 h-7 rounded-[6px] bg-surface text-ink shadow-[0_1px_2px_rgba(24,20,16,0.06)] font-mono text-[11.5px] font-bold">DE</button>
+                <button type="button" data-group="site" class="clarify-opt flex-1 h-7 rounded-[6px] text-muted hover:text-ink font-mono text-[11.5px]">UK</button>
+                <button type="button" data-group="site" class="clarify-opt flex-1 h-7 rounded-[6px] text-muted hover:text-ink font-mono text-[11.5px]">US</button>
+              </div>
+            </div>
+            <!-- Logistics -->
+            <div class="flex flex-col gap-[4px]">
+              <span class="font-caption text-[11px] text-faint">头程物流</span>
+              <div class="inline-flex bg-raised p-[2px] rounded-control gap-[2px]">
+                <button type="button" data-group="ship" class="clarify-opt flex-1 h-7 rounded-[6px] bg-surface text-ink shadow-[0_1px_2px_rgba(24,20,16,0.06)] font-caption text-[11.5px] font-medium">海运</button>
+                <button type="button" data-group="ship" class="clarify-opt flex-1 h-7 rounded-[6px] text-muted hover:text-ink font-caption text-[11.5px]">空派</button>
+              </div>
+            </div>
+            <!-- Unit Purchase Cost -->
+            <div class="flex flex-col gap-[4px]">
+              <span class="font-caption text-[11px] text-faint">单台采购成本</span>
+              <div class="h-[32px] px-sm rounded-control bg-raised flex items-center gap-[4px]">
+                <span class="font-mono text-[12px] text-faint">¥</span>
+                <input type="text" value="40.82" aria-label="单台采购成本" class="w-full bg-transparent border-0 p-0 font-mono text-[12.5px] text-ink tabular-nums focus:ring-0">
+              </div>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between gap-sm pt-[4px]">
+            <span id="clarify-status" class="font-caption text-[11.5px] text-faint">用于自动测算 15% 达人佣金后的保底利润</span>
+            <button id="clarify-confirm-btn" type="button" class="h-8 px-md rounded-control bg-primary hover:bg-primary-hover text-on-primary font-caption text-[12px] font-medium transition-colors shrink-0">确认并继续</button>
+          </div>
+        </section>
+
+        <!-- ② Editable Finished Draft Card (达人合作开发信 · DE) -->
+        <section class="sage-s2-card rounded-card flex flex-col overflow-hidden">
+          <div class="px-lg py-[10px] border-b border-border-tertiary flex items-center justify-between gap-sm">
+            <div class="flex items-center gap-sm">
+              <span class="font-headline text-[13.5px] font-semibold text-ink">达人合作开发信 · DE</span>
+              <span class="px-[6px] py-[2px] rounded-pill bg-raised font-caption text-[10.5px] text-muted">可直接编辑</span>
+            </div>
+            <div class="flex items-center gap-xs shrink-0">
+              <button id="copy-draft-btn" type="button" class="h-7 px-sm rounded-control bg-raised hover:bg-overlay text-ink font-caption text-[11.5px] transition-colors">复制全文</button>
+              <button id="save-draft-btn" type="button" class="h-7 px-sm rounded-control hover:bg-raised text-muted hover:text-ink font-caption text-[11.5px] transition-colors">存为成果</button>
+            </div>
+          </div>
+          <div contenteditable="true" spellcheck="false" class="px-lg py-md font-body text-[13.5px] leading-[22px] text-ink transition-colors">
+            <p class="m-0 mb-xs">Hallo Lukas,</p>
+            <p class="m-0 mb-xs">wir verfolgen deinen Kanal für smarte Wohnraumtechnik in Deutschland schon länger – besonders dein Test zur Raumluftqualität im Altbau hat uns überzeugt.</p>
+            <p class="m-0">Gerne möchten wir dir unseren neuen Luftreiniger <strong class="font-semibold">X1 (CE &amp; TÜV-geprüft)</strong> kostenlos für ein ehrliches Review zusenden, inklusive 15 % Affiliate-Provision für deine Community.</p>
+          </div>
+        </section>
+      </main>
+
+      <!-- Bottom S4 Mini Composer -->
+      <div class="shrink-0 px-xl pb-lg pt-xs bg-canvas">
+        <div class="sage-s4-floating px-lg py-md flex flex-col gap-sm">
+          <textarea rows="1" placeholder="继续调整主图视角，或让叙事把开发信改写得更口语化…" class="w-full resize-none border-0 bg-transparent p-0 text-ink placeholder:text-quaternary font-body text-[14px] leading-[22px] focus:ring-0 focus:outline-none"></textarea>
+          <div class="flex items-center justify-between pt-xs">
+            <div class="flex items-center gap-[2px] min-w-0">
+              <button type="button" class="h-7 px-[6px] rounded-control hover:bg-raised text-muted hover:text-ink font-caption text-[11.5px] transition-colors shrink-0 whitespace-nowrap">+ 资料</button>
+              <button type="button" class="h-7 px-[6px] rounded-control hover:bg-raised text-muted hover:text-ink font-caption text-[11.5px] transition-colors shrink-0 whitespace-nowrap">@ 专家</button>
+              <button type="button" class="h-7 px-[6px] rounded-control hover:bg-raised text-muted hover:text-ink font-caption text-[11.5px] transition-colors shrink-0 whitespace-nowrap">/ 技能</button>
+              <span class="pl-xs font-caption text-[11.5px] text-faint truncate">主责：叙事 · 模型：自动</span>
+              <button type="button" class="h-6 px-[6px] ml-xs rounded-control bg-raised hover:bg-overlay text-muted font-caption text-[11px] inline-flex items-center gap-[3px] shrink-0 whitespace-nowrap">工作区可写 · 需审批 ▾</button>
+            </div>
+            <button type="button" aria-label="发送" class="w-8 h-8 rounded-full bg-primary hover:bg-primary-hover text-on-primary flex items-center justify-center shrink-0 transition-colors" title="发送">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"></path></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- S1: 840px Right Live Artifact Stage (Visual Inspection & Before/After Comparison) -->
+    <section aria-label="视觉检查与主图修正舞台" class="w-[840px] shrink-0 h-[900px] border-l border-stage-divider bg-canvas flex flex-col">
+      <!-- 48px Minimal Stage Toolbar -->
+      <header class="h-[48px] shrink-0 px-xl border-b border-border-tertiary flex items-center justify-between gap-md">
+        <div class="flex items-center gap-md min-w-0">
+          <h2 class="font-headline text-[15px] font-semibold text-ink truncate">视觉检查与主图修正台 · X1 DE 主图</h2>
+          <div role="tablist" aria-label="视觉模式切换" class="inline-flex items-center bg-raised p-[3px] rounded-[10px] gap-[2px] shrink-0">
+            <button type="button" role="tab" aria-selected="true" data-vis-mode="annotate" class="vis-tab h-[26px] px-[10px] rounded-[7px] bg-surface text-ink shadow-[0_1px_2px_rgba(24,20,16,0.06)] font-caption text-[12px] font-medium transition-all">瑕疵标注模式</button>
+            <button type="button" role="tab" aria-selected="false" data-vis-mode="compare" class="vis-tab h-[26px] px-[10px] rounded-[7px] text-muted hover:text-ink font-caption text-[12px] transition-all">前后滑杆对比</button>
+            <button type="button" role="tab" aria-selected="false" data-vis-mode="storyboard" class="vis-tab h-[26px] px-[10px] rounded-[7px] text-muted hover:text-ink font-caption text-[12px] transition-all">分镜序列</button>
+          </div>
+        </div>
+        <button type="button" aria-label="关闭工作台" class="w-8 h-8 rounded-control hover:bg-raised text-muted hover:text-ink flex items-center justify-center transition-colors shrink-0" title="关闭工作台">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"></path></svg>
+        </button>
+      </header>
+
+      <!-- Main Visual Workspace -->
+      <div class="flex-1 min-h-0 px-xl py-lg flex gap-md overflow-hidden">
+
+        <!-- Left/Center Spacious Product Hero Visual Canvas -->
+        <div class="flex-1 min-w-0 flex flex-col gap-sm">
+          <!-- MODE 1: 瑕疵标注模式 (Default) -->
+          <div id="vis-annotate" class="relative flex-1 min-h-0 sage-s3-well rounded-[14px] flex items-center justify-center overflow-hidden p-lg">
+            <div class="relative w-[460px] h-[520px] shrink-0">
+              <!-- Studio Product Hero SVG (Pure Solid Warm Stone Palette, Zero Gradients) -->
+              <svg viewBox="0 0 460 520" class="w-[460px] h-[520px]" aria-label="X1 空气净化器德国站主图预览">
+                <!-- Studio Backdrop Pedestal -->
+                <rect x="60" y="424" width="340" height="22" rx="11" fill="#E4DDD2"></rect>
+                <ellipse cx="230" cy="422" rx="118" ry="14" fill="#D9D1C4"></ellipse>
+
+                <!-- Air Purifier Cylindrical Body -->
+                <rect x="140" y="130" width="180" height="288" rx="22" fill="#FFFFFF" stroke="#DCD5C9" stroke-width="2"></rect>
+                <!-- Top Control Grille -->
+                <ellipse cx="230" cy="136" rx="90" ry="18" fill="#F3F0EA" stroke="#DCD5C9" stroke-width="1.5"></ellipse>
+                <ellipse cx="230" cy="136" rx="54" ry="10" fill="#E7E1D6"></ellipse>
+                <circle cx="230" cy="136" r="6" fill="#1F7A54"></circle>
+
+                <!-- Lower Intake Perforations -->
+                <g fill="#E7E1D6">
+                  <circle cx="172" cy="310" r="3"></circle><circle cx="192" cy="310" r="3"></circle><circle cx="212" cy="310" r="3"></circle><circle cx="232" cy="310" r="3"></circle><circle cx="252" cy="310" r="3"></circle><circle cx="272" cy="310" r="3"></circle><circle cx="292" cy="310" r="3"></circle>
+                  <circle cx="172" cy="328" r="3"></circle><circle cx="192" cy="328" r="3"></circle><circle cx="212" cy="328" r="3"></circle><circle cx="232" cy="328" r="3"></circle><circle cx="252" cy="328" r="3"></circle><circle cx="272" cy="328" r="3"></circle><circle cx="292" cy="328" r="3"></circle>
+                  <circle cx="172" cy="346" r="3"></circle><circle cx="192" cy="346" r="3"></circle><circle cx="212" cy="346" r="3"></circle><circle cx="232" cy="346" r="3"></circle><circle cx="252" cy="346" r="3"></circle><circle cx="272" cy="346" r="3"></circle><circle cx="292" cy="346" r="3"></circle>
+                  <circle cx="172" cy="364" r="3"></circle><circle cx="192" cy="364" r="3"></circle><circle cx="212" cy="364" r="3"></circle><circle cx="232" cy="364" r="3"></circle><circle cx="252" cy="364" r="3"></circle><circle cx="272" cy="364" r="3"></circle><circle cx="292" cy="364" r="3"></circle>
+                </g>
+
+                <!-- Brand Wordmark on Body -->
+                <text x="230" y="218" text-anchor="middle" fill="#1C1917" font-size="16" font-weight="700" font-family="Manrope, sans-serif">SAGE X1</text>
+                <text x="230" y="236" text-anchor="middle" fill="#8C857B" font-size="10.5" font-family="Cousine, monospace">HEPA H13 · 24 dB</text>
+
+                <!-- Top-Left Risky Claim Badge (Target of Box 1) -->
+                <rect x="44" y="54" width="174" height="52" rx="10" fill="#FFFFFF" stroke="#DCD5C9" stroke-width="1.5"></rect>
+                <text x="60" y="77" fill="#1C1917" font-size="12" font-weight="700" font-family="Manrope, sans-serif">99,9% Viren-Kill</text>
+                <text x="60" y="94" fill="#57534E" font-size="10.5" font-family="Manrope, sans-serif">Medizinische Reinigung</text>
+
+                <!-- Bottom-Right Missing CE Corner Spec (Target of Box 2) -->
+                <rect x="304" y="346" width="114" height="60" rx="8" fill="#FFFFFF" stroke="#DCD5C9" stroke-width="1.5"></rect>
+                <text x="320" y="370" fill="#57534E" font-size="11" font-weight="600" font-family="Cousine, monospace">220-240V~</text>
+                <text x="320" y="388" fill="#8C857B" font-size="10" font-family="Manrope, sans-serif">缺 CE / WEEE 标</text>
+              </svg>
+
+              <!-- Bounding Box ①: Terracotta (#B85A3A) -->
+              <button type="button" id="bbox-1" data-box="1" class="bbox-item absolute left-[36px] top-[46px] w-[190px] h-[68px] rounded-[12px] border-2 border-brand bg-brand/10 transition-all cursor-pointer text-left" aria-label="标注 1：疑似夸大疗效文案">
+                <span class="absolute -top-[12px] -left-[2px] inline-flex items-center gap-[5px] px-[8px] py-[2px] rounded-pill bg-brand text-on-primary font-caption text-[11px] font-semibold shadow-sm whitespace-nowrap">
+                  <span class="font-mono">①</span> 疑似夸大疗效文案
+                </span>
+              </button>
+
+              <!-- Bounding Box ②: Pine (#1F7A54) -->
+              <button type="button" id="bbox-2" data-box="2" class="bbox-item absolute left-[296px] top-[338px] w-[130px] h-[76px] rounded-[10px] border-2 border-dashed border-success bg-success/10 transition-all cursor-pointer text-left" aria-label="标注 2：建议补全 CE 认证标">
+                <span class="absolute -top-[12px] right-[0px] inline-flex items-center gap-[5px] px-[8px] py-[2px] rounded-pill bg-success text-on-primary font-caption text-[11px] font-semibold shadow-sm whitespace-nowrap">
+                  <span class="font-mono">②</span> 建议补全 CE 认证标
+                </span>
+              </button>
+            </div>
+          </div>
+
+          <!-- MODE 2: 前后滑杆对比 (Hidden by default) -->
+          <div id="vis-compare" class="hidden relative flex-1 min-h-0 sage-s3-well rounded-[14px] overflow-hidden p-lg flex-col justify-between">
+            <div class="flex items-center justify-between">
+              <span class="px-sm py-[3px] rounded-pill bg-surface font-caption text-[11.5px] text-brand font-medium">修正前：含医疗宣称风险</span>
+              <span class="px-sm py-[3px] rounded-pill bg-surface font-caption text-[11.5px] text-success font-medium">修正后：符合 Amazon.de 规范</span>
+            </div>
+            <div class="grid grid-cols-2 gap-md my-auto">
+              <div class="sage-s2-card rounded-[10px] p-md flex flex-col gap-sm">
+                <span class="font-mono text-[11px] text-brand font-bold">BEFORE · 原主图</span>
+                <div class="sage-s3-well rounded-control p-md font-body text-[13px] text-ink">
+                  <div>角标：<span class="line-through text-danger">99,9% Viren-Kill</span></div>
+                  <div class="mt-xs text-muted">右下角：无 CE / WEEE 标识</div>
+                </div>
+              </div>
+              <div class="sage-s2-card rounded-[10px] p-md flex flex-col gap-sm">
+                <span class="font-mono text-[11px] text-success font-bold">AFTER · 建议修正图</span>
+                <div class="sage-s3-well rounded-control p-md font-body text-[13px] text-ink">
+                  <div>角标：<span class="font-semibold text-success">99,9% Partikel ab 0,3 µm</span></div>
+                  <div class="mt-xs text-success">右下角：已补全 CE + WEEE 矢量标</div>
+                </div>
+              </div>
+            </div>
+            <div class="flex items-center gap-md">
+              <span class="font-caption text-[11.5px] text-faint shrink-0">对比滑杆</span>
+              <input type="range" min="0" max="100" value="50" class="w-full accent-brand cursor-ew-resize" aria-label="前后对比滑杆">
+            </div>
+          </div>
+
+          <!-- MODE 3: 分镜序列 (Hidden by default) -->
+          <div id="vis-storyboard" class="hidden flex-1 min-h-0 sage-s3-well rounded-[14px] p-lg flex-col gap-md justify-center">
+            <div class="grid grid-cols-3 gap-md">
+              <div class="sage-s2-card rounded-[10px] p-md flex flex-col gap-xs">
+                <span class="font-mono text-[11px] text-brand font-bold">FRAME 01 · 主图白底</span>
+                <div class="h-[180px] sage-s3-well rounded-control flex items-center justify-center font-caption text-[12px] text-muted">纯白底机身 + H13 标</div>
+                <span class="font-caption text-[11.5px] text-ink">移除医疗宣称，保留 24 dB 静音标</span>
+              </div>
+              <div class="sage-s2-card rounded-[10px] p-md flex flex-col gap-xs">
+                <span class="font-mono text-[11px] text-success font-bold">FRAME 02 · 滤网剖面</span>
+                <div class="h-[180px] sage-s3-well rounded-control flex items-center justify-center font-caption text-[12px] text-muted">3 层滤芯拆解标注</div>
+                <span class="font-caption text-[11.5px] text-ink">德语标注 0,3 µm 颗粒过滤效率</span>
+              </div>
+              <div class="sage-s2-card rounded-[10px] p-md flex flex-col gap-xs">
+                <span class="font-mono text-[11px] text-slate font-bold">FRAME 03 · 认证铭牌</span>
+                <div class="h-[180px] sage-s3-well rounded-control flex items-center justify-center font-caption text-[12px] text-muted">CE / TÜV / WEEE 铭牌</div>
+                <span class="font-caption text-[11.5px] text-ink">补全欧盟电器合规强制角标</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Panel: Clickable Synced List of 2 Revision Suggestions -->
+        <aside class="w-[252px] shrink-0 flex flex-col gap-sm">
+          <div class="flex items-center justify-between">
+            <h3 class="font-headline text-[13.5px] font-semibold text-ink">修正建议清单</h3>
+            <span class="font-mono text-[11.5px] text-faint tabular-nums">2 处</span>
+          </div>
+
+          <button type="button" data-suggest="1" class="suggest-card sage-s2-card rounded-card p-md text-left flex flex-col gap-xs border-brand/60 transition-all">
+            <div class="flex items-center justify-between gap-xs">
+              <span class="inline-flex items-center gap-[5px] font-caption text-[11.5px] font-semibold text-brand">
+                <span class="w-4 h-4 rounded-pill bg-brand text-on-primary inline-flex items-center justify-center font-mono text-[10px]">1</span>
+                疑似夸大疗效文案
+              </span>
+              <span class="font-caption text-[10.5px] text-faint">左上角标</span>
+            </div>
+            <p class="m-0 font-body text-[12.5px] leading-[19px] text-ink">
+              “99,9% Viren-Kill” 易触发德站医疗器械审核，建议改为 <strong class="font-semibold">“99,9% Partikel ab 0,3 µm”</strong>。
+            </p>
+          </button>
+
+          <button type="button" data-suggest="2" class="suggest-card sage-s2-card rounded-card p-md text-left flex flex-col gap-xs transition-all">
+            <div class="flex items-center justify-between gap-xs">
+              <span class="inline-flex items-center gap-[5px] font-caption text-[11.5px] font-semibold text-success">
+                <span class="w-4 h-4 rounded-pill bg-success text-on-primary inline-flex items-center justify-center font-mono text-[10px]">2</span>
+                建议补全 CE 认证标
+              </span>
+              <span class="font-caption text-[10.5px] text-faint">右下铭牌</span>
+            </div>
+            <p class="m-0 font-body text-[12.5px] leading-[19px] text-ink">
+              德国站小家电主图需清晰呈现 <strong class="font-semibold">CE 与 WEEE</strong> 合规标识，避免人工复核退回。
+            </p>
+          </button>
+
+        </aside>
+      </div>
+
+      <!-- Bottom Action Bar -->
+      <footer class="h-[56px] shrink-0 px-xl border-t border-border-tertiary flex items-center justify-between gap-md">
+        <span id="stage-footer-status" class="inline-flex items-center gap-[6px] font-caption text-[12px] text-muted tabular-nums">
+          <span class="w-[6px] h-[6px] rounded-pill bg-warning shrink-0"></span>
+          2 处视觉修正待确认 · 重绘预计消耗 12 credits
+        </span>
+        <div class="flex items-center gap-sm shrink-0">
+          <button id="regen-img-btn" type="button" class="h-8 px-md rounded-control bg-raised hover:bg-overlay text-ink font-body text-[12.5px] font-medium transition-colors whitespace-nowrap">重新生成修正图</button>
+          <button id="adopt-export-btn" type="button" class="h-8 px-md rounded-control bg-primary hover:bg-primary-hover text-on-primary font-body text-[12.5px] font-medium transition-colors whitespace-nowrap">采用并导出主图</button>
+        </div>
+      </footer>
+    </section>
+  </div>
+
+  <script>
+    (function () {
+      // Clarification form option selection
+      document.querySelectorAll('.clarify-opt').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var group = btn.getAttribute('data-group');
+          document.querySelectorAll('.clarify-opt[data-group="' + group + '"]').forEach(function (b) {
+            var active = b === btn;
+            b.classList.toggle('bg-surface', active);
+            b.classList.toggle('text-ink', active);
+            b.classList.toggle('shadow-[0_1px_2px_rgba(24,20,16,0.06)]', active);
+            b.classList.toggle('text-muted', !active);
+          });
+        });
+      });
+
+      document.getElementById('clarify-confirm-btn').addEventListener('click', function () {
+        this.textContent = '✓ 已确认参数';
+        this.classList.remove('bg-primary', 'hover:bg-primary-hover');
+        this.classList.add('bg-success');
+        document.getElementById('clarify-status').textContent = '✓ 参数已确认 · 已同步至德语开发信与报价阶梯';
+        document.getElementById('clarify-status').classList.remove('text-faint');
+        document.getElementById('clarify-status').classList.add('text-success');
+      });
+
+      // Editable draft copy / save
+      document.getElementById('copy-draft-btn').addEventListener('click', function () {
+        this.textContent = '✓ 已复制';
+        this.classList.add('text-success', 'font-medium');
+        var self = this;
+        setTimeout(function () {
+          self.textContent = '复制全文';
+          self.classList.remove('text-success', 'font-medium');
+        }, 1800);
+      });
+      document.getElementById('save-draft-btn').addEventListener('click', function () {
+        this.textContent = '✓ 已存为成果';
+        this.classList.add('text-success');
+      });
+
+      // Visual Stage Sliding Pill Switch
+      var visModes = {
+        annotate: document.getElementById('vis-annotate'),
+        compare: document.getElementById('vis-compare'),
+        storyboard: document.getElementById('vis-storyboard')
+      };
+      document.querySelectorAll('.vis-tab').forEach(function (tab) {
+        tab.addEventListener('click', function () {
+          var mode = tab.getAttribute('data-vis-mode');
+          document.querySelectorAll('.vis-tab').forEach(function (t) {
+            var active = t === tab;
+            t.setAttribute('aria-selected', String(active));
+            t.classList.toggle('bg-surface', active);
+            t.classList.toggle('text-ink', active);
+            t.classList.toggle('font-medium', active);
+            t.classList.toggle('shadow-[0_1px_2px_rgba(24,20,16,0.06)]', active);
+            t.classList.toggle('text-muted', !active);
+          });
+          Object.keys(visModes).forEach(function (k) {
+            visModes[k].classList.toggle('hidden', k !== mode);
+            visModes[k].classList.toggle('flex', k === mode);
+          });
+        });
+      });
+
+      // Synced highlighting between bounding boxes and suggestion cards
+      function highlightBox(id) {
+        document.querySelectorAll('.suggest-card').forEach(function (card) {
+          var active = card.getAttribute('data-suggest') === id;
+          card.classList.toggle('border-brand/60', active && id === '1');
+          card.classList.toggle('border-success/60', active && id === '2');
+          card.classList.toggle('bg-raised/40', active);
+        });
+        document.querySelectorAll('.bbox-item').forEach(function (box) {
+          var active = box.getAttribute('data-box') === id;
+          box.classList.toggle('ring-2', active);
+          box.classList.toggle('ring-ink/30', active);
+        });
+      }
+      document.querySelectorAll('.suggest-card').forEach(function (card) {
+        card.addEventListener('click', function () {
+          highlightBox(card.getAttribute('data-suggest'));
+        });
+      });
+      document.querySelectorAll('.bbox-item').forEach(function (box) {
+        box.addEventListener('click', function () {
+          highlightBox(box.getAttribute('data-box'));
+        });
+      });
+
+      // Bottom bar actions
+      document.getElementById('regen-img-btn').addEventListener('click', function () {
+        document.getElementById('stage-footer-status').innerHTML =
+          '<span class="w-[6px] h-[6px] rounded-pill bg-success shrink-0"></span>已按 2 处合规建议生成新版主图预览 · 消耗 12 credits';
+      });
+      document.getElementById('adopt-export-btn').addEventListener('click', function () {
+        this.textContent = '✓ 已导出主图';
+        var self = this;
+        setTimeout(function () { self.textContent = '采用并导出主图'; }, 1800);
+      });
+    })();
+  </script>
+
+
+</body></html>

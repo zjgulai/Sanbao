@@ -47,14 +47,14 @@ export const PIN = Object.freeze({
   projectName: 'SageOS_APP_V2.0',
   mcpEndpoint: 'https://stitch.googleapis.com/mcp',
   designSystemAsset: 'assets/canvas_node_node_7051428679362049440',
-  /** 线上 design system 的 `theme.designMd` 指纹（2026-12-25 Wave U3.5 165 屏 live_mcp 原子封印，58422 B）。 */
-  designMdSha256: '849a6f17aa298f4518e1e9c9a516f8c99f93b6dfa711227224155ceb97aa97bb',
+  /** 线上 design system 的 `theme.designMd` 指纹（2026-12-28 Wave D8.5 172 屏 Atelier 3.0 live_mcp 原子封印，61656 B）。 */
+  designMdSha256: 'a9940d8cb0697e7493fbe756209f74e0790a39d8cb645bcb6ee5e50ea8ed6ad6',
   /** 归一化口径版本；规则变更必须递增（见 scripts/stitch/stitch-baseline.mjs）。 */
   normalizationVersion: 1,
-  /** 画板全集分母（155 App 屏 + 5 网站端归档 + 3 规范板 + 2 Prototype）。 */
-  screenCount: 165,
+  /** 画板全集分母（162 App 屏 + 5 网站端归档 + 3 Layer 0 规范板 + 2 Prototype）。 */
+  screenCount: 172,
   /** App 端目标屏分母。 */
-  appScreenCount: 155,
+  appScreenCount: 162,
 })
 
 /** 索引里绝不允许出现的形状（凭据 / 本机路径）。 */
@@ -67,15 +67,15 @@ const FORBIDDEN_PATTERNS = Object.freeze([
   { name: 'home shorthand', re: /(^|[\s"'`(=])~\//u },
 ])
 
-/** 已退役的桌面端版本号；仅允许保留 `规则库 v0.3.1` 业务规则库标注，以及屏 25 升级菜单中的 `当前 v0.3.4`。 */
+/** 已退役的桌面端版本号；仅允许保留业务规则库 v0.3.1（含跨 span 规格行），以及屏 25 / 全景原型升级菜单中的 `当前 v0.3.4`。 */
 const STALE_CLIENT_VERSION_PATTERNS = Object.freeze([
   { label: '0.2.11', re: /0\.2\.11/gu },
   { label: '0.3.0', re: /0\.3\.0/gu },
   { label: '0.3.2', re: /0\.3\.2/gu },
   { label: '0.3.3', re: /0\.3\.3/gu },
 ])
-const RULE_LIBRARY_031_PREFIX_RE = /规则库\s*v$/u
-const ALLOWED_UPGRADE_FROM_034_SCREEN_IDS = new Set(['node_5737321475447876505'])
+const RULE_LIBRARY_031_PREFIX_RE = /规则库(?:版本|按)?\s*(?:<\/span>\s*<span[^>]*>\s*)?v$/u
+const ALLOWED_UPGRADE_FROM_034_SCREEN_IDS = new Set(['node_5737321475447876505', 'node_10394297870910960979'])
 
 function findStaleClientVersions(raw, screenId) {
   const hits = []
@@ -85,7 +85,7 @@ function findStaleClientVersions(raw, screenId) {
   }
   const v031Re = /0\.3\.1/gu
   for (const match of raw.matchAll(v031Re)) {
-    const prefix = raw.slice(Math.max(0, match.index - 16), match.index)
+    const prefix = raw.slice(Math.max(0, match.index - 180), match.index)
     if (!RULE_LIBRARY_031_PREFIX_RE.test(prefix)) {
       hits.push('0.3.1')
       break

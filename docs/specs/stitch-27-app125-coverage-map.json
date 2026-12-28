@@ -1,9 +1,9 @@
 {
   "schema": "sage.stitch-app125-coverage.v1",
   "authorityProject": "projects/11167952065278097692",
-  "baselineSha256": "849a6f17aa298f4518e1e9c9a516f8c99f93b6dfa711227224155ceb97aa97bb",
-  "totalAppScreens": 155,
-  "coveredCount": 155,
+  "baselineSha256": "a9940d8cb0697e7493fbe756209f74e0790a39d8cb645bcb6ee5e50ea8ed6ad6",
+  "totalAppScreens": 162,
+  "coveredCount": 162,
   "screens": [
     {
       "screenId": "node_8551278938256812716",
@@ -1975,7 +1975,7 @@
     },
     {
       "screenId": "node_13241942479274263746",
-      "title": "App端 · A20c 扩展管理 › Store 接入计划核验与四态回执抽屉（ADR-0687）",
+      "title": "App端 · A20c 扩展管理 › Store 接入计划核验与四态回执抽屉",
       "appPage": "扩展",
       "surfaceAnchor": ".extensions-page",
       "harnessScenario": "a20c-store-access-plan",
@@ -2088,6 +2088,97 @@
       "scale": "standard",
       "viewport": "1440x900",
       "landmarkKind": "standard",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_17337777721405136829",
+      "title": "App端 · A08g 会话多模态数据可视化、可交互表格与代码块渲染舞台",
+      "appPage": "新任务",
+      "surfaceAnchor": ".sage-chart-card, .sage-table-card, .sage-code-block",
+      "harnessScenario": "a08g-multimodal-stage",
+      "theme": "fashion-editorial",
+      "colorMode": "light",
+      "scale": "standard",
+      "viewport": "1440x900",
+      "landmarkKind": "standard",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_3752244717967137227",
+      "title": "App端 · A08h 会话视觉图文标注对比、主动澄清卡与可编辑草稿卡",
+      "appPage": "新任务",
+      "surfaceAnchor": ".sage-visual-card, .sage-clarify-card, .sage-draft-card",
+      "harnessScenario": "a08h-visual-clarify-draft",
+      "theme": "fashion-editorial",
+      "colorMode": "light",
+      "scale": "standard",
+      "viewport": "1440x900",
+      "landmarkKind": "standard",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_16046983414958048659",
+      "title": "App端 · 03d 首页 · 本机密钥直连与未关联官网激活态",
+      "appPage": "新任务",
+      "surfaceAnchor": ".sage-home-welcome, .composer",
+      "harnessScenario": "03d-local-byok-activation",
+      "theme": "fashion-editorial",
+      "colorMode": "light",
+      "scale": "standard",
+      "viewport": "1440x900",
+      "landmarkKind": "standard",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_3262652604913290825",
+      "title": "App端 · 83b 新用户首日零数据空状态规范矩阵（进行中 / 收件 / 成果 / 自动化）",
+      "appPage": "新任务",
+      "surfaceAnchor": ".s83b-empty-matrix",
+      "harnessScenario": "83b-first-day-empty",
+      "theme": "fashion-editorial",
+      "colorMode": "light",
+      "scale": "standard",
+      "viewport": "1440x900",
+      "landmarkKind": "no-sidebar",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_18414090497997630258",
+      "title": "App端 · 70b 设置 › 添加模型凭证弹窗",
+      "appPage": "账号与设置",
+      "surfaceAnchor": "[data-modal-70b=\"true\"]",
+      "harnessScenario": "d85-70b-add-model-modal",
+      "theme": "fashion-editorial",
+      "colorMode": "light",
+      "scale": "standard",
+      "viewport": "1440x900",
+      "landmarkKind": "modal-dialog",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_2668451478556573142",
+      "title": "App端 · 69b 工作区安全锁屏模态（不可 Esc 退出）",
+      "appPage": "账号与设置",
+      "surfaceAnchor": "[data-workspace-lock=\"true\"], .sage-lockscreen-card",
+      "harnessScenario": "d85-69b-workspace-lockscreen",
+      "theme": "fashion-editorial",
+      "colorMode": "light",
+      "scale": "standard",
+      "viewport": "1440x900",
+      "landmarkKind": "modal-dialog",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_12558690705953314765",
+      "title": "App端 · 101b 窄窗口 1024 双舞台展开态（52+412+560）",
+      "appPage": "新任务",
+      "surfaceAnchor": ".artifact-stage-pane, .session-main",
+      "harnessScenario": "d85-101b-narrow-1024-dual-stage",
+      "theme": "fashion-editorial",
+      "colorMode": "light",
+      "scale": "standard",
+      "viewport": "1024x900",
+      "landmarkKind": "narrow-1024",
       "status": "covered"
     }
   ]
