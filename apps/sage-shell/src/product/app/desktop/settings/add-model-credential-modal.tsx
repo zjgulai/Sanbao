@@ -205,7 +205,47 @@ export function AddModelCredentialModal(props: AddModelCredentialModalProps): Re
       setTestReceipt({ state: 'error', tone: 'warning', text: '请先填入 API Key' })
       return
     }
-    setTestReceipt({ state: 'ready', tone: 'success', text: '格式校验通过，保存后可发起真实测试' })
+    if (modelRoutes?.testDraftConnection === undefined) {
+      setTestReceipt({ state: 'error', tone: 'warning', text: '当前未接入主进程连通测试通道' })
+      return
+    }
+    setTestingConn(true)
+    setTestReceipt({ state: 'pending', tone: 'neutral', text: '正在测试连接…' })
+    try {
+      const targetRoute = catalogRoute ?? (deepseekWired ? 'deepseek-official' : derived?.route)
+      const draftApi = apiType === 'openai-responses' || apiType === 'anthropic-messages' ? apiType : 'openai-completions'
+      const outcome = await modelRoutes.testDraftConnection({
+        ...(targetRoute === undefined ? {} : { route: targetRoute }),
+        provider: catalogRoute ?? provider,
+        ...(wired ? { api: draftApi, baseURL: endpoint.trim() } : {}),
+        ...(keyDraft.trim() === '' ? {} : { apiKey: keyDraft.trim() }),
+      })
+      if (outcome.kind === 'tested' && outcome.test.state === 'ok') {
+        setTestReceipt({
+          state: 'ok',
+          tone: 'success',
+          text: `连接正常 · ${String(outcome.test.latencyMs ?? '?')}ms`,
+        })
+      } else if (outcome.kind === 'tested') {
+        setTestReceipt({
+          state: 'error',
+          tone: 'danger',
+          text: outcome.test.state === 'auth_failed'
+            ? '鉴权失败，请核对密钥'
+            : outcome.test.state === 'credential-missing'
+              ? '请先填入 API Key'
+              : '服务商未通过连接验证',
+        })
+      } else {
+        setTestReceipt({
+          state: 'error',
+          tone: 'danger',
+          text: explainRefusal('测试未能发起', outcome.kind === 'refused' ? outcome.code : 'unreachable'),
+        })
+      }
+    } finally {
+      setTestingConn(false)
+    }
   }
 
   const keyEditable = wired || catalogMode || deepseekWired

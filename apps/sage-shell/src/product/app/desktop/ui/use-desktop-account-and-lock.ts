@@ -2,8 +2,60 @@
  *  extracted from `page.tsx` to relieve line pressure (`<= 670L`) with zero idle timers. */
 import { useEffect, useRef, useState } from 'react'
 
+import { isRecord } from '../../../../base/record.js'
+import { SAGE_REQUEST_TIMEOUT_MS } from '../../../contracts.js'
+
+const KNOWLEDGE_BASES_PATH = '/.sage/knowledge/bases'
 import type { DesktopBootstrapRead } from '../client/client.js'
 import { runDesktopAccountAction } from '../login-page.js'
+
+export interface WorkspaceUnlockResult {
+  readonly ok: boolean
+  readonly code?: string
+  readonly message?: string
+}
+
+async function postWorkspaceLock(body: {
+  readonly op: 'read' | 'lock' | 'unlock' | 'set-passphrase'
+  readonly reason?: string
+  readonly passphrase?: string
+  readonly currentPassphrase?: string
+}): Promise<
+  | { readonly kind: 'ok'; readonly locked: boolean; readonly reason: string | null; readonly hasPassphrase: boolean }
+  | { readonly kind: 'refused'; readonly code: string }
+  | { readonly kind: 'unavailable' }
+> {
+  if (typeof fetch !== 'function') return { kind: 'unavailable' }
+  try {
+    const response = await fetch(KNOWLEDGE_BASES_PATH, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ kind: 'workspace-lock', ...body }),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS),
+    })
+    const parsed: unknown = await response.json().catch(() => undefined)
+    if (!isRecord(parsed)) return { kind: 'unavailable' }
+    if (parsed.state === 'saved' && isRecord(parsed.workspaceLock)) {
+      const lock = parsed.workspaceLock
+      return {
+        kind: 'ok',
+        locked: lock.locked === true,
+        reason: typeof lock.reason === 'string' ? lock.reason : null,
+        hasPassphrase: lock.hasPassphrase === true,
+      }
+    }
+    if (typeof parsed.code === 'string' && parsed.code.startsWith('workspace-lock-')) {
+      return { kind: 'refused', code: parsed.code }
+    }
+    if (typeof parsed.reason === 'string' && parsed.reason.startsWith('workspace-lock-')) {
+      return { kind: 'refused', code: parsed.reason }
+    }
+    return { kind: 'unavailable' }
+  } catch {
+    return { kind: 'unavailable' }
+  }
+}
 
 const ACCOUNT_CONVERGENCE_INTERVAL_MS = 2_000
 const ACCOUNT_CONVERGENCE_MAX_ATTEMPTS = 150
@@ -35,6 +87,17 @@ export function useDesktopAccountAndLock({
   }
 
   useEffect(() => { void refreshAccount() }, [readBootstrap])
+
+  // Wave D8.5 (69b): hydrate persisted workspace lock state from main process on mount/reload.
+  useEffect(() => {
+    let active = true
+    void postWorkspaceLock({ op: 'read' }).then((outcome) => {
+      if (!active || outcome.kind !== 'ok') return
+      setWorkspaceLocked(outcome.locked)
+      setWorkspaceLockReason(outcome.reason)
+    })
+    return () => { active = false }
+  }, [])
 
   useEffect(() => {
     if (!loginConverging) return undefined
@@ -70,8 +133,10 @@ export function useDesktopAccountAndLock({
     if (typeof window === 'undefined') return undefined
     const onIdleLock = (event: Event): void => {
       const detail = (event as CustomEvent<{ readonly reason?: string }>).detail
-      setWorkspaceLockReason(typeof detail?.reason === 'string' ? detail.reason : 'idle-timeout')
+      const reason = typeof detail?.reason === 'string' ? detail.reason : 'idle-timeout'
+      setWorkspaceLockReason(reason)
       setWorkspaceLocked(true)
+      void postWorkspaceLock({ op: 'lock', reason })
     }
     window.addEventListener('sage-idle-lock', onIdleLock)
     return () => window.removeEventListener('sage-idle-lock', onIdleLock)
@@ -82,14 +147,34 @@ export function useDesktopAccountAndLock({
     await runDesktopAccountAction({ action, setAccountBusy, setLoginConverging, setNotice, withdraw, refreshAccount })
   }
 
-  const lockWorkspace = (reason = 'manual'): void => {
+  const lockWorkspace = (reason = 'manual', passphrase?: string): void => {
     setWorkspaceLockReason(reason)
     setWorkspaceLocked(true)
+    void postWorkspaceLock({ op: 'lock', reason, ...(passphrase === undefined ? {} : { passphrase }) }).then((outcome) => {
+      if (outcome.kind === 'ok') {
+        setWorkspaceLocked(outcome.locked)
+        setWorkspaceLockReason(outcome.reason)
+      }
+    })
   }
 
-  const unlockWorkspace = (): void => {
+  const unlockWorkspace = async (passphrase = ''): Promise<WorkspaceUnlockResult> => {
+    const outcome = await postWorkspaceLock({ op: 'unlock', passphrase })
+    if (outcome.kind === 'ok') {
+      setWorkspaceLocked(outcome.locked)
+      setWorkspaceLockReason(outcome.reason)
+      return { ok: true }
+    }
+    if (outcome.kind === 'refused') {
+      const message = outcome.code === 'workspace-lock-passphrase-required'
+        ? '请输入解锁口令。'
+        : '解锁口令不正确，工作区保持锁定。'
+      return { ok: false, code: outcome.code, message }
+    }
+    // Fixture/preview mode without main workspace-lock backend: preserve interactive preview unlock.
     setWorkspaceLocked(false)
     setWorkspaceLockReason(null)
+    return { ok: true }
   }
 
   return {

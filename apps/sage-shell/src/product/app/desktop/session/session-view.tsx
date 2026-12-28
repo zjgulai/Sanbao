@@ -27,7 +27,7 @@ import {
 export { explainDesktopTurnFailure }
 import { useArtifactAutopen } from './use-artifact-autopen.js'
 import { useSessionSuggestions } from './use-session-suggestions.js'
-import { useSideChatLocalState } from './side-chat-local-state.js'
+import { useSideChatLocalState } from './side-chat-local-state.js'; import { dispatchSteerQueuedFollowUp, promoteSideChatToTask } from './side-chats.js'; import type { DesktopContextUsage } from './session-compaction.js'; import { DEFAULT_PRESERVED_RULES } from './context-compaction-divider.js'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
 import type { DesktopAcceptance, DesktopArtifacts, DesktopReadoutKnowledge, DesktopReviews, DesktopUsage } from '../client/client.js'
@@ -174,9 +174,7 @@ export interface DesktopSessionViewProps {
   readonly onSwitchPersonalAccount?: () => void
   readonly onNotifyAdmin?: () => void
   readonly onOpenWebsiteCredits?: () => void
-  readonly foldReplyProcess?: boolean
-  readonly memoryHints?: readonly string[]
-  readonly newMemoryReceipt?: import('./session-memory-receipt-bar.js').NewMemoryReceipt | null
+  readonly foldReplyProcess?: boolean; readonly memoryHints?: readonly string[]; readonly newMemoryReceipt?: import('./session-memory-receipt-bar.js').NewMemoryReceipt | null; readonly contextUsage?: DesktopContextUsage | null; readonly expectedContextGeneration?: number; readonly workspaceId?: string; readonly onPromoteMatterCreated?: (matterRef: string, carriedSummary: string) => void; readonly onSteerFollowUp?: (preview: string) => Promise<void> | void
 }
 
 export { TerminalSection, JobsSection, SideChatsSection, SessionArchiveSection, MaterialsSection, OrchestrationSection }
@@ -192,7 +190,7 @@ export function DesktopSessionView({
   runs = null, anchors = null, selectedInputs = [], onReadRuns, onMoreRuns, onReadRunDetail, onReadAnchors, onLocateAnchor,
   onSelectInput, onClearInput, onObserve, observeBusy, observeNote, onOpenExternal, onSuggest, onBusinessAction, onApplyContentReview, onRetryTurn, onConfigureModels, onOpenOrchestration, onStopExecution, initialWorkflowIntakeTitle = null, usage, onOpenBilling,
   readoutKnowledge, onOpenConnectors, companionInitialUrl,
-  dockInComposer = false, localTokenWarning = null, suggestions, promptSuggestionsEnabled, openRailOrchestrationTick = 0, currentDraft, headerZone0, contextWarningPercent = 75, contextUsageRatio = null, billingQuoteBlock = null, activeQuote = null, activeQuoteInput = null, activeQuoteAccountId = null, activeBillingAccountId = null, activeBillingAccountLabel, availableCredits = null, cachedInputFilenames, onQuoteUpdated, onRunStarted, onRefreshBilling, onSwitchPersonalAccount, onNotifyAdmin, onOpenWebsiteCredits, foldReplyProcess = true, memoryHints, newMemoryReceipt = null,
+  dockInComposer = false, localTokenWarning = null, suggestions, promptSuggestionsEnabled, openRailOrchestrationTick = 0, currentDraft, headerZone0, contextWarningPercent = 75, contextUsageRatio = null, billingQuoteBlock = null, activeQuote = null, activeQuoteInput = null, activeQuoteAccountId = null, activeBillingAccountId = null, activeBillingAccountLabel, availableCredits = null, cachedInputFilenames, onQuoteUpdated, onRunStarted, onRefreshBilling, onSwitchPersonalAccount, onNotifyAdmin, onOpenWebsiteCredits, foldReplyProcess = true, memoryHints, newMemoryReceipt = null, contextUsage = null, expectedContextGeneration = 0, workspaceId, onPromoteMatterCreated, onSteerFollowUp,
 }: DesktopSessionViewProps): ReactNode {
   const hasDesktopRailContent = (artifacts?.state === 'read' && artifacts.cards.length > 0)
     || (attachments?.state === 'read' && attachments.items.length > 0)
@@ -622,6 +620,9 @@ export function DesktopSessionView({
           foldReplyProcess={foldReplyProcess}
           {...(memoryHints === undefined ? {} : { memoryHints })}
           newMemoryReceipt={newMemoryReceipt}
+          {...(turnProcess === undefined ? {} : { turnProcess })}
+          {...(contextUsage?.compaction !== undefined && contextUsage.compaction.error === null ? { compactionInfo: { compactedTurns: Math.max(1, turnStreams.length), preservedRules: DEFAULT_PRESERVED_RULES } } : {})}
+          onSteerQueued={(item) => dispatchSteerQueuedFollowUp({ item, matterRef, workspaceRoot, onQueueChange, onSteerFollowUp, onVerifyQueue })}
           pendingSend={pendingSend}
           settlingStale={settlingStale}
           approvals={approvals}
@@ -740,14 +741,14 @@ export function DesktopSessionView({
               ...(onSuggest === undefined ? {} : { onAdoptToMain: (text: string) => onSuggest(text, true) }),
               onPromoteToTask: async (carriedSummary: string) => {
                 if (matterRef !== undefined && matterRef !== '') {
-                  const out = await forkDesktopDraft(carriedSummary, {
-                    sessionId: sessionId !== null && sessionId !== '' ? sessionId : matterRef,
-                    turn: Math.max(0, turnStreams.length - 1),
-                  })
+                  const sourceSessionId = sessionId !== null && sessionId !== '' ? sessionId : matterRef
+                  const sourceTurn = Math.max(0, turnStreams.length - 1)
+                  const promoted = await promoteSideChatToTask({ carriedSummary, sourceSessionId, sourceTurn, expectedContextGeneration, ...(workspaceId === undefined ? {} : { preferredWorkspaceRef: workspaceId }) })
+                  if (promoted.ok) { setReplyNote('已将侧边追问转为独立任务并切换至新会话。'); closeSideChat(); onPromoteMatterCreated?.(promoted.matterRef, promoted.carriedSummary); return }
+                  const out = await forkDesktopDraft(carriedSummary, { sessionId: sourceSessionId, turn: sourceTurn })
                   if (out.ok) { setReplyNote('已将侧边追问转为独立任务草稿。'); closeSideChat(); return }
                 }
-                onSuggest?.(carriedSummary, false)
-                closeSideChat()
+                onSuggest?.(carriedSummary, false); closeSideChat()
               },
               ...(matterRef === undefined ? {} : { matterRef }),
               onClose: closeSideChat,

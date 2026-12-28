@@ -1223,6 +1223,14 @@ export type KnowledgeBaseCreateRequest =
     readonly expertId: string
     readonly baseId: string
   }
+  | {
+    /** Wave D8.5 (69b): persistent workspace security lock & main-process passphrase verification. */
+    readonly kind: 'workspace-lock'
+    readonly op: 'read' | 'lock' | 'unlock' | 'set-passphrase'
+    readonly reason?: string
+    readonly passphrase?: string
+    readonly currentPassphrase?: string
+  }
 
 /** QDR.P07 (Collaboration business objects): the one named write.
  *
@@ -5526,7 +5534,7 @@ export interface ServiceProviders {
   readonly credentials: (request: { readonly action: 'describe' | 'set' | 'unset', readonly name: string, readonly value?: string }) => Promise<Response>
   /** ADR-0339: the saved-model-routes surface (`list` / `save-route` / `remove-route` / `test-connection`). */
   readonly modelRoutes: (request: {
-    readonly action: 'list' | 'save-route' | 'remove-route' | 'test-connection' | 'catalog' | 'set-default' | 'providers' | 'save-provider-models'
+    readonly action: 'list' | 'save-route' | 'remove-route' | 'test-connection' | 'test-draft' | 'catalog' | 'set-default' | 'providers' | 'save-provider-models'
     readonly route?: string
     readonly profile?: unknown
     readonly expectedRevision?: number
@@ -5534,6 +5542,9 @@ export interface ServiceProviders {
     readonly model?: string
     readonly reasoningEffort?: string
     readonly modelIds?: readonly string[]
+    readonly api?: 'openai-completions' | 'openai-responses' | 'anthropic-messages'
+    readonly baseURL?: string
+    readonly apiKey?: string
   }) => Promise<Response>
   /** Ticket 006: edit or remove one still-pending item (a consumed one is frozen). */
   readonly updatePendingInput: (request: { readonly action: 'edit', readonly itemId: string, readonly text: string } | { readonly action: 'remove', readonly itemId: string }) => Promise<Response>

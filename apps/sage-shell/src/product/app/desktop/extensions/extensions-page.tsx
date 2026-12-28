@@ -316,7 +316,10 @@ export function ExtensionsPage(props: ExtensionsPageProps = {}): ReactNode {
       />
     </TabPanel>
     <ExtensionsDetailOverlay
-      detail={detail} onCloseDetail={() => { setDetail(null); setPluginReceiptNotice(null) }}
+      detail={detail !== null && detail.kind === 'mcp-server' && mcpCatalog?.state === 'read'
+        ? { kind: 'mcp-server', server: mcpCatalog.servers.find((s) => s.serverName === detail.server.serverName) ?? detail.server }
+        : detail}
+      onCloseDetail={() => { setDetail(null); setPluginReceiptNotice(null) }}
       onEditMcpServer={(server) => { setDetail(null); setEditingMcpServer(server); setAdding(true) }}
       onRevokeMcpOAuth={handleRevokeMcpOAuth} onQuickBindKb={handleQuickBindKb} onRestartMcpHost={handleRestartMcpHost}
       onRunPluginLifecycle={(action, plugin) => { void runPluginLifecycle(action, plugin) }}

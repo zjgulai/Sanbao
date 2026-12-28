@@ -22,6 +22,7 @@ import { mutateReviewStore, readReviewStore, recoverReviewLifecycle } from './ma
 import type { MatterLifecycleEvents } from './matter/matter-lifecycle-events.js'
 import { extractAndUpsertKnowledgeGraphFromText, mutateGraphStore, readKnowledgeGraphProjection } from './knowledge/graph-store.js'
 import { updateEmbeddingConfig } from './knowledge/embedding-config-store.js'
+import { handleWorkspaceLockRequest } from './security/workspace-lock-store.js'
 import { mutateInboxChannels, readInboxChannels } from './inbox/inbox-channel-store.js'
 import { armedRemoteApprovers } from './inbox/remote-approver-registry.js'
 import { installSkillFiles, skillBodyExists, uninstallSkillFiles } from './extensions/skill-install.js'
@@ -174,6 +175,18 @@ export function createKnowledgeAndCollaborationWiring(
             : { state: 'unavailable' as const, reason: applied.code }
         }
         return { state: 'saved' as const, baseId: 'embedding-config', savedAt: applied.config.updatedAt }
+      }
+      if (request.kind === 'workspace-lock') {
+        const outcome = handleWorkspaceLockRequest(paths.root, request)
+        if (!outcome.ok) {
+          return { state: 'unavailable' as const, reason: outcome.reason }
+        }
+        return {
+          state: 'saved' as const,
+          baseId: 'workspace-lock',
+          savedAt: outcome.savedAt,
+          workspaceLock: outcome.workspaceLock,
+        }
       }
       // BR-65 + BC-07: document-import must carry a main-issued source token; main re-reads
       // raw bytes, verifies fingerprint, and runs parseDocumentBuffer (never renderer echo).

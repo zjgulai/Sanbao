@@ -105,6 +105,8 @@ export interface ApprovalsDeps {
   /** T-W6-01: the local chat business-action waits. They ride the same approval surface and the
    *  same C07 observation, but their decision is executed by the business-action store. */
   readonly businessActions?: BusinessActionsStore
+  /** Wave D8.5 (DSH): live session/workspace sandbox mode; `read-only` refuses write approvals. */
+  readonly readSandboxMode?: () => 'workspace-write' | 'read-only'
 }
 
 export interface ApprovalsStore {
@@ -506,6 +508,13 @@ export function createApprovals(deps: ApprovalsDeps): ApprovalsStore {
 
       const card = state.lastPending.find((entry) => entry.requestId === input.requestId)
       if (card === undefined) return { state: 'refused', code: 'approval-not-pending' }
+      if (
+        input.outcome === 'allowed-once'
+        && deps.readSandboxMode?.() === 'read-only'
+        && toolEffect(card.toolName) !== 'read_only'
+      ) {
+        return { state: 'refused', code: 'session-read-only-policy' }
+      }
       const wantsLease = input.outcome === 'allowed-once' && input.capabilityLease === true
       let leaseTuple: CapabilityLeaseTuple | null = null
       if (wantsLease) {

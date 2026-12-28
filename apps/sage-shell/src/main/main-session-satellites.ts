@@ -97,6 +97,7 @@ import { resolveExpertKnowledgeBases } from './knowledge/expert-kb-bindings.js'
 import { checkKnowledgeStrictScope, readLiveMcpToolsSnapshot } from './knowledge/session-kb-context.js'
 import type { SessionContextBindingsStore } from './session/context-bindings-store.js'
 import { createToolsCatalogReader } from './session/tool-catalog.js'
+import { readRuntimeCapabilities } from './runtime/runtime-capabilities-store.js'
 import { createPluginCatalogReader } from './extensions/plugin-catalog.js'
 import { createPluginInstallStore } from './extensions/plugin-install.js'
 import { createPackagedPnpmInstall } from './runtime/packaged-pnpm.js'
@@ -1012,6 +1013,7 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
     ...(deps.capabilityLeases === undefined ? {} : { capabilityLeases: deps.capabilityLeases }),
     ...(deps.workspaceRootOf === undefined ? {} : { workspaceRootOf: deps.workspaceRootOf }),
     businessActions,
+    readSandboxMode: () => readRuntimeCapabilities(paths.root).sandboxMode,
     // SAGE-W5-04: an accepted rejection with a human reason becomes a scrubbed golden-eval
     // candidate. The observer never throws into the answer path.
     onRejected: (input) => {

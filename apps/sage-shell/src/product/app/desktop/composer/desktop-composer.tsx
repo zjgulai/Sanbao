@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { ComposerBindingsRow } from './composer-bindings-row.js'
-import { ComposerMultimodalSoftHint, type DshPermissionPreset } from './composer-runtime-bar.js'
+import { ComposerBindingsRow } from './composer-bindings-row.js'; import { ComposerMultimodalSoftHint } from './composer-runtime-bar.js'; import { isComposerMultimodalBlocked, restoreComposerMultimodalModel, useComposerDshPermission } from './composer-dsh-wiring.js'
 import { ComposerChipStrip } from './composer-chip-strip.js'
 import { FirstConnectGuide } from './first-connect-guide.js'
 import { ComposerHints } from './composer-hints.js'
@@ -73,14 +72,10 @@ export interface DesktopComposerProps {
   readonly pendingKnowledgeExcludedBaseIds?: readonly string[]
   readonly onTogglePendingKnowledgeBase?: (baseId: string, nextSelected: boolean) => void
   readonly onClearPendingKnowledgeBaseIds?: () => void
-  readonly initialSelection?: { readonly start: number; readonly end: number } | null
-  readonly restoreFocusOnMount?: boolean
-  readonly onSelectionTrack?: (selection: { readonly start: number; readonly end: number }) => void
-  readonly companionBrowserOpen?: boolean
-  readonly onToggleCompanionBrowser?: (next: boolean) => void
+  readonly initialSelection?: { readonly start: number; readonly end: number } | null; readonly restoreFocusOnMount?: boolean; readonly onSelectionTrack?: (selection: { readonly start: number; readonly end: number }) => void; readonly companionBrowserOpen?: boolean; readonly onToggleCompanionBrowser?: (next: boolean) => void; readonly sandboxMode?: 'workspace-write' | 'read-only'
 }
 
-export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncertain, hasSession, executing, paused, contextUsage, localTokenLimits, workspaceRoot, onAction, modelRoutesController, catalogDefault, onConfigureModels, matterRef, canSubmit, submitBlocked, inputSelections, sessionPlanMode, attachments, activeExpert, expertRoster, expertLocked = false, onClearExpert, onForkWithSummary, onPickExpert, onRefreshState, observedArtifactCount = 0, acceptedPlanStepCount = 0, queue, onAddWorkspace, pendingWorkspace = null, onClearWorkspacePick, sessionCommands, sessionGoal, sessionColumn = false, readoutKnowledge, pendingKnowledgeBaseIds, pendingKnowledgeExcludedBaseIds, onTogglePendingKnowledgeBase, onClearPendingKnowledgeBaseIds, initialSelection = null, restoreFocusOnMount = false, onSelectionTrack, onOpenConnectors, companionBrowserOpen, onToggleCompanionBrowser }: DesktopComposerProps): ReactNode {
+export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncertain, hasSession, executing, paused, contextUsage, localTokenLimits, workspaceRoot, onAction, modelRoutesController, catalogDefault, onConfigureModels, matterRef, canSubmit, submitBlocked, inputSelections, sessionPlanMode, attachments, activeExpert, expertRoster, expertLocked = false, onClearExpert, onForkWithSummary, onPickExpert, onRefreshState, observedArtifactCount = 0, acceptedPlanStepCount = 0, queue, onAddWorkspace, pendingWorkspace = null, onClearWorkspacePick, sessionCommands, sessionGoal, sessionColumn = false, readoutKnowledge, pendingKnowledgeBaseIds, pendingKnowledgeExcludedBaseIds, onTogglePendingKnowledgeBase, onClearPendingKnowledgeBaseIds, initialSelection = null, restoreFocusOnMount = false, onSelectionTrack, onOpenConnectors, companionBrowserOpen, onToggleCompanionBrowser, sandboxMode }: DesktopComposerProps): ReactNode {
   const kb = useComposerKnowledgeState({
     hasSession, setNotice, selectionLocked: executing && hasSession,
     ...(matterRef === undefined ? {} : { matterRef }),
@@ -101,9 +96,9 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
   const [slashMaxHeight, setSlashMaxHeight] = useState<number>(320)
   const [reasoningDepth, setReasoningDepth] = useState<'fast' | 'deep'>('fast')
   const [focused, setFocused] = useState(false); const [imeActive, setImeActive] = useState(false)
-  const [permissionPreset, setPermissionPreset] = useState<DshPermissionPreset>('workspace-write-approval')
-  const [multimodalOverride, setMultimodalOverride] = useState(false)
-  const activeModelLabel = multimodalOverride ? '自动' : (catalogDefault !== undefined && catalogDefault.trim() !== '' ? catalogDefault.trim() : '自动')
+  const { permissionPreset, changePermissionPreset } = useComposerDshPermission({ sandboxMode, setNotice, onRefreshState })
+  const [multimodalModelLabel, setMultimodalModelLabel] = useState<string | null>(null)
+  const activeModelLabel = multimodalModelLabel ?? (catalogDefault !== undefined && catalogDefault.trim() !== '' ? catalogDefault.trim() : '自动')
   const pastes = useComposerFoldedPastes()
   const { mode, pickMode, closeMode, skill, setSkill, plugin, setPlugin } = useComposerModeAndSelections({
     inputSelections, sessionPlanMode, hasSession, focusInput, setNotice, onRefreshState,
@@ -294,8 +289,10 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
     pastes.clear()
     return merged
   }
+  const multimodalBlocked = isComposerMultimodalBlocked(visibleAttachments, activeModelLabel)
   const submit = () => {
     if ((!draft.trim() && !pastes.hasItems) || busy || uncertain) return
+    if (multimodalBlocked) { setNotice('当前纯文本模型不支持图片附件，请点击「切回多模态」后再发送，草稿与图片已保留。'); return }
     if (kb.strictBlocked) { setNotice(`${kb.strictBlockReason ?? '知识范围严格能力缺失'}；请先在知识中心为该连接器设置范围，或取消选择。草稿已保留。`); return }
     if (executing) {
       if (!paused && hasSession) { flushFoldedPastes(); void onAction('send', { mode: 'queue', knowledgeSummary: '执行中补充：仅追加指令文字，不改变当前任务的知识范围' }) }
@@ -327,6 +324,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
     executing ? '执行中' :
     uncertain ? '结果未知' :
     kb.strictBlocked ? (kb.strictBlockReason ?? '知识范围严格能力缺失') :
+    multimodalBlocked ? '当前纯文本模型不支持图片附件' :
     !hasSession ? (busy ? '正在处理' : null) :
     !draft.trim() ? null :
     busy ? '正在处理' :
@@ -424,7 +422,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
         hasSession={hasSession} draft={draft} changeDraft={changeDraft} setNotice={setNotice}
         {...(onRefreshState === undefined ? {} : { onRefreshState })} focusInput={focusInput} />
       <ComposerMultimodalSoftHint attachments={visibleAttachments} activeModelId={activeModelLabel}
-        onRestoreMultimodal={() => { setMultimodalOverride(true); setNotice('已切回多模态模型，当前图片附件已保留。') }} />
+        onRestoreMultimodal={() => { void restoreComposerMultimodalModel({ modelRoutesController, setNotice, onRefreshState, onRestored: setMultimodalModelLabel }) }} />
       <ComposerPasteChips items={pastes.items} onToggle={pastes.toggle} onRemove={pastes.remove} />
       <textarea ref={inputRef} aria-label="任务输入" placeholder={activeExpert !== undefined && activeExpert !== null ? `回复${activeExpert.alias}，或补充要求…` : '描述你的目标，敲 / 调能力，@ 呼叫专家…'} value={draft}
         onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
@@ -552,7 +550,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
         {...(onPickExpert === undefined ? {} : { onPickExpert })} {...(expertRoster === undefined ? {} : { presetRoster: expertRoster })}
         {...(catalogDefault !== undefined ? { catalogDefault } : {})} {...(onConfigureModels === undefined ? {} : { onConfigureModels })}
         reasoningDepth={reasoningDepth} onChangeReasoningDepth={setReasoningDepth} sessionColumn={sessionColumn && (expertLocked || executing || paused)}
-        modelLabel={activeModelLabel} permissionPreset={permissionPreset} onChangePermissionPreset={setPermissionPreset}
+        modelLabel={activeModelLabel} permissionPreset={permissionPreset} onChangePermissionPreset={changePermissionPreset}
         {...(onToggleCompanionBrowser === undefined ? {} : { companionBrowserOpen: companionBrowserOpen === true, onToggleCompanionBrowser })}
         knowledgeBoundarySummary={kb.knowledgeSummary} />
     </div>

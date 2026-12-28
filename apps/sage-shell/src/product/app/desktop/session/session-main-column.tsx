@@ -62,6 +62,7 @@ import type {
   DesktopPlans,
   DesktopQueue,
   DesktopToolResults,
+  DesktopTurnProcess,
 } from './session.js'
 import type { SessionControlResult } from './session-controls.js'
 
@@ -160,6 +161,7 @@ export interface SessionMainColumnProps {
   readonly memoryHints?: readonly string[]
   readonly newMemoryReceipt?: NewMemoryReceipt | null
   readonly compactionInfo?: ContextCompactionInfo | null
+  readonly turnProcess?: DesktopTurnProcess
   readonly onSteerQueued?: (item: { readonly queueItemId: string; readonly preview: string }) => void
 }
 
@@ -183,7 +185,7 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
     onFailureAction, onRecoverFailurePrompt, onFocusActionDock, onBusinessAction, onApplyContentReview,
     attachments, onPickAttachments, onStopExecution, workflowIntakeTitle, onDismissWorkflowIntake,
     usage, onOpenBilling, readoutKnowledge, onOpenConnectors,
-    replyErrorCode, foldReplyProcess = true, memoryHints, newMemoryReceipt = null, compactionInfo = null, onSteerQueued,
+    replyErrorCode, foldReplyProcess = true, memoryHints, newMemoryReceipt = null, compactionInfo = null, turnProcess, onSteerQueued,
   } = props
 
   const copy = useDesktopCopy()
@@ -654,6 +656,7 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
         lastTurnEnd={lastTurnEnd}
         {...(plans === undefined ? {} : { plans })}
         {...(artifacts === undefined ? {} : { artifacts })}
+        {...(turnProcess === undefined ? {} : { turnProcess })}
         {...(onStopExecution === undefined ? {} : { onStopExecution })}
         {...(onArtifactOpen === undefined ? {} : { onOpenFirstArtifact: onArtifactOpen })}
       />

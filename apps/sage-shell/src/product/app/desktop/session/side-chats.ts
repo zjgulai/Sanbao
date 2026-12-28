@@ -182,3 +182,108 @@ export async function returnDesktopSideChat(sideChatId: string, text: string): P
     return { kind: 'unknown', code: 'side-chat-return-outcome-unknown' }
   }
 }
+
+export type PromoteSideChatOutcome =
+  | { readonly ok: true; readonly matterRef: string; readonly draftId: string; readonly carriedSummary: string }
+  | { readonly ok: false; readonly step: string; readonly code: string }
+
+/** Wave D8.5 (A10a): Promote a side-chat excerpt into a real persisted SQLite task session
+ *  via the audited draft/create → update → prepare-confirm → convert → workspace link → context/select chain. */
+export async function promoteSideChatToTask(input: {
+  readonly carriedSummary: string
+  readonly sourceSessionId: string
+  readonly sourceTurn: number
+  readonly expectedContextGeneration?: number
+  readonly preferredWorkspaceRef?: string
+}): Promise<PromoteSideChatOutcome> {
+  const goal = input.carriedSummary.trim().slice(0, 4_096)
+  if (goal === '') return { ok: false, step: 'input', code: 'invalid-side-chat-request' }
+  const postJson = async (path: string, body: Record<string, unknown>): Promise<unknown> => {
+    try {
+      const response = await fetch(path, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+        cache: 'no-store',
+        signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS),
+      })
+      return await response.json().catch(() => undefined)
+    } catch {
+      return undefined
+    }
+  }
+  const codeOf = (val: unknown, fallback: string): string =>
+    isRecord(val) && typeof val.code === 'string' && val.code !== '' ? val.code : fallback
+
+  const created = await postJson('/.sage/draft/create', {
+    rawInput: goal,
+    forkSource: { sessionId: input.sourceSessionId, turn: Math.max(0, Math.floor(input.sourceTurn)) },
+  })
+  const latest = isRecord(created) && created.state === 'unlocked' && Array.isArray(created.drafts) ? created.drafts.at(-1) : undefined
+  const draftId = isRecord(latest) && typeof latest.draftId === 'string' && latest.draftId !== '' ? latest.draftId : null
+  if (draftId === null) return { ok: false, step: 'draft/create', code: codeOf(created, 'draft-unavailable') }
+
+  const updated = await postJson('/.sage/draft/update', {
+    draftId,
+    fields: { goal, deliverable: '独立任务产出', responsibility: 'Sage 助手（由侧边追问转入）' },
+  })
+  if (!isRecord(updated) || updated.state !== 'unlocked') {
+    return { ok: false, step: 'draft/update', code: codeOf(updated, 'draft-unavailable') }
+  }
+
+  const prepared = await postJson('/.sage/draft/prepare-confirm', { draftId })
+  const confirmationId = isRecord(prepared) && prepared.state === 'prepared' && isRecord(prepared.card)
+    && typeof prepared.card.confirmationId === 'string' && prepared.card.confirmationId !== ''
+    ? prepared.card.confirmationId
+    : null
+  if (confirmationId === null) return { ok: false, step: 'draft/prepare-confirm', code: codeOf(prepared, 'confirmation-unavailable') }
+
+  const converted = await postJson('/.sage/draft/convert', { draftId, confirmationId })
+  const matterRef = isRecord(converted) && converted.state === 'converted' && typeof converted.matterRef === 'string' && converted.matterRef !== ''
+    ? converted.matterRef
+    : null
+  if (matterRef === null) return { ok: false, step: 'draft/convert', code: codeOf(converted, 'draft-unavailable') }
+
+  let workspaceRef = input.preferredWorkspaceRef?.trim() ?? ''
+  if (workspaceRef === '') {
+    const adopted = await postJson('/.sage/workspace/adopt', { mode: 'unassigned' })
+    if (isRecord(adopted) && adopted.state === 'adopted' && typeof adopted.workspaceId === 'string' && adopted.workspaceId !== '') {
+      workspaceRef = adopted.workspaceId
+    }
+  }
+  if (workspaceRef !== '') {
+    for (const action of ['link', 'set-default'] as const) {
+      await postJson('/.sage/matter/link', { action, matterRef, workspaceRef })
+    }
+  }
+  await postJson('/.sage/context/select', {
+    matterId: matterRef,
+    expectedContextGeneration: input.expectedContextGeneration ?? 0,
+  })
+  return { ok: true, matterRef, draftId, carriedSummary: goal }
+}
+
+/** Wave D8.5 (DSH): Steer a queued follow-up item by removing it from queue and dispatching `mode:'steer'`. */
+export function dispatchSteerQueuedFollowUp(input: {
+  readonly item: { readonly queueItemId: string; readonly preview: string }
+  readonly matterRef?: string | undefined
+  readonly workspaceRoot?: string | undefined
+  readonly onQueueChange?: ((action: { readonly kind: 'remove'; readonly itemId: string }) => Promise<unknown>) | undefined
+  readonly onSteerFollowUp?: ((preview: string) => Promise<void> | void) | undefined
+  readonly onVerifyQueue?: (() => void) | undefined
+}): void {
+  if (input.item.queueItemId !== 'a07-queued-seed') {
+    void input.onQueueChange?.({ kind: 'remove', itemId: input.item.queueItemId })
+  }
+  if (input.onSteerFollowUp !== undefined) {
+    void input.onSteerFollowUp(input.item.preview)
+    return
+  }
+  if (input.matterRef !== undefined && input.workspaceRoot !== undefined && typeof fetch === 'function') {
+    void fetch('/.sage/session/send', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ matterRef: input.matterRef, workspaceRoot: input.workspaceRoot, text: input.item.preview, mode: 'steer' }),
+    }).then(() => input.onVerifyQueue?.()).catch(() => undefined)
+  }
+}

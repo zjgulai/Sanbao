@@ -138,7 +138,7 @@ async function mapBounded<T, R>(items: readonly T[], limit: number, run: (item: 
 }
 
 export interface ModelConfigRequest {
-  readonly action: 'list' | 'save-route' | 'remove-route' | 'test-connection' | 'catalog' | 'set-default' | 'providers' | 'save-provider-models' | 'routing-save'
+  readonly action: 'list' | 'save-route' | 'remove-route' | 'test-connection' | 'test-draft' | 'catalog' | 'set-default' | 'providers' | 'save-provider-models' | 'routing-save'
   /** A17 ①: the rule set a `routing-save` request installs. */
   readonly rules?: readonly unknown[]
   readonly route?: string
@@ -148,6 +148,9 @@ export interface ModelConfigRequest {
   readonly model?: string
   readonly reasoningEffort?: string
   readonly modelIds?: readonly string[]
+  readonly api?: 'openai-completions' | 'openai-responses' | 'anthropic-messages'
+  readonly baseURL?: string
+  readonly apiKey?: string
 }
 
 /** One saved route read from the llm-pi-ai namespace's layers (user wins over base). A profile
@@ -418,6 +421,65 @@ export function createModelConfig(
       if (!answer.ok) return { state: 'refused', code: answer.code, retryable: answer.code === 'bridge-model-default-failed' }
       const selection = readSelection(isPlainRecord(answer.result) ? answer.result.current : undefined) ?? { provider, model }
       return { state: 'default-set', selection }
+    }
+
+    if (request.action === 'test-draft') {
+      const routeKey = (request.route ?? request.provider ?? 'draft-route').trim()
+      const resolved = resolveProviderProbeTarget(
+        routeKey,
+        {
+          ...(request.baseURL === undefined ? {} : { baseURL: request.baseURL }),
+          ...(request.api === undefined ? {} : { api: request.api }),
+        },
+        routing?.baseUrlOverrides,
+      )
+      if (resolved === null) {
+        return { state: 'refused', code: 'model-config-route-invalid', retryable: false }
+      }
+      const inlineKey = typeof request.apiKey === 'string' && request.apiKey.trim() !== '' ? request.apiKey.trim() : null
+      const secret = inlineKey ?? routing?.sealedStore?.getSecret(resolved.apiKeyEnv) ?? null
+      if (secret === null || secret === '') {
+        return {
+          state: 'tested',
+          route: routeKey,
+          test: { state: 'credential-missing', testedAt: now(), current: true },
+        }
+      }
+      const flightKey = `draft:${routeKey}`
+      if (inFlight.has(flightKey)) return { state: 'refused', code: 'model-test-in-flight', retryable: true }
+      inFlight.add(flightKey)
+      try {
+        const verdict = await probeModelProviderHttpAuth({
+          baseURL: resolved.baseURL,
+          api: resolved.api,
+          apiKey: secret,
+          ...(routing?.probeTimeoutMs === undefined ? {} : { timeoutMs: routing.probeTimeoutMs }),
+          ...(routing?.fetchImpl === undefined ? {} : { fetchImpl: routing.fetchImpl }),
+          ...(routing?.allowLoopbackProbe === undefined ? {} : { allowLoopback: routing.allowLoopbackProbe }),
+        })
+        const sanitized = sanitizeTestRecord({
+          state: verdict.state,
+          latencyMs: verdict.latencyMs,
+          ...(verdict.host === undefined ? {} : { host: verdict.host }),
+          ...(verdict.modelIds === undefined ? {} : { modelIds: verdict.modelIds }),
+          credentialConfigured: true,
+          testedAt: now(),
+        })
+        return {
+          state: 'tested',
+          route: routeKey,
+          test: {
+            state: sanitized.state,
+            ...(sanitized.latencyMs === undefined ? {} : { latencyMs: sanitized.latencyMs }),
+            ...(sanitized.host === undefined ? {} : { host: sanitized.host }),
+            ...(sanitized.modelIds === undefined ? {} : { modelIds: sanitized.modelIds }),
+            testedAt: sanitized.testedAt,
+            current: true,
+          },
+        }
+      } finally {
+        inFlight.delete(flightKey)
+      }
     }
 
     const route = request.route ?? ''

@@ -92,6 +92,13 @@ export interface ModelRoutesController {
   saveCredential(request: { readonly name: string, readonly value: string }): Promise<ModelRouteSaveOutcome>
   unsetCredential(request: { readonly name: string }): Promise<ModelRouteSaveOutcome>
   testConnection(route: string): Promise<ModelRouteTestOutcome>
+  testDraftConnection?(request: {
+    readonly provider?: string
+    readonly route?: string
+    readonly api?: ModelRouteDraftProfile['api']
+    readonly baseURL?: string
+    readonly apiKey?: string
+  }): Promise<ModelRouteTestOutcome>
   catalog(): Promise<ModelCatalogOutcome>
   providers(): Promise<ModelProvidersOutcome>
   saveProviderModels(request: { readonly provider: string, readonly modelIds: readonly string[] }): Promise<ModelRouteSaveOutcome>
@@ -306,6 +313,21 @@ export function createModelRoutesController(fetcher: ModelRoutesFetch = fetch): 
     },
     async testConnection(route): Promise<ModelRouteTestOutcome> {
       const receipt = await postJson(SAGE_MODEL_CONFIG_PATH, { action: 'test-connection', route }, fetcher, SAGE_MODEL_TEST_TIMEOUT_MS)
+      if (!isRecord(receipt)) return { kind: 'unreachable' }
+      if (receipt.state === 'refused' && typeof receipt.code === 'string') return { kind: 'refused', code: receipt.code }
+      if (receipt.state !== 'tested') return { kind: 'refused', code: 'unrecognised' }
+      const test = readTest(receipt.test)
+      return test === null ? { kind: 'refused', code: 'unrecognised' } : { kind: 'tested', test }
+    },
+    async testDraftConnection(request): Promise<ModelRouteTestOutcome> {
+      const receipt = await postJson(SAGE_MODEL_CONFIG_PATH, {
+        action: 'test-draft',
+        ...(request.provider === undefined ? {} : { provider: request.provider }),
+        ...(request.route === undefined ? {} : { route: request.route }),
+        ...(request.api === undefined ? {} : { api: request.api }),
+        ...(request.baseURL === undefined ? {} : { baseURL: request.baseURL }),
+        ...(request.apiKey === undefined ? {} : { apiKey: request.apiKey }),
+      }, fetcher, SAGE_MODEL_TEST_TIMEOUT_MS)
       if (!isRecord(receipt)) return { kind: 'unreachable' }
       if (receipt.state === 'refused' && typeof receipt.code === 'string') return { kind: 'refused', code: receipt.code }
       if (receipt.state !== 'tested') return { kind: 'refused', code: 'unrecognised' }

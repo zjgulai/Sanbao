@@ -30,6 +30,7 @@ import {
   parseDeterministicCalculatorCard,
   parseKnowledgeCoverageSummary,
   parseMarketInsightItems,
+  parseStoreSentimentSessionCard,
 } from '../../domain/evo-contracts.js'
 
 const MAX_RESULTS = 32
@@ -142,27 +143,52 @@ function structuredBusinessOf(raw: Record<string, unknown>): StructuredBusiness 
       ? { reason: '确定性核算卡片缺少可核验字段' }
       : { card: { kind: 'deterministic-calculator', card } }
   }
-  if (
-    raw.type === 'text'
-    && typeof raw.tool === 'string'
-    && isDeterministicCalculatorToolName(
-      raw.tool.replace(/^mcp__sage(?:_commerce_operators|-commerce-operators)__/u, ''),
-    )
-    && typeof raw.text === 'string'
-    && raw.text.trimStart().startsWith('{')
-  ) {
+  if (raw.type === 'store-sentiment') {
+    const card = parseStoreSentimentSessionCard(raw.card ?? raw)
+    return card === null
+      ? { reason: '情绪分析卡片缺少可核验字段' }
+      : { card: { kind: 'store-sentiment', card } }
+  }
+  if (raw.type === 'text' && typeof raw.text === 'string' && raw.text.trimStart().startsWith('{')) {
+    const normalizedTool = typeof raw.tool === 'string'
+      ? raw.tool.replace(/^mcp__sage(?:_commerce_operators|-commerce-operators)__/u, '')
+      : ''
+    if (normalizedTool !== '' && isDeterministicCalculatorToolName(normalizedTool)) {
+      try {
+        const parsed: unknown = JSON.parse(raw.text)
+        if (isRecord(parsed) && parsed.ok === false) {
+          return { reason: typeof parsed.message === 'string' && parsed.message !== '' ? parsed.message : '确定性核算入参校验未通过' }
+        }
+        const card = parseDeterministicCalculatorCard(parsed)
+        return card === null || card.invocations.some(invocation => invocation.calculator_kind !== normalizedTool)
+          ? { reason: '确定性核算结果未通过真值校验' }
+          : { card: { kind: 'deterministic-calculator', card } }
+      } catch {
+        return { reason: '确定性核算返回结构无法解析' }
+      }
+    }
     try {
       const parsed: unknown = JSON.parse(raw.text)
-      if (isRecord(parsed) && parsed.ok === false) {
-        return { reason: typeof parsed.message === 'string' && parsed.message !== '' ? parsed.message : '确定性核算入参校验未通过' }
+      if (isRecord(parsed)) {
+        if (parsed.type === 'store-sentiment' || parsed.kind === 'store-sentiment') {
+          const card = parseStoreSentimentSessionCard(parsed.card ?? parsed)
+          if (card !== null) return { card: { kind: 'store-sentiment', card } }
+        }
+        if (parsed.type === 'content-review' || parsed.kind === 'content-review') {
+          const report = parseContentReviewReport(parsed.report ?? parsed)
+          if (report !== null) return { card: { kind: 'content-review', report } }
+        }
+        if (parsed.type === 'commerce-diagnostics' || parsed.kind === 'commerce-diagnostics') {
+          const diagnostics = parseCommerceDiagnosticsDTO(parsed.diagnostics ?? parsed)
+          if (diagnostics !== null) return { card: { kind: 'commerce-diagnostics', diagnostics } }
+        }
+        if (parsed.type === 'market-insights' || parsed.kind === 'market-insights') {
+          const items = parseMarketInsightItems(parsed.items ?? parsed)
+          if (items !== null) return { card: { kind: 'market-insights', items } }
+        }
       }
-      const card = parseDeterministicCalculatorCard(parsed)
-      const toolKind = raw.tool.replace(/^mcp__sage(?:_commerce_operators|-commerce-operators)__/u, '')
-      return card === null || card.invocations.some(invocation => invocation.calculator_kind !== toolKind)
-        ? { reason: '确定性核算结果未通过真值校验' }
-        : { card: { kind: 'deterministic-calculator', card } }
     } catch {
-      return { reason: '确定性核算返回结构无法解析' }
+      // Plain text starting with `{` is not an error; fall through to normal text rendering.
     }
   }
   return null

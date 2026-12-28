@@ -9,9 +9,11 @@ export function WorkspaceLockModal({
   onUnlock,
 }: {
   readonly reason: string | null
-  readonly onUnlock: () => void
+  readonly onUnlock: (passphrase?: string) => void | Promise<void | { readonly ok: boolean; readonly message?: string }>
 }): ReactNode {
   const [passphrase, setPassphrase] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [errorText, setErrorText] = useState<string | null>(null)
   const overlayRef = useRef<HTMLDivElement | null>(null)
   const inputRef = useRef<HTMLInputElement | null>(null)
 
@@ -28,6 +30,24 @@ export function WorkspaceLockModal({
     : reason === 'system-lock' || reason === 'system-suspend'
       ? '检测到系统锁屏或休眠，已自动启用安全锁屏。'
       : null
+
+  const submitUnlock = async (): Promise<void> => {
+    if (busy) return
+    setBusy(true)
+    setErrorText(null)
+    try {
+      const outcome = await onUnlock(passphrase)
+      if (outcome !== undefined && outcome !== null && outcome.ok === false) {
+        setErrorText(outcome.message ?? '解锁口令不正确，工作区保持锁定。')
+        setPassphrase('')
+        inputRef.current?.focus()
+        return
+      }
+      setPassphrase('')
+    } finally {
+      setBusy(false)
+    }
+  }
 
   return (
     <div
@@ -56,8 +76,7 @@ export function WorkspaceLockModal({
           className="d7-lf"
           onSubmit={(event) => {
             event.preventDefault()
-            setPassphrase('')
-            onUnlock()
+            void submitUnlock()
           }}
         >
           <input
@@ -67,17 +86,23 @@ export function WorkspaceLockModal({
             aria-label="解锁密码"
             placeholder="输入解锁口令以恢复会话"
             autoComplete="current-password"
+            disabled={busy}
             value={passphrase}
-            onChange={(event) => setPassphrase(event.currentTarget.value)}
+            onChange={(event) => {
+              setErrorText(null)
+              setPassphrase(event.currentTarget.value)
+            }}
           />
           <button
             type="submit"
             className="primary-button d7-btn d7-lsub"
             aria-label="解锁工作台"
+            disabled={busy}
           >
-            解锁工作区
+            {busy ? '正在校验…' : '解锁工作区'}
           </button>
         </form>
+        {errorText !== null ? <p className="d7-ls" role="alert" data-lock-error="true">{errorText}</p> : null}
         <p className="d7-lc">安全锁屏不支持 Esc 跳过</p>
       </div>
     </div>

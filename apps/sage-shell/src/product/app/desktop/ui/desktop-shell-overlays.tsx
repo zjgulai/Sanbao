@@ -106,7 +106,7 @@ export interface DesktopShellOverlaysProps {
   readonly onConfirmFirstAccount: () => void
   readonly workspaceLocked: boolean
   readonly workspaceLockReason: string | null
-  readonly onUnlockWorkspace: () => void
+  readonly onUnlockWorkspace: (passphrase?: string) => void | Promise<void | { readonly ok: boolean; readonly message?: string }>
   readonly onOpenSettingsPane?: (pane: SettingsPane) => void
   readonly onInvokeCalculator?: (prompt: string, expertId: string) => void
   readonly onOpenFullSearch?: () => void

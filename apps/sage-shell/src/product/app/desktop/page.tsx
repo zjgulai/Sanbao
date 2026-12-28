@@ -612,6 +612,10 @@ export function DesktopPage({
               headerZone0={zone0Controls}
               contextWarningPercent={contextWarningPercent}
               contextUsageRatio={contextUsageRatio}
+              contextUsage={session.contextUsage}
+              expectedContextGeneration={state.kind === 'read' && state.activeContext !== undefined ? (state.activeContext.contextGeneration ?? 0) : 0}
+              {...(boundWorkspace.bound ? { workspaceId: boundWorkspace.workspaceId } : {})}
+              onPromoteMatterCreated={(newMatterRef, carriedSummary) => { openMatterFromRoster(newMatterRef); changeDraft(carriedSummary); setNotice('已将侧边追问转为独立任务并切换至新会话。') }}
               billingQuoteBlock={state.kind === 'read' ? (state.billingAccounts?.activeQuoteBlock ?? null) : null}
               onSwitchPersonalAccount={() => {
                 const personal = state.kind === 'read'
@@ -705,6 +709,7 @@ export function DesktopPage({
           onAddWorkspace={workspacePick.addWorkspaceFolder} pendingWorkspace={workspacePick.pendingWorkspace} onClearWorkspacePick={workspacePick.clearWorkspacePick}
           activeExpert={activeExpert} {...(expertRoster === undefined ? {} : { expertRoster })} {...(readoutKnowledge === undefined ? {} : { readoutKnowledge })} pendingKnowledgeBaseIds={pendingKbIds} pendingKnowledgeExcludedBaseIds={pendingKbExcludedIds} onTogglePendingKnowledgeBase={togglePendingKb} onClearPendingKnowledgeBaseIds={clearPendingKb}
           onClearExpert={() => setActiveExpert(null)} onPickExpert={(expert) => setActiveExpert(expert)} onRefreshState={() => refreshNow()}
+          {...(state.kind === 'read' && state.runtimeCapabilities?.state === 'read' ? { sandboxMode: state.runtimeCapabilities.sandboxMode } : {})}
           onOpenConnectors={() => { setExtensionsInitialTab('连接器'); setPage('扩展') }}
           {...(session !== undefined && !composing ? { onForkWithSummary: () => { const summary = `【承接任务：${session.title}】\n${draft.trim()}`; setActiveExpert(null); setComposeNew(true); setPage('新任务'); changeDraft(summary); setNotice('已带摘要新建任务，可重新选择专家与工作区。'); setFocusTaskInput((n) => n + 1) } } : {})} /> : null}
       </div>

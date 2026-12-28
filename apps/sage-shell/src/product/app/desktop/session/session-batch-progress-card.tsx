@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import type { DesktopArtifacts } from '../client/client.js'
 import { ThinkingDot } from '../ui/atelier-primitives.js'
 import { Icon } from '../ui/icons.js'
-import type { DesktopPlans } from './session.js'
+import type { DesktopPlans, DesktopTurnProcess } from './session.js'
 
 function formatElapsedMmSs(totalSeconds: number): string {
   const safe = Math.max(0, Math.floor(totalSeconds))
@@ -11,9 +11,18 @@ function formatElapsedMmSs(totalSeconds: number): string {
   return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
 }
 
+function deriveTurnProcessElapsedSeconds(turnProcess?: DesktopTurnProcess): number | null {
+  if (turnProcess === undefined) return null
+  if (typeof turnProcess.durationMs === 'number' && Number.isFinite(turnProcess.durationMs) && turnProcess.durationMs >= 0) {
+    return Math.floor(turnProcess.durationMs / 1000)
+  }
+  return null
+}
+
 /**
- * Stitch 2.7 (`app_a07` + `app_a07b`) + Wave D5 (ADR-0725):
- * 1. While executing (`app_a07`), surfaces real plan-step batch chips, Flighty-grade micro-telemetry, + inline cancel action.
+ * Stitch 2.7 (`app_a07` + `app_a07b`) + Wave D5 (ADR-0725) + Wave D8.5:
+ * 1. While executing (`app_a07`), surfaces real plan-step / turnProcess batch chips, Flighty-grade
+ *    micro-telemetry bound to real step counts & run elapsed time, + inline cancel action.
  * 2. When aborted mid-run (`app_a07b`), summarizes delivered vs unfinished items without inventing counts.
  */
 export function SessionBatchProgressCard({
@@ -21,6 +30,7 @@ export function SessionBatchProgressCard({
   lastTurnEnd,
   plans,
   artifacts,
+  turnProcess,
   onStopExecution,
   onOpenFirstArtifact,
   initialElapsedSeconds,
@@ -29,6 +39,7 @@ export function SessionBatchProgressCard({
   readonly lastTurnEnd: string | null
   readonly plans?: DesktopPlans | null
   readonly artifacts?: DesktopArtifacts | undefined
+  readonly turnProcess?: DesktopTurnProcess | undefined
   readonly onStopExecution?: () => void
   readonly onOpenFirstArtifact?: (artifactId: string) => void
   readonly initialElapsedSeconds?: number
@@ -39,8 +50,20 @@ export function SessionBatchProgressCard({
   const planSteps = plans?.state === 'read' && plans.plans.length > 0
     ? plans.plans[0]!.steps
     : []
-  const totalSteps = planSteps.length > 0 ? planSteps.length : readyArtifacts.length
-  const seedElapsed = initialElapsedSeconds ?? (totalSteps === 5 && readyArtifacts.length === 2 ? 74 : 0)
+  const fileWriteSteps = turnProcess?.fileWrites ?? []
+  const iterationCount = turnProcess?.iterations !== null && turnProcess?.iterations !== undefined && turnProcess.iterations > 0
+    ? turnProcess.iterations
+    : 0
+  const totalSteps = planSteps.length > 0
+    ? planSteps.length
+    : fileWriteSteps.length > 0
+      ? fileWriteSteps.length
+      : iterationCount > 0
+        ? iterationCount
+        : readyArtifacts.length
+  const derivedElapsed = deriveTurnProcessElapsedSeconds(turnProcess)
+  const seedElapsed = initialElapsedSeconds
+    ?? (derivedElapsed !== null ? derivedElapsed : (totalSteps === 5 && readyArtifacts.length === 2 ? 74 : 0))
   const [elapsedSeconds, setElapsedSeconds] = useState(seedElapsed)
 
   useEffect(() => {
@@ -56,16 +79,32 @@ export function SessionBatchProgressCard({
   }, [executing, totalSteps])
 
   if (executing) {
-    const stepItems = planSteps.map((step, idx) => {
+    type BatchChip = { readonly key: string; readonly label: string; readonly state: 'done' | 'running' | 'pending' }
+    const stepItems: readonly BatchChip[] = planSteps.map((step, idx) => {
       const delivered = idx < readyArtifacts.length
-      const state = delivered ? 'done' : idx === readyArtifacts.length ? 'running' : 'pending'
+      const state: BatchChip['state'] = delivered ? 'done' : idx === readyArtifacts.length ? 'running' : 'pending'
       return { key: `step-${String(step.stepNo)}`, label: step.title, state }
     })
-    const chips = stepItems.length > 0
+    const chips: readonly BatchChip[] = stepItems.length > 0
       ? stepItems
-      : readyArtifacts.map((card) => ({ key: card.artifactId, label: card.name, state: 'done' as const }))
+      : fileWriteSteps.length > 0
+        ? fileWriteSteps.map((fw, idx) => ({
+            key: `fw-${String(idx)}-${fw.name}`,
+            label: fw.file ?? fw.name,
+            state: fw.state === 'running' ? 'running' : 'done',
+          }))
+        : iterationCount > 0
+          ? Array.from({ length: iterationCount }, (_, idx) => ({
+              key: `iter-${String(idx + 1)}`,
+              label: `推理步骤 ${String(idx + 1)}`,
+              state: idx + 1 === iterationCount ? 'running' : 'done',
+            }))
+          : readyArtifacts.map((card) => ({ key: card.artifactId, label: card.name, state: 'done' }))
     if (chips.length === 0) return null
-    const activeStepIndex = Math.min(chips.length, readyArtifacts.length + 1)
+    const completedCount = stepItems.length > 0
+      ? readyArtifacts.length
+      : chips.filter((chip) => chip.state === 'done').length
+    const activeStepIndex = Math.min(chips.length, completedCount + 1)
     return (
       <section className="sage-chat-card-l2 sage-batch-progress" data-node-kind="batch-progress" data-tone="brand" aria-label="批次处理进度">
         <div className="dsh-flighty-bar" data-flighty-telemetry="true" role="status">

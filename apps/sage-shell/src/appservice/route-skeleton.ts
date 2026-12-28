@@ -2241,6 +2241,22 @@ function parseKnowledgeWrite(body: string): KnowledgeBaseCreateRequest | undefin
       ...(record.clearApiKey === undefined ? {} : { clearApiKey: record.clearApiKey }),
     }
   }
+  if (record.kind === 'workspace-lock') {
+    const allowed = new Set(['kind', 'op', 'reason', 'passphrase', 'currentPassphrase'])
+    if (!Object.keys(record).every((k) => allowed.has(k))) return undefined
+    const op = record.op
+    if (op !== 'read' && op !== 'lock' && op !== 'unlock' && op !== 'set-passphrase') return undefined
+    if (record.reason !== undefined && (typeof record.reason !== 'string' || record.reason.length > 64)) return undefined
+    if (record.passphrase !== undefined && (typeof record.passphrase !== 'string' || record.passphrase.length > 256)) return undefined
+    if (record.currentPassphrase !== undefined && (typeof record.currentPassphrase !== 'string' || record.currentPassphrase.length > 256)) return undefined
+    return {
+      kind: 'workspace-lock',
+      op,
+      ...(record.reason === undefined ? {} : { reason: record.reason }),
+      ...(record.passphrase === undefined ? {} : { passphrase: record.passphrase }),
+      ...(record.currentPassphrase === undefined ? {} : { currentPassphrase: record.currentPassphrase }),
+    }
+  }
   if (record.kind === 'mcp-base-create') {
     const allowed = new Set(['kind', 'name', 'mcpServerName', 'scope', 'workspaceRefs', 'usageProtocol', 'unavailableFallbackText', 'recommendedPresetRef', 'ownershipScope', 'sourceRange'])
     if (!Object.keys(record).every((k) => allowed.has(k))) return undefined
@@ -2589,7 +2605,7 @@ function parseCredentialRequest(body: string): { readonly action: 'describe' | '
  *  an http(s) URL with no credentials/query/fragment, and 1..64 hand-entered model ids. The host
  *  re-checks the whole profile before it reaches the settings document. */
 function parseModelConfigRequest(body: string): {
-  readonly action: 'list' | 'save-route' | 'remove-route' | 'test-connection' | 'catalog' | 'set-default' | 'providers' | 'save-provider-models'
+  readonly action: 'list' | 'save-route' | 'remove-route' | 'test-connection' | 'test-draft' | 'catalog' | 'set-default' | 'providers' | 'save-provider-models'
   readonly route?: string
   readonly profile?: unknown
   readonly expectedRevision?: number
@@ -2597,6 +2613,9 @@ function parseModelConfigRequest(body: string): {
   readonly model?: string
   readonly reasoningEffort?: string
   readonly modelIds?: readonly string[]
+  readonly api?: 'openai-completions' | 'openai-responses' | 'anthropic-messages'
+  readonly baseURL?: string
+  readonly apiKey?: string
 } | undefined {
   let value: unknown
   try { value = JSON.parse(body) } catch { return undefined }
@@ -2604,7 +2623,7 @@ function parseModelConfigRequest(body: string): {
   const record = value as Record<string, unknown>
   const action = record.action
   if (action !== 'list' && action !== 'save-route' && action !== 'remove-route' && action !== 'test-connection'
-    && action !== 'catalog' && action !== 'set-default' && action !== 'providers' && action !== 'save-provider-models') return undefined
+    && action !== 'test-draft' && action !== 'catalog' && action !== 'set-default' && action !== 'providers' && action !== 'save-provider-models') return undefined
   const keys = Object.keys(record)
   const allowed = action === 'list' || action === 'catalog' || action === 'providers'
     ? ['action']
@@ -2614,10 +2633,41 @@ function parseModelConfigRequest(body: string): {
         ? ['action', 'route', 'expectedRevision']
         : action === 'test-connection'
           ? ['action', 'route']
-          : action === 'save-provider-models'
-            ? ['action', 'provider', 'modelIds']
-            : ['action', 'provider', 'model', 'reasoningEffort']
+          : action === 'test-draft'
+            ? ['action', 'provider', 'route', 'api', 'baseURL', 'apiKey']
+            : action === 'save-provider-models'
+              ? ['action', 'provider', 'modelIds']
+              : ['action', 'provider', 'model', 'reasoningEffort']
   if (!keys.every((key) => allowed.includes(key))) return undefined
+  if (action === 'test-draft') {
+    const provider = record.provider
+    const route = record.route
+    const api = record.api
+    const baseURL = record.baseURL
+    const apiKey = record.apiKey
+    if (provider !== undefined && (typeof provider !== 'string' || provider.trim() === '' || provider.length > 64)) return undefined
+    if (route !== undefined && (typeof route !== 'string' || route.trim() === '' || route.length > 64)) return undefined
+    if (api !== undefined && api !== 'openai-completions' && api !== 'openai-responses' && api !== 'anthropic-messages') return undefined
+    if (baseURL !== undefined) {
+      if (typeof baseURL !== 'string' || baseURL.trim() === '' || baseURL.length > 2048) return undefined
+      try {
+        const u = new URL(baseURL.trim())
+        if (u.protocol !== 'http:' && u.protocol !== 'https:') return undefined
+      } catch {
+        return undefined
+      }
+    }
+    if (apiKey !== undefined && (typeof apiKey !== 'string' || apiKey.length > 4096)) return undefined
+    if (provider === undefined && route === undefined && baseURL === undefined) return undefined
+    return {
+      action: 'test-draft',
+      ...(provider === undefined ? {} : { provider: provider.trim() }),
+      ...(route === undefined ? {} : { route: route.trim() }),
+      ...(api === undefined ? {} : { api }),
+      ...(baseURL === undefined ? {} : { baseURL: baseURL.trim() }),
+      ...(apiKey === undefined ? {} : { apiKey }),
+    }
+  }
   if (action === 'catalog' || action === 'providers') return { action }
   if (action === 'save-provider-models') {
     const provider = record.provider

@@ -313,7 +313,13 @@ export interface KnowledgeBasePairingInfo {
 }
 
 export type KnowledgeBaseCreate =
-  | { readonly state: 'saved', readonly baseId: string, readonly savedAt: string, readonly pairing?: KnowledgeBasePairingInfo }
+  | {
+    readonly state: 'saved'
+    readonly baseId: string
+    readonly savedAt: string
+    readonly pairing?: KnowledgeBasePairingInfo
+    readonly workspaceLock?: import('../security/workspace-lock-store.js').WorkspaceLockView
+  }
   | {
     readonly state: 'unavailable'
     readonly reason: 'knowledge-store-unavailable'
@@ -324,6 +330,8 @@ export type KnowledgeBaseCreate =
       | 'source-token-unknown' | 'source-token-expired' | 'source-token-kind' | 'source-drifted'
       | 'source-unsupported-binary' | 'document-parse-failed' | 'source-empty'
       | 'embedding-url-invalid' | 'embedding-model-invalid' | 'embedding-key-sealed-unavailable'
+      | 'workspace-lock-passphrase-required' | 'workspace-lock-passphrase-too-short'
+      | 'workspace-lock-invalid-passphrase' | 'workspace-lock-store-unavailable'
   }
 
 /**
@@ -338,7 +346,7 @@ export type KnowledgeBaseCreate =
  * same on-disk directory, which `writeKnowledgeBases` can only catch inside a single batch.
  */
 export function createKnowledgeBase(root: string, input: import('../../appservice/contracts.js').KnowledgeBaseCreateRequest): KnowledgeBaseCreate {
-  if (input.kind === 'install-extension' || input.kind === 'uninstall-extension' || input.kind === 'artifact-restore-version' || input.kind === 'runtime-capabilities-update' || input.kind === 'embedding-config-update' || input.kind === 'expert-binding-set' || input.kind === 'expert-binding-remove') {
+  if (input.kind === 'install-extension' || input.kind === 'uninstall-extension' || input.kind === 'artifact-restore-version' || input.kind === 'runtime-capabilities-update' || input.kind === 'embedding-config-update' || input.kind === 'workspace-lock' || input.kind === 'expert-binding-set' || input.kind === 'expert-binding-remove') {
     return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
   }
   if (input.kind === 'mcp-base-create') return createMcpKnowledgeBase(root, input)

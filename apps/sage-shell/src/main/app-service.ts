@@ -621,8 +621,17 @@ function createKnowledgeWriteRunner(options: SageAppServiceOptions): (request: K
                 baseId: outcome.baseId,
                 savedAt: outcome.savedAt,
                 ...(outcome.pairing === undefined ? {} : { pairing: outcome.pairing }),
+                ...(outcome.workspaceLock === undefined ? {} : { workspaceLock: outcome.workspaceLock }),
               },
             }
+          }
+          if (
+            outcome.reason === 'workspace-lock-passphrase-required'
+            || outcome.reason === 'workspace-lock-passphrase-too-short'
+            || outcome.reason === 'workspace-lock-invalid-passphrase'
+            || outcome.reason === 'workspace-lock-store-unavailable'
+          ) {
+            return { state: 'allowed' as const, value: { state: 'refused' as const, code: outcome.reason } }
           }
           // W9-B-2: deterministic skill-payload refusals are receipts, not outages —
           // they reach the caller under their own code instead of the generic store code.
