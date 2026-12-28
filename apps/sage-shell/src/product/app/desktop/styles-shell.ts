@@ -105,7 +105,7 @@ time, table, .sidebar-badge, .partition-count, kbd { font-variant-numeric: tabul
 .state-panel-icon { display: grid; place-items: center; width: 44px; height: 44px; margin-bottom: 8px; border-radius: 10px; background: var(--sage-raised); color: var(--sage-muted); }
 .state-panel[data-tone="unavailable"] .state-panel-icon { background: var(--sage-warning-soft); color: var(--sage-warning); }
 .state-panel[data-tone="denied"] .state-panel-icon,.content-review-diff-del{background:var(--sage-danger-soft);color:var(--sage-danger)}
-.state-panel[data-variant="card"] { padding: 24px 20px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-surface); box-shadow: none; justify-content: center; height: 100%; }
+.state-panel[data-variant="card"] { padding: 24px 20px; border: 1px solid var(--sage-border); border-radius: var(--sage-radius); background: var(--sage-surface); box-shadow: none; justify-content: center; height: 100%; }
 .state-panel h3 { font-size: var(--sage-fs-section); line-height: 24px; font-weight: 600; color: var(--sage-ink); text-wrap: balance; }
 .state-panel p { max-width: 30em; font-size: var(--sage-fs-body-sm); line-height: 22px; color: var(--sage-muted); text-wrap: pretty; }
 .state-panel-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 12px; }

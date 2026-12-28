@@ -52,7 +52,7 @@ export const SAGE_DESKTOP_MCP_CSS: string = `
 .wf-chip:hover { color: var(--sage-ink); background: var(--sage-raised); }
 .wf-chip.is-active { border-color: var(--sage-primary); background: var(--sage-primary); color: var(--sage-primary-text); }
 .wf-card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-.wf-card{flex-flow:column;gap:12px;min-height:144px;padding:16px;border-radius:10px;border:1px solid var(--sage-border);background:var(--sage-surface)}
+.wf-card{flex-flow:column;gap:12px;min-height:144px;padding:16px;border-radius:var(--sage-radius);border:1px solid var(--sage-border);background:var(--sage-surface)}
 .wf-card.is-active { border-color: var(--sage-ink); }
 .wf-card-head{align-items:flex-start;gap:8px}
 .wf-card-head-copy{gap:4px;min-width:0}
@@ -66,7 +66,7 @@ export const SAGE_DESKTOP_MCP_CSS: string = `
 .wf-status-pill { padding: 4px 8px; border-radius: 999px; background: var(--sage-raised); color: var(--sage-faint); font-size: var(--sage-fs-xs); font-weight: 600; white-space: nowrap; flex: none; }
 .wf-status-pill[data-status="live"] { border: 1px solid color-mix(in oklab, var(--sage-success) 35%, transparent); background: var(--sage-surface); color: var(--sage-success); }
 .wf-disabled-cta{padding:6px 12px;border-radius:6px;background:var(--sage-disabled);color:var(--sage-disabled-text);font-family:inherit;font-size:var(--sage-fs-body-sm);font-weight:500;cursor:not-allowed}
-.wf-empty-search{justify-content:center;padding:32px 24px;border-radius:10px;background:var(--sage-surface);text-align:center}
+.wf-empty-search{justify-content:center;padding:32px 24px;border-radius:var(--sage-radius);background:var(--sage-surface);text-align:center}
 .wf-empty-search h3 { margin: 0; font-size: var(--sage-fs-section); color: var(--sage-ink); }
 .wf-empty-search p { margin: 0; font-size: var(--sage-fs-body-sm); color: var(--sage-muted); }
 .wf-detail-drawer{gap:16px;padding:24px;color:var(--sage-ink)}

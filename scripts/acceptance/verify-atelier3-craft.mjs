@@ -3482,7 +3482,7 @@ async function main() {
       { id: '03', page: '新任务', scenario: 'm61-03-home-new-task', width: 1440, height: 900, ready: '.home-composer, .sage-desktop' },
       { id: '03d', page: '新任务', scenario: '03d-local-byok-activation', width: 1440, height: 900, ready: '.sage-desktop' },
       { id: '26', page: '新任务', scenario: 'm61-03-home-new-task', width: 1440, height: 900, ready: '.home-composer, .sage-desktop', openCmdK: true },
-      { id: 'A01', page: '工作流', scenario: 'm61-a01-workflows-home', width: 1440, height: 900, ready: '.workflows-pane, .sage-desktop' },
+      { id: 'A01', page: '工作流', scenario: 'm61-a01-workflows-home', width: 1440, height: 900, ready: '.workflows-pane, .sage-desktop', checkWfCardRadius: true },
       { id: 'A07', page: '新任务', scenario: 'm61-a07-session-running', width: 1440, height: 900, ready: '.sage-batch-progress, .sage-desktop' },
       { id: 'A07c', page: '新任务', scenario: 'action-dock-approval', width: 1440, height: 900, ready: '.sage-action-dock, .sage-desktop' },
       { id: 'A08e', page: '新任务', scenario: 'a08e-compliance-gate', width: 1440, height: 900, ready: '.sage-desktop' },
@@ -3497,6 +3497,7 @@ async function main() {
       { id: '106', page: '账号与设置', scenario: 'm4-77-enterprise-policy', width: 800, height: 900, ready: '.settings-shell, .settings-nav-trigger, .sage-desktop' },
     ]
     const d88ScreenResults = []
+    let d88WfCardRadius = null
     for (const sc of D88_SCREENS) {
       await browser.nav(harnessUrl({ page: sc.page, scenario: sc.scenario }), sc.width, sc.height, sc.ready)
       if (sc.openCmdK) {
@@ -3526,8 +3527,17 @@ async function main() {
           return { found: true, text: text.slice(0, 80), badgeText, hasLabel, hasDefaultBadge, pass: hasLabel && hasDefaultBadge };
         })()`)
       }
+      let wfCardRadius = null
+      if (sc.checkWfCardRadius) {
+        wfCardRadius = await browser.evalJson(`(() => {
+          const el = document.querySelector('.wf-card');
+          return el ? getComputedStyle(el).borderRadius.trim() : null;
+        })()`)
+        d88WfCardRadius = wfCardRadius
+      }
       const cardOk = settingsCard1 === null ? true : settingsCard1.pass
-      const screenPass = styleAttr === 'sage' && domAudit.pass && bleed.count === 0 && cardOk
+      const wfCardRadiusOk = sc.checkWfCardRadius ? wfCardRadius === '14px' : true
+      const screenPass = styleAttr === 'sage' && domAudit.pass && bleed.count === 0 && cardOk && wfCardRadiusOk
       d88ScreenResults.push({
         id: sc.id,
         scenario: sc.scenario,
@@ -3542,23 +3552,25 @@ async function main() {
         bleedCount: bleed.count,
         bleedHits: bleed.hits,
         ...(settingsCard1 !== null ? { settingsCard1 } : {}),
+        ...(sc.checkWfCardRadius ? { wfCardRadius } : {}),
         pass: screenPass,
       })
     }
     const d88PassedScreens = d88ScreenResults.filter((s) => s.pass).length
     const d88TotalBleed = d88ScreenResults.reduce((sum, s) => sum + s.bleedCount, 0)
-    const d88Pass = d88Probe.pass && d88PassedScreens === D88_SCREENS.length && d88TotalBleed === 0
+    const d88Pass = d88Probe.pass && d88PassedScreens === D88_SCREENS.length && d88TotalBleed === 0 && d88WfCardRadius === '14px'
     report.waveD88DefaultBusiness = {
       pass: d88Pass,
       probe: d88Probe,
+      wfCardRadius: d88WfCardRadius,
       passedScreens: d88PassedScreens,
       totalScreens: D88_SCREENS.length,
       totalBleedHits: d88TotalBleed,
       screens: d88ScreenResults,
     }
     if (!d88Pass) {
-      const bad = d88ScreenResults.filter((s) => !s.pass).map((s) => `${s.id}(style=${s.styleAttr},dom=${s.domPass},bleed=${s.bleedCount},card=${s.settingsCard1 ? s.settingsCard1.pass : 'n/a'})`)
-      failures.push(`waveD88DefaultBusiness failed (probe=${d88Probe.pass}, screens=${d88PassedScreens}/${D88_SCREENS.length}, bleed=${d88TotalBleed}, bad=[${bad.join(', ')}])`)
+      const bad = d88ScreenResults.filter((s) => !s.pass).map((s) => `${s.id}(style=${s.styleAttr},dom=${s.domPass},bleed=${s.bleedCount},card=${s.settingsCard1 ? s.settingsCard1.pass : 'n/a'},wfCardRadius=${s.wfCardRadius ?? 'n/a'})`)
+      failures.push(`waveD88DefaultBusiness failed (probe=${d88Probe.pass}, wfCardRadius=${String(d88WfCardRadius)}, screens=${d88PassedScreens}/${D88_SCREENS.length}, bleed=${d88TotalBleed}, bad=[${bad.join(', ')}])`)
     }
 
     // ------------------------------------------------------------------
@@ -3632,7 +3644,7 @@ async function main() {
   console.log(`Wave D7 : [${d7Summary}]`)
   const d8Summary = Object.entries(report.waveD8 ?? {}).map(([k, v]) => `${k}=${v?.pass ? 'PASS' : 'FAIL'}`).join(', ')
   console.log(`Wave D8 : [${d8Summary}]`)
-  console.log(`Wave D8.8: ${report.waveD88DefaultBusiness?.pass ? 'PASS' : 'FAIL'} (probe=${report.waveD88DefaultBusiness?.probe?.pass ? 'PASS' : 'FAIL'}, screens=${report.waveD88DefaultBusiness?.passedScreens ?? 0}/${report.waveD88DefaultBusiness?.totalScreens ?? 19}, bleed=${report.waveD88DefaultBusiness?.totalBleedHits ?? '?'})`)
+  console.log(`Wave D8.8: ${report.waveD88DefaultBusiness?.pass ? 'PASS' : 'FAIL'} (probe=${report.waveD88DefaultBusiness?.probe?.pass ? 'PASS' : 'FAIL'}, wfCardRadius=${report.waveD88DefaultBusiness?.wfCardRadius ?? 'missing'}, screens=${report.waveD88DefaultBusiness?.passedScreens ?? 0}/${report.waveD88DefaultBusiness?.totalScreens ?? 19}, bleed=${report.waveD88DefaultBusiness?.totalBleedHits ?? '?'})`)
   console.log(`Seals   : ${sealPaletteCheck.pass ? 'PASS' : 'FAIL'} (module=${sealPaletteCheck.coveredCount ?? 0}/53, DOM=${report.corePages.experts?.seals?.renderedSealCount ?? 0}/53)`)
   console.log(`Settings: ${report.corePages.settings?.pass ? 'PASS' : 'FAIL'} (rail=${report.corePages.settings?.rail?.count ?? 0}/12, indicator=${report.corePages.settings?.indicatorOk}, switches=${report.corePages.settings?.switches?.count ?? 0} @ 36x22)`)
   console.log(`800x900 : home=${report.collapsed800.home?.pass ? 'PASS' : 'FAIL'}, settings=${report.collapsed800.settings?.pass ? 'PASS' : 'FAIL'}`)

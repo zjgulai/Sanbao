@@ -101,7 +101,7 @@ export const SAGE_V2_DS1_CSS: string = `
 .u3-textarea{width:100%;min-width:0;padding:8px 10px;border:1px solid var(--sage-border);border-radius:8px;background:var(--sage-surface);color:var(--sage-ink);resize:vertical}
 .u3-verdict-tabs { display: inline-flex; gap: 4px; flex-wrap: wrap; }
 .u3-verdict-grid[data-mode="approved"], .u3-verdict-grid[data-mode="rejected"] { grid-template-columns: 1fr; }
-.u3-verdict-card{gap:10px;padding:14px;border:1px solid var(--sage-border);border-radius:10px;background:var(--sage-surface)}
+.u3-verdict-card{gap:10px;padding:14px;border:1px solid var(--sage-border);border-radius:var(--sage-radius);background:var(--sage-surface)}
 }
 @media (max-width: 860px) {
   .sage-desktop {
