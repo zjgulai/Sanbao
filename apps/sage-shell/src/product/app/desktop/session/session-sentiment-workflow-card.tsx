@@ -286,7 +286,7 @@ export function SessionSentimentWorkflowCard({
                   <span className="control-note">
                     {unlocked
                       ? '已替换为食品接触级合规表达，已解锁复制与导出。'
-                      : '检测到「零细菌」绝对化表达，需替换为安全表达后解锁。'}
+                      : '存在「零细菌」绝对化表达，需替换为安全表达后解锁。'}
                   </span>
                 </div>
                 <div className="control-actions">

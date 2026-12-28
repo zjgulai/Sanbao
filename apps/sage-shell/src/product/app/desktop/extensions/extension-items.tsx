@@ -166,12 +166,16 @@ export function BuiltinConnectorGrid({ query, category = 'all', onOpen }: {
   return <section className="preset-skills" aria-label="内置连接器">
     <p className="page-note extensions-section-label">内置连接器 · {String(entries.length)} 项 · 均未配置</p>
     <div className="market-snapshot-grid" role="region" aria-label="内置连接器列表">
-      {entries.map((entry) => <ExtensionCard key={entry.id} id={entry.id} title={entry.name}
-        badges={[{ label: '内置', badge: 'origin' }, { label: '未配置', badge: 'state' }]}
-        description={entry.tools.map((t) => t.description).join('；')}
-        note={entry.id}
-        facts={[{ label: '工具', value: `${String(entry.tools.length)} 个` }]}
-        onOpen={() => onOpen(entry.id)} />)}
+      {entries.map((entry) => {
+        const cat = inferConnectorSystemCategory({ id: entry.id })
+        const catLabel = CONNECTOR_SYSTEM_CATEGORIES.find((c) => c.id === cat)?.label ?? '官方内置'
+        return <ExtensionCard key={entry.id} id={entry.id} title={entry.name}
+          badges={[{ label: '内置', badge: 'origin' }, { label: '未配置', badge: 'state' }]}
+          description={entry.tools.map((t) => t.description).join('；')}
+          note={`${catLabel} · 官方内置连接器`}
+          facts={[{ label: '工具', value: `${String(entry.tools.length)} 个` }]}
+          onOpen={() => onOpen(entry.id)} />
+      })}
     </div>
   </section>
 }
@@ -290,8 +294,9 @@ export function BuiltinConnectorDetail({ id, onBack, onAddConnector }: {
 }): ReactNode {
   const tools = BUILTIN_MCP_TOOL_SCHEMAS[id] ?? []
   const name = builtinConnectorName(id)
+  const catLabel = CONNECTOR_SYSTEM_CATEGORIES.find((c) => c.id === inferConnectorSystemCategory({ id }))?.label ?? '官方内置'
   return <ExtensionDetailShell backLabel="连接器" title={name}
-    meta={`${id} · 内置 · 未配置`}
+    meta={`${catLabel} · 内置 · 未配置`}
     ariaLabel={`${name}连接器详情`} onBack={onBack}>
     <section className="extension-detail-section" aria-label="工具列表">
       <h2>包含的工具 <span>{String(tools.length)}</span></h2>

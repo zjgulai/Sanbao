@@ -214,7 +214,7 @@ export function buildU3ScenarioWireState(scenarioId: U3ScenarioId): HarnessScena
   const assistantIntro: Readonly<Record<U3ScenarioId, string>> = {
     'a13b-usage-ledger-refunds': '已打开用量明细与退款记录视图。',
     'ds3-a05d-quote-expired': '上一份报价已超过 30 分钟有效期并自动释放预留，请重新计算报价后再启动审核。',
-    'ds3-a05e-topup-ready-resume': '检测到你的 credits 已补足，5 张待审图片也已保留在会话中。确认后我将立即继续执行「工业级内容审核」。',
+    'ds3-a05e-topup-ready-resume': '你的 credits 已补足，5 张待审图片也已保留在会话中。确认后我将立即继续执行「工业级内容审核」。',
     'ds3-a07f-interrupted-retry': '审核第 3 张（场景-03.jpg）时连接超时，前 2 张结果与 5 张原图均已本地缓存，本次实扣 0 credits。',
     'ds3-a08f-partial-delivery': '已完成 5 张图片审核：其中 4 张交付合格审核报告，第 5 张（细节-05.jpg）因原图清晰度不达标未生成报告，系统已按合格数量实扣并自动退回差额。',
     'ds2-a10d-appeal-supplement-modal': '申诉单 #AP-20261202-03 正在运营复核中，可在补充窗口内追加举证材料。',

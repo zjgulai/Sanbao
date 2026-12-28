@@ -19,6 +19,7 @@ function M61OnboardingSurface(): ReactNode {
   const [settings] = useState(() => createSettingsController())
   const [preferences] = useState(() => createDevicePreferencesController())
   const [credential] = useState(() => createInstanceCredentialController())
+  useEffect(() => { void preferences.refresh() }, [preferences])
   return (
     <DesktopLocaleProvider locale="zh">
       <OnboardingPage

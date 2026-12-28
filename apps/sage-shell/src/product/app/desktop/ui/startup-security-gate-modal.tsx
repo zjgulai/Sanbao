@@ -45,7 +45,7 @@ const GATE_COPY: Readonly<Record<StartupSecurityGateCode, { readonly title: stri
     summary: '当前数据目录处于待受控恢复状态，Sage 未自动改写或认领既有文件。可切换独立空目录继续，或打开数据目录核对。',
   },
   'non-empty-unbound-dir': {
-    title: '检测到未绑定归属的非空目录',
+    title: '发现未绑定归属的非空目录',
     summary: '该目录已包含历史文件且尚未建立归属封印。为保护既有资料，Sage 不会自动认领或写入；请手动确认归属、另选空目录，或取消退出。',
   },
   keychain_unseal_failed: {

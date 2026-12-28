@@ -64,7 +64,7 @@ function describeUpdaterStatus(updater: DesktopAppUpdaterStatus | undefined, loc
     default:
       return locale === 'en'
         ? { headline: 'Automatic updates ready', detail: `Current version ${updater.currentVersion}. Click Check for Updates to query the release feed.` }
-        : { headline: '自动更新已就绪', detail: `当前版本 ${updater.currentVersion}，点击右侧按钮检查公证更新。` }
+        : { headline: '自动更新已就绪', detail: `当前版本 ${updater.currentVersion}，可随时手动检查公证更新。` }
   }
 }
 

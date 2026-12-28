@@ -63,21 +63,54 @@ html:root .sage-desktop.sage-desktop :is(
     .sidebar-row, .sidebar-label-link, .workspace-row,
     .sidebar-tree-workspace, .sidebar-tree-matter, .sidebar-tree-more
   ) { min-height: 36px; height: auto; }
+  .account-row { min-height: 52px; height: auto; padding: 6px 10px; }
   :is(
     .plugin-drawer, .wf-detail-drawer, .connector-drawer,
     .inbox-channels-drawer, .sage-side-chat-drawer
   ) button { min-height: 36px; white-space: nowrap; }
   :is(
     .tnum, .ds1-num, .enterprise-num, .d7-pkv, .usage-kpi-value,
-    .u3-kpi-tile strong, .excel-diff-table td, .u3-ledger-table td.is-num
-  ) { white-space: nowrap; }
+    .u3-kpi-tile strong, .u3-kpi-tile > span, .u3-status-pill,
+    .sg-status-dot, .sg-status-dot-label,
+    .excel-diff-table td, .u3-ledger-table td.is-num
+  ) { white-space: nowrap; flex-shrink: 0; }
+  .u3-kpi-grid, .u3-kpi-grid.is-3 { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
   :is(
     .product-surface, .home-page, .settings-pane, .settings-shell, .wf-card-grid, .wf-card,
     .d7-pg, .d7-ps, .d7-ptw, .usage-ledger-tiles, .u3-kpi-grid, .inbox-workbench-split,
     .inbox-decision-pane, .sg-page-header, .sg-page-header-text, .sg-page-header-actions
   ) { min-width: 0; }
 }
+.sage-desktop .session-header-zone0 .shell-status[data-runtime="ready"]:not([data-stale-offline="true"]) { display: none; }
+.sage-desktop .usage-card .orch-swimlane-row { border: 0; background: var(--sage-raised); }
+.sage-desktop .u3-ledger-table :is(th, td:nth-child(3), td.is-num) { white-space: nowrap; overflow-wrap: normal; }
+.sage-desktop .home-page:has(.session-page.is-stage-open) .composer-bindings:has(.dsh-runtime-bar) {
+  flex-wrap: nowrap; gap: 6px;
+}
+.sage-desktop .home-page:has(.session-page.is-stage-open) .composer-bindings:has(.dsh-runtime-bar) > :is(.composer-binding-host, .composer-binding-static, .composer-autonomy-badge) {
+  display: none;
+}
+.sage-desktop .home-page:has(.session-page.is-stage-open) .composer-bindings:has(.dsh-runtime-bar) .composer-bindings-right {
+  margin-left: 0; flex: 1 1 auto; min-width: 0; justify-content: space-between;
+}
+.sage-desktop .home-page:has(.session-page.is-stage-open) .composer-bindings:has(.dsh-runtime-bar) .dsh-runtime-bar {
+  flex-wrap: nowrap; flex: 1 1 auto; min-width: 0; gap: 6px;
+}
+.sage-desktop .home-page:has(.session-page.is-stage-open) .composer-bindings:has(.dsh-runtime-bar) .dsh-runtime-summary {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 @media (max-width: 1199px) and (min-width: 900px) {
+  .sage-desktop:is(.product-window, [data-content-width]) .home-page:has(.session-page.is-stage-open) .home-composer.home-composer--session {
+    width: calc(100% - 584px); max-width: calc(100% - 580px); margin: 0 auto 16px 12px;
+  }
+  .sage-desktop .home-page:has(.session-page.is-stage-open) .composer-atelier-island { padding: 10px 10px 8px; }
+  .sage-desktop .home-page:has(.session-page.is-stage-open) .composer-toolbar { flex-wrap: nowrap; gap: 6px; }
+  .sage-desktop .home-page:has(.session-page.is-stage-open) .composer-tools { gap: 4px; flex-wrap: nowrap; }
+  .sage-desktop .home-page:has(.session-page.is-stage-open) .composer-entry { padding: 0 8px; gap: 4px; font-size: var(--sage-fs-xs); }
+  .sage-desktop .home-page:has(.session-page.is-stage-open) .composer-newline-hint { display: none; }
+  .sage-desktop .home-page:has(.session-page.is-stage-open) .composer-bindings { padding-top: 8px; gap: 4px; flex-wrap: nowrap; }
+  .sage-desktop .home-page:has(.session-page.is-stage-open) .dsh-permission-badge { padding: 2px 6px; flex-shrink: 0; }
+  .sage-desktop .home-page:has(.session-page.is-stage-open) .composer-advanced-toggle { padding: 3px 6px; gap: 3px; font-size: var(--sage-fs-xs); white-space: nowrap; flex-shrink: 0; }
   .sage-desktop:has(.session-page.is-stage-open) .product-sidebar:not(.is-stage-sidebar-expanded) {
     width: 52px; flex: 0 0 52px; overflow: hidden;
   }

@@ -401,7 +401,7 @@ export function buildH2ScenarioWireState(
         }],
         transcript: [
           { role: 'user', text: '拉取德国站近 30 天商品曝光与退货原因明细。', source: 'history', at: AT_1, attachments: [], messageRef: 'req-h2-a07e' },
-          { role: 'assistant', text: '检测到当前尚未完成德国站店铺只读授权，请通过会话内「首次需要店铺数据」引导卡跳转连接器页面授权，授权完成后可直接返回本会话继续。', source: 'history', at: AT_2, attachments: [] },
+          { role: 'assistant', text: '当前尚未完成德国站店铺只读授权，请通过会话内「首次需要店铺数据」引导卡跳转连接器页面授权，授权完成后可直接返回本会话继续。', source: 'history', at: AT_2, attachments: [] },
         ],
         turns: [],
         toolResults: { state: 'read', results: [] },

@@ -31,13 +31,13 @@ export const SAGE_DESKTOP_UI_CSS: string = `
 :is(.sg-status-dot,.sg-info-popover-wrap,.sg-info-popover-trigger,.sg-segmented,.sg-switch){display:inline-flex;align-items:center}
 .sg-checkbox input:focus-visible + .sg-checkbox-box, .sg-switch:focus-visible, .sg-choice-chip:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--sage-focus); }
 .sg-checkbox input:disabled + .sg-checkbox-box { border-color: var(--sage-disabled); background: var(--sage-disabled); color: var(--sage-disabled-text); }
-.sg-status-dot{gap:6px;color:var(--sage-muted)}
+.sg-status-dot{gap:6px;color:var(--sage-muted);white-space:nowrap;flex-shrink:0}
 .sg-status-dot-mark{width:6px;height:6px;background:var(--sage-faint)}
 .sg-status-dot[data-tone="success"] .sg-status-dot-mark { background: var(--sage-success); }
 .sg-status-dot[data-tone="warning"] .sg-status-dot-mark { background: var(--sage-warning); }
 .sg-status-dot[data-tone="danger"] .sg-status-dot-mark { background: var(--sage-danger); }
 .sg-status-dot[data-tone="neutral"] .sg-status-dot-mark { background: var(--sage-faint); }
-.sg-status-dot-label { color: inherit; line-height: 1.4; }
+.sg-status-dot-label { color: inherit; line-height: 1.4; white-space: nowrap; flex-shrink: 0; }
 .sg-info-popover-wrap{position:relative}
 .sg-info-popover-trigger{justify-content:center;width:16px;height:16px;min-width:16px;min-height:16px;padding:0;background:var(--sage-raised);color:var(--sage-faint);line-height:1;cursor:pointer}
 .sg-info-popover-trigger:hover:not(:disabled) { background: var(--sage-overlay); color: var(--sage-ink); }
