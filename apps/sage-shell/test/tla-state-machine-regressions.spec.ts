@@ -579,8 +579,8 @@ describe('TLA+ formal model regressions (P0/P1)', () => {
     expect(existsSync(join(dir, 'main.1.log'))).toBe(true)
   })
 
-  it('Stage 1: default style is fashion-editorial and GET /.sage/state returns ETag + 304 Not Modified on unchanged reads', async () => {
-    expect(DEFAULT_DISPLAY_PREFERENCE_VALUES.style).toBe('fashion-editorial')
+  it('Stage 1: default style is sage and GET /.sage/state returns ETag + 304 Not Modified on unchanged reads', async () => {
+    expect(DEFAULT_DISPLAY_PREFERENCE_VALUES.style).toBe('sage')
     const req1 = new Request('dsh-app://app/.sage/state', { method: 'GET' })
     const res1 = await wrapStateResponseWithEtag(
       req1,

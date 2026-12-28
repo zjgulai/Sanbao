@@ -81,8 +81,8 @@ describe('device preference controller', () => {
       'data-sage-theme-requested': 'unknown',
       'data-sage-theme-effective': 'unknown',
       'data-sage-density': 'unknown',
-      // Unread style defaults to `fashion-editorial` (时尚 · 编辑), matching the shipped default.
-      'data-sage-style': 'fashion-editorial',
+      // Unread style defaults to `sage` (商务 · 稳重), matching the shipped ADR-0730 default.
+      'data-sage-style': 'sage',
     })
     await controller.refresh()
     expect(attributes).toEqual({
@@ -98,7 +98,7 @@ describe('device preference controller', () => {
       'data-sage-theme-requested': 'unknown',
       'data-sage-theme-effective': 'unknown',
       'data-sage-density': 'unknown',
-      'data-sage-style': 'fashion-editorial',
+      'data-sage-style': 'sage',
     })
   })
 

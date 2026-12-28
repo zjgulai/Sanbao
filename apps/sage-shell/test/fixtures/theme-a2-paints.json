@@ -5,52 +5,52 @@
       "mode": "light",
       "tokens": {
         "canvas": {
-          "value": "#ffffff",
+          "value": "#f8fafc",
           "property": "fills",
           "opacity": 1
         },
         "sidebar": {
-          "value": "#f4f6f9",
+          "value": "#eff3f7",
           "property": "fills",
           "opacity": 1
         },
         "border": {
-          "value": "#dce5ee",
+          "value": "#e2e8f0",
           "property": "strokes",
           "opacity": 1
         },
         "ink": {
-          "value": "#0f151c",
+          "value": "#0f172a",
           "property": "fills",
           "opacity": 1
         },
         "muted": {
-          "value": "#424e5c",
+          "value": "#3e4c5e",
           "property": "fills",
           "opacity": 1
         },
         "tertiary": {
-          "value": "#5a6675",
+          "value": "#556270",
           "property": "fills",
           "opacity": 1
         },
         "raised": {
-          "value": "#e5ebf3",
+          "value": "#e8eef5",
           "property": "fills",
           "opacity": 1
         },
         "action": {
-          "value": "#396397",
+          "value": "#0f172a",
           "property": "fills",
           "opacity": 1
         },
         "actionText": {
-          "value": "#ffffff",
+          "value": "#f8fafc",
           "property": "fills",
           "opacity": 1
         },
         "accent": {
-          "value": "#c8102e",
+          "value": "#396397",
           "property": "fills",
           "opacity": 1
         },
@@ -65,7 +65,7 @@
           "opacity": 1
         },
         "link": {
-          "value": "#0f151c",
+          "value": "#0f172a",
           "property": "fills",
           "opacity": 1
         },
@@ -80,12 +80,12 @@
           "opacity": 1
         },
         "selectedSurface": {
-          "value": "#ebf1f8",
+          "value": "#e8eff8",
           "property": "fills",
           "opacity": 1
         },
         "focusBorder": {
-          "value": "#0f151c",
+          "value": "#396397",
           "property": "strokes",
           "opacity": 1
         }
@@ -490,67 +490,67 @@
       "mode": "dark",
       "tokens": {
         "canvas": {
-          "value": "#0f151c",
+          "value": "#111822",
           "property": "fills",
           "opacity": 1
         },
         "sidebar": {
-          "value": "#151d26",
+          "value": "#0b1017",
           "property": "fills",
           "opacity": 1
         },
         "border": {
-          "value": "#2a3644",
+          "value": "#253245",
           "property": "strokes",
           "opacity": 1
         },
         "ink": {
-          "value": "#f0f4f8",
+          "value": "#f1f5f9",
           "property": "fills",
           "opacity": 1
         },
         "muted": {
-          "value": "#b4c0ce",
+          "value": "#b6c2d2",
           "property": "fills",
           "opacity": 1
         },
         "tertiary": {
-          "value": "#98a6b8",
+          "value": "#97a6ba",
           "property": "fills",
           "opacity": 1
         },
         "raised": {
-          "value": "#2b3849",
+          "value": "#1e293a",
           "property": "fills",
           "opacity": 1
         },
         "action": {
-          "value": "#7aa3d9",
+          "value": "#f1f5f9",
           "property": "fills",
           "opacity": 1
         },
         "actionText": {
-          "value": "#0f151c",
+          "value": "#0f172a",
           "property": "fills",
           "opacity": 1
         },
         "accent": {
-          "value": "#f25f71",
+          "value": "#7aa5dc",
           "property": "fills",
           "opacity": 1
         },
         "accentText": {
-          "value": "#0f151c",
+          "value": "#0f172a",
           "property": "fills",
           "opacity": 1
         },
         "selectionMark": {
-          "value": "#396397",
+          "value": "#7aa5dc",
           "property": "fills",
           "opacity": 1
         },
         "link": {
-          "value": "#f0f4f8",
+          "value": "#f1f5f9",
           "property": "fills",
           "opacity": 1
         },
@@ -565,12 +565,12 @@
           "opacity": 1
         },
         "selectedSurface": {
-          "value": "#1c2a3b",
+          "value": "#1a283b",
           "property": "fills",
           "opacity": 1
         },
         "focusBorder": {
-          "value": "#f0f4f8",
+          "value": "#7aa5dc",
           "property": "strokes",
           "opacity": 1
         }

@@ -2483,7 +2483,7 @@ export const DEFAULT_DISPLAY_PREFERENCE_VALUES: DisplayPreferenceValues = {
   terminalTheme: 'follow',
   fileIcons: 'product',
   iconAppearance: 'system',
-  style: 'fashion-editorial',
+  style: 'sage',
 }
 
 /** ADR-0619: the effective density keeps the two shipped geometry values. */

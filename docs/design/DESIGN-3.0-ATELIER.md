@@ -323,3 +323,44 @@ $$\mathbf{R_{\text{outer}} = R_{\text{inner}} + P} \quad \Longleftrightarrow \qu
 | **M08** | 金融与计数 `tabular-nums` | 遍历所有带数值/货币/倍数/百分比/`credits`/计数文本的节点，核查 `getComputedStyle(el).fontVariantNumeric`。 | `tabular-nums` 覆盖率 `=== 100%` |
 | **M09** | 卡片描述行数与画布留白 | ① 每张卡片描述区高度 `scrollHeight <= 2 * lineHeight + 2px`；② 计算主工作区未被文本/实色卡片占据的宣纸画布留白像素占比（首页与目录页）。 | 描述 `<= 2` 行；画布留白 `>= 35%` |
 | **M10** | 锁定侧栏、12 项设置、全小写 `credits` 与零内部黑话 | ① 校验左侧栏 4 大分区与 12 项 V2 设置名逐字一致；② 全页可见文本匹配 `/\bCredits\b/` 必须为 `0`；③ 全页可见文本匹配内部黑话正则 `/DSH\|Harness\|Host\|Matter\|Playbook\|Trigger\|Qoder\|matterRef\|sessionId\|回读\|投影/` 必须为 `0`。 | 拓扑 100% 匹配；违禁词与大写 `Credits` `=== 0` |
+
+---
+
+## 第 8 章：ADR-0730 (Wave D8.8) 默认出货商务主题（`sage` · 商务 · 稳重 · `14px`）
+
+> **状态**：Wave D8.8（`ADR-0730`）正式定版为出货默认视觉身份。原 `fashion-editorial`（温润 · 工坊 · Atelier 3.0 · `12px`）第 1–7 章全部表项与 Hex **完整保留**，作为内置主题及 Stitch 162 屏参考基线。
+
+### 8.1 默认主题定位与防串色约束
+- **默认主题 ID**：`sage`（中文名：`商务 · 稳重`，外观页 `.style-card` 首卡带 `默认` 徽标）
+- **基准圆角**：`--sage-radius: 14px`（卡片/浮层圆角；控件 `8px`、弹窗 `16px`、胶囊 `999px` 保持同心契约）
+- **防串色铁律**：无 `theme` URL 参数加载时，运行时 `data-sage-style` 必须解析为 `'sage'`，可见计算样式零陶泥/暖宣纸串色（禁用 RGB `(184,90,58)`、`(224,122,87)`、`(243,240,234)`、`(252,251,248)`、`(239,236,229)`、`(234,228,218)`、`(239,234,225)`、`(247,235,229)`；仅允许外观页非 `sage` 主题预览缩略卡内出现自身配色）。
+
+### 8.2 浅/深色核心 Token 权威表（`sage` · 商务 · 稳重）
+
+| 角色 / 层级 | 浅色 Hex（Cool Slate） | 深色 Hex（Midnight Slate） | 用途 |
+| :--- | :--- | :--- | :--- |
+| **S0 侧栏底轨** (`--sage-sidebar`) | `#EFF3F7` | `#0B1017` | 左侧锁定导航轨、设置 210px 内轨 |
+| **S1 主画布** (`--sage-canvas`) | `#F8FAFC` | `#111822` | 主工作区画布、首页底面、叙事流底面 |
+| **S2 浮纸卡片** (`--sage-surface`) | `#FFFFFF` | `#17202E` | 静态卡片、Composer 底面、选中浮卡 |
+| **边框** (`--sage-border`) | `#E2E8F0` | `#253245` | `S2` 卡片外框、控件描边 |
+| **S3 次级槽** (`--sage-raised`) | `#E8EEF5` | `#1E293A` | Tonal 次钮、输入槽、表头、用户底枕 |
+| **S4 浮层** (`--sage-s4`) | `#FFFFFF` | `#222F42` | `⌘K` 命令面板、ActionDock、弹窗浮层 |
+| **S4 边框** (`--sage-s4-border`) | `#CBD5E1` | `#33445C` | 浮层外框、强分隔线 |
+| **发丝线** (`--sage-divider-hairline`) | `#E6ECF2` | `#1D2738` | 行间分隔、卡片内部细线 |
+| **主墨色** (`--sage-ink` / `--sage-primary`) | `#0F172A` | `#F1F5F9` | 标题、正文、主动作按钮（浅底深墨 / 深底冰白） |
+| **主钮悬停** (`--sage-brand-action-hover`) | `#1E293B` | `#93B7E5` | 品牌动作按钮悬停实色（`primary-hover` 深色为 `#E2E8F0`） |
+| **品牌锚点** (`--sage-brand` / `--sage-focus`) | `#396397` | `#7AA5DC` | 焦点环、设置左竖标、未读与品牌强调 |
+| **品牌柔底** (`--sage-brand-soft`) | `#E8EFF8` | `#1A283B` | 柔和品牌胶囊底面 |
+| **标签文本** (`--sage-tag-text`) | `#2C507D` | `#B8D2F2` | 品牌柔底上的高对比标签前景 |
+| **悬停叠层** (`--sage-overlay`) | `#DDE6F0` | `#253347` | 次钮与列表悬停叠层 |
+| **按压叠层** (`--sage-action-pressed`) | `#CFDBE8` | `#2D3D54` | 次钮按压实色 |
+| **实体禁用底** (`--sage-disabled`) | `#EBF0F5` | `#1E293A` | 禁用态实色底（严禁 `opacity < 1`） |
+| **实体禁用字** (`--sage-disabled-text`) | `#556270` | `#97A6BA` | 禁用态与次要信息实色文字 |
+| **次级说明 / 辅助文字** (`muted` / `faint`) | `#3E4C5E` / `#556270` | `#B6C2D2` / `#97A6BA` | 副标题、时间戳、元数据（`tabular-nums`） |
+| **占位文字** (`quaternary`) | `#94A3B8` | `#47586E` | 占位符提示色阶 |
+| **三语义主色** (`success` / `warning` / `danger`) | `#1F7A54` / `#B46914` / `#B53D24` | `#3FB884` / `#E29A3B` / `#E86F54` | 全主题统一语义状态色 |
+| **三语义柔底** (`success/warning/danger-soft`) | `#EDF6F1` / `#FBF4E9` / `#FAEDED` | `#142620` / `#272015` / `#291A1E` | Tag 18 与内联提示柔底 |
+
+### 8.3 双轨验收口径
+- **默认出货轨（`sage` · 无 `theme` 参数）**：`verify-atelier3-craft.mjs` 新增 `waveD88DefaultBusiness` 检查 19 屏默认渲染、DOM 审计与零暖/陶泥串色扫描；`audit-stitch-vs-sanbao-parity.mjs` 新增 `defaultBusinessProbe` 默认首屏探针。
+- **参考基线轨（`fashion-editorial` · 显式参数）**：保留 `10/10` 表面循环与 Stitch `162/162` 全量对照基线零回归。

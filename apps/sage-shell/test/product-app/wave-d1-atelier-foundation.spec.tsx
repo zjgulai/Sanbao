@@ -256,7 +256,7 @@ describe('Wave D1 Atelier 3.0 Foundation (ADR-0721)', () => {
     }
     expect(counts).toEqual({ 1: 8, 2: 8, 3: 7, 4: 15, 5: 9, 6: 6 })
     expect(resolveExpertSealMeta('AGT-043').id).toBe(5)
-    expect(EXPERT_SEAL_DOMAINS[1].mineral).toBe('陶泥朱砂')
+    expect(EXPERT_SEAL_DOMAINS[1].mineral).toBe('石板青黛')
     expect(EXPERT_SEAL_DOMAINS[5].mineral).toBe('烟霞绛紫')
     // Custom experts resolve deterministically in 1..6
     const customDomain = resolveExpertSealDomain('CUSTOM-EXPERT-01')

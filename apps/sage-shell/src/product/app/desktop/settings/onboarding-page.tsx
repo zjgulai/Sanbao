@@ -46,8 +46,8 @@ const THEME_OPTIONS: readonly { readonly value: ThemeChoice; readonly label: str
 /** Figma 2333:242 (帧 02 主题风格): five named style identities persisted onto device-preferences.style. */
 const STYLE_OPTIONS: readonly { readonly value: StyleChoice; readonly label: string }[] = [
   { value: 'sage', label: '商务 · 稳重' },
-  { value: 'sharp-electric', label: '新锐 · 电光' },
   { value: 'fashion-editorial', label: '时尚 · 编辑' },
+  { value: 'sharp-electric', label: '新锐 · 电光' },
   { value: 'comfortable-legible', label: '舒适 · 易读' },
   { value: 'minimal-focus', label: '极简 · 专注' },
 ]
@@ -112,7 +112,7 @@ export function OnboardingPage({ controller, preferences, credential, onFinished
   const [channels, setChannels] = useState<readonly string[]>([])
   const [categories, setCategories] = useState<readonly string[]>([])
   const [theme, setTheme] = useState<ThemeChoice>('system')
-  const [styleChoice, setStyleChoice] = useState<StyleChoice>('fashion-editorial')
+  const [styleChoice, setStyleChoice] = useState<StyleChoice>('sage')
   const [status, setStatus] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 

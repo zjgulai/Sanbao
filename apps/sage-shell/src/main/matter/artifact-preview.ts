@@ -239,7 +239,7 @@ export function buildTextDocument(input: {
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">
 <style>
 :root { color-scheme: light dark; --pv-canvas: #fbfaf7; --pv-surface: #ffffff; --pv-raised: #f4f0e8; --pv-ink: #111111; --pv-muted: #4f4a43; --pv-border: #dfd9ce; --pv-accent: #c81e34; --pv-accent-soft: #faeded; }
-@media (prefers-color-scheme: dark) { :root { --pv-canvas: #0e0d0c; --pv-surface: #1a1815; --pv-raised: #221f1b; --pv-ink: #f3f0ea; --pv-muted: #bdb6aa; --pv-border: #342f29; --pv-accent: #f25f71; --pv-accent-soft: #2a1919; } }
+@media (prefers-color-scheme: dark) { :root { --pv-canvas: #111822; --pv-surface: #17202e; --pv-raised: #1e293a; --pv-ink: #f1f5f9; --pv-muted: #b6c2d2; --pv-border: #253245; --pv-accent: #f25f71; --pv-accent-soft: #2a1919; } }
 body { margin: 0; padding: 1.5rem 2rem; background: var(--pv-canvas); color: var(--pv-ink); font: 14px/1.68 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Noto Sans SC", sans-serif; }
 header { display: flex; gap: 1rem; align-items: baseline; padding-bottom: .75rem; border-bottom: 1px solid var(--pv-border); margin-bottom: 1.1rem; color: var(--pv-muted); font-size: .78rem; }
 header h1 { font-size: 1rem; font-weight: 600; color: var(--pv-ink); margin: 0; }
@@ -291,7 +291,7 @@ export function buildImageDocument(input: {
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">
 <style>
 :root { color-scheme: light dark; --pv-canvas: #fbfaf7; --pv-surface: #ffffff; --pv-raised: #f4f0e8; --pv-ink: #111111; --pv-muted: #4f4a43; --pv-border: #dfd9ce; }
-@media (prefers-color-scheme: dark) { :root { --pv-canvas: #0e0d0c; --pv-surface: #1a1815; --pv-raised: #221f1b; --pv-ink: #f3f0ea; --pv-muted: #bdb6aa; --pv-border: #342f29; } }
+@media (prefers-color-scheme: dark) { :root { --pv-canvas: #111822; --pv-surface: #17202e; --pv-raised: #1e293a; --pv-ink: #f1f5f9; --pv-muted: #b6c2d2; --pv-border: #253245; } }
 body { margin: 0; padding: 1.2rem; background: var(--pv-canvas); color: var(--pv-ink); font: 12px/1.6 -apple-system, BlinkMacSystemFont, "Noto Sans SC", sans-serif; display: grid; gap: .8rem; }
 header { color: var(--pv-muted); }
 .zoom { display: flex; gap: .5rem; align-items: center; color: var(--pv-muted); }

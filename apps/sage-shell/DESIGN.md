@@ -1,64 +1,64 @@
 ---
 version: 3.0-atelier
 name: Sage Desktop Atelier
-description: Task-oriented editorial desktop workstation (Atelier 3.0) unifying Editorial Alabaster light and Anodized Obsidian dark surfaces, 5-level solid tonal surface ladder, 92/6/2 color economy, concentric radii, WCAG AA/high-contrast accessibility, and Chromium 136+ CSS primitives.
+description: Business-oriented desktop workstation (ADR-0730 · Wave D8.8 default sage 商务 · 稳重 theme) unifying Cool Slate light and Midnight Slate dark surfaces, 5-level solid tonal surface ladder, deep slate-blue signal restraint, concentric 14px card radii, WCAG AA/high-contrast accessibility, and Chromium 136+ CSS primitives. Preserves Atelier 3.0 fashion-editorial (12px) as a built-in theme and Stitch 162-screen reference baseline.
 colors:
-  primary: "#1c1917"
-  on-primary: "#fcfbf8"
-  primary-hover: "#2e2a26"
-  brand: "#b85a3a"
-  unread: "#b85a3a"
+  primary: "#0f172a"
+  on-primary: "#f8fafc"
+  primary-hover: "#1e293b"
+  brand: "#396397"
+  unread: "#396397"
   on-brand: "#ffffff"
-  canvas: "#fcfbf8"
-  sidebar: "#f3f0ea"
+  canvas: "#f8fafc"
+  sidebar: "#eff3f7"
   surface: "#ffffff"
-  raised: "#efece5"
-  overlay: "#ebe6dc"
-  ink: "#1c1917"
-  muted: "#57524b"
-  faint: "#6b655d"
-  quaternary: "#756e65"
-  border: "#eae4da"
-  border-tertiary: "#efeae1"
+  raised: "#e8eef5"
+  overlay: "#dde6f0"
+  ink: "#0f172a"
+  muted: "#3e4c5e"
+  faint: "#556270"
+  quaternary: "#94a3b8"
+  border: "#e2e8f0"
+  border-tertiary: "#e6ecf2"
   success: "#1f7a54"
   warning: "#b46914"
   danger: "#b53d24"
-  success-soft: "#eaf4ee"
-  warning-soft: "#fbf2e3"
-  danger-soft: "#f9ecea"
-  disabled: "#f1ede5"
-  disabled-text: "#6b655d"
-  divider-hairline: "#efeae1"
-  action-pressed: "#e2dbd0"
-  tag-text: "#9e472a"
-  dark-canvas: "#12110f"
-  dark-sidebar: "#0b0a09"
-  dark-surface: "#181613"
-  dark-raised: "#1f1c18"
-  dark-overlay: "#23201b"
-  dark-ink: "#f2ede6"
-  dark-muted: "#b8b1a6"
-  dark-faint: "#9c9589"
-  dark-quaternary: "#8e867b"
-  dark-primary: "#f2ede6"
-  dark-on-primary: "#141210"
-  dark-primary-hover: "#e4dfd6"
-  dark-brand: "#e07a57"
-  dark-unread: "#e07a57"
-  dark-on-brand: "#141210"
-  dark-border: "#28241f"
-  dark-border-tertiary: "#24201b"
+  success-soft: "#edf6f1"
+  warning-soft: "#fbf4e9"
+  danger-soft: "#faeded"
+  disabled: "#ebf0f5"
+  disabled-text: "#556270"
+  divider-hairline: "#e6ecf2"
+  action-pressed: "#cfdbe8"
+  tag-text: "#2c507d"
+  dark-canvas: "#111822"
+  dark-sidebar: "#0b1017"
+  dark-surface: "#17202e"
+  dark-raised: "#1e293a"
+  dark-overlay: "#253347"
+  dark-ink: "#f1f5f9"
+  dark-muted: "#b6c2d2"
+  dark-faint: "#97a6ba"
+  dark-quaternary: "#47586e"
+  dark-primary: "#f1f5f9"
+  dark-on-primary: "#0f172a"
+  dark-primary-hover: "#e2e8f0"
+  dark-brand: "#7aa5dc"
+  dark-unread: "#7aa5dc"
+  dark-on-brand: "#0f172a"
+  dark-border: "#253245"
+  dark-border-tertiary: "#1f2a3c"
   dark-success: "#3fb884"
   dark-warning: "#e29a3b"
   dark-danger: "#e86f54"
-  dark-success-soft: "#16261e"
-  dark-warning-soft: "#292014"
-  dark-danger-soft: "#2b1817"
-  dark-disabled: "#201d19"
-  dark-disabled-text: "#8e867b"
-  dark-divider-hairline: "#221f1b"
-  dark-action-pressed: "#d4cdc2"
-  dark-tag-text: "#e88b6a"
+  dark-success-soft: "#142620"
+  dark-warning-soft: "#272015"
+  dark-danger-soft: "#291a1e"
+  dark-disabled: "#1e293a"
+  dark-disabled-text: "#97a6ba"
+  dark-divider-hairline: "#1d2738"
+  dark-action-pressed: "#2d3d54"
+  dark-tag-text: "#b8d2f2"
 typography:
   display-lg:
     fontFamily: "Manrope"
@@ -113,7 +113,7 @@ typography:
 rounded:
   control: 8px
   block: 10px
-  card: 12px
+  card: 14px
   modal: 16px
   pill: 999px
 spacing:
@@ -154,7 +154,7 @@ components:
     rounded: "{rounded.control}"
   button-pressed-dark:
     backgroundColor: "{colors.dark-action-pressed}"
-    textColor: "{colors.dark-on-primary}"
+    textColor: "{colors.dark-ink}"
     typography: "{typography.body-sm}"
     rounded: "{rounded.control}"
   button-disabled:
@@ -203,12 +203,18 @@ components:
     typography: "{typography.caption-sm}"
   input-placeholder:
     backgroundColor: "{colors.canvas}"
-    textColor: "{colors.quaternary}"
+    textColor: "{colors.faint}"
     typography: "{typography.body-sm}"
   input-placeholder-dark:
     backgroundColor: "{colors.dark-canvas}"
-    textColor: "{colors.dark-quaternary}"
+    textColor: "{colors.dark-faint}"
     typography: "{typography.body-sm}"
+  decorative-cue-quaternary:
+    backgroundColor: "{colors.quaternary}"
+    width: 2px
+  decorative-cue-quaternary-dark:
+    backgroundColor: "{colors.dark-quaternary}"
+    width: 2px
   surface-sidebar:
     backgroundColor: "{colors.sidebar}"
     textColor: "{colors.muted}"
@@ -402,22 +408,22 @@ components:
 
 Sage is a task-oriented executive desktop workstation crafted for **cross-border e-commerce outbound teams** (Amazon, TikTok Shop, Shopify, ERP sync, and listing/ad compliance): a calm, minimalist editorial studio where sellers delegate multi-marketplace operations, audit grounded evidence, and authorize high-stakes writes with zero ambiguity.
 
-Its physical material reference (default **`fashion-editorial` / 时尚 · 编辑 · Atelier 3.0**) is an architectural monograph printed on Editorial Alabaster stock (`#fcfbf8`) paired with Anodized Obsidian dark surfaces (`#12110f` canvas / `#0b0a09` rail): generous margin cadence, hairline internal dividers (`#efeae1` / `#221f1b`) instead of nested cages, high-contrast Warm Charcoal ink (`#1c1917` / `#f2ede6` dark), and a restrained Terracotta editorial signal (`#b85a3a` light / `#e07a57` dark) strictly adhering to the 92/6/2 color economy.
+Its default shipped business identity (**`sage` / 商务 · 稳重 · ADR-0730 Wave D8.8**) uses crisp cool-slate light stock (`#f8fafc` canvas / `#eff3f7` rail) paired with midnight-slate dark surfaces (`#111822` canvas / `#0b1017` rail): generous margin cadence, hairline internal dividers (`#e6ecf2` / `#1d2738`) instead of nested cages, high-contrast Slate Ink (`#0f172a` / `#f1f5f9` dark), `14px` card corners, and a restrained Slate Blue brand signal (`#396397` light / `#7aa5dc` dark) strictly adhering to the 92/6/2 color economy. The warm **`fashion-editorial` / 时尚 · 编辑 · Atelier 3.0** theme (`#fcfbf8` / `#12110f`, `#b85a3a` / `#e07a57`, `12px` card radius) remains a complete built-in theme and the Stitch 162-screen reference baseline.
 
-Online Stitch SageOS (`projects/11167952065278097692`, 172 total boards = **162 App screens** + 3 Layer 0 spec boards + 5 Web archive + 2 Prototype) and `docs/design/DESIGN-3.0-ATELIER.md` define the functional floor and locked left navigation topology. This `DESIGN.md` (aligned with Google Stitch v0.4.0, Atelier 3.0 single-source tokens, and verified against `resolveSageStyleTokens('fashion-editorial', 'light' | 'dark')` by `test/product-app/desktop-design-md-sync.spec.ts`) is the normative token and craft contract.
+Online Stitch SageOS (`projects/11167952065278097692`, 172 total boards = **162 App screens** + 3 Layer 0 spec boards + 5 Web archive + 2 Prototype) and `docs/design/DESIGN-3.0-ATELIER.md` (including its `ADR-0730` default business section) define the functional floor and locked left navigation topology. This `DESIGN.md` (aligned with Google Stitch v0.4.0, Atelier 3.0 single-source tokens, and verified against `resolveSageStyleTokens('sage' | 'fashion-editorial', 'light' | 'dark')` by `test/product-app/desktop-design-md-sync.spec.ts`) is the normative token and craft contract.
 
 ## Colors
 
 All color tokens live exclusively in [theme-tokens.ts](src/product/theme-tokens.ts) and [theme-paints.ts](src/product/theme-paints.ts); shipped stylesheets NEVER declare raw hex, `rgb()`, `hsl()`, or linear-gradient literals, and NEVER redeclare `--sage-*` variables outside the token owner.
 
-### Semantic Palette (Default `fashion-editorial` · Atelier 3.0)
+### Semantic Palette (Default `sage` · 商务 · 稳重 · ADR-0730)
 
-- **Warm Obsidian (`#1c1917`) / Editorial Alabaster (`#fcfbf8`)**: Primary CTA fill (`primary`) and foreground (`on-primary`), stepping to Charcoal Hover (`#2e2a26`) on pointer hover; in dark mode inverted cleanly to Warm Parchment (`#f2ede6`) with Anodized Ink (`#141210`).
-- **Editorial Terracotta (`#b85a3a`) / Pure White (`#ffffff`) / Dark Terracotta Signal (`#e07a57`)**: Brand accent and unread indicator reserved strictly for focus rings, active markers, and high-salience badges (`<= 2%` visual area).
-- **Editorial Alabaster 5-Level Ladder (`S0 #f3f0ea` Rail / `S1 #fcfbf8` Canvas / `S2 #ffffff` Sheet / `S3 #efece5` Tonal Well / `S4 #ffffff` Floating Stage + `#ebe6dc` Overlay)**: Light tonal substrate ladder separating Level 0 canvas from Level 1 cards and nested controls.
-- **Anodized Obsidian 5-Level Ladder (`S0 #0b0a09` Rail / `S1 #12110f` Canvas / `S2 #181613` Sheet / `S3 #1f1c18` Tonal Well / `S4 #23201b` Floating Stage)**: Hue-matched warm charcoal dark ladder eliminating cold-navy bleed.
-- **Solid Disabled & Quaternary Ink (`#f1ede5` / `#6b655d` light `4.93:1`; `#201d19` / `#8e867b` dark `4.67:1`; quaternary `#756e65` / `#8e867b`)**: Dedicated solid tokens for disabled controls and placeholders — NEVER simulate disabled text with `opacity < 1`.
-- **Unique Semantic Palette — Botanical Pine (`#1f7a54` / `#3fb884`) · Amber Ochre (`#b46914` / `#e29a3b`) · Terracotta Alert (`#b53d24` / `#e86f54`) + Soft Tints (`success-soft` `#eaf4ee` / `#16261e`, `warning-soft` `#fbf2e3` / `#292014`, `danger-soft` `#f9ecea` / `#2b1817`)**: Sole semantic status colors and Tag 18 / inline alert substrates across all 162 App screens.
+- **Slate Ink (`#0f172a`) / Cool Canvas (`#f8fafc`)**: Primary CTA fill (`primary`) and foreground (`on-primary`), stepping to Slate Hover (`#1e293b`) on pointer hover; in dark mode inverted cleanly to Ice Slate (`#f1f5f9`) with Midnight Ink (`#0f172a`) and `#e2e8f0` hover.
+- **Slate Blue (`#396397`) / Pure White (`#ffffff`) / Dark Slate Blue Signal (`#7aa5dc`)**: Brand accent and unread indicator reserved strictly for focus rings, active markers, and high-salience badges (`<= 2%` visual area); zero warm terracotta bleed on default `sage` surfaces.
+- **Cool Slate 5-Level Ladder (`S0 #eff3f7` Rail / `S1 #f8fafc` Canvas / `S2 #ffffff` Sheet / `S3 #e8eef5` Tonal Well / `S4 #ffffff` Floating Stage + `#dde6f0` Overlay)**: Light tonal substrate ladder separating Level 0 canvas from Level 1 cards and nested controls, framed by `#e2e8f0` borders and `#e6ecf2` hairlines.
+- **Midnight Slate 5-Level Ladder (`S0 #0b1017` Rail / `S1 #111822` Canvas / `S2 #17202e` Sheet / `S3 #1e293a` Tonal Well / `S4 #222f42` Floating Stage + `#253347` Overlay)**: Hue-matched cool midnight slate dark ladder framed by `#253245` borders, `#1f2a3c` subtle borders, and `#1d2738` hairlines.
+- **Solid Disabled, Placeholder & Decorative Quaternary (`#ebf0f5` / `#556270` light; `#1e293a` / `#97a6ba` dark; placeholders use `faint` for WCAG AA; non-text quaternary `#94a3b8` / `#47586e`)**: Dedicated solid tokens for disabled controls and accessible placeholders — NEVER simulate disabled text with `opacity < 1`.
+- **Unique Semantic Palette — Botanical Pine (`#1f7a54` / `#3fb884`) · Amber Ochre (`#b46914` / `#e29a3b`) · Terracotta Alert (`#b53d24` / `#e86f54`) + Soft Tints (`success-soft` `#edf6f1` / `#142620`, `warning-soft` `#fbf4e9` / `#272015`, `danger-soft` `#faeded` / `#291a1e`)**: Sole semantic status colors and Tag 18 / inline alert substrates across all 162 App screens.
 
 ### Triadic 5-Theme System (Palette × Typography × 53 Employee Portraits)
 
@@ -425,8 +431,8 @@ Sage ships five complete triadic visual identities plus light/dark resolution (1
 
 | Style ID | 中文名 | Canvas / Ink Character | Signature Accent | Paired Font Family | Paired 53-Expert Portrait Pack | Corner Identity (`--sage-radius`) |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `fashion-editorial` (default) | 时尚 · 编辑 | Editorial Alabaster `#fcfbf8` / Anodized Obsidian `#12110f` | Terracotta `#b85a3a` / `#e07a57` + Warm Charcoal `#1c1917` | `Manrope` + `Noto Sans SC` | `collage` (`assets/experts/themed-avatars/collage/`) | `12px` (Atelier 3.0 editorial card) |
-| `sage` | 标准 · 稳重 | Crisp white `#ffffff` / Midnight navy `#0f151c` | Slate blue `#396397` / `#4a76ad` | `Manrope` + `Noto Sans SC` | `photo` (`assets/experts/themed-avatars/photo/`) | `14px` |
+| `sage` (default) | 商务 · 稳重 | Cool Slate `#f8fafc` / Midnight Slate `#111822` | Slate Blue `#396397` / `#7aa5dc` + Slate Ink `#0f172a` | `Manrope` + `Noto Sans SC` | `photo` (`assets/experts/themed-avatars/photo/`) | `14px` (ADR-0730 default business card) |
+| `fashion-editorial` | 时尚 · 编辑 | Editorial Alabaster `#fcfbf8` / Anodized Obsidian `#12110f` | Terracotta `#b85a3a` / `#e07a57` + Warm Charcoal `#1c1917` | `Manrope` + `Noto Sans SC` | `collage` (`assets/experts/themed-avatars/collage/`) | `12px` (Atelier 3.0 & Stitch 162-screen baseline) |
 | `sharp-electric` | 新锐 · 电光 | Crisp white `#ffffff` / Deep violet-black `#0b0a14` | Electric indigo `#5b3df5` + Acid lime `#c6f432` | `Space Grotesk` + `Noto Sans SC` | `iso` (`assets/experts/themed-avatars/iso/`) | `16px` |
 | `comfortable-legible` | 舒适 · 易读 | Paper white `#ffffff` / Pine-slate `#0c1416` | Deep teal `#0f5e6b` / `#2a7f8d` | `Atkinson Hyperlegible` + `Noto Sans SC` | `flat` (`assets/experts/themed-avatars/flat/`) | `12px` |
 | `minimal-focus` | 极简 · 专注 | Pure paper `#ffffff` / Matte carbon `#0a0a0a` | Pure black `#111111` + Vermilion signal `#ff5b1f` | `Geist` + `Cousine` + `Noto Sans SC` | `line` (`assets/experts/themed-avatars/line/`) | `7px` |
@@ -489,11 +495,11 @@ Five discrete concentric radius tokens govern every surface across Atelier 3.0 (
 
 - **Tier 1 · Controls (`8px`, `{rounded.control}`)**: Text inputs, selects, textareas, primary/secondary/ghost buttons, icon buttons, dialog close buttons, compact inline badges.
 - **Tier 2 · Floating Menus, Popovers & Nested Blocks (`10px`, `{rounded.block}`)**: Context menus (`.small-menu`, `.usage-menu`, `.composer-slash-menu`, `.model-selector-menu`, `.composer-advanced-popover`, `.ws-card-menu`, `.sg-popover`), chat L1/L2 trace cards, code blocks, markdown table wrappers, reasoning disclosures, and the tactile `.send-button`.
-- **Tier 3 · Resting Cards, Composer & User Bubbles (`12px`, `{rounded.card}`)**: Standard `S2` workspace/workflow/expert cards, `.sage-action-dock`, main chat `.composer`, and user turn bubbles (`.sage-chat-user-bubble`, `.user-message > span`).
+- **Tier 3 · Resting Cards, Composer & User Bubbles (`14px` default `sage`, `{rounded.card}`)**: Standard `S2` workspace/workflow/expert cards, `.sage-action-dock`, main chat `.composer`, and user turn bubbles (`.sage-chat-user-bubble`, `.user-message > span`).
 - **Tier 4 · Elevated Modals & Command Surfaces (`16px`, `{rounded.modal}`)**: All centered modal, confirmation, add-model (`70b`), workspace lockscreen (`69b`), and `⌘K` dialogs (`.sg-dialog`, `.settings-modal`, `.knowledge-dialog`, `.automation-dialog`, `.search-dialog`, `.d7-m70b`, `.sage-lockscreen-card`, `.topup-confirm-modal`).
 - **Tier 5 · Semantic Pills & Chips (`999px`, `{rounded.pill}`)**: Context entry chips (`.composer-entry`), prompt suggestion chips, scroll-to-bottom pill, steer button, citation chips, status badges, facet chips, human avatars, and switches.
 
-Theme-identity resting card corners consume `var(--sage-radius)` (`12px` `fashion-editorial` / `14px` `sage` / `16px` `sharp-electric` / `12px` `comfortable-legible` / `7px` `minimal-focus`), while elevated modals (`16px`), floating menus (`10px`), controls (`8px`), and semantic pills (`999px`) preserve invariant architectural roundness across every theme.
+Theme-identity resting card corners consume `var(--sage-radius)` (`14px` `sage` default / `12px` `fashion-editorial` / `16px` `sharp-electric` / `12px` `comfortable-legible` / `7px` `minimal-focus`), while elevated modals (`16px`), floating menus (`10px`), controls (`8px`), and semantic pills (`999px`) preserve invariant architectural roundness across every theme.
 
 ## Components
 
@@ -505,7 +511,7 @@ Theme-identity resting card corners consume `var(--sage-radius)` (`12px` `fashio
 
 ## Do's and Don'ts
 
-- **Do** validate every static view, dialog, and live Chat turn across light and dark modes of `fashion-editorial` plus all five theme styles at `1440px`, `1024px`, and `800px` (162 App screens).
+- **Do** validate every static view, dialog, and live Chat turn across light and dark modes of default `sage` (`商务 · 稳重`, zero warm/terracotta bleed), `fashion-editorial` (Stitch 162-screen reference baseline), and all five theme styles at `1440px`, `1024px`, and `800px`.
 - **Do** keep `styles-static-surface.ts` (`< 260`), `styles-session.ts` (`< 240`), `styles-workspace.ts` (`< 240`), `ui/styles-craft.ts` (`< 220`), and every file in `desktop/` (`< 800`) under line budgets.
 - **Do** preserve `outline: 2px solid transparent; box-shadow: 0 0 0 2px var(--sage-focus)` on `:focus-visible` (plus explicit `outline: 2px solid Highlight` under `forced-colors: active`) so keyboard focus renders a single crisp ring and survives high-contrast forced colors.
 - **Do** guard every pointer scrub/drag with a dead-zone (`4px` mouse / `8px` touch), `hasPointerCapture` check, `onLostPointerCapture`, and `window.blur` cleanup.
@@ -539,7 +545,7 @@ document, so a theme change in the palette propagates automatically. `disabled` 
 | --- | --- | --- |
 | `primary-text` | `on-primary` | naming difference only |
 | `unread-text` | `on-brand` | naming difference only |
-| `focus` | `brand` | Terracotta focus ring (`#b85a3a` / `#e07a57`) |
+| `focus` | `brand` | Slate Blue focus ring in default `sage` (`#396397` / `#7aa5dc`); Terracotta in `fashion-editorial` (`#b85a3a` / `#e07a57`) |
 | `bubble` | `sidebar` | user bubble / row hover surface |
 | `highlight` | `ink` | inverted text surface |
 | `divider` | `border` | 1px separator |
@@ -552,8 +558,8 @@ document, so a theme change in the palette propagates automatically. `disabled` 
 | `brand-action` | `ink` | solid primary CTA fill |
 | `brand-action-hover` | `primary-hover` | solid primary CTA hover |
 | `tag-text` | own token | editorial tag ink |
-| `disabled` | own token | solid disabled fill (`#f1ede5` / `#201d19`, never opacity) |
-| `disabled-text` | own token | AA >= 4.5:1 against `disabled` (`#6b655d` / `#8e867b`) |
+| `disabled` | own token | solid disabled fill (`#ebf0f5` / `#1e293a` default `sage`, never opacity) |
+| `disabled-text` | own token | AA >= 4.5:1 against `disabled` (`#556270` / `#97a6ba` default `sage`) |
 | `accent` | `brand` | second signal colour for Atelier 3.0 |
 | `attachment` | `raised` | attachment chip fill |
 | `link` | `ink` | inline link ink |
@@ -720,7 +726,7 @@ All 162 App screens, prototypes, and engineering specs MUST stay 100% consistent
 Authoritative specs, historical ADRs, Stitch design-system exports, and runtime gates remain linked from their single owners:
 
 - Baseline architecture & gate table: [docs/architecture.md](../../docs/architecture.md), [ADR-0491](../../docs/adr/ADR-0491.md), [ADR-0542](../../docs/adr/ADR-0542.md), [ADR-0587](../../docs/adr/ADR-0587.md), [ADR-0589](../../docs/adr/ADR-0589.md).
-- Atelier 3.0 & Wave D1–D8.5 specifications: [Atelier 3.0 Design Constitution](../../docs/design/DESIGN-3.0-ATELIER.md), [static surface spec](../../docs/specs/2026-12-01-static-shell-uiux-mece-upgrade-spec.md), [desktop reuse spec](../../docs/specs/2026-11-26-billing-accounts-desktop-reuse-spec.md), [full closure & Stitch redesign spec](../../docs/specs/2026-12-08-sage-full-closure-and-stitch-redesign-spec.md), [Wave D1 ADR-0721](../../docs/adr/ADR-0721.md), [Wave D8 ADR-0728](../../docs/adr/ADR-0728.md), [Stitch design assets](../../assets/stitch-design-system/README.md).
+- Atelier 3.0 & Wave D1–D8.8 specifications: [Atelier 3.0 Design Constitution](../../docs/design/DESIGN-3.0-ATELIER.md), [static surface spec](../../docs/specs/2026-12-01-static-shell-uiux-mece-upgrade-spec.md), [desktop reuse spec](../../docs/specs/2026-11-26-billing-accounts-desktop-reuse-spec.md), [full closure & Stitch redesign spec](../../docs/specs/2026-12-08-sage-full-closure-and-stitch-redesign-spec.md), [Wave D1 ADR-0721](../../docs/adr/ADR-0721.md), [Wave D8 ADR-0728](../../docs/adr/ADR-0728.md), [Wave D8.8 ADR-0730](../../docs/adr/ADR-0730.md), [Stitch design assets](../../assets/stitch-design-system/README.md).
 - Automated lint script: run `pnpm run design:lint` (wraps `npx --yes @google/design.md@0.4.0 lint apps/sage-shell/DESIGN.md`; kept outside offline `pnpm run gate` so local CI stays network-independent).
 - Asset & bundle budget lineage: [ADR-0544](../../docs/adr/ADR-0544.md), [ADR-0545](../../docs/adr/ADR-0545.md), [ADR-0592](../../docs/adr/ADR-0592.md), [ADR-0599](../../docs/adr/ADR-0599.md), [ADR-0608](../../docs/adr/ADR-0608.md).
 - Guardrail suites: `test/theme-tokens.spec.ts`, `test/style-matrix.spec.ts`, `test/theme-a2.spec.ts`, `test/product-app/desktop-design-scale.spec.ts`, `test/product-app/desktop-design-md-sync.spec.ts`, `test/product-app/desktop-static-surface-scale.spec.ts`, `test/product-app/desktop-copy-voice.spec.ts`, `test/product-app/desktop-orphan-classes.spec.ts`.

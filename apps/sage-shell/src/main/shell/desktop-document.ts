@@ -22,7 +22,7 @@ const SAGE_BOOT_MARKUP = `<div class="sage-boot" role="status" aria-live="polite
   SAGE_MARK_PATHS.map((path) => `<path class="m-${path.part}" d="${path.d}"/>`).join('')
 }</g></svg><p>正在启动 Sage…</p></div>`
 const SAGE_DOCUMENT_HEAD_PREFIX = `<!doctype html>
-<html lang="zh-CN" data-sage-theme-effective="unknown" data-sage-density="unknown" data-sage-style="fashion-editorial" data-sage-text-scale="standard">
+<html lang="zh-CN" data-theme="sage" data-sage-theme-effective="unknown" data-sage-density="unknown" data-sage-style="sage" data-sage-text-scale="standard">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sage</title>
 <style>${SAGE_FONT_FACE_CSS}\n${SAGE_STYLE_FONT_CSS}\n${renderSageThemeTokenCss()}\n${renderSageMotionTokenCss()}\n${renderSageDensityTokenCss()}\n${renderSageTextScaleTokenCss()}\n${renderSageStyleTokenCss()}\nhtml,body{height:100%;overflow:hidden;overscroll-behavior:none}body{margin:0;background:var(--sage-canvas);color:var(--sage-ink)}\n${SAGE_BOOT_CSS}</style></head>
 <body><div id="sage-desktop-root">${SAGE_BOOT_MARKUP}</div><script>`

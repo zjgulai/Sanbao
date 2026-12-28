@@ -21,9 +21,9 @@ const isSageStyleName = (raw: string | undefined): raw is SageStyleName => raw !
 const THEMED_EXPERT_ID = /^(?:AGT-(?:00[1-9]|0[1-4]\d|050)|MGT-00[1-3])$/u
 
 export function readDocumentSageStyle(): SageStyleName {
-  if (typeof document === 'undefined') return 'fashion-editorial'
+  if (typeof document === 'undefined') return 'sage'
   const raw = document.documentElement.dataset.sageStyle
-  return isSageStyleName(raw) ? raw : 'fashion-editorial'
+  return isSageStyleName(raw) ? raw : 'sage'
 }
 
 /** Reactive subscription to <html data-sage-style> changes via MutationObserver (0 idle frames). */

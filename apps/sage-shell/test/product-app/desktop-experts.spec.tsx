@@ -64,7 +64,7 @@ describe('EP-1 compact expert catalogue', () => {
     expect(container.textContent).toContain('衡远')
     expect(container.textContent).toContain('岗位专家 · 经营目标与资源统筹')
     for (const img of container.querySelectorAll<HTMLImageElement>('.expert-avatar')) {
-      expect(img.getAttribute('src')).toMatch(/^\/assets\/experts\/themed\/collage\/(mgt|agt)-\d{3}\.webp$/)
+      expect(img.getAttribute('src')).toMatch(/^\/assets\/experts\/themed\/photo\/(mgt|agt)-\d{3}\.webp$/)
       expect(img.getAttribute('alt')).toBe('')
       expect(img.getAttribute('width')).toBe('32')
       expect(img.getAttribute('height')).toBe('32')

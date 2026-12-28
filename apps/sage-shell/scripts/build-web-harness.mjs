@@ -109,7 +109,7 @@ export async function buildWebHarness(options = {}) {
   const headCss = await compileHeadStyles()
   const indexHtml = [
     '<!doctype html>',
-    '<html lang="zh-CN" data-sage-theme-effective="light" data-sage-density="comfortable" data-sage-style="fashion-editorial" data-sage-text-scale="standard">',
+    '<html lang="zh-CN" data-theme="sage" data-sage-theme-effective="light" data-sage-density="comfortable" data-sage-style="sage" data-sage-text-scale="standard">',
     '<head>',
     '  <meta charset="utf-8">',
     '  <meta name="viewport" content="width=device-width, initial-scale=1">',

@@ -9,12 +9,13 @@ import {
 } from '../../src/product/theme-tokens.js'
 
 /**
- * 10-Surface Theme Authority Matrix Gate (Stitch 2.7 non-default themes + ADR-0721 Atelier 3.0 default theme).
+ * 10-Surface Theme Authority Matrix Gate (Stitch 2.7 non-default themes + ADR-0721 / ADR-0730 Atelier 3.0 themes).
  *
- * - Non-default 4 themes (`sage`, `sharp-electric`, `comfortable-legible`, `minimal-focus` × light/dark = 8 surfaces)
- *   stay pinned 1:1 to `test/fixtures/stitch-27-theme-authority.json` (292 declared cells, 0 drift).
- * - Default `fashion-editorial` (`light` Editorial Alabaster & `dark` Anodized Obsidian) is pinned 1:1 across all
- *   59 color roles (118 cells, 0 drift) to Wave D1 Atelier 3.0 (`ADR-0721`).
+ * - Non-default 3 themes (`sharp-electric`, `comfortable-legible`, `minimal-focus` × light/dark = 6 surfaces)
+ *   stay pinned 1:1 to `test/fixtures/stitch-27-theme-authority.json` (219 declared cells, 0 drift).
+ * - Default `sage` (`light` Business Cold White & `dark` Business Deep Slate, ADR-0730) and built-in
+ *   `fashion-editorial` (`light` Editorial Alabaster & `dark` Anodized Obsidian, ADR-0721) are each pinned
+ *   1:1 across all 59 color roles (118 + 118 = 236 cells, 0 drift).
  */
 
 type AuthoritySurface = {
@@ -93,7 +94,43 @@ const ADR_0728_SEMANTIC_OVERRIDES: Readonly<Record<SageResolvedTheme, Readonly<R
   dark: Object.freeze({ success: '#3fb884', warning: '#e29a3b', danger: '#e86f54' }),
 })
 
-/** ADR-0721 Atelier 3.0 + ADR-0728 semantic full 59-role authority for default `fashion-editorial` light & dark. */
+/** ADR-0730 (Wave D8.8) Atelier 3.0 full 59-role authority for default business `sage` light & dark. */
+const ATELIER_30_BUSINESS_AUTHORITY: Readonly<Record<'sage/light' | 'sage/dark', Readonly<Record<string, string>>>> = Object.freeze({
+  'sage/light': Object.freeze({
+    canvas: '#f8fafc', sidebar: '#eff3f7', surface: '#ffffff', raised: '#e8eef5', overlay: '#dde6f0',
+    bubble: '#eff3f7', highlight: '#0f172a', ink: '#0f172a', muted: '#3e4c5e', faint: '#556270',
+    quaternary: '#94a3b8', divider: '#e2e8f0', 'divider-hairline': '#e6ecf2', border: '#e2e8f0',
+    'border-tertiary': '#e6ecf2', 'brand-border': '#396397', brand: '#396397', focus: '#396397',
+    success: '#1f7a54', warning: '#b46914', danger: '#b53d24', 'success-soft': '#edf6f1',
+    'warning-soft': '#fbf4e9', 'danger-soft': '#faeded', action: '#e8eef5', 'action-hover': '#dde6f0',
+    'action-pressed': '#cfdbe8', 'action-text': '#0f172a', 'brand-action': '#0f172a',
+    'brand-action-hover': '#1e293b', 'tag-text': '#2c507d', disabled: '#ebf0f5', 'disabled-text': '#556270',
+    accent: '#396397', primary: '#0f172a', 'primary-text': '#f8fafc', unread: '#396397',
+    'unread-text': '#ffffff', attachment: '#e8eef5', link: '#0f172a', 'field-border': '#396397',
+    'canvas-tertiary': '#556270', s4: '#ffffff', 's4-border': '#cbd5e1', 'brand-soft': '#e8eff8',
+    'skeleton-peak': '#f3f6fa', 'seal-ink': '#ffffff',
+    d1: '#396397', 'd1-soft': '#e8eff8', d2: '#2d6a5b', 'd2-soft': '#e9f3f0', d3: '#8a5a28', 'd3-soft': '#f7efe6',
+    d4: '#35597a', 'd4-soft': '#ecf1f6', d5: '#7a3e54', 'd5-soft': '#f6ecf0', d6: '#4a5559', 'd6-soft': '#eef1f2',
+  }),
+  'sage/dark': Object.freeze({
+    canvas: '#111822', sidebar: '#0b1017', surface: '#17202e', raised: '#1e293a', overlay: '#253347',
+    bubble: '#0b1017', highlight: '#f1f5f9', ink: '#f1f5f9', muted: '#b6c2d2', faint: '#97a6ba',
+    quaternary: '#47586e', divider: '#253245', 'divider-hairline': '#1d2738', border: '#253245',
+    'border-tertiary': '#1f2a3c', 'brand-border': '#7aa5dc', brand: '#7aa5dc', focus: '#7aa5dc',
+    success: '#3fb884', warning: '#e29a3b', danger: '#e86f54', 'success-soft': '#142620',
+    'warning-soft': '#272015', 'danger-soft': '#291a1e', action: '#1e293a', 'action-hover': '#253347',
+    'action-pressed': '#2d3d54', 'action-text': '#f1f5f9', 'brand-action': '#7aa5dc',
+    'brand-action-hover': '#93b7e5', 'tag-text': '#b8d2f2', disabled: '#1e293a', 'disabled-text': '#97a6ba',
+    accent: '#7aa5dc', primary: '#f1f5f9', 'primary-text': '#0f172a', unread: '#7aa5dc',
+    'unread-text': '#0f172a', attachment: '#1e293a', link: '#f1f5f9', 'field-border': '#7aa5dc',
+    'canvas-tertiary': '#97a6ba', s4: '#222f42', 's4-border': '#33445c', 'brand-soft': '#1a283b',
+    'skeleton-peak': '#263449', 'seal-ink': '#141210',
+    d1: '#7aa5dc', 'd1-soft': '#1a283b', d2: '#66b8a3', 'd2-soft': '#162723', d3: '#d69e5c', 'd3-soft': '#292015',
+    d4: '#78a5cc', 'd4-soft': '#17222c', d5: '#c9829b', 'd5-soft': '#281a20', d6: '#95a5ab', 'd6-soft': '#1c2022',
+  }),
+})
+
+/** ADR-0721 Atelier 3.0 + ADR-0728 semantic full 59-role authority for built-in `fashion-editorial` light & dark. */
 const ATELIER_30_EDITORIAL_AUTHORITY: Readonly<Record<'fashion-editorial/light' | 'fashion-editorial/dark', Readonly<Record<string, string>>>> = Object.freeze({
   'fashion-editorial/light': Object.freeze({
     canvas: '#fcfbf8', sidebar: '#f3f0ea', surface: '#ffffff', raised: '#efece5', overlay: '#ebe6dc',
@@ -129,7 +166,7 @@ const ATELIER_30_EDITORIAL_AUTHORITY: Readonly<Record<'fashion-editorial/light' 
   }),
 })
 
-/** Locked denominators: 292 (Stitch 2.7 non-default 8 surfaces) + 118 (Atelier 3.0 fashion-editorial 2 surfaces) = 410. */
+/** Locked denominators: 219 (Stitch 2.7 non-default 6 surfaces) + 118 (ADR-0730 sage 2 surfaces) + 118 (ADR-0721 fashion-editorial 2 surfaces) = 455. */
 const EXPECTED_CHECKED_BY_SURFACE: Readonly<Record<string, number>> = Object.freeze({
   'comfortable-legible/dark': 38,
   'comfortable-legible/light': 35,
@@ -137,13 +174,13 @@ const EXPECTED_CHECKED_BY_SURFACE: Readonly<Record<string, number>> = Object.fre
   'fashion-editorial/light': 59,
   'minimal-focus/dark': 38,
   'minimal-focus/light': 35,
-  'sage/dark': 38,
-  'sage/light': 35,
+  'sage/dark': 59,
+  'sage/light': 59,
   'sharp-electric/dark': 38,
   'sharp-electric/light': 35,
 })
 
-const EXPECTED_TOTAL_CHECKED = 410
+const EXPECTED_TOTAL_CHECKED = 455
 
 type DriftRow = {
   surface: string
@@ -159,8 +196,10 @@ function auditSurface(surface: string): { checked: number; drifts: DriftRow[] } 
   const mode = surface.slice(slash + 1) as SageResolvedTheme
   const resolved = resolveSageStyleTokens(style, mode) as Readonly<Record<string, string>>
 
-  if (surface === 'fashion-editorial/light' || surface === 'fashion-editorial/dark') {
-    const authority = ATELIER_30_EDITORIAL_AUTHORITY[surface]
+  if (surface === 'sage/light' || surface === 'sage/dark' || surface === 'fashion-editorial/light' || surface === 'fashion-editorial/dark') {
+    const authority = surface === 'sage/light' || surface === 'sage/dark'
+      ? ATELIER_30_BUSINESS_AUTHORITY[surface]
+      : ATELIER_30_EDITORIAL_AUTHORITY[surface]
     let checked = 0
     const drifts: DriftRow[] = []
     for (const role of Object.keys(resolved)) {
@@ -226,7 +265,7 @@ describe('10-surface theme authority matrix（Stitch 2.7 + Atelier 3.0 ADR-0721 
     }
   })
 
-  it('全部表面核对格数合计等于写死的分母 410（防缩分母）', () => {
+  it('全部表面核对格数合计等于写死的分母 455（防缩分母）', () => {
     let total = 0
     for (const surface of Object.keys(fixture.surfaces).sort()) {
       const { checked } = auditSurface(surface)

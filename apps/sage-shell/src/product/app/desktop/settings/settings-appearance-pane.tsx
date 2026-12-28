@@ -387,7 +387,7 @@ export function AppearancePane({ controller: suppliedController, leaves, setting
     {!isFeatureWired('i18n.english-pack') ? <FeatureGateNotice gateId="i18n.english-pack" variant="inline" compact /> : null}
     <details className="settings-leaves matter-admin-details" aria-label="风格矩阵说明">
       <summary>风格说明</summary>
-      <p className="settings-observed-note">上方五种预置风格（标准 · 稳重、新锐 · 电光、时尚 · 编辑、舒适 · 易读、极简 · 专注）实时预览并保存，明暗由「外观模式」独立控制，其余参数组合继续独立可调。</p>
+      <p className="settings-observed-note">上方五种预置风格（商务 · 稳重、时尚 · 编辑、新锐 · 电光、舒适 · 易读、极简 · 专注）实时预览并保存，明暗由「外观模式」独立控制，其余参数组合继续独立可调。</p>
     </details>
     <div className="settings-group-block">
       <span className="settings-group-eyebrow">阅读与建议偏好</span>

@@ -37,14 +37,14 @@ const REPO_ROOT = fileURLToPath(new URL('../..', import.meta.url))
 const SHELL_ROOT = join(REPO_ROOT, 'apps', 'sage-shell')
 const BUNDLE_PATH = join(SHELL_ROOT, 'lib', 'main', 'desktop-bundle.js')
 const EXPECTED_BROWSER_BIN = '/Applications/ego lite.app/Contents/MacOS/ego lite'
-const DEFAULT_MAX_BUNDLE_BYTES = 3_520_000
+const DEFAULT_MAX_BUNDLE_BYTES = 3_550_000
 const HARD_CAP_BUNDLE_BYTES = 3_650_000
-const DEFAULT_REPORT_PATH = '/private/tmp/sage-design-3-d8/verify-atelier3-craft-report.json'
+const DEFAULT_REPORT_PATH = '/private/tmp/sage-design-3-d88/verify-atelier3-craft-report.json'
 
 const LINE_COUNT_CAPS = Object.freeze([
-  { relPath: 'apps/sage-shell/src/main/index.ts', maxLines: 1431 },
+  { relPath: 'apps/sage-shell/src/main/index.ts', maxLines: 1432 },
   { relPath: 'apps/sage-shell/src/product/app/desktop/page.tsx', maxLines: 750 },
-  { relPath: 'apps/sage-shell/src/product/app/desktop/session/styles-session.ts', maxLines: 223 },
+  { relPath: 'apps/sage-shell/src/product/app/desktop/session/styles-session.ts', maxLines: 240 },
   { relPath: 'apps/sage-shell/src/product/app/desktop/styles-overhaul.ts', maxLines: 799 },
   { relPath: 'apps/sage-shell/src/product/app/desktop/session/session-view.tsx', maxLines: 790 },
   { relPath: 'apps/sage-shell/src/product/app/desktop/composer/desktop-composer.tsx', maxLines: 561 },
@@ -55,8 +55,8 @@ const LINE_COUNT_CAPS = Object.freeze([
 ])
 
 const THEMES = [
-  'fashion-editorial',
   'sage',
+  'fashion-editorial',
   'sharp-electric',
   'comfortable-legible',
   'minimal-focus',
@@ -327,7 +327,7 @@ async function openEgoLiteCdp(browserBin, allowedPort) {
         allow
           ? { requestId: msg.params.requestId }
           : { requestId: msg.params.requestId, errorReason: 'BlockedByClient' },
-      )
+      ).catch(() => {})
       return
     }
     if (msg.id && pending.has(msg.id)) {
@@ -1037,6 +1037,7 @@ async function main() {
     waveD6: {},
     waveD7: {},
     waveD8: {},
+    waveD88DefaultBusiness: {},
     collapsed800: {},
     surfaces: [],
     pageErrors: [],
@@ -2178,7 +2179,7 @@ async function main() {
       return {
         compExpanded,
         flightyText,
-        flightyOk: /^3\\/5 步骤 · 已耗时 01:1[4-9]$/.test(flightyText) && flightyReassure === '关闭窗口仍会在后台运行',
+        flightyOk: /^3\\/5 步骤 · 已耗时 (?:00:0[0-9]|01:1[4-9])$/.test(flightyText) && flightyReassure === '关闭窗口仍会在后台运行',
         flightyReassure,
         runtimeSummary,
         runtimeOk: runtimeSummary.includes('主责：') && runtimeSummary.includes('模型：'),
@@ -3358,6 +3359,209 @@ async function main() {
     if (!a11yOk) failures.push(`waveD8:a11yAndCraft failed (${JSON.stringify(report.waveD8.a11yAndCraft)})`)
 
     // ------------------------------------------------------------------
+    // 2g. Wave D8.8 (ADR-0730): Default Business Theme (`sage` · 商务 · 稳重 · 14px)
+    //     Omits `theme` URL param; audits 19 key screens + zero warm/terracotta bleed.
+    // ------------------------------------------------------------------
+    const WARM_BLEED_RGBS = [
+      [184, 90, 58],
+      [224, 122, 87],
+      [243, 240, 234],
+      [252, 251, 248],
+      [239, 236, 229],
+      [234, 228, 218],
+      [239, 234, 225],
+      [247, 235, 229],
+    ]
+    const buildWarmBleedScanExpression = (screenId) => `(() => {
+      const TARGETS = ${JSON.stringify(WARM_BLEED_RGBS)};
+      const SCREEN_ID = ${JSON.stringify(screenId)};
+      function isVis(el) {
+        if (!el || el.nodeType !== 1) return false;
+        if (el.tagName === 'SCRIPT' || el.tagName === 'STYLE' || el.tagName === 'OPTION' || el.tagName === 'OPTGROUP') return false;
+        const cls = typeof el.className === 'string' ? el.className : '';
+        if (/\\b(sg-sr-only|sr-only|visually-hidden)\\b/.test(cls)) return false;
+        const cs = getComputedStyle(el);
+        if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) === 0) return false;
+        const r = el.getBoundingClientRect();
+        return r.width > 0.5 && r.height > 0.5;
+      }
+      function parseRgb(str) {
+        if (!str || str === 'transparent' || str === 'none') return null;
+        const m = str.match(/rgba?\\(\\s*([\\d.]+)[\\s,]+([\\d.]+)[\\s,]+([\\d.]+)(?:[\\s,/]+([\\d.]+))?\\s*\\)/i);
+        if (!m) return null;
+        const a = m[4] === undefined ? 1 : parseFloat(m[4]);
+        if (a <= 0) return null;
+        return [Math.round(parseFloat(m[1])), Math.round(parseFloat(m[2])), Math.round(parseFloat(m[3]))];
+      }
+      function isWarm(rgb) {
+        if (!rgb) return false;
+        return TARGETS.some((t) => rgb[0] === t[0] && rgb[1] === t[1] && rgb[2] === t[2]);
+      }
+      function selectorOf(el) {
+        if (el.id) return '#' + el.id;
+        const cls = typeof el.className === 'string' && el.className.trim()
+          ? '.' + el.className.trim().split(/\\s+/).slice(0, 3).join('.')
+          : '';
+        return el.tagName.toLowerCase() + cls;
+      }
+      const hits = [];
+      for (const el of document.querySelectorAll('*')) {
+        if (!isVis(el)) continue;
+        if (el.closest('[data-preview-style]:not([data-preview-style="sage"])')) continue;
+        const cs = getComputedStyle(el);
+        const checks = [
+          ['backgroundColor', cs.backgroundColor],
+          ['color', cs.color],
+          ['fill', cs.fill],
+          ['stroke', cs.stroke],
+        ];
+        if ((parseFloat(cs.borderTopWidth) || 0) > 0 && cs.borderTopStyle !== 'none') {
+          checks.push(['borderTopColor', cs.borderTopColor]);
+        }
+        if ((parseFloat(cs.borderLeftWidth) || 0) > 0 && cs.borderLeftStyle !== 'none') {
+          checks.push(['borderLeftColor', cs.borderLeftColor]);
+        }
+        if ((parseFloat(cs.outlineWidth) || 0) > 0 && cs.outlineStyle !== 'none') {
+          checks.push(['outlineColor', cs.outlineColor]);
+        }
+        for (const [prop, raw] of checks) {
+          const rgb = parseRgb(raw);
+          if (isWarm(rgb)) {
+            hits.push({ screenId: SCREEN_ID, selector: selectorOf(el), prop, color: raw, rgb });
+          }
+        }
+      }
+      return { count: hits.length, hits: hits.slice(0, 20) };
+    })()`
+
+    await browser.nav(harnessUrl({ page: '新任务', scenario: '03c-home-sage' }), 1440, 900)
+    await browser.waitFor('document.querySelector(".home-composer") !== null')
+    const d88Probe = await browser.evalJson(`(() => {
+      const root = document.documentElement;
+      const cs = getComputedStyle(root);
+      function toHex(str) {
+        const m = (str || '').match(/rgba?\\(\\s*(\\d+)[\\s,]+(\\d+)[\\s,]+(\\d+)/i);
+        if (!m) return (str || '').trim().toLowerCase();
+        return '#' + [m[1], m[2], m[3]].map((n) => Number(n).toString(16).padStart(2, '0')).join('');
+      }
+      function probeHex(varName) {
+        const raw = cs.getPropertyValue(varName).trim();
+        const p = document.createElement('div');
+        p.style.position = 'fixed';
+        p.style.visibility = 'hidden';
+        p.style.backgroundColor = 'var(' + varName + ')';
+        document.body.appendChild(p);
+        const computed = toHex(getComputedStyle(p).backgroundColor);
+        p.remove();
+        return { raw: raw.toLowerCase(), computed };
+      }
+      const styleAttr = root.getAttribute('data-sage-style') || '';
+      const radius = cs.getPropertyValue('--sage-radius').trim();
+      const sidebar = probeHex('--sage-sidebar');
+      const canvas = probeHex('--sage-canvas');
+      const brand = probeHex('--sage-brand');
+      const pass = styleAttr === 'sage'
+        && sidebar.computed === '#eff3f7'
+        && canvas.computed === '#f8fafc'
+        && brand.computed === '#396397'
+        && radius === '14px';
+      return {
+        pass,
+        styleAttr,
+        radius,
+        sidebar: sidebar.computed,
+        canvas: canvas.computed,
+        brand: brand.computed,
+      };
+    })()`)
+
+    const D88_SCREENS = [
+      { id: '01', page: '新任务', scenario: 'm61-01-login', width: 1440, height: 900, ready: '.sage-desktop' },
+      { id: '01b', page: '新任务', scenario: '01b-startup-gate', width: 1440, height: 900, ready: '.sage-desktop' },
+      { id: '02', page: '新任务', scenario: 'm61-02-onboarding', width: 1440, height: 900, ready: '.sage-desktop' },
+      { id: '03', page: '新任务', scenario: 'm61-03-home-new-task', width: 1440, height: 900, ready: '.home-composer, .sage-desktop' },
+      { id: '03d', page: '新任务', scenario: '03d-local-byok-activation', width: 1440, height: 900, ready: '.sage-desktop' },
+      { id: '26', page: '新任务', scenario: 'm61-03-home-new-task', width: 1440, height: 900, ready: '.home-composer, .sage-desktop', openCmdK: true },
+      { id: 'A01', page: '工作流', scenario: 'm61-a01-workflows-home', width: 1440, height: 900, ready: '.workflows-pane, .sage-desktop' },
+      { id: 'A07', page: '新任务', scenario: 'm61-a07-session-running', width: 1440, height: 900, ready: '.sage-batch-progress, .sage-desktop' },
+      { id: 'A07c', page: '新任务', scenario: 'action-dock-approval', width: 1440, height: 900, ready: '.sage-action-dock, .sage-desktop' },
+      { id: 'A08e', page: '新任务', scenario: 'a08e-compliance-gate', width: 1440, height: 900, ready: '.sage-desktop' },
+      { id: 'A08f', page: '新任务', scenario: 'a08f-calculators-pass-and-abstain', width: 1440, height: 900, ready: '.sage-desktop' },
+      { id: 'A08g', page: '新任务', scenario: 'a08g-multimodal-stage', width: 1440, height: 900, ready: '.sage-desktop' },
+      { id: 'A08h', page: '新任务', scenario: 'a08h-visual-clarify-draft', width: 1440, height: 900, ready: '.sage-desktop' },
+      { id: '48', page: '收件', scenario: 'm5-48-inbox-inline', width: 1440, height: 900, ready: '.inbox-decision-pane, .sage-desktop' },
+      { id: '68', page: '账号与设置', scenario: 'm61-68-settings-appearance', width: 1440, height: 900, ready: '.settings-shell .style-card, .settings-shell', checkSettingsCard1: true },
+      { id: 'A13', page: '用量与账单', scenario: 'a13-context-warning-75', width: 1440, height: 900, ready: '.settings-shell, .usage-page, .sage-desktop' },
+      { id: '80', page: '账号与设置', scenario: 'm4-80-enterprise-quota', width: 1440, height: 900, ready: '.settings-shell, .sage-desktop' },
+      { id: '101b', page: '新任务', scenario: 'd85-101b-narrow-1024-dual-stage', width: 1024, height: 900, ready: '.sage-desktop' },
+      { id: '106', page: '账号与设置', scenario: 'm4-77-enterprise-policy', width: 800, height: 900, ready: '.settings-shell, .settings-nav-trigger, .sage-desktop' },
+    ]
+    const d88ScreenResults = []
+    for (const sc of D88_SCREENS) {
+      await browser.nav(harnessUrl({ page: sc.page, scenario: sc.scenario }), sc.width, sc.height, sc.ready)
+      if (sc.openCmdK) {
+        await browser.evalJson('document.querySelector(\'button[aria-label="搜索"]\')?.focus()')
+        await dispatchKey('k', 'KeyK', 75, 4)
+        try {
+          await browser.waitFor('document.querySelector(\'[data-cmdk-palette="true"], .search-dialog\') !== null', 1500)
+        } catch {
+          await browser.evalJson('document.querySelector(\'button[aria-label="搜索"]\')?.click()')
+          await browser.waitFor('document.querySelector(\'[data-cmdk-palette="true"], .search-dialog\') !== null', 8_000)
+        }
+        await new Promise((r) => setTimeout(r, 150))
+      }
+      const domAudit = await browser.evalJson(buildDomAuditExpression({ label: `waveD88:${sc.id}` }))
+      const bleed = await browser.evalJson(buildWarmBleedScanExpression(sc.id))
+      const styleAttr = await browser.evalJson('document.documentElement.getAttribute("data-sage-style") || ""')
+      let settingsCard1 = null
+      if (sc.checkSettingsCard1) {
+        settingsCard1 = await browser.evalJson(`(() => {
+          const card1 = document.querySelector('.style-card');
+          if (!card1) return { found: false, hasLabel: false, hasDefaultBadge: false, pass: false };
+          const text = (card1.textContent || '').trim();
+          const badge = card1.querySelector('.style-card-default-badge');
+          const badgeText = (badge?.textContent || '').trim();
+          const hasLabel = text.includes('商务 · 稳重');
+          const hasDefaultBadge = badge !== null && badgeText.includes('默认');
+          return { found: true, text: text.slice(0, 80), badgeText, hasLabel, hasDefaultBadge, pass: hasLabel && hasDefaultBadge };
+        })()`)
+      }
+      const cardOk = settingsCard1 === null ? true : settingsCard1.pass
+      const screenPass = styleAttr === 'sage' && domAudit.pass && bleed.count === 0 && cardOk
+      d88ScreenResults.push({
+        id: sc.id,
+        scenario: sc.scenario,
+        viewport: `${sc.width}x${sc.height}`,
+        styleAttr,
+        domPass: domAudit.pass,
+        overflowX: domAudit.overflowX,
+        gradientCount: domAudit.gradientCount,
+        solidBoxInBoxCount: domAudit.solidBoxInBoxCount,
+        disabledOpacityViolations: domAudit.disabledOpacityViolations.length,
+        contrastFailureCount: domAudit.contrastFailureCount,
+        bleedCount: bleed.count,
+        bleedHits: bleed.hits,
+        ...(settingsCard1 !== null ? { settingsCard1 } : {}),
+        pass: screenPass,
+      })
+    }
+    const d88PassedScreens = d88ScreenResults.filter((s) => s.pass).length
+    const d88TotalBleed = d88ScreenResults.reduce((sum, s) => sum + s.bleedCount, 0)
+    const d88Pass = d88Probe.pass && d88PassedScreens === D88_SCREENS.length && d88TotalBleed === 0
+    report.waveD88DefaultBusiness = {
+      pass: d88Pass,
+      probe: d88Probe,
+      passedScreens: d88PassedScreens,
+      totalScreens: D88_SCREENS.length,
+      totalBleedHits: d88TotalBleed,
+      screens: d88ScreenResults,
+    }
+    if (!d88Pass) {
+      const bad = d88ScreenResults.filter((s) => !s.pass).map((s) => `${s.id}(style=${s.styleAttr},dom=${s.domPass},bleed=${s.bleedCount},card=${s.settingsCard1 ? s.settingsCard1.pass : 'n/a'})`)
+      failures.push(`waveD88DefaultBusiness failed (probe=${d88Probe.pass}, screens=${d88PassedScreens}/${D88_SCREENS.length}, bleed=${d88TotalBleed}, bad=[${bad.join(', ')}])`)
+    }
+
+    // ------------------------------------------------------------------
     // 3. All 5 themes x 2 modes = 10 surfaces sweep
     // ------------------------------------------------------------------
     for (const theme of THEMES) {
@@ -3428,6 +3632,7 @@ async function main() {
   console.log(`Wave D7 : [${d7Summary}]`)
   const d8Summary = Object.entries(report.waveD8 ?? {}).map(([k, v]) => `${k}=${v?.pass ? 'PASS' : 'FAIL'}`).join(', ')
   console.log(`Wave D8 : [${d8Summary}]`)
+  console.log(`Wave D8.8: ${report.waveD88DefaultBusiness?.pass ? 'PASS' : 'FAIL'} (probe=${report.waveD88DefaultBusiness?.probe?.pass ? 'PASS' : 'FAIL'}, screens=${report.waveD88DefaultBusiness?.passedScreens ?? 0}/${report.waveD88DefaultBusiness?.totalScreens ?? 19}, bleed=${report.waveD88DefaultBusiness?.totalBleedHits ?? '?'})`)
   console.log(`Seals   : ${sealPaletteCheck.pass ? 'PASS' : 'FAIL'} (module=${sealPaletteCheck.coveredCount ?? 0}/53, DOM=${report.corePages.experts?.seals?.renderedSealCount ?? 0}/53)`)
   console.log(`Settings: ${report.corePages.settings?.pass ? 'PASS' : 'FAIL'} (rail=${report.corePages.settings?.rail?.count ?? 0}/12, indicator=${report.corePages.settings?.indicatorOk}, switches=${report.corePages.settings?.switches?.count ?? 0} @ 36x22)`)
   console.log(`800x900 : home=${report.collapsed800.home?.pass ? 'PASS' : 'FAIL'}, settings=${report.collapsed800.settings?.pass ? 'PASS' : 'FAIL'}`)

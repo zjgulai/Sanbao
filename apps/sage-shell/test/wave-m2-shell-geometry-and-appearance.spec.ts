@@ -227,8 +227,8 @@ describe('Wave M2: shell pixel handshake, 68/68b horizontal cards, honest i18n g
       expect(m68.disabledEn).toBe(true)
       expect(m68.disabledDe).toBe(true)
 
-      // 68b toast on clicking a second theme card
-      await chrome.evalJson('document.querySelectorAll(".style-card")[1].click()')
+      // 68b toast on clicking a different theme card (sage is [0] while fashion-editorial is [1])
+      await chrome.evalJson('document.querySelector(".style-card[aria-checked=\\"false\\"]").click()')
       await chrome.waitFor('document.querySelector(".settings-switch-toast") !== null')
 
       // 4) A07 + A13 (256 + 884 + 300, 42px session header, 75% amber warning)

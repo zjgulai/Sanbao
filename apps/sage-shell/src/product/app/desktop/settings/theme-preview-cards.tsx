@@ -16,16 +16,16 @@ export interface AppearanceStyleCardSpec {
 
 export const APPEARANCE_STYLE_CARDS: readonly AppearanceStyleCardSpec[] = [
   {
+    value: 'sage',
+    label: '商务 · 稳重',
+    radiusLabel: '14px',
+    description: '深石板墨 + 冷白画布 + 石板蓝 · Manrope · 写实头像 · 圆角 14px',
+  },
+  {
     value: 'fashion-editorial',
     label: '时尚 · 编辑',
     radiusLabel: '12px',
-    description: '墨黑 + 暖石白 + 朱砂 · Manrope · 编辑拼贴头像 · 圆角 12px',
-  },
-  {
-    value: 'sage',
-    label: '标准 · 稳重',
-    radiusLabel: '14px',
-    description: 'Sage 蓝 + 冷静灰 · Manrope · 写实头像 · 圆角 14px',
+    description: '宣纸暖石 + 松烟暖墨 + 陶泥朱砂 · Manrope · 编辑拼贴头像 · 圆角 12px',
   },
   {
     value: 'sharp-electric',
@@ -121,7 +121,7 @@ export function ThemePreviewCards({
             </span>
             <span className="style-card-meta-row">
               <span className="style-card-radius">{card.radiusLabel}</span>
-              {card.value === 'fashion-editorial'
+              {card.value === 'sage'
                 ? <span className="style-card-default-badge">默认</span>
                 : null}
               {selected ? <span className="style-card-status">使用中</span> : null}

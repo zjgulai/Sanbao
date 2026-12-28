@@ -30,11 +30,44 @@ function parseFrontmatterColors(md: string): Record<string, string> {
 const NON_COLOR_ROLES: ReadonlySet<string> = new Set(['radius', 'shadow', 'shadow-card', 'scrim', 'scrim-drawer', 'spacing', 'motion'])
 
 /**
- * Wave D1 Atelier 3.0 权威色表（ADR-0721，docs/design/DESIGN-3.0-ATELIER.md）。
- *
- * `apps/sage-shell/DESIGN.md` 在 Wave D9 前保持 0 字节冻结作为 Stitch 2.7 历史基线；
- * 默认主题 `fashion-editorial` 的全量 59 个颜色角色（含 S0..S4、实体禁用态与 6 矿物印章域）
- * 逐一钉死在以下 Atelier 3.0 权威表，任何偏移当场判红。
+ * Wave D8.8 Atelier 3.0 默认商务稳重主题权威色表（ADR-0730，`sage`，圆角 14px）。
+ */
+const ATELIER_30_BUSINESS_LIGHT: Readonly<Record<string, string>> = Object.freeze({
+  canvas: '#f8fafc', sidebar: '#eff3f7', surface: '#ffffff', raised: '#e8eef5', overlay: '#dde6f0',
+  bubble: '#eff3f7', highlight: '#0f172a', ink: '#0f172a', muted: '#3e4c5e', faint: '#556270',
+  quaternary: '#94a3b8', divider: '#e2e8f0', 'divider-hairline': '#e6ecf2', border: '#e2e8f0',
+  'border-tertiary': '#e6ecf2', 'brand-border': '#396397', brand: '#396397', focus: '#396397',
+  success: '#1f7a54', warning: '#b46914', danger: '#b53d24', 'success-soft': '#edf6f1',
+  'warning-soft': '#fbf4e9', 'danger-soft': '#faeded', action: '#e8eef5', 'action-hover': '#dde6f0',
+  'action-pressed': '#cfdbe8', 'action-text': '#0f172a', 'brand-action': '#0f172a',
+  'brand-action-hover': '#1e293b', 'tag-text': '#2c507d', disabled: '#ebf0f5', 'disabled-text': '#556270',
+  accent: '#396397', primary: '#0f172a', 'primary-text': '#f8fafc', unread: '#396397',
+  'unread-text': '#ffffff', attachment: '#e8eef5', link: '#0f172a', 'field-border': '#396397',
+  'canvas-tertiary': '#556270', s4: '#ffffff', 's4-border': '#cbd5e1', 'brand-soft': '#e8eff8',
+  'skeleton-peak': '#f3f6fa', 'seal-ink': '#ffffff',
+  d1: '#396397', 'd1-soft': '#e8eff8', d2: '#2d6a5b', 'd2-soft': '#e9f3f0', d3: '#8a5a28', 'd3-soft': '#f7efe6',
+  d4: '#35597a', 'd4-soft': '#ecf1f6', d5: '#7a3e54', 'd5-soft': '#f6ecf0', d6: '#4a5559', 'd6-soft': '#eef1f2',
+})
+
+const ATELIER_30_BUSINESS_DARK: Readonly<Record<string, string>> = Object.freeze({
+  canvas: '#111822', sidebar: '#0b1017', surface: '#17202e', raised: '#1e293a', overlay: '#253347',
+  bubble: '#0b1017', highlight: '#f1f5f9', ink: '#f1f5f9', muted: '#b6c2d2', faint: '#97a6ba',
+  quaternary: '#47586e', divider: '#253245', 'divider-hairline': '#1d2738', border: '#253245',
+  'border-tertiary': '#1f2a3c', 'brand-border': '#7aa5dc', brand: '#7aa5dc', focus: '#7aa5dc',
+  success: '#3fb884', warning: '#e29a3b', danger: '#e86f54', 'success-soft': '#142620',
+  'warning-soft': '#272015', 'danger-soft': '#291a1e', action: '#1e293a', 'action-hover': '#253347',
+  'action-pressed': '#2d3d54', 'action-text': '#f1f5f9', 'brand-action': '#7aa5dc',
+  'brand-action-hover': '#93b7e5', 'tag-text': '#b8d2f2', disabled: '#1e293a', 'disabled-text': '#97a6ba',
+  accent: '#7aa5dc', primary: '#f1f5f9', 'primary-text': '#0f172a', unread: '#7aa5dc',
+  'unread-text': '#0f172a', attachment: '#1e293a', link: '#f1f5f9', 'field-border': '#7aa5dc',
+  'canvas-tertiary': '#97a6ba', s4: '#222f42', 's4-border': '#33445c', 'brand-soft': '#1a283b',
+  'skeleton-peak': '#263449', 'seal-ink': '#141210',
+  d1: '#7aa5dc', 'd1-soft': '#1a283b', d2: '#66b8a3', 'd2-soft': '#162723', d3: '#d69e5c', 'd3-soft': '#292015',
+  d4: '#78a5cc', 'd4-soft': '#17222c', d5: '#c9829b', 'd5-soft': '#281a20', d6: '#95a5ab', 'd6-soft': '#1c2022',
+})
+
+/**
+ * Wave D1 Atelier 3.0 内置时尚编辑主题权威色表（ADR-0721，`fashion-editorial`，圆角 12px）。
  */
 const ATELIER_30_LIGHT: Readonly<Record<string, string>> = Object.freeze({
   canvas: '#fcfbf8',
@@ -160,45 +193,92 @@ const ATELIER_30_DARK: Readonly<Record<string, string>> = Object.freeze({
   'd6-soft': '#1c2022',
 })
 
-describe('ADR-0635 / ADR-0721 DESIGN.md freeze, Atelier 3.0 single-source sync and Wave 1 craft guardrails', () => {
-  it('keeps frozen 2.7 DESIGN.md intact while syncing resolved fashion-editorial tokens with docs/design/DESIGN-3.0-ATELIER.md', () => {
-    const frozen27 = readFileSync(FROZEN_DESIGN_27_MD_PATH, 'utf8')
-    const frozenColors = parseFrontmatterColors(frozen27)
-    expect(Object.keys(frozenColors).length).toBeGreaterThanOrEqual(30)
+describe('ADR-0635 / ADR-0721 / ADR-0730 DESIGN.md sync, Atelier 3.0 dual-theme authority and Wave 1 craft guardrails', () => {
+  it('syncs default sage (14px, ADR-0730) with DESIGN.md and documents both sage and fashion-editorial (12px, ADR-0721) in DESIGN-3.0-ATELIER.md', () => {
+    const designMd = readFileSync(FROZEN_DESIGN_27_MD_PATH, 'utf8')
+    const designColors = parseFrontmatterColors(designMd)
+    expect(Object.keys(designColors).length).toBeGreaterThanOrEqual(30)
+    expect(designMd).toMatch(/^\s{2}card:\s*14px$/mu)
+
+    const sageLight = resolveSageStyleTokens('sage', 'light')
+    const sageDark = resolveSageStyleTokens('sage', 'dark')
+    expect(sageLight.radius).toBe('14px')
+    expect(sageDark.radius).toBe('14px')
+
+    const fmPairs: ReadonlyArray<[string, string]> = [
+      ['canvas', sageLight.canvas], ['sidebar', sageLight.sidebar], ['surface', sageLight.surface],
+      ['raised', sageLight.raised], ['overlay', sageLight.overlay], ['ink', sageLight.ink],
+      ['muted', sageLight.muted], ['faint', sageLight.faint], ['quaternary', sageLight.quaternary],
+      ['primary', sageLight.primary], ['on-primary', sageLight['primary-text']], ['brand', sageLight.brand],
+      ['unread', sageLight.unread], ['on-brand', sageLight['unread-text']], ['border', sageLight.border],
+      ['border-tertiary', sageLight['border-tertiary']], ['divider-hairline', sageLight['divider-hairline']],
+      ['success', sageLight.success], ['warning', sageLight.warning], ['danger', sageLight.danger],
+      ['success-soft', sageLight['success-soft']], ['warning-soft', sageLight['warning-soft']], ['danger-soft', sageLight['danger-soft']],
+      ['disabled', sageLight.disabled], ['disabled-text', sageLight['disabled-text']],
+      ['action-pressed', sageLight['action-pressed']], ['tag-text', sageLight['tag-text']],
+      ['dark-canvas', sageDark.canvas], ['dark-sidebar', sageDark.sidebar], ['dark-surface', sageDark.surface],
+      ['dark-raised', sageDark.raised], ['dark-overlay', sageDark.overlay], ['dark-ink', sageDark.ink],
+      ['dark-muted', sageDark.muted], ['dark-faint', sageDark.faint], ['dark-quaternary', sageDark.quaternary],
+      ['dark-primary', sageDark.primary], ['dark-on-primary', sageDark['primary-text']], ['dark-brand', sageDark.brand],
+      ['dark-unread', sageDark.unread], ['dark-on-brand', sageDark['unread-text']], ['dark-border', sageDark.border],
+      ['dark-border-tertiary', sageDark['border-tertiary']], ['dark-divider-hairline', sageDark['divider-hairline']],
+      ['dark-success', sageDark.success], ['dark-warning', sageDark.warning], ['dark-danger', sageDark.danger],
+      ['dark-success-soft', sageDark['success-soft']], ['dark-warning-soft', sageDark['warning-soft']], ['dark-danger-soft', sageDark['danger-soft']],
+      ['dark-disabled', sageDark.disabled], ['dark-disabled-text', sageDark['disabled-text']],
+      ['dark-action-pressed', sageDark['action-pressed']], ['dark-tag-text', sageDark['tag-text']],
+    ]
+    for (const [key, expected] of fmPairs) {
+      expect(designColors[key], `DESIGN.md colors.${key}`).toBe(expected)
+    }
 
     const atelierDoc = readFileSync(ATELIER_30_MD_PATH, 'utf8')
     expect(atelierDoc).toContain('3.0.0-atelier-d1')
     expect(atelierDoc).toContain('ADR-0721')
-
-    const light = resolveSageStyleTokens('fashion-editorial', 'light')
-    const dark = resolveSageStyleTokens('fashion-editorial', 'dark')
-    expect(light.radius).toBe('12px')
-    expect(dark.radius).toBe('12px')
+    expect(atelierDoc).toContain('ADR-0730')
 
     for (const hex of [
-      light.sidebar, light.canvas, light.surface, light.raised, light['s4-border'],
-      light['divider-hairline'], light.primary, light.brand, light['brand-soft'],
-      light.overlay, light['action-pressed'], light.disabled, light['disabled-text'],
-      dark.sidebar, dark.canvas, dark.surface, dark.raised, dark.s4,
-      dark['divider-hairline'], dark.primary, dark.brand, dark.disabled, dark['disabled-text'],
+      sageLight.sidebar, sageLight.canvas, sageLight.surface, sageLight.raised, sageLight['s4-border'],
+      sageLight['divider-hairline'], sageLight.primary, sageLight['brand-action-hover'], sageLight.brand,
+      sageLight['brand-soft'], sageLight['tag-text'], sageLight.overlay, sageLight['action-pressed'],
+      sageLight.disabled, sageLight['disabled-text'],
+      sageDark.sidebar, sageDark.canvas, sageDark.surface, sageDark.raised, sageDark.s4,
+      sageDark['s4-border'], sageDark['divider-hairline'], sageDark.border, sageDark.primary,
+      sageDark.brand, sageDark['disabled-text'],
     ]) {
-      expect(atelierDoc.toUpperCase(), `DESIGN-3.0-ATELIER.md must document ${hex}`).toContain(hex.toUpperCase())
+      expect(atelierDoc.toUpperCase(), `DESIGN-3.0-ATELIER.md must document sage ${hex}`).toContain(hex.toUpperCase())
+    }
+
+    const editorialLight = resolveSageStyleTokens('fashion-editorial', 'light')
+    const editorialDark = resolveSageStyleTokens('fashion-editorial', 'dark')
+    expect(editorialLight.radius).toBe('12px')
+    expect(editorialDark.radius).toBe('12px')
+
+    for (const hex of [
+      editorialLight.sidebar, editorialLight.canvas, editorialLight.surface, editorialLight.raised, editorialLight['s4-border'],
+      editorialLight['divider-hairline'], editorialLight.primary, editorialLight.brand, editorialLight['brand-soft'],
+      editorialLight.overlay, editorialLight['action-pressed'], editorialLight.disabled, editorialLight['disabled-text'],
+      editorialDark.sidebar, editorialDark.canvas, editorialDark.surface, editorialDark.raised, editorialDark.s4,
+      editorialDark['divider-hairline'], editorialDark.primary, editorialDark.brand, editorialDark.disabled, editorialDark['disabled-text'],
+    ]) {
+      expect(atelierDoc.toUpperCase(), `DESIGN-3.0-ATELIER.md must document fashion-editorial ${hex}`).toContain(hex.toUpperCase())
     }
   })
 
-  it('traces every fashion-editorial color role (59 light + 59 dark) 1:1 to the Atelier 3.0 ADR-0721 authority', () => {
-    const light = resolveSageStyleTokens('fashion-editorial', 'light') as Readonly<Record<string, string>>
-    const dark = resolveSageStyleTokens('fashion-editorial', 'dark') as Readonly<Record<string, string>>
+  it('traces every sage (59+59, ADR-0730) and fashion-editorial (59+59, ADR-0721) color role 1:1 to its authority', () => {
+    const cases = [
+      ['sage', 'light', ATELIER_30_BUSINESS_LIGHT, 'ADR-0730'],
+      ['sage', 'dark', ATELIER_30_BUSINESS_DARK, 'ADR-0730'],
+      ['fashion-editorial', 'light', ATELIER_30_LIGHT, 'ADR-0721'],
+      ['fashion-editorial', 'dark', ATELIER_30_DARK, 'ADR-0721'],
+    ] as const
 
-    for (const [mode, tokens, authority] of [
-      ['light', light, ATELIER_30_LIGHT],
-      ['dark', dark, ATELIER_30_DARK],
-    ] as const) {
+    for (const [style, mode, authority, adr] of cases) {
+      const tokens = resolveSageStyleTokens(style, mode) as Readonly<Record<string, string>>
       const roles = Object.keys(tokens).filter((role) => !NON_COLOR_ROLES.has(role))
       expect(roles).toHaveLength(59)
       expect(Object.keys(authority)).toHaveLength(59)
       for (const role of roles) {
-        expect(tokens[role], `${mode}.${role} 必须等于 Atelier 3.0 ADR-0721 权威值`).toBe(authority[role])
+        expect(tokens[role], `${style}.${mode}.${role} 必须等于 Atelier 3.0 ${adr} 权威值`).toBe(authority[role])
       }
     }
   })

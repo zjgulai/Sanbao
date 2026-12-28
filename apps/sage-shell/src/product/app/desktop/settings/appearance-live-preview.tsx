@@ -10,8 +10,8 @@ import { ExpertPortrait, SAGE_STYLE_AVATAR_PACK } from '../ui/expert-avatar.js'
 import type { DevicePreferenceValues } from './device-preferences.js'
 
 const STYLE_PREVIEW_META: Readonly<Record<SageStyleName, string>> = {
-  'fashion-editorial': '编辑拼贴头像 · Manrope · 卡片圆角 10px（对话框 14px）',
-  sage: '写实头像 · Manrope · 卡片圆角 14px（对话框 14px）',
+  'fashion-editorial': '编辑拼贴头像 · Manrope · 卡片圆角 12px（对话框 16px）',
+  sage: '写实头像 · Manrope · 卡片圆角 14px（对话框 16px）',
   'sharp-electric': '等距体块头像 · Space Grotesk · 卡片圆角 16px',
   'comfortable-legible': '平涂插画头像 · Atkinson Hyperlegible · 卡片圆角 12px',
   'minimal-focus': '线性符号头像 · Geist · 卡片圆角 7px',

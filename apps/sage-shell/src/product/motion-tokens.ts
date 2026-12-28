@@ -45,6 +45,14 @@ export function renderSageMotionTokenCss(): string {
   const declarations = [
     ...SAGE_MOTION_TOKEN_NAMES.map((name) => `  --${name}: ${SAGE_MOTION_TOKENS[name]};`),
     ...SAGE_Z_INDEX_TOKEN_NAMES.map((name) => `  --${name}: ${SAGE_Z_INDEX_TOKENS[name]};`),
+    '  --atelier-s0: var(--sage-sidebar);',
+    '  --atelier-s1: var(--sage-canvas);',
+    '  --atelier-s2: var(--sage-surface);',
+    '  --atelier-s3: var(--sage-raised);',
+    '  --atelier-s4: var(--sage-s4);',
+    '  --atelier-ink: var(--sage-ink);',
+    '  --atelier-border: var(--sage-border);',
+    '  --atelier-hairline: var(--sage-divider-hairline);',
     '  --atelier-accent: var(--sage-brand);',
   ].join('\n')
   const reduced = SAGE_MOTION_TOKEN_NAMES

@@ -22,7 +22,7 @@ const seal = (
 ): ExpertSealDomainMeta => ({ id, key: `D${id}`, name, mineral, light, lightSoft, dark, darkSoft })
 
 export const EXPERT_SEAL_DOMAINS: Readonly<Record<ExpertSealDomainId, ExpertSealDomainMeta>> = {
-  1: /* @__PURE__ */ seal(1, '枢机·统筹与经营域', '陶泥朱砂', '#B85A3A', '#F7EBE5', '#E07A57', '#2D1E18'),
+  1: /* @__PURE__ */ seal(1, '枢机·统筹与经营域', '石板青黛', '#396397', '#E8EFF8', '#7AA5DC', '#1A283B'),
   2: /* @__PURE__ */ seal(2, '格物·产品与选品域', '松烟青', '#2D6A5B', '#E9F3F0', '#66B8A3', '#162723'),
   3: /* @__PURE__ */ seal(3, '通济·供应与履约域', '琥珀檀', '#8A5A28', '#F7EFE6', '#D69E5C', '#292015'),
   4: /* @__PURE__ */ seal(4, '远航·渠道与增长域', '苔藓靛青', '#35597A', '#ECF1F6', '#78A5CC', '#17222C'),

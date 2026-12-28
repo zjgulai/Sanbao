@@ -129,31 +129,30 @@ describe('the Sage semantic theme token owner (UI-TOKEN-01)', () => {
     expect(serialized).not.toContain('Sanbao')
   })
 
-  it('anchors the Stitch SageOS 2.7 standard palette (sage) — every token equals the pinned authority value', () => {
-    // Stitch SageOS 2.7 视觉权威：期望值来自 fixtures/stitch-27-theme-authority.json 的
-    // sage/light 与 sage/dark；旧 Figma 调色板锚（locked 2026-11-06）随 T-08 退役。
+  it('anchors the Atelier 3.0 business default palette (sage, ADR-0730) — every token equals the pinned authority value', () => {
+    // ADR-0730 (Wave D8.8) 默认商务稳重主题（sage）：59 角色全量锚定。
     const expectedLight: Record<string, string> = {
-      canvas: '#ffffff', sidebar: '#f4f6f9', surface: '#ffffff', raised: '#eef2f7', overlay: '#e5ebf3', bubble: '#f4f6f9',
-      highlight: '#0f151c', ink: '#0f151c', muted: '#424e5c', faint: '#5a6675', quaternary: '#b9c5d1', divider: '#d5dde7',
-      'divider-hairline': '#eaf0f5', border: '#d5dde7', 'border-tertiary': '#e6ebf2', 'brand-border': '#396397', brand: '#396397', focus: '#0f151c',
+      canvas: '#f8fafc', sidebar: '#eff3f7', surface: '#ffffff', raised: '#e8eef5', overlay: '#dde6f0', bubble: '#eff3f7',
+      highlight: '#0f172a', ink: '#0f172a', muted: '#3e4c5e', faint: '#556270', quaternary: '#94a3b8', divider: '#e2e8f0',
+      'divider-hairline': '#e6ecf2', border: '#e2e8f0', 'border-tertiary': '#e6ecf2', 'brand-border': '#396397', brand: '#396397', focus: '#396397',
       success: '#1f7a54', warning: '#b46914', danger: '#b53d24', 'success-soft': '#edf6f1', 'warning-soft': '#fbf4e9', 'danger-soft': '#faeded',
-      action: '#e5ebf3', 'action-hover': '#d5dde7', 'action-pressed': '#c5d1df', 'action-text': '#0f151c', 'brand-action': '#0f151c', 'brand-action-hover': '#2d517d',
-      'tag-text': '#396397', disabled: '#eef2f7', 'disabled-text': '#5a6675', accent: '#396397', primary: '#396397', 'primary-text': '#ffffff',
-      unread: '#c8102e', 'unread-text': '#ffffff', attachment: '#e5ebf3', link: '#0f151c', 'field-border': '#0f151c', 'canvas-tertiary': '#5a6675',
-      s4: '#ffffff', 's4-border': '#ccd6e2', 'brand-soft': '#e8eff8', 'skeleton-peak': '#f6f8fb', 'seal-ink': '#ffffff',
-      d1: '#b85a3a', 'd1-soft': '#f7ebe5', d2: '#2d6a5b', 'd2-soft': '#e9f3f0', d3: '#8a5a28', 'd3-soft': '#f7efe6',
+      action: '#e8eef5', 'action-hover': '#dde6f0', 'action-pressed': '#cfdbe8', 'action-text': '#0f172a', 'brand-action': '#0f172a', 'brand-action-hover': '#1e293b',
+      'tag-text': '#2c507d', disabled: '#ebf0f5', 'disabled-text': '#556270', accent: '#396397', primary: '#0f172a', 'primary-text': '#f8fafc',
+      unread: '#396397', 'unread-text': '#ffffff', attachment: '#e8eef5', link: '#0f172a', 'field-border': '#396397', 'canvas-tertiary': '#556270',
+      s4: '#ffffff', 's4-border': '#cbd5e1', 'brand-soft': '#e8eff8', 'skeleton-peak': '#f3f6fa', 'seal-ink': '#ffffff',
+      d1: '#396397', 'd1-soft': '#e8eff8', d2: '#2d6a5b', 'd2-soft': '#e9f3f0', d3: '#8a5a28', 'd3-soft': '#f7efe6',
       d4: '#35597a', 'd4-soft': '#ecf1f6', d5: '#7a3e54', 'd5-soft': '#f6ecf0', d6: '#4a5559', 'd6-soft': '#eef1f2',
     }
     const expectedDark: Record<string, string> = {
-      canvas: '#0f151c', sidebar: '#151d26', surface: '#1a232e', raised: '#222d3b', overlay: '#2b3849', bubble: '#151d26',
-      highlight: '#f0f4f8', ink: '#f0f4f8', muted: '#b4c0ce', faint: '#98a6b8', quaternary: '#3a4757', divider: '#2e3c4e',
-      'divider-hairline': '#1f2933', border: '#2e3c4e', 'border-tertiary': '#242f3e', 'brand-border': '#7aa3d9', brand: '#7aa3d9', focus: '#f0f4f8',
+      canvas: '#111822', sidebar: '#0b1017', surface: '#17202e', raised: '#1e293a', overlay: '#253347', bubble: '#0b1017',
+      highlight: '#f1f5f9', ink: '#f1f5f9', muted: '#b6c2d2', faint: '#97a6ba', quaternary: '#47586e', divider: '#253245',
+      'divider-hairline': '#1d2738', border: '#253245', 'border-tertiary': '#1f2a3c', 'brand-border': '#7aa5dc', brand: '#7aa5dc', focus: '#7aa5dc',
       success: '#3fb884', warning: '#e29a3b', danger: '#e86f54', 'success-soft': '#142620', 'warning-soft': '#272015', 'danger-soft': '#291a1e',
-      action: '#7aa3d9', 'action-hover': '#92b6e6', 'action-pressed': '#6283af', 'action-text': '#0f151c', 'brand-action': '#7aa3d9', 'brand-action-hover': '#92b6e6',
-      'tag-text': '#e6edf5', disabled: '#222d3b', 'disabled-text': '#98a6b8', accent: '#7aa3d9', primary: '#7aa3d9', 'primary-text': '#0f151c',
-      unread: '#f25f71', 'unread-text': '#0f151c', attachment: '#2b3849', link: '#f0f4f8', 'field-border': '#f0f4f8', 'canvas-tertiary': '#98a6b8',
-      s4: '#263342', 's4-border': '#354558', 'brand-soft': '#1b2a3c', 'skeleton-peak': '#2a3747', 'seal-ink': '#141210',
-      d1: '#e07a57', 'd1-soft': '#2d1e18', d2: '#66b8a3', 'd2-soft': '#162723', d3: '#d69e5c', 'd3-soft': '#292015',
+      action: '#1e293a', 'action-hover': '#253347', 'action-pressed': '#2d3d54', 'action-text': '#f1f5f9', 'brand-action': '#7aa5dc', 'brand-action-hover': '#93b7e5',
+      'tag-text': '#b8d2f2', disabled: '#1e293a', 'disabled-text': '#97a6ba', accent: '#7aa5dc', primary: '#f1f5f9', 'primary-text': '#0f172a',
+      unread: '#7aa5dc', 'unread-text': '#0f172a', attachment: '#1e293a', link: '#f1f5f9', 'field-border': '#7aa5dc', 'canvas-tertiary': '#97a6ba',
+      s4: '#222f42', 's4-border': '#33445c', 'brand-soft': '#1a283b', 'skeleton-peak': '#263449', 'seal-ink': '#141210',
+      d1: '#7aa5dc', 'd1-soft': '#1a283b', d2: '#66b8a3', 'd2-soft': '#162723', d3: '#d69e5c', 'd3-soft': '#292015',
       d4: '#78a5cc', 'd4-soft': '#17222c', d5: '#c9829b', 'd5-soft': '#281a20', d6: '#95a5ab', 'd6-soft': '#1c2022',
     }
     for (const [theme, expected] of [['light', expectedLight], ['dark', expectedDark]] as const) {
@@ -165,7 +164,7 @@ describe('the Sage semantic theme token owner (UI-TOKEN-01)', () => {
     for (const theme of ['light', 'dark'] as const) {
       const tokens = SAGE_THEME_TOKENS[theme]
       expect(new Set([tokens.brand, tokens.success, tokens.warning, tokens.danger]).size).toBe(4)
-      expect(tokens['action-text']).toBe('#0f151c')
+      expect(tokens['action-text']).toBe(theme === 'light' ? '#0f172a' : '#f1f5f9')
     }
   })
 

@@ -157,9 +157,9 @@ export function applyDevicePreferencesToRoot(
     root.setAttribute('data-sage-theme-requested', 'unknown')
     root.setAttribute('data-sage-theme-effective', 'unknown')
     root.setAttribute('data-sage-density', 'unknown')
-    // Default unread/initial style is `fashion-editorial` (时尚 · 编辑) so first paint and
+    // Default unread/initial style is `sage` (商务 · 稳重) so first paint and
     // preference fallback match the shipped default aesthetic without flashing another palette.
-    root.setAttribute('data-sage-style', 'fashion-editorial')
+    root.setAttribute('data-sage-style', 'sage')
     return
   }
   root.setAttribute('data-sage-theme-requested', read.value.requested.theme)

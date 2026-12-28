@@ -68,8 +68,8 @@ function readValues(value: unknown): PreferenceValues {
   const terminalTheme = record.terminalTheme === 'follow' || record.terminalTheme === 'manual' ? record.terminalTheme : DEFAULTS.terminalTheme
   const fileIcons = record.fileIcons === 'product' || record.fileIcons === 'material' ? record.fileIcons : DEFAULTS.fileIcons
   const iconAppearance = record.iconAppearance === 'system' || record.iconAppearance === 'light' || record.iconAppearance === 'dark' ? record.iconAppearance : DEFAULTS.iconAppearance
-  // Preserve explicit user choice across all 6 shipped styles (including `sage`), while absent
-  // or unrecognized values fall back cleanly to DEFAULTS.style (`fashion-editorial`).
+  // Preserve explicit user choice across all 6 shipped styles (including `fashion-editorial`), while absent
+  // or unrecognized values fall back cleanly to DEFAULTS.style (`sage`).
   const style = record.style === 'sage' || record.style === 'sharp-electric' || record.style === 'fashion-editorial' || record.style === 'comfortable-legible' || record.style === 'minimal-focus' || record.style === 'dark' ? record.style : DEFAULTS.style
   return { theme, language, density, fontStyle, contentWidth, terminalTheme, fileIcons, iconAppearance, style }
 }

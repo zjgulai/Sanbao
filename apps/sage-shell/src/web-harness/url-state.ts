@@ -85,8 +85,8 @@ export interface HarnessUrlState {
 }
 
 export const HARNESS_THEMES: ReadonlyArray<{ readonly id: HarnessThemeStyle; readonly label: string }> = [
+  { id: 'sage', label: '商务 · 稳重' },
   { id: 'fashion-editorial', label: '时尚 · 编辑' },
-  { id: 'sage', label: '标准 · 稳重' },
   { id: 'sharp-electric', label: '新锐 · 电光' },
   { id: 'comfortable-legible', label: '舒适 · 易读' },
   { id: 'minimal-focus', label: '极简 · 专注' },
@@ -182,7 +182,7 @@ const SCENARIO_DEFAULT_PAGE: Readonly<Partial<Record<HarnessScenarioId, Page>>> 
 export const DEFAULT_HARNESS_URL_STATE: HarnessUrlState = {
   mode: 'fixture',
   apiOrigin: '',
-  theme: 'fashion-editorial',
+  theme: 'sage',
   colorMode: 'light',
   scale: 'standard',
   viewport: 'full',

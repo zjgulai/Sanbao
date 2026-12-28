@@ -79,6 +79,31 @@ const ATELIER_COLORS = Object.freeze({
   },
 })
 
+const SAGE_BUSINESS_COLORS = Object.freeze({
+  light: {
+    s0: '#eff3f7',
+    s1: '#f8fafc',
+    s2: '#ffffff',
+    s3: '#e8eef5',
+    primary: '#0f172a',
+    brand: '#396397',
+    success: '#1f7a54',
+    warning: '#b46914',
+    danger: '#b53d24',
+  },
+  dark: {
+    s0: '#0b1017',
+    s1: '#111822',
+    s2: '#17202e',
+    s3: '#1e293a',
+    primary: '#f1f5f9',
+    brand: '#7aa5dc',
+    success: '#3fb884',
+    warning: '#e29a3b',
+    danger: '#e86f54',
+  },
+})
+
 // The 11 core Level-1 list pages permitted to display the inline Zone 0 "已就绪" status capsule.
 const ZONE0_READY_ALLOWED_CODES = new Set([
   'A01', '15', '15b', '48', '54', '27', '39', 'A14', 'A15', 'A17', '57',
@@ -459,7 +484,7 @@ async function openEgoLiteCdp(browserBin, allowedPorts) {
       void send(
         allow ? 'Fetch.continueRequest' : 'Fetch.failRequest',
         allow ? { requestId: msg.params.requestId } : { requestId: msg.params.requestId, errorReason: 'BlockedByClient' },
-      )
+      ).catch(() => {})
       return
     }
     if (msg.id && pending.has(msg.id)) {
@@ -541,6 +566,7 @@ function buildSanbaoAuditExpr(screen, allowZone0Ready) {
     allowZone0Ready,
     expectedRadius: EXPECTED_RADIUS_BY_THEME[screen.theme] ?? '12px',
     atelierColors: ATELIER_COLORS[screen.colorMode === 'dark' ? 'dark' : 'light'],
+    sageColors: SAGE_BUSINESS_COLORS[screen.colorMode === 'dark' ? 'dark' : 'light'],
   })
 
   return `(() => {
@@ -652,6 +678,11 @@ function buildSanbaoAuditExpr(screen, allowZone0Ready) {
     if (CFG.theme === 'fashion-editorial') {
       for (const k of ['s0', 's1', 's2', 's3', 'primary', 'brand']) {
         if (tokens[k] !== CFG.atelierColors[k]) dim1Issues.push(k + ':' + tokens[k] + '!=' + CFG.atelierColors[k]);
+      }
+    }
+    if (CFG.theme === 'sage') {
+      for (const k of ['s0', 's1', 's2', 's3', 'primary', 'brand']) {
+        if (tokens[k] !== CFG.sageColors[k]) dim1Issues.push(k + ':' + tokens[k] + '!=' + CFG.sageColors[k]);
       }
     }
 
@@ -1055,6 +1086,47 @@ async function main() {
   let stitchHtmlFoundCount = 0
 
   try {
+    // ADR-0730 (Wave D8.8): Default business theme probe with NO `theme` query parameter.
+    await browser.nav(
+      `${webHarness.url}?hud=hidden&embedded=1`,
+      1440,
+      900,
+      'document.readyState === "complete" && document.querySelector(".sage-desktop") !== null',
+      180,
+    )
+    const defaultBusinessProbe = await browser.evalJson(`(() => {
+      const root = document.documentElement;
+      const rootCs = getComputedStyle(root);
+      function toHex(rgbStr) {
+        const m = /rgba?\\(\\s*(\\d+)[\\s,]+(\\d+)[\\s,]+(\\d+)/i.exec(rgbStr || '');
+        if (!m) return (rgbStr || '').trim().toLowerCase();
+        return '#' + [m[1], m[2], m[3]].map((n) => Number(n).toString(16).padStart(2, '0')).join('');
+      }
+      function probeVarHex(varName) {
+        const p = document.createElement('div');
+        p.style.position = 'fixed';
+        p.style.visibility = 'hidden';
+        p.style.backgroundColor = 'var(' + varName + ')';
+        document.body.appendChild(p);
+        const val = toHex(getComputedStyle(p).backgroundColor);
+        p.remove();
+        return val;
+      }
+      const theme = root.getAttribute('data-sage-style') || '';
+      const radius = rootCs.getPropertyValue('--sage-radius').trim();
+      const sidebar = probeVarHex('--sage-sidebar');
+      const canvas = probeVarHex('--sage-canvas');
+      const brand = probeVarHex('--sage-brand');
+      const issues = [];
+      if (theme !== 'sage') issues.push('theme:' + theme + '!=sage');
+      if (radius !== '14px') issues.push('radius:' + radius + '!=14px');
+      if (sidebar !== '#eff3f7') issues.push('sidebar:' + sidebar + '!=#eff3f7');
+      if (canvas !== '#f8fafc') issues.push('canvas:' + canvas + '!=#f8fafc');
+      if (brand !== '#396397') issues.push('brand:' + brand + '!=#396397');
+      return { pass: issues.length === 0, theme, radius, sidebar, canvas, brand, issues };
+    })()`)
+    process.stdout.write(`[parity] defaultBusinessProbe: ${defaultBusinessProbe.pass ? 'PASS' : 'FAIL'} (theme=${defaultBusinessProbe.theme}, radius=${defaultBusinessProbe.radius}, sidebar=${defaultBusinessProbe.sidebar}, canvas=${defaultBusinessProbe.canvas}, brand=${defaultBusinessProbe.brand})\n`)
+
     for (let i = 0; i < targets.length; i += 1) {
       const screen = targets[i]
       const params = new URLSearchParams({
@@ -1196,8 +1268,9 @@ async function main() {
       stitchHtmlFoundCount,
       generatedSheetsCount: generatedSheets.length,
       generatedSheets,
+      defaultBusinessProbe,
       t05BillingXLarge: { pass: t05BillingPass, ...t05BillingCheck },
-      overallPass: failedScreens.length === 0 && t05BillingPass && (opts.only || opts.limit ? true : results.length === 162),
+      overallPass: defaultBusinessProbe.pass && failedScreens.length === 0 && t05BillingPass && (opts.only || opts.limit ? true : results.length === 162),
       failedSummary: failedScreens.map((r) => ({
         code: r.code,
         screenId: r.screenId,
@@ -1215,8 +1288,11 @@ async function main() {
     }
 
     writeFileSync(opts.reportPath, JSON.stringify(summary, null, 2))
-    process.stdout.write(`\n[parity] DONE: ${summary.passedCount}/${summary.auditedCount} PASS, T05-A13b=${t05BillingPass ? 'PASS' : 'FAIL'}, sheets=${generatedSheets.length}/20, report=${opts.reportPath}\n`)
-    if (failedScreens.length > 0 || !t05BillingPass) {
+    process.stdout.write(`\n[parity] DONE: defaultBusinessProbe=${defaultBusinessProbe.pass ? 'PASS' : 'FAIL'}, ${summary.passedCount}/${summary.auditedCount} PASS, T05-A13b=${t05BillingPass ? 'PASS' : 'FAIL'}, sheets=${generatedSheets.length}/20, report=${opts.reportPath}\n`)
+    if (!defaultBusinessProbe.pass || failedScreens.length > 0 || !t05BillingPass) {
+      if (!defaultBusinessProbe.pass) {
+        process.stdout.write(`  FAIL [defaultBusinessProbe]: ${defaultBusinessProbe.issues.join(' | ')}\n`)
+      }
       for (const f of summary.failedSummary.slice(0, 30)) {
         const allIssues = [...f.dim1, ...f.dim2, ...f.dim3, ...f.dim4, ...f.dim5, ...f.dim6, ...f.pageErrors]
         process.stdout.write(`  FAIL [${f.code}] (${f.viewport} ${f.theme}): ${allIssues.join(' | ')}\n`)

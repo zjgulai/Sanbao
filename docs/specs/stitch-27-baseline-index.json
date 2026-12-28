@@ -8,8 +8,8 @@
     "projectName": "SageOS_APP_V2.0",
     "mcpEndpoint": "https://stitch.googleapis.com/mcp",
     "designSystemAsset": "assets/canvas_node_node_7051428679362049440",
-    "designMdSha256": "a9940d8cb0697e7493fbe756209f74e0790a39d8cb645bcb6ee5e50ea8ed6ad6",
-    "designMdBytes": 61656,
+    "designMdSha256": "d8e365695b791dc9fa8f4a2069b386978fe075279d53326ae0ab74b6638265c3",
+    "designMdBytes": 67007,
     "layer": "designSystems[].designSystem + screens[].htmlCode"
   },
   "normalizationVersion": 1,

@@ -55,8 +55,8 @@ describe('Wave D2 Atelier 3.0 Layer 1, Physical Sliding Pill, ⌘K Command Palet
     for (const style of STYLES_5) {
       const light = resolveSageStyleTokens(style, 'light')
       const dark = resolveSageStyleTokens(style, 'dark')
-      expect(light.scrim, `${style}/light scrim`).toBe('rgba(24, 20, 16, 0.48)')
-      expect(light['scrim-drawer'], `${style}/light scrim-drawer`).toBe('rgba(24, 20, 16, 0.24)')
+      expect(light.scrim, `${style}/light scrim`).toBe('rgba(15, 23, 42, 0.48)')
+      expect(light['scrim-drawer'], `${style}/light scrim-drawer`).toBe('rgba(15, 23, 42, 0.24)')
       expect(dark.scrim, `${style}/dark scrim`).toBe('rgba(11, 10, 9, 0.48)')
       expect(dark['scrim-drawer'], `${style}/dark scrim-drawer`).toBe('rgba(11, 10, 9, 0.36)')
     }

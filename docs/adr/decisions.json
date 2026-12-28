@@ -29134,6 +29134,48 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0730",
+      "title": "ADR-0730 · Wave D8.8 默认出货主题切换为「商务 · 稳重」sage 并清零陶泥暖色泄漏",
+      "status": "accepted（2026-12-28）",
+      "date": "2026-12-28",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "将默认出货主题切换为冷调商务 sage（商务 · 稳重，14px），更新 59 角色浅/深色板、sage paints、域 1 印记（石板青黛）、motion-tokens atelier 别名与 artifact-preview 暗色令牌。",
+          "constraints": [
+            "禁用态 WCAG AA >= 4.5:1（浅 5.44:1，深 5.92:1）",
+            "默认 sage 路径零陶泥暖色泄漏",
+            "desktop-bundle.js <= 3,550,000 B (硬顶 3,650,000 B)"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "完整保留 5 套三元主题与历史偏好反序列化；sage 置顶并独占默认徽章，fashion-editorial 保留第二位与全部既有定义及 Stitch 162 屏对照基准。",
+          "constraints": [
+            "历史显式保存 fashion-editorial 的用户零覆盖",
+            "stitch-v2-screen-states.ts 零改动"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "同步 apps/sage-shell/DESIGN.md（sha256=d8e36569...，67007 B）及 4 处锚点锁，升级双轨无头 Ego Lite 校验（verify-atelier3-craft.mjs waveD88DefaultBusiness 19/19 零泄漏 + audit-stitch-vs-sanbao-parity.mjs defaultBusinessProbe + 162/162），并修复两脚本 Fetch.requestPaused 未捕获竞态与 D8.5 durationMs 正则。",
+          "constraints": [
+            "design:lint 0 errors 0 warnings",
+            "20 份永久冻结文件 0 B diff",
+            "禁止使用 Google Chrome.app"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "新增 wave-d88-default-business-theme.spec.tsx 并对齐 13 份测试/夹具（18/18 定向文件 173/173 PASS）；在空 display.prefs 隔离 $SAGE_ROOT 下完成真实 Electron 4/4 Retina 截图验收并在干净工作树串行执行 Tier 2 完整 6 道门禁。",
+          "constraints": [
+            "零 Google Chrome.app、零 --headed",
+            "静态路由与热点行数不越界"
+          ]
+        }
+      ]
     }
   ]
 }

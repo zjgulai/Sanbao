@@ -244,7 +244,7 @@ async function openHeadlessChrome(allowedPorts: readonly number[]) {
 }
 
 describe('Wave M1: Stitch V2 (11167952065278097692) Baseline, CSS Slimming, Monolith Pre-Split & Onion-Skin Overlay (ADR-0692)', () => {
-  it('locks Stitch V2 158-node / 148-App-screen parity and preserves fashion-editorial as sole default theme', () => {
+  it('locks Stitch V2 158-node / 148-App-screen parity and sets sage as default shipped theme (ADR-0730)', () => {
     const baselineIndex = JSON.parse(
       readFileSync(join(REPO_ROOT, 'docs/specs/stitch-27-baseline-index.json'), 'utf8'),
     ) as {
@@ -290,8 +290,8 @@ describe('Wave M1: Stitch V2 (11167952065278097692) Baseline, CSS Slimming, Mono
       { setAttribute: (k: string, v: string) => { attrs.set(k, v) } },
       { kind: 'unavailable', code: null },
     )
-    expect(attrs.get('data-sage-style')).toBe('fashion-editorial')
-    expect(DEFAULT_HARNESS_URL_STATE.theme).toBe('fashion-editorial')
+    expect(attrs.get('data-sage-style')).toBe('sage')
+    expect(DEFAULT_HARNESS_URL_STATE.theme).toBe('sage')
   })
 
   it('keeps desktop-bundle.js <= 3.09 MB after chrome136 CSS minification with modern CSS tokens intact and zero web-harness leak', async () => {

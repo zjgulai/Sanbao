@@ -40,7 +40,7 @@ describe('the preference record', () => {
     expect(initial.savedAt).toBeNull()
     expect(initial.requested).toEqual({
       theme: 'system', language: 'zh', density: 'follow', fontStyle: 'sans',
-      contentWidth: 'standard', terminalTheme: 'follow', fileIcons: 'product', iconAppearance: 'system', style: 'fashion-editorial',
+      contentWidth: 'standard', terminalTheme: 'follow', fileIcons: 'product', iconAppearance: 'system', style: 'sage',
     })
     // `system` with no observation is unresolved, not "light".
     expect(initial.effectiveTheme).toBeNull()
@@ -159,7 +159,7 @@ describe('the preference record', () => {
 describe('the preferences route', () => {
   const defaults = {
     theme: 'system', language: 'zh', density: 'follow', fontStyle: 'sans',
-    contentWidth: 'standard', terminalTheme: 'follow', fileIcons: 'product', iconAppearance: 'system', style: 'fashion-editorial',
+    contentWidth: 'standard', terminalTheme: 'follow', fileIcons: 'product', iconAppearance: 'system', style: 'sage',
   } as const
   it('accepts only the eight known keys and their known values, and answers unavailable-first when unwired', async () => {
     const seen: string[] = []
@@ -319,7 +319,7 @@ describe('a record this build does not understand', () => {
     let snapshot = store.snapshot(false)
     expect(snapshot.requested).toEqual({
       theme: 'system', language: 'zh', density: 'follow', fontStyle: 'sans',
-      contentWidth: 'standard', terminalTheme: 'follow', fileIcons: 'product', iconAppearance: 'system', style: 'fashion-editorial',
+      contentWidth: 'standard', terminalTheme: 'follow', fileIcons: 'product', iconAppearance: 'system', style: 'sage',
     })
     expect(snapshot.savedAt).toBeNull()
 

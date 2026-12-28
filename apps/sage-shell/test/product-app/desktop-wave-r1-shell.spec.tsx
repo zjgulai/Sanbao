@@ -271,7 +271,7 @@ describe('Wave R1 shell alignment (Stitch 2.7)', () => {
     expect(emptyPanel.textContent).not.toContain('本月额度统计即将推出')
   })
 
-  it('defaults OnboardingPage style choice to fashion-editorial', async () => {
+  it('defaults OnboardingPage style choice to sage', async () => {
     const preferences = makePreferencesController(null)
     const container = mountElement(createElement(OnboardingPage, {
       controller: makeSettingsController(ONBOARDING_DEFAULTS),
@@ -282,7 +282,7 @@ describe('Wave R1 shell alignment (Stitch 2.7)', () => {
     await flush()
 
     const darkRect = container.querySelector('[data-theme="dark"] rect')!
-    expect(darkRect.getAttribute('fill')).toBe(resolveSageStyleTokens('fashion-editorial', 'dark').canvas)
+    expect(darkRect.getAttribute('fill')).toBe(resolveSageStyleTokens('sage', 'dark').canvas)
   })
 
   it('mounts AppearanceLivePreview in AppearancePane and updates live when style changes', async () => {

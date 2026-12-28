@@ -47,8 +47,8 @@ export const PIN = Object.freeze({
   projectName: 'SageOS_APP_V2.0',
   mcpEndpoint: 'https://stitch.googleapis.com/mcp',
   designSystemAsset: 'assets/canvas_node_node_7051428679362049440',
-  /** 线上 design system 的 `theme.designMd` 指纹（2026-12-28 Wave D8.5 172 屏 Atelier 3.0 live_mcp 原子封印，61656 B）。 */
-  designMdSha256: 'a9940d8cb0697e7493fbe756209f74e0790a39d8cb645bcb6ee5e50ea8ed6ad6',
+  /** `apps/sage-shell/DESIGN.md` 指纹（2026-12-28 Wave D8.8 ADR-0730 默认 `sage` 商务主题更新，67007 B）。 */
+  designMdSha256: 'd8e365695b791dc9fa8f4a2069b386978fe075279d53326ae0ab74b6638265c3',
   /** 归一化口径版本；规则变更必须递增（见 scripts/stitch/stitch-baseline.mjs）。 */
   normalizationVersion: 1,
   /** 画板全集分母（162 App 屏 + 5 网站端归档 + 3 Layer 0 规范板 + 2 Prototype）。 */

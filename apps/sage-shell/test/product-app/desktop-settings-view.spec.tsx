@@ -134,7 +134,7 @@ describe('desktop settings appearance view', () => {
     const container = await mount(controller)
     const cards = [...container.querySelectorAll<HTMLButtonElement>('[aria-label="主题风格"] [role="radio"]')]
     expect(cards.map(card => card.textContent)).toHaveLength(5)
-    expect(container.textContent).toContain('标准 · 稳重')
+    expect(container.textContent).toContain('商务 · 稳重')
 
     act(() => { cards.find(card => card.textContent?.includes('新锐 · 电光'))!.click() })
     expect(document.documentElement.getAttribute('data-sage-style')).toBe('sharp-electric')
@@ -173,8 +173,8 @@ describe('desktop settings appearance view', () => {
     const labels = [...container.querySelectorAll('[aria-label="主题风格"] [role="radio"]')]
       .map(card => card.textContent)
     expect(labels).toEqual([
+      expect.stringContaining('商务 · 稳重'),
       expect.stringContaining('时尚 · 编辑'),
-      expect.stringContaining('标准 · 稳重'),
       expect.stringContaining('新锐 · 电光'),
       expect.stringContaining('舒适 · 易读'),
       expect.stringContaining('极简 · 专注'),
@@ -213,7 +213,7 @@ describe('desktop settings appearance view', () => {
       // Language stays honestly disabled while `i18n.english-pack` is not wired (Wave U1).
       expect(select.disabled).toBe(select.name === 'language')
     }
-    expect(radio(container, '主题风格', '标准 · 稳重Sage 蓝 + 冷静灰 · Manrope · 写实头像 · 圆角 14px').getAttribute('aria-checked')).toBe('true')
+    expect(radio(container, '主题风格', '商务 · 稳重深石板墨 + 冷白画布 + 石板蓝 · Manrope · 写实头像 · 圆角 14px').getAttribute('aria-checked')).toBe('true')
     expect(radio(container, '外观模式', '深色').getAttribute('aria-checked')).toBe('true')
     expect(radio(container, '界面密度', '紧凑').getAttribute('aria-checked')).toBe('true')
     expect(document.documentElement.getAttribute('data-sage-style')).toBe('sage')
@@ -300,7 +300,7 @@ describe('desktop settings appearance view', () => {
       },
     })
     const container = await mount(controller)
-    clickRadio(container, '主题风格', '标准 · 稳重')
+    clickRadio(container, '主题风格', '商务 · 稳重')
     clickRadio(container, '外观模式', '浅色')
     clickRadio(container, '界面密度', '舒适')
     act(() => {
@@ -320,7 +320,7 @@ describe('desktop settings appearance view', () => {
     expect(Object.fromEntries([...container.querySelectorAll<HTMLSelectElement>('select')]
       .map(select => [select.name, select.value])))
       .toEqual({ language: 'zh', fontStyle: 'sans', contentWidth: 'standard', terminalTheme: 'follow', fileIcons: 'product', iconAppearance: 'dark' })
-    expect(radio(container, '主题风格', '标准 · 稳重').getAttribute('aria-checked')).toBe('true')
+    expect(radio(container, '主题风格', '商务 · 稳重').getAttribute('aria-checked')).toBe('true')
     expect(radio(container, '外观模式', '浅色').getAttribute('aria-checked')).toBe('true')
     expect(radio(container, '界面密度', '舒适').getAttribute('aria-checked')).toBe('true')
     expect(container.querySelector('[role="status"]')?.textContent).toContain('2026-10-05T09:00:00.000Z')

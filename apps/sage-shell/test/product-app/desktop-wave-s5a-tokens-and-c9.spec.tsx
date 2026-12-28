@@ -50,8 +50,9 @@ describe('Wave S5A: Stitch 2.7 Soft Tokens, 10-Surface Palette & C9 Residual Cop
       }
     }
 
-    expect(resolveSageStyleTokens('sage', 'light').unread).toBe('#c8102e')
-    expect(resolveSageStyleTokens('sage', 'dark').primary).toBe('#7aa3d9')
+    expect(resolveSageStyleTokens('sage', 'light').unread).toBe('#396397')
+    expect(resolveSageStyleTokens('sage', 'dark').primary).toBe('#f1f5f9')
+    expect(resolveSageStyleTokens('sage', 'dark').brand).toBe('#7aa5dc')
     expect(resolveSageStyleTokens('sharp-electric', 'light').unread).toBe('#c8102e')
     expect(resolveSageStyleTokens('minimal-focus', 'light').unread).toBe('#b53508')
     expect(resolveSageStyleTokens('minimal-focus', 'dark').unread).toBe('#ff8a5c')
