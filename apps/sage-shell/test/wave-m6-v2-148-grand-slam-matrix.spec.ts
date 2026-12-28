@@ -975,6 +975,9 @@ describe('Wave M6 (ADR-0697): 148/148 Stitch V2 grand slam coverage, 120-combo m
       if (screen.code === '15b') {
         readinessPredicates.push('document.querySelector(\'.product-sidebar [aria-label="全部任务"]\') !== null')
       }
+      if (screen.code === '101b') {
+        readinessPredicates.push('document.querySelector(".artifact-stage-pane") !== null && Math.round(document.querySelector(".product-sidebar")?.getBoundingClientRect().width || 999) <= 53')
+      }
       if (SETTINGS_1440_CODES.has(screen.code)) {
         readinessPredicates.push('document.querySelector(".settings-nav-slot") !== null')
       }
@@ -984,7 +987,7 @@ describe('Wave M6 (ADR-0697): 148/148 Stitch V2 grand slam coverage, 120-combo m
 
       try {
         await cdp.waitFor(readinessPredicates.join(' && '), 8_000)
-        if (DRAWER_CODES.has(screen.code) || MODAL_CODES.has(screen.code)) {
+        if (DRAWER_CODES.has(screen.code) || MODAL_CODES.has(screen.code) || screen.code === '101b') {
           await cdp.evalJson('Promise.race([Promise.all((document.getAnimations ? document.getAnimations({ subtree: true }) : []).map((a) => a.finished.catch(() => {}))), new Promise((r) => setTimeout(r, 800))]).then(() => true)')
         }
       } catch (err) {

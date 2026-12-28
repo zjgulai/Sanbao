@@ -313,7 +313,7 @@ describe('Wave U3 (ADR-0715): Commercial closure, 7 live screens, and 155-screen
     expect(onOpenLedger).toHaveBeenCalledTimes(1)
   })
 
-  it('S2-24 Button busy lock, 155-screen registry, and A08f collision guard', () => {
+  it('S2-24 Button busy lock, 162-screen registry, and A08f collision guard', () => {
     const btnDom = mountUi(createElement(Button, { busy: true, busyLabel: '提交中…' }, '提交'))
     const btn = btnDom.querySelector('button')!
     expect(btn.disabled).toBe(true)
@@ -321,7 +321,7 @@ describe('Wave U3 (ADR-0715): Commercial closure, 7 live screens, and 155-screen
     expect(btn.getAttribute('aria-busy')).toBe('true')
     expect(btn.textContent).toBe('提交中…')
 
-    expect(STITCH_V2_APP_SCREENS).toHaveLength(155)
+    expect(STITCH_V2_APP_SCREENS).toHaveLength(162)
     expect(STITCH_V2_APP_SCREENS.find((s) => s.code === 'A08f')?.screenId).toBe('node_3373369438450972353')
     expect(STITCH_V2_APP_SCREENS.find((s) => s.code === 'DS3-A08f')?.screenId).toBe('node_5455676792598722506')
     expect(STITCH_V2_APP_SCREENS.find((s) => s.code === 'DS3-A08f')?.harnessScenario).toBe('ds3-a08f-partial-delivery')
