@@ -13,6 +13,7 @@ import { join } from 'node:path'
 
 import { isRecord } from '../../base/record.js'
 import { writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
+import { DATA_FILES } from '../../persistence/data-files.js'
 
 const LOCK_SCHEMA = 'sage.workspace-lock.v1'
 const SCRYPT_KEYLEN = 64
@@ -49,7 +50,7 @@ export type WorkspaceLockOutcome =
   | { readonly ok: false; readonly reason: 'workspace-lock-passphrase-required' | 'workspace-lock-passphrase-too-short' | 'workspace-lock-invalid-passphrase' | 'workspace-lock-store-unavailable' }
 
 export function workspaceLockPath(root: string): string {
-  return join(root, 'security', 'workspace-lock.json')
+  return join(root, DATA_FILES.securityWorkspaceLock)
 }
 
 function hashPassphrase(passphrase: string, saltHex: string): string {
