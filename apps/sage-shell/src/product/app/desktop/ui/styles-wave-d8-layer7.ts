@@ -43,6 +43,7 @@ html:root .sage-desktop.sage-desktop :is(
 .sage-desktop :is(.product-surface, .message-scroll, .artifact-stage-body, .settings-pane) {
   min-width: 0; min-height: 0; overscroll-behavior: contain; scrollbar-gutter: stable;
 }
+.sage-desktop .conversation > .message-scroll { flex-shrink: 0; }
 .sage-desktop :is(
   .wf-card, .wf-card-head-copy, .wf-card-summary, .sg-task-row, .sg-task-row-title,
   .partition-row-main, .matter-row, .all-tasks-table td, .d7-ptb td, .u3-ledger-table td,
