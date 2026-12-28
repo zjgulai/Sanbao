@@ -763,7 +763,8 @@ try {
       terminalTheme: 'follow',
       fileIcons: 'product',
       iconAppearance: 'system',
-      style: 'fashion-editorial',
+      // ADR-0730: a fresh root defaults to the business `sage` style (商务 · 稳重 · 14px).
+      style: 'sage',
     }
     const savedValues = {
       theme: 'dark',
@@ -776,7 +777,9 @@ try {
       terminalTheme: 'manual',
       fileIcons: 'material',
       iconAppearance: 'dark',
-      style: 'fashion-editorial',
+      // Keep the saved style equal to the fresh default: switching styles mounts the
+      // `.settings-switch-toast` live region ahead of the save status (both role=status).
+      style: 'sage',
     }
     const expectedFreshKeys = Object.keys(freshDefaults)
     assert.deepEqual(Object.fromEntries(Object.keys(evidence.reads.devicePreferences.body.requested).filter((key) => expectedFreshKeys.includes(key)).map((key) => [key, evidence.reads.devicePreferences.body.requested[key]])), Object.fromEntries(expectedFreshKeys.map((key) => [key, freshDefaults[key]])))
@@ -1005,6 +1008,13 @@ try {
   await waitFor("!document.querySelector('#composer-materials-menu')")
   assert.equal(await evaluate("document.activeElement.getAttribute('aria-label')"), '资料')
   await click('button[aria-label="搜索"]')
+  // Atelier 3.0: the 搜索 row opens the ⌘K command palette first; its footer action
+  // 打开完整搜索页 routes to the full SearchPage that this phase verifies.
+  await waitFor(`!!document.querySelector('[data-cmdk-palette="true"]') || !!document.querySelector('section.search-page[aria-label="搜索"]')`)
+  if (await evaluate(`!!document.querySelector('[data-cmdk-palette="true"]')`)) {
+    await click('[data-cmdk-palette="true"] button[aria-label="打开完整搜索页"]')
+    await waitFor(`!document.querySelector('[data-cmdk-palette="true"]')`)
+  }
   await waitFor("!!document.querySelector('section.search-page[aria-label=\"搜索\"]')")
   assert.equal(await evaluate("document.querySelector('section.search-page h1')?.textContent?.trim()"), '搜索')
   await waitFor(`!!document.querySelector('textarea[aria-label="搜索查询"]')`)
