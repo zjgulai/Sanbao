@@ -29092,6 +29092,48 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0729",
+      "title": "ADR-0729 · Wave D8.5 Atelier 3.0 172/162 屏 Stitch 基线重封、全量像素/结构对账、10 血管前后端真接线与真机闭环",
+      "status": "accepted（2026-12-28）",
+      "date": "2026-12-28",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "原子升级 Stitch Atelier 3.0 基线至 172 屏（162 App 屏，新增 03d/83b/A08g/A08h/70b/69b/101b）、新 designMdSha256 (a9940d8c...) 与 apps/sage-shell/DESIGN.md (3.0-atelier)，补齐 web-harness 162/162 映射及对应门禁/测试分母。",
+          "constraints": [
+            "design:lint 0 errors 0 warnings",
+            "20 份永久冻结文件 0 B diff",
+            "禁止使用 Google Chrome.app"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "新增无头 Ego Lite 162 屏 8 维对账脚本 scripts/acceptance/audit-stitch-vs-sanbao-parity.mjs，根治 T05 x-large 与 101b 1024x900 两处折行并修平多余已就绪/原始连接器标识/21套娃/机器腔/02引导状态偏差，达成 162/162 PASS 与 20/20 并排对照拼图。",
+          "constraints": [
+            "162/162 PASS (0 FAIL)",
+            "desktop/ 零文件 >= 800L"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "穿透审计并焊通 10 大全栈血管（70b 探活、69b 持久 scrypt 锁屏与严格 fail-closed + /.sage/state 零额外 mount 水合、A10a 7 步转任务、DSH 5 闭环、A18 撤权同步、48/48b/21 审批与渠道、A08g/A08h 专业舞台路由、55b/16c Excel 回滚、03d/403 单飞与 Store V2），新增 wave-d85-fullstack-wiring-closure.spec.tsx (10/10 PASS)。",
+          "constraints": [
+            "静态路由保持 106/106",
+            "src/main/index.ts <= 1431L",
+            "desktop-bundle.js <= 3,540,000 B (硬顶 3,650,000 B)"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "经 agent-desktop 1.4.1 隔离 $SAGE_ROOT 真机 Electron 实跑 9/9 全旅程并存证 4 张截图（0 pageErrors, 0 trafficLightOverlaps），于干净工作树串行通过 Tier 2 完整 6 道终审门禁。",
+          "constraints": [
+            "严格零 Google Chrome.app、零 --headed",
+            "69b 锁屏对 Escape 与 503/空口令/错口令严格 fail-closed"
+          ]
+        }
+      ]
     }
   ]
 }
