@@ -5214,6 +5214,12 @@ export type RuntimeCapabilitiesStatus =
         readonly model: string
         readonly hasApiKey: boolean
       }
+      readonly workspaceLock?: {
+        readonly locked: boolean
+        readonly reason: string | null
+        readonly lockedAt: string | null
+        readonly hasPassphrase: boolean
+      }
     }
   | { readonly state: 'unavailable'; readonly code: 'runtime-capabilities-unavailable' }
 

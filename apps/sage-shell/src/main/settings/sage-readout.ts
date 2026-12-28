@@ -20,6 +20,7 @@ import { isInventoryObservationCurrent } from '../runtime/runtime-inventory-curr
 import { readArtifactBuildStamp } from '../shell/build-stamp.js'
 import { readRuntimeCapabilities } from '../runtime/runtime-capabilities-store.js'
 import { readEmbeddingConfigView } from '../knowledge/embedding-config-store.js'
+import { readWorkspaceLockView } from '../security/workspace-lock-store.js'
 import type { SealedCredentialStore } from '../authority/sealed-credential-store.js'
 import { loadOrganizationPolicy } from '../authority/organization-policy.js'
 import { readKnowledgeBases } from '../knowledge/knowledge-store.js'
@@ -188,6 +189,7 @@ export function createMainReadoutAndCapabilitiesPorts<TRepoWiki extends readonly
         pairingLanEnabled: bridge.running && bridge.lanEnabled === true,
         pairingQrSvg: bridge.running ? (bridge.qrSvg ?? null) : null,
         embeddingConfig: readEmbeddingConfigView(input.paths.root, input.sealedStore),
+        workspaceLock: readWorkspaceLockView(input.paths.root),
       }
     },
     readout: (context: { readonly lastCommand: { readonly code: string | null; readonly correlation: string } | null }) => {

@@ -114,6 +114,10 @@ function toView(state: PersistedWorkspaceLock): WorkspaceLockView {
   }
 }
 
+export function readWorkspaceLockView(root: string): WorkspaceLockView {
+  return toView(readPersisted(root, new Date().toISOString()))
+}
+
 function writePersisted(root: string, next: PersistedWorkspaceLock): boolean {
   return writeAtomicJson0600(workspaceLockPath(root), next).ok
 }

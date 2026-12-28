@@ -40,6 +40,7 @@ import {
 import { sanitizeActivationUrl, type BillingAccountProjection } from '../../src/domain/billing-account-state.js'
 import { DATA_FILES } from '../../src/persistence/data-files.js'
 import { readKnowledgeBases } from '../../src/main/knowledge/knowledge-store.js'
+import { createSageAppServiceProviders } from '../../src/main/app-service.js'
 import { createSealedCredentialStore } from '../../src/main/authority/sealed-credential-store.js'
 import { createTokenVault } from '../../src/main/authority/token-vault.js'
 import { createAccessPlanReceiptQueue } from '../../src/main/commerce/access-plan-receipt-queue.js'
@@ -61,7 +62,7 @@ import { setSagepackTrustRingForTests } from '../../src/main/knowledge/sagepack-
 import { createExcelDiffReviewRunner } from '../../src/main/local-system-runners.js'
 import { createDraftStore } from '../../src/main/matter/draft-store.js'
 import { readRuntimeCapabilities, updateRuntimeCapabilities } from '../../src/main/runtime/runtime-capabilities-store.js'
-import { handleWorkspaceLockRequest, workspaceLockPath } from '../../src/main/security/workspace-lock-store.js'
+import { handleWorkspaceLockRequest, readWorkspaceLockView, workspaceLockPath } from '../../src/main/security/workspace-lock-store.js'
 import { createApprovals } from '../../src/main/session/approvals.js'
 import { createToolResults } from '../../src/main/session/tool-results.js'
 import { createModelConfig } from '../../src/main/settings/model-config.js'
@@ -69,6 +70,7 @@ import { openLedgerSqliteStore } from '../../src/persistence/ledger-sqlite-store
 import { sha256Hex } from '../../src/profile/digest.js'
 import { ensureSageDirectoriesSync, resolveSagePaths } from '../../src/profile/paths.js'
 import { MarkdownText } from '../../src/product/app/markdown.js'
+import { parseRuntimeCapabilities } from '../../src/product/app/desktop/client/client-runtime-parser.js'
 import { buildUsageLedgerCsv, parseAppealVerdict, parseUsageLedgerSnapshot } from '../../src/product/app/desktop/client/commerce-closure-parsers.js'
 import { Composer } from '../../src/product/app/desktop/composer/desktop-composer.js'
 import { confirmDesktopExcelDiff, listDesktopExcelWritebackSnapshots, openDesktopExcelDiff, rollbackDesktopExcelSnapshot } from '../../src/product/app/desktop/composer/excel-diff.js'
@@ -390,44 +392,89 @@ describe('Wave D8.5 — 10-Vein Fullstack Wiring Closure (10/10)', () => {
     expect(host).toBeDefined()
   })
 
-  it('Vein 2 (69b 工作区安全锁屏 z-80): persists lock across reload, rejects wrong passphrase, blocks Esc/scrim, unlocks on verified passphrase', async () => {
-    const sageRoot = makeTempDir('sage-d85-v2-')
+  it('Vein 2 (69b 工作区安全锁屏 z-80): real createSageAppServiceProviders + admitLocalSystemWrite HTTP closure, persists across reload, rejects empty/wrong passphrase, blocks Esc/scrim, strictly fail-closed on 503', async () => {
+    const baseDir = makeTempDir('sage-d85-v2-')
+    const sageRoot = join(baseDir, 'sage-root')
+    const homeDir = join(baseDir, 'home')
+    mkdirSync(sageRoot, { recursive: true })
+    mkdirSync(homeDir, { recursive: true })
+    const paths = resolveSagePaths({ home: homeDir, root: sageRoot })
+    ensureSageDirectoriesSync(paths)
     const PASSPHRASE = 'Atelier-Lock-2026!'
 
-    const providers = createUnavailableFirstService(null, {
-      knowledgeWrite: async (request) => {
+    // Real production main-process wiring: route-skeleton -> createSageAppServiceProviders
+    // -> createKnowledgeWriteRunner -> admitLocalSystemWrite (isKnowledgeWriteOutcome) -> workspace-lock-store.
+    const caller = { correlation: 'corr-d85-v2' } as const
+    const providers = createSageAppServiceProviders({
+      viewState: { status: 'ready', message: 'ready', retryable: false },
+      vault: {
+        status: () => 'signed-out',
+        snapshot: () => ({ status: 'signed-out' as const, displayName: null }),
+        identitySession: () => null,
+        signOut: () => undefined,
+      } as never,
+      adapter: { startLogin: async () => ({ ok: false as const, code: 'probe' }) } as never,
+      callerBinding: caller,
+      framePolicySnapshot: () => ({ ready: true, contaminated: false, generation: 7 }) as never,
+      knowledgeCreate: (request) => {
         if (request.kind === 'workspace-lock') {
           const out = handleWorkspaceLockRequest(sageRoot, request)
-          if (out.ok) {
-            return Response.json({ state: 'saved', baseId: 'workspace-lock', savedAt: out.savedAt, workspaceLock: out.workspaceLock })
-          }
-          return Response.json({ state: 'refused', code: out.reason }, { status: 400 })
+          return out.ok
+            ? { state: 'saved' as const, baseId: 'workspace-lock', savedAt: out.savedAt, workspaceLock: out.workspaceLock }
+            : { state: 'unavailable' as const, reason: out.reason }
         }
-        return Response.json({ state: 'unavailable' }, { status: 503 })
+        return { state: 'unavailable' as const, reason: 'knowledge-store-unavailable' as const }
       },
     })
-    const fetcher = routeFetch(providers)
+
+    const observedHttp: Array<{ readonly op: string; readonly status: number; readonly body: Record<string, unknown> }> = []
+    let forceUnavailable503 = false
+    const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (forceUnavailable503) {
+        return new Response(JSON.stringify({ state: 'unavailable', code: 'knowledge-store-unavailable' }), {
+          status: 503,
+          headers: { 'content-type': 'application/json' },
+        })
+      }
+      const rawUrl = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
+      const reqUrl = rawUrl.startsWith('http') || rawUrl.startsWith('dsh-app://') ? rawUrl : `dsh-app://app${rawUrl}`
+      const reqInit: RequestInit = { method: init?.method ?? 'GET' }
+      if (init?.headers !== undefined) reqInit.headers = init.headers
+      if (init?.body !== undefined && init?.body !== null) reqInit.body = init.body
+      const res = await handleSageServiceRequest(new Request(reqUrl, reqInit), { callerBinding: caller, providers })
+      const cloned = res ? await res.clone().json().catch(() => ({})) as Record<string, unknown> : {}
+      const reqJson = typeof init?.body === 'string' ? JSON.parse(init.body) as Record<string, unknown> : {}
+      if (typeof reqJson.op === 'string') {
+        observedHttp.push({ op: reqJson.op, status: res?.status ?? 404, body: cloned })
+      }
+      return res ?? new Response(JSON.stringify({ state: 'refused', code: 'not-found' }), { status: 404 })
+    }) as typeof fetch
     vi.stubGlobal('fetch', fetcher)
 
-    // Set passphrase & verify zero plaintext in persisted lock file
+    // 1) Set passphrase via real admitted HTTP route (must return 200 saved, never 503; zero plaintext on disk)
     const setupRes = await fetcher('/.sage/knowledge/bases', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ kind: 'workspace-lock', op: 'set-passphrase', passphrase: PASSPHRASE }),
     })
-    expect((await setupRes.json()).state).toBe('saved')
+    expect(setupRes.status).toBe(200)
+    const setupJson = await setupRes.json() as { state: string; baseId: string; workspaceLock?: { hasPassphrase: boolean } }
+    expect(setupJson.state).toBe('saved')
+    expect(setupJson.baseId).toBe('workspace-lock')
+    expect(setupJson.workspaceLock?.hasPassphrase).toBe(true)
     expect(readFileSync(workspaceLockPath(sageRoot), 'utf8')).not.toContain(PASSPHRASE)
 
-    // Session 1: Lock workspace via hook (stable callbacks to avoid effect re-trigger loop)
+    // 2) Session 1: Lock workspace via hook (zero extra mount fetch calls!)
     const stableReadBootstrap = async () => ({ kind: 'unavailable' as const, code: null })
     const noop = () => undefined
     let lockHandle: ReturnType<typeof useDesktopAccountAndLock> | null = null
-    function LockHarness() {
+    function LockHarness({ projected }: { readonly projected?: ReturnType<typeof readWorkspaceLockView> }) {
       const state = useDesktopAccountAndLock({
         readBootstrap: stableReadBootstrap,
         withdraw: noop,
         refreshNow: noop,
         setNotice: noop,
+        projectedWorkspaceLock: projected,
       })
       lockHandle = state
       return state.workspaceLocked
@@ -435,35 +482,80 @@ describe('Wave D8.5 — 10-Vein Fullstack Wiring Closure (10/10)', () => {
         : createElement('div', { 'data-unlocked': 'true' }, 'unlocked')
     }
 
+    const callsBeforeMount = observedHttp.length
     const host1 = await mount(createElement(LockHarness))
     await flushUi()
+    expect(observedHttp.length).toBe(callsBeforeMount)
     await act(async () => { lockHandle!.lockWorkspace('manual') })
     await flushUi()
     expect(host1.querySelector('[data-workspace-lock="true"]')).not.toBeNull()
+    expect(observedHttp.some((h) => h.op === 'lock' && h.status === 200 && h.body.state === 'saved')).toBe(true)
 
-    // Simulate window reload: fresh mount MUST hydrate locked=true from disk
-    const host2 = await mount(createElement(LockHarness))
+    // 3) Simulate window reload: fresh mount hydrates locked=true from `/.sage/state` (`runtimeCapabilities.workspaceLock`) with ZERO extra mount fetch
+    const persistedCapabilities = parseRuntimeCapabilities({
+      state: 'read',
+      sandboxMode: 'workspace-write',
+      agentTeamEnabled: false,
+      worktreeIsolationEnabled: false,
+      sessionSearchEnabled: true,
+      commerceOperatorsMcpEnabled: true,
+      companionBrowserEnabled: false,
+      pairingCode: null,
+      pairingExpiresAt: null,
+      workspaceLock: readWorkspaceLockView(sageRoot),
+    })
+    expect(persistedCapabilities?.state).toBe('read')
+    const projectedLock = persistedCapabilities?.state === 'read' ? persistedCapabilities.workspaceLock : undefined
+    expect(projectedLock?.locked).toBe(true)
+    const callsBeforeReload = observedHttp.length
+    const host2 = await mount(createElement(LockHarness, { projected: projectedLock }))
     await flushUi()
+    expect(observedHttp.length).toBe(callsBeforeReload)
     const overlay = host2.querySelector<HTMLElement>('[data-workspace-lock="true"]')
     expect(overlay).not.toBeNull()
+    const directReadRes = await fetcher('/.sage/knowledge/bases', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ kind: 'workspace-lock', op: 'read' }),
+    })
+    expect(directReadRes.status).toBe(200)
+    expect(observedHttp.some((h) => h.op === 'read' && h.status === 200 && h.body.state === 'saved')).toBe(true)
 
-    // Esc & backdrop click MUST be intercepted
+    // 4) Esc & backdrop click MUST be intercepted
     await act(async () => {
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
       overlay!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
     })
     expect(host2.querySelector('[data-workspace-lock="true"]')).not.toBeNull()
 
-    // Wrong passphrase MUST be rejected by main process
+    // 5) Empty passphrase MUST be rejected via HTTP 200 rejected (never 503, never fail-open)
     const pwdInput = host2.querySelector<HTMLInputElement>('input[aria-label="解锁密码"]')!
     const unlockBtn = host2.querySelector<HTMLButtonElement>('button[aria-label="解锁工作台"]')!
+    await act(async () => { setInputValue(pwdInput, '') })
+    await act(async () => { unlockBtn.click() })
+    await flushUi()
+    expect(host2.querySelector('[data-workspace-lock="true"]')).not.toBeNull()
+    expect(host2.querySelector('[data-lock-error="true"]')?.textContent).toContain('请输入解锁口令')
+    expect(observedHttp.some((h) => h.op === 'unlock' && h.status === 200 && h.body.state === 'rejected' && h.body.code === 'workspace-lock-passphrase-required')).toBe(true)
+
+    // 6) Wrong passphrase MUST be rejected by main process via HTTP 200 rejected
     await act(async () => { setInputValue(pwdInput, 'wrong-password-999') })
     await act(async () => { unlockBtn.click() })
     await flushUi()
     expect(host2.querySelector('[data-workspace-lock="true"]')).not.toBeNull()
     expect(host2.querySelector('[data-lock-error="true"]')?.textContent).toContain('解锁口令不正确')
+    expect(observedHttp.some((h) => h.op === 'unlock' && h.status === 200 && h.body.state === 'rejected' && h.body.code === 'workspace-lock-invalid-passphrase')).toBe(true)
 
-    // Correct passphrase MUST unlock & persist unlocked=false
+    // 7) HTTP 503 unavailable MUST strictly fail-closed (never bypass lockscreen)
+    forceUnavailable503 = true
+    await act(async () => { setInputValue(pwdInput, PASSPHRASE) })
+    await act(async () => { unlockBtn.click() })
+    await flushUi()
+    expect(host2.querySelector('[data-workspace-lock="true"]')).not.toBeNull()
+    expect(host2.querySelector('[data-lock-error="true"]')?.textContent).toContain('工作区保持锁定')
+    forceUnavailable503 = false
+
+    // 8) Correct passphrase via real HTTP stack MUST unlock & persist locked=false
     await act(async () => { setInputValue(pwdInput, PASSPHRASE) })
     await act(async () => { unlockBtn.click() })
     await flushUi()

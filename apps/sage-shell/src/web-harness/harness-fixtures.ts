@@ -601,6 +601,22 @@ export function createHarnessFixtureStore(options: {
         return jsonResponse(M5_KNOWLEDGE_GRAPH_FIXTURE)
       }
 
+      if (path === '/.sage/knowledge/bases' && body?.kind === 'workspace-lock') {
+        const op = typeof body.op === 'string' ? body.op : 'read'
+        const locked = op === 'lock'
+        return jsonResponse({
+          state: 'saved',
+          baseId: 'workspace-lock',
+          savedAt: FIXED_HARNESS_ISO,
+          workspaceLock: {
+            locked,
+            reason: locked ? (typeof body.reason === 'string' ? body.reason : 'manual') : null,
+            lockedAt: locked ? FIXED_HARNESS_ISO : null,
+            hasPassphrase: false,
+          },
+        })
+      }
+
       if (path === '/.sage/acceptance/decide') {
         if (typeof body?.matterRef === 'string' && body.matterRef !== '') {
           resolvedAcceptances.add(body.matterRef)

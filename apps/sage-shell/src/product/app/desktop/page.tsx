@@ -222,7 +222,7 @@ export function DesktopPage({
     workspaceLockReason,
     lockWorkspace,
     unlockWorkspace,
-  } = useDesktopAccountAndLock({ readBootstrap, withdraw, refreshNow, setNotice })
+  } = useDesktopAccountAndLock({ readBootstrap, withdraw, refreshNow, setNotice, projectedWorkspaceLock: state.kind === 'read' && state.runtimeCapabilities?.state === 'read' ? state.runtimeCapabilities.workspaceLock : undefined })
   const [composeNew, setComposeNew] = useState(false)
   const [pendingKbIds, setPendingKbIds] = useState<readonly string[]>([])
   const [pendingKbExcludedIds, setPendingKbExcludedIds] = useState<readonly string[]>([])

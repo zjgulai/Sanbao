@@ -82,11 +82,19 @@ export function isKnowledgeBaseSavedReceipt(value: unknown): value is {
   readonly baseId: string
   readonly savedAt: string
   readonly pairing?: { readonly url: string | null; readonly expiresAt: string | null; readonly lanEnabled: boolean }
+  readonly workspaceLock?: { readonly locked: boolean; readonly reason: string | null; readonly lockedAt: string | null; readonly hasPassphrase: boolean }
 } {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
   const record = value as Record<string, unknown>
   const hasPairing = 'pairing' in record
-  if (!hasExactKeys(record, hasPairing ? ['baseId', 'pairing', 'savedAt', 'state'] : ['baseId', 'savedAt', 'state'])) return false
+  const hasWorkspaceLock = 'workspaceLock' in record
+  if (hasPairing && hasWorkspaceLock) return false
+  const expectedKeys = hasPairing
+    ? ['baseId', 'pairing', 'savedAt', 'state']
+    : hasWorkspaceLock
+      ? ['baseId', 'savedAt', 'state', 'workspaceLock']
+      : ['baseId', 'savedAt', 'state']
+  if (!hasExactKeys(record, expectedKeys)) return false
   if (hasPairing) {
     const p = record.pairing
     if (p === null || typeof p !== 'object' || Array.isArray(p)) return false
@@ -96,14 +104,25 @@ export function isKnowledgeBaseSavedReceipt(value: unknown): value is {
       || (pr.expiresAt !== null && typeof pr.expiresAt !== 'string')
       || typeof pr.lanEnabled !== 'boolean') return false
   }
+  if (hasWorkspaceLock) {
+    const wl = record.workspaceLock
+    if (wl === null || typeof wl !== 'object' || Array.isArray(wl)) return false
+    const wr = wl as Record<string, unknown>
+    if (!hasExactKeys(wr, ['hasPassphrase', 'locked', 'lockedAt', 'reason'])) return false
+    if (typeof wr.locked !== 'boolean'
+      || typeof wr.hasPassphrase !== 'boolean'
+      || (wr.reason !== null && typeof wr.reason !== 'string')
+      || (wr.lockedAt !== null && typeof wr.lockedAt !== 'string')) return false
+  }
   // The write union's receipt vocabulary: kb-<uuid> bases, the extension declaration
-  // receipt, runtime-capabilities (+PAIR:<code> on pairing mint) and artifact version
-  // restores (v<n>). Anything else is not a receipt this route produced.
+  // receipt, runtime-capabilities (+PAIR:<code> on pairing mint), workspace-lock and
+  // artifact version restores (v<n>). Anything else is not a receipt this route produced.
   return record.state === 'saved'
     && typeof record.baseId === 'string'
     && (/^kb-[0-9a-f-]{36}$/u.test(record.baseId)
       || record.baseId === 'ext-declaration'
       || record.baseId === 'runtime-capabilities'
+      || record.baseId === 'workspace-lock'
       || /^PAIR:[0-9]{6}$/u.test(record.baseId)
       || /^v[0-9]+$/u.test(record.baseId))
     && typeof record.savedAt === 'string' && isCanonicalIsoTimestamp(record.savedAt)
@@ -117,6 +136,7 @@ export type KnowledgeWriteOutcome =
     readonly baseId: string
     readonly savedAt: string
     readonly pairing?: { readonly url: string | null; readonly expiresAt: string | null; readonly lanEnabled: boolean }
+    readonly workspaceLock?: { readonly locked: boolean; readonly reason: string | null; readonly lockedAt: string | null; readonly hasPassphrase: boolean }
   }
   | { readonly state: 'rejected', readonly code: string, readonly message: string }
 
@@ -127,6 +147,8 @@ type SkillInstallRejectCode = 'skill-id-refused' | 'skill-path-refused' | 'skill
   | 'source-token-unknown' | 'source-token-expired' | 'source-token-kind' | 'source-drifted'
   | 'source-unsupported-binary' | 'document-parse-failed' | 'source-empty'
   | 'embedding-url-invalid' | 'embedding-model-invalid' | 'embedding-key-sealed-unavailable'
+  | 'workspace-lock-passphrase-required' | 'workspace-lock-passphrase-too-short'
+  | 'workspace-lock-invalid-passphrase' | 'workspace-lock-store-unavailable'
 
 const SKILL_INSTALL_REJECT_MESSAGES: Readonly<Record<SkillInstallRejectCode, string>> = {
   'skill-id-refused': '技能标识不是合法的包目录名',
@@ -149,6 +171,10 @@ const SKILL_INSTALL_REJECT_MESSAGES: Readonly<Record<SkillInstallRejectCode, str
   'embedding-url-invalid': 'Embedding 接口地址必须为 https:// 或本机 localhost / 127.0.0.1 地址，且不得包含内嵌用户名密码',
   'embedding-model-invalid': 'Embedding 模型名不能为空或超过 128 字符',
   'embedding-key-sealed-unavailable': '本机系统密钥保险箱当前不可用，无法密封保存 Embedding API Key',
+  'workspace-lock-passphrase-required': '请输入解锁口令',
+  'workspace-lock-passphrase-too-short': '解锁口令长度不足（至少 4 个字符）',
+  'workspace-lock-invalid-passphrase': '解锁口令不正确，工作区保持锁定',
+  'workspace-lock-store-unavailable': '安全锁存储暂不可用，工作区保持锁定',
 }
 
 export function skillInstallRejection(code: SkillInstallRejectCode): { readonly state: 'rejected', readonly code: string, readonly message: string } {

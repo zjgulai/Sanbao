@@ -24,6 +24,12 @@ export type DesktopRuntimeCapabilities =
         readonly model: string
         readonly hasApiKey: boolean
       }
+      readonly workspaceLock?: {
+        readonly locked: boolean
+        readonly reason: string | null
+        readonly lockedAt: string | null
+        readonly hasPassphrase: boolean
+      }
     }
   | { readonly state: 'unavailable' }
 
@@ -62,6 +68,19 @@ export function parseRuntimeCapabilities(value: unknown): DesktopRuntimeCapabili
         hasApiKey: rawEmbed.hasApiKey,
       }
     : undefined
+  const rawLock = isRecord(value.workspaceLock) ? value.workspaceLock : null
+  const workspaceLock = rawLock !== null
+    && typeof rawLock.locked === 'boolean'
+    && typeof rawLock.hasPassphrase === 'boolean'
+    && (rawLock.reason === null || typeof rawLock.reason === 'string')
+    && (rawLock.lockedAt === null || typeof rawLock.lockedAt === 'string')
+    ? {
+        locked: rawLock.locked,
+        reason: rawLock.reason,
+        lockedAt: rawLock.lockedAt,
+        hasPassphrase: rawLock.hasPassphrase,
+      }
+    : undefined
   return {
     state: 'read', sandboxMode, agentTeamEnabled, worktreeIsolationEnabled, sessionSearchEnabled,
     commerceOperatorsMcpEnabled, knowledgeRecallMcpEnabled, companionBrowserEnabled, pairingCode, pairingExpiresAt,
@@ -70,5 +89,6 @@ export function parseRuntimeCapabilities(value: unknown): DesktopRuntimeCapabili
     ...(pairingLanEnabled === undefined ? {} : { pairingLanEnabled }),
     ...(pairingQrSvg === undefined ? {} : { pairingQrSvg }),
     ...(embeddingConfig === undefined ? {} : { embeddingConfig }),
+    ...(workspaceLock === undefined ? {} : { workspaceLock }),
   }
 }

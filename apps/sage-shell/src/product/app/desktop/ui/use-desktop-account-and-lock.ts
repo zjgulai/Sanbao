@@ -22,7 +22,7 @@ async function postWorkspaceLock(body: {
   readonly currentPassphrase?: string
 }): Promise<
   | { readonly kind: 'ok'; readonly locked: boolean; readonly reason: string | null; readonly hasPassphrase: boolean }
-  | { readonly kind: 'refused'; readonly code: string }
+  | { readonly kind: 'refused'; readonly code: string; readonly message?: string }
   | { readonly kind: 'unavailable' }
 > {
   if (typeof fetch !== 'function') return { kind: 'unavailable' }
@@ -36,7 +36,7 @@ async function postWorkspaceLock(body: {
     })
     const parsed: unknown = await response.json().catch(() => undefined)
     if (!isRecord(parsed)) return { kind: 'unavailable' }
-    if (parsed.state === 'saved' && isRecord(parsed.workspaceLock)) {
+    if (response.ok && parsed.state === 'saved' && isRecord(parsed.workspaceLock)) {
       const lock = parsed.workspaceLock
       return {
         kind: 'ok',
@@ -46,7 +46,11 @@ async function postWorkspaceLock(body: {
       }
     }
     if (typeof parsed.code === 'string' && parsed.code.startsWith('workspace-lock-')) {
-      return { kind: 'refused', code: parsed.code }
+      return {
+        kind: 'refused',
+        code: parsed.code,
+        ...(typeof parsed.message === 'string' && parsed.message !== '' ? { message: parsed.message } : {}),
+      }
     }
     if (typeof parsed.reason === 'string' && parsed.reason.startsWith('workspace-lock-')) {
       return { kind: 'refused', code: parsed.reason }
@@ -60,22 +64,31 @@ async function postWorkspaceLock(body: {
 const ACCOUNT_CONVERGENCE_INTERVAL_MS = 2_000
 const ACCOUNT_CONVERGENCE_MAX_ATTEMPTS = 150
 
+export interface ProjectedWorkspaceLock {
+  readonly locked: boolean
+  readonly reason: string | null
+  readonly lockedAt: string | null
+  readonly hasPassphrase: boolean
+}
+
 export function useDesktopAccountAndLock({
   readBootstrap,
   withdraw,
   refreshNow,
   setNotice,
+  projectedWorkspaceLock,
 }: {
   readonly readBootstrap: () => Promise<DesktopBootstrapRead>
   readonly withdraw: () => void
   readonly refreshNow: () => void
   readonly setNotice: (text: string) => void
+  readonly projectedWorkspaceLock?: ProjectedWorkspaceLock | undefined
 }) {
   const [accountRead, setAccountRead] = useState<DesktopBootstrapRead | { readonly kind: 'loading' }>({ kind: 'loading' })
   const [accountBusy, setAccountBusy] = useState(false)
   const [loginConverging, setLoginConverging] = useState(false)
-  const [workspaceLocked, setWorkspaceLocked] = useState(false)
-  const [workspaceLockReason, setWorkspaceLockReason] = useState<string | null>(null)
+  const [workspaceLocked, setWorkspaceLocked] = useState(projectedWorkspaceLock?.locked === true)
+  const [workspaceLockReason, setWorkspaceLockReason] = useState<string | null>(projectedWorkspaceLock?.locked === true ? projectedWorkspaceLock.reason : null)
   const accountReadSeqRef = useRef(0)
 
   const refreshAccount = async () => {
@@ -88,16 +101,13 @@ export function useDesktopAccountAndLock({
 
   useEffect(() => { void refreshAccount() }, [readBootstrap])
 
-  // Wave D8.5 (69b): hydrate persisted workspace lock state from main process on mount/reload.
+  // Wave D8.5 (69b): hydrate persisted workspace lock state directly from `/.sage/state`
+  // (`runtimeCapabilities.workspaceLock`) with zero extra mount fetch calls.
   useEffect(() => {
-    let active = true
-    void postWorkspaceLock({ op: 'read' }).then((outcome) => {
-      if (!active || outcome.kind !== 'ok') return
-      setWorkspaceLocked(outcome.locked)
-      setWorkspaceLockReason(outcome.reason)
-    })
-    return () => { active = false }
-  }, [])
+    if (projectedWorkspaceLock === undefined) return
+    setWorkspaceLocked(projectedWorkspaceLock.locked)
+    setWorkspaceLockReason(projectedWorkspaceLock.locked ? projectedWorkspaceLock.reason : null)
+  }, [projectedWorkspaceLock?.locked, projectedWorkspaceLock?.reason])
 
   useEffect(() => {
     if (!loginConverging) return undefined
@@ -154,6 +164,7 @@ export function useDesktopAccountAndLock({
       if (outcome.kind === 'ok') {
         setWorkspaceLocked(outcome.locked)
         setWorkspaceLockReason(outcome.reason)
+        refreshNow()
       }
     })
   }
@@ -163,18 +174,21 @@ export function useDesktopAccountAndLock({
     if (outcome.kind === 'ok') {
       setWorkspaceLocked(outcome.locked)
       setWorkspaceLockReason(outcome.reason)
-      return { ok: true }
+      if (!outcome.locked) {
+        refreshNow()
+        return { ok: true }
+      }
+      return { ok: false, code: 'workspace-lock-still-locked', message: '工作区仍处于锁定状态，请重试。' }
     }
     if (outcome.kind === 'refused') {
-      const message = outcome.code === 'workspace-lock-passphrase-required'
-        ? '请输入解锁口令。'
-        : '解锁口令不正确，工作区保持锁定。'
+      const message = outcome.message
+        ?? (outcome.code === 'workspace-lock-passphrase-required'
+          ? '请输入解锁口令。'
+          : '解锁口令不正确，工作区保持锁定。')
       return { ok: false, code: outcome.code, message }
     }
-    // Fixture/preview mode without main workspace-lock backend: preserve interactive preview unlock.
-    setWorkspaceLocked(false)
-    setWorkspaceLockReason(null)
-    return { ok: true }
+    // Fail-closed: never bypass workspace lock when main-process verification is unavailable or returns 503.
+    return { ok: false, code: 'workspace-lock-unavailable', message: '安全锁服务暂不可用，无法验证口令，工作区保持锁定。' }
   }
 
   return {

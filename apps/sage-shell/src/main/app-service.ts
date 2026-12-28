@@ -625,16 +625,8 @@ function createKnowledgeWriteRunner(options: SageAppServiceOptions): (request: K
               },
             }
           }
-          if (
-            outcome.reason === 'workspace-lock-passphrase-required'
-            || outcome.reason === 'workspace-lock-passphrase-too-short'
-            || outcome.reason === 'workspace-lock-invalid-passphrase'
-            || outcome.reason === 'workspace-lock-store-unavailable'
-          ) {
-            return { state: 'allowed' as const, value: { state: 'refused' as const, code: outcome.reason } }
-          }
-          // W9-B-2: deterministic skill-payload refusals are receipts, not outages —
-          // they reach the caller under their own code instead of the generic store code.
+          // W9-B-2 & Wave D8.5: deterministic skill-payload and workspace-lock refusals are
+          // admitted receipts (`state: 'rejected'`), never collapsed into 503 outages.
           if (outcome.reason !== 'knowledge-store-unavailable') {
             return { state: 'allowed' as const, value: skillInstallRejection(outcome.reason) }
           }
