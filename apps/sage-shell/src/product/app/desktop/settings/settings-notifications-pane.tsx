@@ -37,8 +37,27 @@ export function NotificationsPane({ settings }: { readonly settings?: SettingsCo
   const [readKind, setReadKind] = useState<'pending' | 'read' | 'unavailable'>(settings === undefined ? 'unavailable' : 'pending')
   const [saveNotice, setSaveNotice] = useState<string | null>(null)
   const [pendingPatch, setPendingPatch] = useState<Partial<NotificationSettingsValues>>({})
+  const [trayEnabled, setTrayEnabled] = useState(false)
+  const [trayPending, setTrayPending] = useState(false)
   const keySeqRef = useRef<Record<string, number>>({})
   const mountedRef = useRef(true)
+
+  const toggleMacosTray = (nextEnabled: boolean): void => {
+    setTrayEnabled(nextEnabled)
+    setTrayPending(true)
+    if (typeof fetch !== 'function') { setTrayPending(false); return }
+    void fetch('/.sage/diagnostics/open-crash-dumps?d97=tray-and-missed-schedule', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ op: 'set-tray', enabled: nextEnabled }),
+    }).then((res) => {
+      if (!mountedRef.current) return
+      setTrayPending(false)
+      if (res.ok) setSaveNotice(nextEnabled ? '已在菜单栏显示 Sage 快捷图标' : '已隐藏菜单栏快捷图标')
+    }, () => {
+      if (mountedRef.current) setTrayPending(false)
+    })
+  }
 
   useEffect(() => {
     mountedRef.current = true
@@ -238,6 +257,21 @@ export function NotificationsPane({ settings }: { readonly settings?: SettingsCo
             checked={values?.badgeNeedsAction ?? false}
             disabled={!canSave}
             onChange={(event) => persist({ badgeNeedsAction: event.currentTarget.checked })}
+          />
+        </label>
+        <label className="settings-toggle-row">
+          <span>在菜单栏显示 Sage 快捷图标</span>
+          <input
+            type="checkbox"
+            className="sg-toggle-input"
+            role="switch"
+            aria-checked={trayEnabled}
+            aria-label="在菜单栏显示 Sage 快捷图标"
+            data-testid="toggle-macos-tray"
+            data-pending={trayPending ? 'true' : undefined}
+            aria-busy={trayPending || undefined}
+            checked={trayEnabled}
+            onChange={(event) => toggleMacosTray(event.currentTarget.checked)}
           />
         </label>
       </div>

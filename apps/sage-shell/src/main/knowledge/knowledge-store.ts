@@ -406,6 +406,17 @@ export interface KnowledgeNotebookEntry {
   readonly sourceRef?: string
   readonly citationEnabled?: boolean
   readonly citationCount?: number
+  readonly chapterCount?: number
+  readonly scannedPdfSuspected?: boolean
+  readonly extractWarning?: string
+}
+
+export interface D97KbImportProgress {
+  readonly percent: number
+  readonly stage: string
+  readonly chapterCount?: number
+  readonly scannedPdfSuspected?: boolean
+  readonly extractWarning?: string
 }
 
 const UTF8_FATAL = new TextDecoder('utf-8', { fatal: true })
@@ -463,6 +474,9 @@ export function readKnowledgeEntries(root: string, baseId: string): readonly Kno
         const sourceRef = typeof item.sourceRef === 'string' && item.sourceRef.trim() !== '' ? item.sourceRef.trim() : undefined
         const citationEnabled = typeof item.citationEnabled === 'boolean' ? item.citationEnabled : undefined
         const citationCount = typeof item.citationCount === 'number' && Number.isSafeInteger(item.citationCount) && item.citationCount >= 0 ? item.citationCount : undefined
+        const chapterCount = typeof item.chapterCount === 'number' && Number.isSafeInteger(item.chapterCount) && item.chapterCount >= 1 ? item.chapterCount : undefined
+        const scannedPdfSuspected = typeof item.scannedPdfSuspected === 'boolean' ? item.scannedPdfSuspected : undefined
+        const extractWarning = typeof item.extractWarning === 'string' && item.extractWarning.trim() !== '' ? item.extractWarning.trim() : undefined
         out.push({
           entryId: item.entryId,
           baseId: item.baseId,
@@ -472,6 +486,9 @@ export function readKnowledgeEntries(root: string, baseId: string): readonly Kno
           ...(sourceRef === undefined ? {} : { sourceRef }),
           ...(citationEnabled === undefined ? {} : { citationEnabled }),
           ...(citationCount === undefined ? {} : { citationCount }),
+          ...(chapterCount === undefined ? {} : { chapterCount }),
+          ...(scannedPdfSuspected === undefined ? {} : { scannedPdfSuspected }),
+          ...(extractWarning === undefined ? {} : { extractWarning }),
         })
       }
       if (notebookReadCache.size >= KNOWLEDGE_CACHE_LIMIT) {
@@ -496,6 +513,9 @@ interface PendingKnowledgeEntry {
   readonly title: string
   readonly content: string
   readonly sourceRef?: string
+  readonly chapterCount?: number
+  readonly scannedPdfSuspected?: boolean
+  readonly extractWarning?: string
 }
 
 type AppendEntriesResult =
@@ -529,6 +549,9 @@ export function appendKnowledgeEntries(root: string, baseId: string, pending: re
       content: input.content.trim(),
       createdAt: now,
       ...(trimmedSourceRef === undefined ? {} : { sourceRef: trimmedSourceRef }),
+      ...(input.chapterCount === undefined ? {} : { chapterCount: input.chapterCount }),
+      ...(input.scannedPdfSuspected === undefined ? {} : { scannedPdfSuspected: input.scannedPdfSuspected }),
+      ...(input.extractWarning === undefined ? {} : { extractWarning: input.extractWarning }),
     }
   })
   const nextEntries = [...existingEntries, ...added]
@@ -569,21 +592,52 @@ export function importKnowledgeDocument(root: string, input: {
   readonly baseId: string
   readonly fileName: string
   readonly text: string
-}): { readonly state: 'saved'; readonly baseId: string; readonly savedAt: string } | { readonly state: 'unavailable'; readonly reason: 'knowledge-store-unavailable' } {
+  readonly chapterCount?: number
+  readonly scannedPdfSuspected?: boolean
+  readonly extractWarning?: string
+  readonly onProgress?: (progress: D97KbImportProgress) => void
+}): { readonly state: 'saved'; readonly baseId: string; readonly savedAt: string; readonly chapterCount?: number; readonly scannedPdfSuspected?: boolean; readonly extractWarning?: string } | { readonly state: 'unavailable'; readonly reason: 'knowledge-store-unavailable' } {
+  const warningText = '未检测到可提取文字（疑似扫描件）'
+  const isScannedPdf = input.scannedPdfSuspected === true
+    || input.text.trim() === warningText
+    || (input.fileName.toLowerCase().endsWith('.pdf') && input.text.replace(/\s+/gu, '').length < 12)
+  if (isScannedPdf) {
+    const extractWarning = input.extractWarning?.trim() || warningText
+    const chapterCount = input.chapterCount ?? 1
+    input.onProgress?.({ percent: 100, stage: extractWarning, chapterCount, scannedPdfSuspected: true, extractWarning })
+    const digest = createHash('sha256').update(input.text).digest('hex').slice(0, 12)
+    const result = appendKnowledgeEntries(root, input.baseId, [{
+      title: `${input.fileName} · 疑似扫描件`,
+      content: input.text.trim() !== '' ? input.text.trim() : extractWarning,
+      sourceRef: `file:${digest}#scanned`,
+      chapterCount,
+      scannedPdfSuspected: true,
+      extractWarning,
+    }])
+    return result.state === 'saved'
+      ? { state: 'saved', baseId: input.baseId, savedAt: new Date().toISOString(), chapterCount, scannedPdfSuspected: true, extractWarning }
+      : { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+  }
+  input.onProgress?.({ percent: 25, stage: '解析与切分文本中…' })
   const isCsv = input.fileName.toLowerCase().endsWith('.csv')
   const chunks = isCsv
     ? chunkCsvKnowledgeText(input.text, input.fileName)
     : chunkKnowledgeText(input.text, { contextHeader: `【文档：${input.fileName}】` })
   if (chunks.length === 0) return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+  const chapterCount = input.chapterCount ?? Math.max(1, chunks.length)
+  input.onProgress?.({ percent: 70, stage: '建立索引中…', chapterCount })
   const digest = createHash('sha256').update(input.text).digest('hex').slice(0, 12)
   const result = appendKnowledgeEntries(root, input.baseId, chunks.map((content, index) => ({
     title: `${input.fileName} · ${String(index + 1)}`,
     content,
     sourceRef: `file:${digest}#${String(index + 1)}`,
+    chapterCount,
   })))
-  return result.state === 'saved'
-    ? { state: 'saved', baseId: input.baseId, savedAt: new Date().toISOString() }
-    : { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+  if (result.state === 'saved') {
+    input.onProgress?.({ percent: 100, stage: `已索引 · ${String(chapterCount)} 章节`, chapterCount, scannedPdfSuspected: false })
+    return { state: 'saved', baseId: input.baseId, savedAt: new Date().toISOString(), chapterCount, scannedPdfSuspected: false }
+  }
+  return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
 }
 
 /** A20 / F05 (Figma 帧 39–41 引用关闭态): toggle citation eligibility on a base or single entry. */

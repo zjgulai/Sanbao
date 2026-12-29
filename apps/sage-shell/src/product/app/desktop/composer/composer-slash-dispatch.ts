@@ -23,6 +23,7 @@ import {
 import { estimateSessionUsageLedger, evaluateModelRoutingMatrix } from '../../../models/relay-hub-engine.js'
 import { createDesktopPlan } from '../session/plans.js'
 import { explainRefusal } from '../ui/reason-copy.js'
+import { interceptKernelSlashCommand, type D97SlashKernelContext } from './composer-slash-commands.js'
 
 export interface ComposerSlashDispatchContext {
   readonly matterRef: string | undefined
@@ -37,9 +38,18 @@ export interface ComposerSlashDispatchContext {
   readonly setNotice: (text: string) => void
   readonly onRefreshState: (() => void) | undefined
   readonly onInjectWorkspaceRules: () => Promise<void>
+  readonly kernelCtx?: D97SlashKernelContext
 }
 
 export function dispatchComposerSlashCommand(raw: string, ctx: ComposerSlashDispatchContext): boolean {
+  if (ctx.kernelCtx !== undefined) {
+    const intercepted = interceptKernelSlashCommand(raw, {
+      changeDraft: ctx.changeDraft,
+      setNotice: ctx.setNotice,
+      ...ctx.kernelCtx,
+    })
+    if (intercepted.handled) return true
+  }
   const trimmed = raw.trim()
   if (trimmed === '/help') {
     ctx.changeDraft(formatSlashCommandHelpMarkdown())

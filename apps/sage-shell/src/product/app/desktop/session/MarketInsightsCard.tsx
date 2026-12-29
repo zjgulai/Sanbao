@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 
+import { encodeCsvUtf8BomBytes, ensureCsvUtf8Bom } from '../../../../base/csv-bom.js'
 import type { EvidenceOccurrenceRef, MarketInsightItemDTO } from '../../../../domain/evo-contracts.js'
 import { StatusDot, type StatusDotTone } from '../ui/atelier-primitives.js'
 
@@ -49,10 +50,16 @@ export interface MarketInsightsCardProps {
   readonly onOpenDocument?: (docId: string) => void
   readonly onOpenDocumentRef?: (ref: EvidenceOccurrenceRef) => void
   readonly onLocateSource?: (ref: EvidenceOccurrenceRef, ordinal: number) => void
+  readonly onExportCsv?: (csv: string, bytes: Uint8Array) => void
   readonly title?: string
 }
 
-export function MarketInsightsCard({ items, visibleDocIds, inStage, onOpenDocument, onOpenDocumentRef, onLocateSource, title = '市场洞察' }: MarketInsightsCardProps): ReactNode {
+function insightCsvCell(raw: string): string {
+  const safe = /^[=+\-@\t\r]/u.test(raw) ? `'${raw}` : raw
+  return /[",\r\n]/u.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe
+}
+
+export function MarketInsightsCard({ items, visibleDocIds, inStage, onOpenDocument, onOpenDocumentRef, onLocateSource, onExportCsv, title = '市场洞察' }: MarketInsightsCardProps): ReactNode {
   const [highlighted, setHighlighted] = useState<string | null>(null)
   const refNodes = useRef(new Map<string, HTMLElement>())
 
@@ -79,10 +86,41 @@ export function MarketInsightsCard({ items, visibleDocIds, inStage, onOpenDocume
     onLocateSource?.(ref, n)
   }
 
+  const handleExportComparisonCsv = (): void => {
+    const header = ['洞察ID', '证据等级', '案例数', '核心结论', '冲突说明A', '冲突说明B', '引用来源'].map(insightCsvCell).join(',')
+    const rows = items.map((item) => [
+      item.insightId,
+      evidenceLabel(item),
+      item.caseCount === undefined ? '' : String(item.caseCount),
+      item.claimText,
+      item.conflictingClaims?.[0] ?? '',
+      item.conflictingClaims?.[1] ?? '',
+      item.occurrenceRefs.map((ref) => ref.docTitle).join(' | '),
+    ].map(insightCsvCell).join(','))
+    const csv = ensureCsvUtf8Bom([header, ...rows].join('\r\n'))
+    const bytes = new Uint8Array(encodeCsvUtf8BomBytes(csv))
+    onExportCsv?.(csv, bytes)
+    if (typeof document !== 'undefined' && typeof Blob !== 'undefined' && typeof URL.createObjectURL === 'function') {
+      try {
+        const href = URL.createObjectURL(new Blob([bytes], { type: 'text/csv;charset=utf-8' }))
+        const link = document.createElement('a')
+        link.href = href
+        link.download = 'market-insights-comparison.csv'
+        link.click()
+        setTimeout(() => URL.revokeObjectURL(href), 1000)
+      } catch {
+        // Non-browser test environments may not support Blob downloads.
+      }
+    }
+  }
+
   return <section className="market-insights-card" data-node-kind="market-insights" data-in-stage={inStage ? 'true' : undefined} aria-label="市场洞察">
     <header className="market-insights-head">
       <strong>{title}</strong>
       <span className="market-insights-hint">点击引用标签，右侧参考源定位高亮</span>
+      <button type="button" className="text-button" data-action="export-insights-csv" onClick={handleExportComparisonCsv}>
+        导出对照表 CSV
+      </button>
     </header>
     <div className="market-insights-layout">
       <div className="market-insights-list">

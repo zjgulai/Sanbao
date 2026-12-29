@@ -364,6 +364,7 @@ export function ModelsPane({ credential, modelRoutes, routeMetrics, routing, set
           {notice !== null && !formOpen && notice.includes('已') ? <span className="settings-saved-pill">✓ 已更新</span> : null}
         </div>
         <p>{copy.settings.modelsSubtitle}</p>
+        <p className="page-note" data-egress-disclosure="true">仅当前对话必要文本会发往所选模型服务商；本地文件与钥匙串凭证始终留在本机</p>
       </div>
       {onNavigatePage === undefined
         ? null

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 
 import type { DesktopUsage } from '../client/client.js'
 import type { BillingQuoteBlockContext } from '../../../../domain/billing-account-state.js'
@@ -7,6 +7,7 @@ import type { StoreQuoteFormInput, StoreQuoteView, StoreRunView } from '../exten
 import { StatusDot } from '../ui/atelier-primitives.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 import { Icon } from '../ui/icons.js'
+import { useBillingFocusHydration } from './session-billing-hydration.js'
 import {
   SessionQuoteExpiredCard,
   SessionTopupResumeCard,
@@ -209,6 +210,16 @@ export function SessionQuoteCard({
 }: SessionQuoteCardProps): ReactNode {
   const [detailsOpen, setDetailsOpen] = useState(false)
   const [notifyNotice, setNotifyNotice] = useState<string | null>(null)
+  const baseBalance = evaluateQuoteBalance(usage, estimatedCredits)
+  const hydration = useBillingFocusHydration(baseBalance.availableNumeric)
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined
+    const est = estimatedCredits !== null && Number.isFinite(estimatedCredits) && estimatedCredits > 0 ? estimatedCredits : null
+    window.dispatchEvent(new CustomEvent('sage:active-quote-credits', { detail: { estimatedCredits: est } }))
+    return () => {
+      window.dispatchEvent(new CustomEvent('sage:active-quote-credits', { detail: { estimatedCredits: null } }))
+    }
+  }, [estimatedCredits])
   if (expiredContext !== undefined && expiredContext !== null) {
     return <SessionQuoteExpiredCard {...expiredContext} />
   }
@@ -280,7 +291,21 @@ export function SessionQuoteCard({
       </section>
     )
   }
-  const balance = evaluateQuoteBalance(usage, estimatedCredits)
+  const hydratedCoversEstimate = hydration.availableCredits !== null
+    && ((estimatedCredits !== null && Number.isFinite(estimatedCredits) && hydration.availableCredits >= estimatedCredits)
+      || (estimatedCredits === null && hydration.availableCredits > 0))
+  const unlockedByHydration = baseBalance.kind === 'insufficient' && hydratedCoversEstimate
+  const balance: QuoteBalanceVerdict = unlockedByHydration
+    ? {
+      kind: 'sufficient',
+      balanceLabel: `当前可用 ${String(hydration.availableCredits)} credits`,
+      availableNumeric: hydration.availableCredits,
+      shortfall: null,
+    }
+    : baseBalance
+  const hydrationToast = hydration.lastToastMessage !== null
+    ? <p className="dsh-billing-toast" role="status" data-tone="success">{hydration.lastToastMessage}</p>
+    : null
 
   if (balance.kind === 'insufficient') {
     return (
@@ -327,10 +352,11 @@ export function SessionQuoteCard({
   return (
     <section
       className="sage-chat-card-l2 sage-quote-card voucher-card-s2"
-      data-quote-state={balance.kind === 'unread' ? 'unread' : 'ready'}
+      data-quote-state={balance.kind === 'unread' ? 'unread' : unlockedByHydration ? 'sufficient' : 'ready'}
       data-tone="brand"
       aria-label="工作流报价待确认"
     >
+      {hydrationToast}
       <div className="sage-chat-card-head">
         <strong><StatusDot tone={balance.kind === 'unread' ? 'warning' : 'success'} /> <Icon name="clock" size={14} /> 需要你确认 · 工作流报价</strong>
         <span className="sage-tone-badge" data-tone="brand">{`报价有效 ${String(validMinutes)} 分钟`}</span>

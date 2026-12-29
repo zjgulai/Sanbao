@@ -123,11 +123,21 @@ function refusalText(code: string): string {
   }
 }
 
-export function AutomationRunsPanel({ automation, view = 'all', playbooks, onEdit, onCreateFirst, workflowSlugFilter, onOpenWorkflow, onRefresh }: {
+export interface D97MissedSchedulePromptItem {
+  readonly ruleId: string
+  readonly name: string
+  readonly scheduledHHmm: string
+  readonly missedCount: number
+  readonly scheduledAt?: string | undefined
+}
+
+export function AutomationRunsPanel({ automation, view = 'all', playbooks, missedWindows, onResolveMissed, onEdit, onCreateFirst, workflowSlugFilter, onOpenWorkflow, onRefresh }: {
   readonly automation: DesktopAutomation
   /** The 运行记录 tab shows the same ledger without the definition controls. */
   readonly view?: 'all' | 'runs'
   readonly playbooks?: readonly { readonly playbookRef: string, readonly name: string }[]
+  readonly missedWindows?: readonly D97MissedSchedulePromptItem[] | undefined
+  readonly onResolveMissed?: ((ruleId: string, decision: 'run-once' | 'skip') => void | Promise<void>) | undefined
   /** Retained for caller compatibility; E2E-06 converges row execution onto run-now. */
   readonly onRunPlaybook?: (playbookRef: string) => Promise<string | null>
   readonly onEdit?: (definition: DesktopAutomationDefinition) => void
@@ -142,6 +152,7 @@ export function AutomationRunsPanel({ automation, view = 'all', playbooks, onEdi
   const [outcomeFilter, setOutcomeFilter] = useState<'all' | DesktopAutomationRun['outcome']>('all')
   const [definitionFilter, setDefinitionFilter] = useState('all')
   const [inspectedDefinitionId, setInspectedDefinitionId] = useState<string | null>(null)
+  const [resolvedMissedIds, setResolvedMissedIds] = useState<ReadonlySet<string>>(() => new Set())
   const [now] = useState(() => new Date())
 
   if (automation.state === 'unavailable') {
@@ -194,8 +205,41 @@ export function AutomationRunsPanel({ automation, view = 'all', playbooks, onEdi
   }
   const outcomeCounts: Record<DesktopAutomationRun['outcome'], number> = { running: 0, succeeded: 0, failed: 0, skipped: 0 }
   for (const run of runs) outcomeCounts[run.outcome] += 1
+  const pendingMissed = (missedWindows ?? []).filter((item) => !resolvedMissedIds.has(item.ruleId))
+
+  const handleResolveMissed = async (item: D97MissedSchedulePromptItem, decision: 'run-once' | 'skip'): Promise<void> => {
+    setPending(`missed:${item.ruleId}`)
+    try {
+      if (typeof fetch === 'function') {
+        await fetch('/.sage/diagnostics/open-crash-dumps?d97=tray-and-missed-schedule', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ op: 'resolve-missed', ruleId: item.ruleId, decision, scheduledAt: item.scheduledAt }),
+        }).catch(() => {})
+      }
+      await onResolveMissed?.(item.ruleId, decision)
+      setResolvedMissedIds((prev) => new Set([...prev, item.ruleId]))
+      setNotice(decision === 'run-once' ? `已补跑 1 次：${item.name}` : `已跳过本次补跑：${item.name}`)
+      await onRefresh?.()
+    } finally {
+      setPending(null)
+    }
+  }
 
   return <section className="usage-card automation-runs-panel" aria-label="自动化运行记录">
+    {pendingMissed.map((item) => (
+      <div key={item.ruleId} className="automation-missed-banner" role="region" aria-label="错过定时补跑确认" data-missed-rule-id={item.ruleId}>
+        <span className="automation-missed-copy">
+          {`原定 ${item.scheduledHHmm} 未执行（${item.name}${item.missedCount > 1 ? ` · 合并 ${String(item.missedCount)} 次错过` : ''}）`}
+        </span>
+        <div className="automation-missed-actions">
+          <button type="button" className="primary-button" data-action="missed-run-once" disabled={pending !== null}
+            onClick={() => { void handleResolveMissed(item, 'run-once') }}>立即补跑 1 次</button>
+          <button type="button" className="text-button" data-action="missed-skip" disabled={pending !== null}
+            onClick={() => { void handleResolveMissed(item, 'skip') }}>跳过</button>
+        </div>
+      </div>
+    ))}
     <header className="automation-runs-head">
       <h2>定时任务</h2>
       <span className="control-item-badge" data-scheduler-state={automation.schedulerState}>

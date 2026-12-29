@@ -14,6 +14,9 @@
  * - RFC 4180 quoting is honored; a quote that opens and never closes is a parse failure, because
  *   rendering the twisted remainder as a table would be a guess.
  */
+import { CSV_UTF8_BOM, ensureCsvUtf8Bom } from '../../base/csv-bom.js'
+import { toUtf8BomCsvBuffer } from '../files/csv-export-bom.js'
+
 export interface CsvCaps {
   /** Page requested from the reader: this many rows + 1, so truncation is visible as `eof: false`. */
   readonly maxRows: number
@@ -40,7 +43,8 @@ export type CsvParseOutcome =
  * Parse one CSV page. The page comes from the line-paged reader, so it is already bounded; this
  * parser only enforces structure and the displayed-shape caps.
  */
-export function parseCsv(text: string, delimiter: ',' | '\t', caps: CsvCaps = CSV_PREVIEW_CAPS): CsvParseOutcome {
+export function parseCsv(rawText: string, delimiter: ',' | '\t', caps: CsvCaps = CSV_PREVIEW_CAPS): CsvParseOutcome {
+  const text = rawText.startsWith(CSV_UTF8_BOM) ? rawText.slice(1) : rawText
   if (text.trim() === '') return { state: 'empty' }
   const rows: string[][] = []
   let row: string[] = []
@@ -165,6 +169,14 @@ tr:nth-child(even) td { background: rgb(160 185 173 / 5%); }
 <table><thead>${renderRow(header, 'th')}</thead><tbody>${body.map((cells) => renderRow(cells, 'td')).join('')}</tbody></table>
 ${notes.map((note) => `<p class="note">${note}</p>`).join('\n')}
 </body></html>`
+}
+
+export function ensureExportCsvBom(csvText: string): string {
+  return ensureCsvUtf8Bom(csvText)
+}
+
+export function encodeExportCsvUtf8Bom(csvText: string): Buffer {
+  return toUtf8BomCsvBuffer(csvText)
 }
 
 /** The distinct empty-state document: an empty file is a fact, never a stand-in for a parse failure. */

@@ -31,6 +31,7 @@ export function FirstConnectGuide({ expert, readoutKnowledge, onOpenConnectors }
     <div>
       <strong>先连接：{names}</strong>
       <p>所需只读权限：仅读取商品目录、买家评论与订单指标，不会修改线上店铺配置。「{expert.alias}」推荐先接入后再继续执行，授权完成后可一键返回原会话。</p>
+      <p className="page-note" data-egress-disclosure="true">仅当前对话必要文本会发往所选模型服务商；本地文件与钥匙串凭证始终留在本机</p>
     </div>
     <button type="button" className="primary-button" aria-label="去连接器授权"
       onClick={() => { writeSessionWindowBag({ sageReturnToSession: true }); onOpenConnectors() }}>去连接器</button>

@@ -1,5 +1,6 @@
 /** Wave U3 (ADR-0715): A13b Usage Ledger & Refunds sub-view under A13 Usage & Billing. */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { encodeCsvUtf8BomBytes, ensureCsvUtf8Bom } from '../../../../base/csv-bom.js'
 import {
   buildUsageLedgerCsv,
   fetchDesktopUsageLedger,
@@ -205,11 +206,12 @@ export function UsageLedgerRefundsPage({
     if (exportBusy || filteredEntries.length === 0) return
     setExportBusy(true)
     try {
-      const csv = buildUsageLedgerCsv(filteredEntries)
+      const csv = ensureCsvUtf8Bom(buildUsageLedgerCsv(filteredEntries))
       onExportCsv?.(csv, filteredEntries.length)
       if (typeof document !== 'undefined' && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
         try {
-          const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' })
+          const bomBytes = new Uint8Array(encodeCsvUtf8BomBytes(csv))
+          const blob = new Blob([bomBytes], { type: 'text/csv;charset=utf-8' })
           const href = URL.createObjectURL(blob)
           const link = document.createElement('a')
           link.href = href

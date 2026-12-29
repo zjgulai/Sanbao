@@ -7,6 +7,49 @@ import { ExtensionDetailShell } from '../extensions/extension-items.js'
 import type { DesktopKnowledgeEntry } from '../lifecycle-actions.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 
+export const D97_SCANNED_PDF_WARNING = '未检测到可提取文字（疑似扫描件）'
+
+export type D97KbEntryView = DesktopKnowledgeEntry & {
+  readonly chapterCount?: number
+  readonly scannedPdfSuspected?: boolean
+  readonly extractWarning?: string
+}
+
+export function renderD97KbProgressLine(p: { readonly fileName?: string; readonly percent: number; readonly chapterCount?: number; readonly scannedPdfSuspected?: boolean; readonly extractWarning?: string }): ReactNode {
+  const warn = p.scannedPdfSuspected === true
+  const tone = warn ? 'warning' : p.percent < 100 ? 'brand' : 'success'
+  const text = warn
+    ? `${p.fileName ? `${p.fileName} · ` : ''}${p.extractWarning ?? D97_SCANNED_PDF_WARNING}`
+    : p.percent < 100
+      ? `解析与建立索引中… ${String(Math.max(0, Math.min(99, Math.round(p.percent))))}%`
+      : `已索引 · ${String(p.chapterCount ?? 1)} 章节`
+  return <span className="d97-kb-progress" role={warn ? 'alert' : 'status'} data-tone={tone}>
+    <span className="d97-kb-dot" data-tone={tone} aria-hidden="true" />
+    <span>{text}</span>
+  </span>
+}
+
+export function inspectD97KbEntryStatus(entry: D97KbEntryView): {
+  readonly scannedPdfSuspected: boolean
+  readonly extractWarning: string | null
+  readonly chapterCount: number
+} {
+  const validChars = entry.content.replace(/\s+/gu, '').length
+  const scannedPdfSuspected = entry.scannedPdfSuspected === true
+    || entry.content.includes(D97_SCANNED_PDF_WARNING)
+    || entry.title.includes('疑似扫描件')
+    || ((entry.title.toLowerCase().includes('.pdf') || (entry.sourceRef?.toLowerCase().includes('scanned') ?? false)) && validChars < 12)
+  const headingCount = (entry.content.match(/^#{1,3}\s+\S/gmu) ?? []).length
+  const chapterCount = entry.chapterCount && entry.chapterCount >= 1
+    ? entry.chapterCount
+    : Math.max(1, headingCount || Math.ceil(entry.content.length / 800))
+  return {
+    scannedPdfSuspected,
+    extractWarning: scannedPdfSuspected ? (entry.extractWarning?.trim() || D97_SCANNED_PDF_WARNING) : null,
+    chapterCount,
+  }
+}
+
 export function KnowledgeDocumentDetail({
   baseName,
   baseCitationEnabled,
@@ -30,6 +73,7 @@ export function KnowledgeDocumentDetail({
   const effectiveEnabled = baseCitationEnabled && entryEnabled
   const estimatedPages = Math.max(1, Math.ceil(entry.content.length / 800))
   const citedCount = entry.citationCount ?? 0
+  const d97Status = inspectD97KbEntryStatus(entry as D97KbEntryView)
 
   const toggleCitation = () => {
     if (busy) return
@@ -94,7 +138,9 @@ export function KnowledgeDocumentDetail({
   const meta = [
     `知识中心 / ${baseName}`,
     `预估页数 ${String(estimatedPages)} 页`,
-    effectiveEnabled ? '已索引 · 允许引用' : '引用关闭态',
+    d97Status.scannedPdfSuspected
+      ? (d97Status.extractWarning ?? D97_SCANNED_PDF_WARNING)
+      : effectiveEnabled ? `已索引 · ${String(d97Status.chapterCount)} 章节 · 允许引用` : '引用关闭态',
     `被引用 ${String(citedCount)} 次`,
     `来源 ${entry.sourceRef ?? '手动沉淀'}`,
     `更新于 ${entry.createdAt}`,
@@ -161,6 +207,9 @@ export function KnowledgeDocumentDetail({
         onClick={toggleCitation}
       />
     </div>
+    {d97Status.scannedPdfSuspected
+      ? renderD97KbProgressLine({ percent: 100, scannedPdfSuspected: true, extractWarning: d97Status.extractWarning ?? D97_SCANNED_PDF_WARNING })
+      : null}
     {!effectiveEnabled
       ? <p className="page-note" role="status" data-citation="disabled">当前处于引用关闭态：对话检索已跳过此资料。</p>
       : null}

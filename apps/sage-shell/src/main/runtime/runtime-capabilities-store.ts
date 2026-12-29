@@ -22,6 +22,19 @@ import { DATA_FILES } from '../../persistence/data-files.js'
 export const RUNTIME_CAPABILITIES_SCHEMA = 'sage.runtime-capabilities.v1'
 
 export type SandboxMode = 'workspace-write' | 'read-only'
+export type D97PermApprovalPreset = 'read-only' | 'workspace-write-approval' | 'auto-approve'
+
+const APPROVAL_PRESETS = new Set<D97PermApprovalPreset>(['read-only', 'workspace-write-approval', 'auto-approve'])
+
+function parseApprovalPreset(value: unknown): D97PermApprovalPreset | undefined {
+  return typeof value === 'string' && APPROVAL_PRESETS.has(value as D97PermApprovalPreset)
+    ? (value as D97PermApprovalPreset)
+    : undefined
+}
+
+function presetForSandboxMode(sandboxMode: SandboxMode): D97PermApprovalPreset {
+  return sandboxMode === 'read-only' ? 'read-only' : 'workspace-write-approval'
+}
 
 export interface MobilePairingState {
   readonly enabled: boolean
@@ -32,6 +45,7 @@ export interface MobilePairingState {
 
 export interface RuntimeCapabilitiesConfig {
   readonly sandboxMode: SandboxMode
+  readonly approvalPreset?: D97PermApprovalPreset
   readonly agentTeamEnabled: boolean
   readonly worktreeIsolationEnabled: boolean
   readonly sessionSearchEnabled: boolean
@@ -57,6 +71,7 @@ export const DEFAULT_RUNTIME_CAPABILITIES: Omit<RuntimeCapabilitiesConfig, 'upda
 
 export interface RuntimeCapabilitiesPatch {
   readonly sandboxMode?: SandboxMode
+  readonly approvalPreset?: D97PermApprovalPreset
   readonly agentTeamEnabled?: boolean
   readonly worktreeIsolationEnabled?: boolean
   readonly sessionSearchEnabled?: boolean
@@ -103,11 +118,13 @@ export function readRuntimeCapabilitiesState(sageRoot: string): RuntimeCapabilit
       updatedAt: '1970-01-01T00:00:00.000Z',
     }
     const sandboxMode: SandboxMode = parsed.sandboxMode === 'read-only' ? 'read-only' : 'workspace-write'
+    const approvalPreset = parseApprovalPreset(parsed.approvalPreset)
     const mp = isRecord(parsed.mobilePairing) ? parsed.mobilePairing : {}
     return {
       state: 'read',
       config: {
         sandboxMode,
+        ...(approvalPreset === undefined ? {} : { approvalPreset }),
         agentTeamEnabled: parsed.agentTeamEnabled !== false,
         worktreeIsolationEnabled: parsed.worktreeIsolationEnabled === true,
         sessionSearchEnabled: parsed.sessionSearchEnabled === true,
@@ -401,8 +418,12 @@ export async function updateRuntimeCapabilities(
       mobilePairing = { enabled: false, pairingCode: null, expiresAt: null, allowLan: nextAllowLan }
     }
 
+    const nextSandboxMode = patch.sandboxMode ?? prev.sandboxMode
+    const nextApprovalPreset = patch.approvalPreset
+      ?? (patch.sandboxMode !== undefined ? presetForSandboxMode(nextSandboxMode) : prev.approvalPreset)
     const next: RuntimeCapabilitiesConfig = {
-      sandboxMode: patch.sandboxMode ?? prev.sandboxMode,
+      sandboxMode: nextSandboxMode,
+      ...(nextApprovalPreset === undefined ? {} : { approvalPreset: nextApprovalPreset }),
       agentTeamEnabled: patch.agentTeamEnabled ?? prev.agentTeamEnabled,
       worktreeIsolationEnabled: patch.worktreeIsolationEnabled ?? prev.worktreeIsolationEnabled,
       sessionSearchEnabled: patch.sessionSearchEnabled ?? prev.sessionSearchEnabled,
@@ -452,4 +473,25 @@ export async function updateRuntimeCapabilities(
     return { ok: true, config: next }
   }
   return options?.skipMutex === true ? run() : withLocalPatchMutex(paths.root, run)
+}
+
+export function readD97ApprovalPreset(pathsOrRoot: SagePaths | string): D97PermApprovalPreset {
+  const root = typeof pathsOrRoot === 'string' ? pathsOrRoot : pathsOrRoot.root
+  const cfg = readRuntimeCapabilities(root)
+  return cfg.approvalPreset ?? presetForSandboxMode(cfg.sandboxMode)
+}
+
+export async function setD97PermissionPreset(
+  paths: SagePaths,
+  preset: D97PermApprovalPreset,
+  remintLocalPatch?: (input: { readonly patchBytes: Buffer | undefined; readonly writePatch: () => boolean }) => Promise<LocalPatchWriteOutcome>,
+): Promise<
+  | { readonly ok: true; readonly preset: D97PermApprovalPreset; readonly config: RuntimeCapabilitiesConfig }
+  | { readonly ok: false; readonly code: string }
+> {
+  if (parseApprovalPreset(preset) === undefined) return { ok: false, code: 'invalid-permission-preset' }
+  const sandboxMode: SandboxMode = preset === 'read-only' ? 'read-only' : 'workspace-write'
+  const outcome = await updateRuntimeCapabilities(paths, { sandboxMode, approvalPreset: preset }, remintLocalPatch)
+  if (!outcome.ok) return outcome
+  return { ok: true, preset, config: outcome.config }
 }

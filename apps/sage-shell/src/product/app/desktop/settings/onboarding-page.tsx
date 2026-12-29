@@ -31,6 +31,7 @@ import { FirstRunFrame } from '../first-run-frame.js'
 import type { InstanceCredentialController } from './instance-credential.js'
 import type { SettingsController } from './settings-controller.js'
 import { useDesktopCopy } from '../ui/i18n.js'
+import { DemoSandboxStageDrawer, launchDeX1DemoSandbox, type D97DemoSandboxPayload } from '../desktop-home-content.js'
 import { InstanceCredentialCard } from './settings-models-controls.js'
 import { PROVIDER_GROUPS } from './settings-models.js'
 
@@ -115,6 +116,7 @@ export function OnboardingPage({ controller, preferences, credential, onFinished
   const [styleChoice, setStyleChoice] = useState<StyleChoice>('sage')
   const [status, setStatus] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const [demoStageData, setDemoStageData] = useState<D97DemoSandboxPayload | null>(null)
 
   useEffect(() => {
     let live = true
@@ -340,6 +342,7 @@ export function OnboardingPage({ controller, preferences, credential, onFinished
         <div className="onboarding-actions">
           <button type="button" className={`sg-button sg-button-secondary onboarding-skip${saving ? ' ds1-solid-disabled' : ''}`} onClick={() => { void finish(true) }} disabled={saving} aria-disabled={saving || undefined}>跳过</button>
           <div className="onboarding-actions-right">
+            <button type="button" className="text-button d97-demo-entry-btn" data-action="launch-demo-sandbox" onClick={() => { void launchDeX1DemoSandbox(setDemoStageData) }}>用示例商品体验 1 分钟</button>
             <button type="button" className={`sg-button sg-button-secondary${saving ? ' ds1-solid-disabled' : ''}`} onClick={goBack} disabled={saving} aria-disabled={saving || undefined}>上一步</button>
             <button type="button" className={`sg-button${saving ? ' ds1-solid-disabled' : ''}`} onClick={() => { void finish(false) }} disabled={saving} aria-disabled={saving || undefined}>完成</button>
           </div>
@@ -347,5 +350,6 @@ export function OnboardingPage({ controller, preferences, credential, onFinished
       </section> : null}
       {status !== null ? <p className="onboarding-status" role="status">{status}</p> : null}
     </div>
+    <DemoSandboxStageDrawer data={demoStageData} onClose={() => setDemoStageData(null)} />
   </FirstRunFrame>
 }

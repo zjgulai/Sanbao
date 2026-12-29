@@ -48,6 +48,60 @@ import { readArtifactBuildStamp } from './build-stamp.js'
 export const UPDATER_INTEGRITY_FAILED_MESSAGE = '更新包完整性校验未通过，已拦截安装，可点击重试' as const
 export const UPDATER_INTEGRITY_FAILED_CODE = 'update-integrity-failed' as const
 export const UPDATER_MANIFEST_SHA256_INVALID_CODE = 'update-manifest-sha256-invalid' as const
+export const D97_DEFERRED_UPDATE_MESSAGE = '当前有运行中任务，完成后自动重启更新' as const
+
+export interface D97StorageUpdateLockStatus {
+  readonly activeRunningTasks: number
+  readonly deferredInstallOnIdle: boolean
+  readonly message: string | null
+}
+
+let d97UpdateLockState: { activeRunningTasks: number; deferredInstallOnIdle: boolean; message: string | null } = {
+  activeRunningTasks: 0,
+  deferredInstallOnIdle: false,
+  message: null,
+}
+
+export function readD97UpdateLockStatus(): D97StorageUpdateLockStatus {
+  return Object.freeze({ ...d97UpdateLockState })
+}
+
+export function requestInstallWhenIdle(
+  activeRunningTasks: number,
+  onInstallReady?: () => void,
+): D97StorageUpdateLockStatus {
+  const count = Number.isFinite(activeRunningTasks) ? Math.max(0, Math.floor(activeRunningTasks)) : 0
+  if (count > 0) {
+    d97UpdateLockState = {
+      activeRunningTasks: count,
+      deferredInstallOnIdle: true,
+      message: D97_DEFERRED_UPDATE_MESSAGE,
+    }
+    return readD97UpdateLockStatus()
+  }
+  d97UpdateLockState = {
+    activeRunningTasks: 0,
+    deferredInstallOnIdle: false,
+    message: null,
+  }
+  onInstallReady?.()
+  return readD97UpdateLockStatus()
+}
+
+export function syncD97ActiveRunningTasks(
+  activeRunningTasks: number,
+  onInstallReady?: () => void,
+): D97StorageUpdateLockStatus {
+  const count = Number.isFinite(activeRunningTasks) ? Math.max(0, Math.floor(activeRunningTasks)) : 0
+  const shouldTrigger = d97UpdateLockState.deferredInstallOnIdle && count === 0
+  d97UpdateLockState = {
+    activeRunningTasks: count,
+    deferredInstallOnIdle: count > 0 ? d97UpdateLockState.deferredInstallOnIdle : false,
+    message: count > 0 && d97UpdateLockState.deferredInstallOnIdle ? D97_DEFERRED_UPDATE_MESSAGE : null,
+  }
+  if (shouldTrigger) onInstallReady?.()
+  return readD97UpdateLockStatus()
+}
 
 const MAX_FEED_URL_LENGTH = 1024
 const MAX_MANIFEST_BYTES = 256 * 1024
@@ -884,6 +938,14 @@ export function createAppAutoUpdater(deps: AppAutoUpdaterDeps): AppAutoUpdaterCo
         return { state: 'ok', status: snapshot() }
       }
       if (request.action === 'install') {
+        if (d97UpdateLockState.activeRunningTasks > 0 || d97UpdateLockState.deferredInstallOnIdle) {
+          d97UpdateLockState = {
+            ...d97UpdateLockState,
+            deferredInstallOnIdle: true,
+            message: D97_DEFERRED_UPDATE_MESSAGE,
+          }
+          return { state: 'refused', code: 'update-deferred-running-tasks', status: snapshot() }
+        }
         const ready = ensureConfigured()
         if (!ready.ok) return { state: 'refused', code: ready.code, status: snapshot() }
         if (state !== 'downloaded') {

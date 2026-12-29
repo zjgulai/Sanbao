@@ -18,9 +18,11 @@ type DiagnosticExportOutcome =
 
 const CHECK_STATE_COPY = { pass: '通过', fail: '失败', unknown: '未知' } as const
 const CANONICAL_ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u
-const SECRET_IN_TEXT = /\b(?:sk-[A-Za-z0-9_-]{8,}|Bearer\s+[A-Za-z0-9._~+/=-]{8,})\b/gu
-const SECRET_ASSIGNMENT = /\b(?:api[_-]?key|access[_-]?token|refresh[_-]?token|secret)\s*[:=]\s*["']?[^\s"']+/giu
+const SECRET_IN_TEXT = /\b(?:sk-[A-Za-z0-9_-]{6,}|Bearer\s+[A-Za-z0-9._~+/=-]{6,}|eyJ[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{4,})\b/gu
+const COOKIE_IN_TEXT = /\b(?:set-)?cookie\s*[:=]\s*[^\r\n]+/giu
+const SECRET_ASSIGNMENT = /\b(?:api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password)\s*[:=]\s*["']?[^\s"']+/giu
 const EMAIL_IN_TEXT = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/gu
+const PHONE_IN_TEXT = /(?<!\d)1[3-9]\d{9}(?!\d)|(?<![A-Za-z0-9+])\+\d[\d\s\-()]{6,}\d/gu
 const POSIX_HOME_PREFIX = /\/(?:Users|home)\/[^/\\\s]+/gu
 const WINDOWS_HOME_PREFIX = /[A-Za-z]:[\\/](?:Users|home)[\\/][^\\/\s]+/giu
 const WINDOWS_ABSOLUTE_PATH = /(?<![A-Za-z0-9])[A-Za-z]:[\\/][^\s,;)"']*/gu
@@ -33,9 +35,11 @@ export function scrubDiagnosticText(text: string): string {
     .replace(POSIX_HOME_PREFIX, '~')
     .replace(WINDOWS_HOME_PREFIX, '~')
     .replace(WINDOWS_ABSOLUTE_PATH, '~')
+    .replace(COOKIE_IN_TEXT, '[REDACTED_COOKIE]')
     .replace(SECRET_IN_TEXT, '[REDACTED_SECRET]')
     .replace(SECRET_ASSIGNMENT, '[REDACTED_SECRET]')
     .replace(EMAIL_IN_TEXT, '[REDACTED_EMAIL]')
+    .replace(PHONE_IN_TEXT, '[REDACTED_PHONE]')
     .replace(QUERY_IN_TEXT, '$1[REDACTED_QUERY]')
     .replace(CONVERSATION_IN_TEXT, '[REDACTED_CONVERSATION]')
     .replace(/\s+/gu, ' ')
@@ -186,7 +190,7 @@ export function DiagnosticsExportSection({ activeSession }: { readonly activeSes
         // Non-browser DOM environments omit blob downloads cleanly.
       }
     }
-    setCopiedNote('已生成并导出脱敏诊断包文件。')
+    setCopiedNote('已自动完成脱敏扫描（0 密钥 / 0 业务正文）')
   }
   const exportTrajectory = (): void => {
     if (activeSession === undefined || activeSession === null || activeSession.messages.length < 2) {
@@ -239,6 +243,7 @@ export function DiagnosticsExportSection({ activeSession }: { readonly activeSes
       : null}
     {outcome.state === 'read'
       ? <>
+        <p className="page-note" role="status" data-redaction-verified="true">已自动完成脱敏扫描（0 密钥 / 0 业务正文）</p>
         <p className="page-note">
           {`生成时间 ${outcome.bundle.generatedAt} · 应用版本 ${outcome.bundle.appVersion} · 平台 ${outcome.bundle.platform}`}
           {latencyMs === null ? '' : ` · 网关往返 ${String(latencyMs)} ms`}

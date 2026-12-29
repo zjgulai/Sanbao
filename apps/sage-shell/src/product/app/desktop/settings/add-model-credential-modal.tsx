@@ -639,6 +639,7 @@ export function AddModelCredentialModal(props: AddModelCredentialModalProps): Re
           </div>
           {notice !== null ? <p className="settings-observed-note" role="status">{notice}</p> : null}
           {saveBlockedReason === null ? null : <p className="settings-observed-note" role="status">{saveBlockedReason}</p>}
+          <p className="settings-observed-note" data-egress-disclosure="true">仅当前对话必要文本会发往所选模型服务商；本地文件与钥匙串凭证始终留在本机</p>
           <div className="settings-modal-actions d7-mf">
             <div className="d7-mt">
               <button

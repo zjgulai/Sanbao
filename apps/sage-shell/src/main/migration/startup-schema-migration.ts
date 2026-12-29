@@ -17,6 +17,7 @@ import { LEDGER_DB_FILENAME, LEDGER_RELATIVE_DIR } from '../../persistence/ledge
 import { sha256Hex } from '../../profile/digest.js'
 import type { SagePaths } from '../../profile/paths.js'
 import { readRootOwner } from '../authority/root-owner.js'
+import { createPreUpgradeSqliteSnapshot, runSqliteMigrationWithPreUpgradeSnapshot, type D97SqliteMigrationSnapshotResult } from '../persistence/sqlite-upgrade-snapshot.js'
 import {
   createHmacRootSealPort,
   runSealAwareAtomicMigration,
@@ -107,6 +108,15 @@ export function runStartupSchemaMigration(
   if (compareSemVer(verify.version, targetSemVer) >= 0) {
     return { state: 'already-current', version: verify.version }
   }
+  try {
+    createPreUpgradeSqliteSnapshot({
+      sageRoot: paths.root,
+      dbRelativePath: ledgerRelativePath,
+      targetVersion: targetSemVer,
+    })
+  } catch {
+    // Snapshot refusal surfaces cleanly inside seal-aware migration checks below.
+  }
   return runSealAwareAtomicMigration({
     sageRoot: paths.root,
     databaseRelativePath: ledgerRelativePath,
@@ -118,5 +128,27 @@ export function runStartupSchemaMigration(
     ...(options.nowMs === undefined ? {} : { nowMs: options.nowMs }),
     ...(options.copyFileWithFlags === undefined ? {} : { copyFileWithFlags: options.copyFileWithFlags }),
     ...(options.unsealIdentity === undefined ? {} : { unsealIdentity: options.unsealIdentity }),
+  })
+}
+
+export async function runStartupSchemaMigrationWithSnapshot(
+  paths: SagePaths,
+  options: StartupSchemaMigrationOptions = {},
+): Promise<D97SqliteMigrationSnapshotResult | StartupSchemaMigrationOutcome> {
+  const ledgerRelativePath = join(LEDGER_RELATIVE_DIR, LEDGER_DB_FILENAME)
+  if (!existsSync(join(paths.root, ledgerRelativePath))) {
+    return { state: 'skipped', reason: 'ledger-absent' }
+  }
+  const targetVersion = options.targetSemVer ?? STARTUP_SCHEMA_SEMVER
+  return runSqliteMigrationWithPreUpgradeSnapshot({
+    sageRoot: paths.root,
+    dbRelativePath: ledgerRelativePath,
+    targetVersion,
+    runMigration: () => {
+      const outcome = runStartupSchemaMigration(paths, options)
+      if (outcome.state === 'refused-invalid-seal' || outcome.state === 'rolled-back') {
+        throw new Error(outcome.state)
+      }
+    },
   })
 }

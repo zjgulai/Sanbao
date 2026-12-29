@@ -3,6 +3,7 @@
 import { hostEntryPath } from '../../profile/layout.js'
 import type { ActiveProfile, SagePaths } from '../../profile/paths.js'
 import { readRuntimeCapabilities } from './runtime-capabilities-store.js'
+import { buildLoopbackSafeProxyEnv } from './proxy-and-diagnostics.js'
 
 /** Electron-owned directories that must be set before Electron becomes ready. */
 export interface SageElectronPaths {
@@ -62,11 +63,8 @@ export function resolveHostRuntime(input: {
   if (input.loginShellPath !== undefined && input.loginShellPath !== '') {
     env.PATH = input.loginShellPath
   }
-  if (input.proxyEnv !== undefined) {
-    for (const [key, value] of Object.entries(input.proxyEnv)) {
-      if (env[key] === undefined || env[key] === '') env[key] = value
-    }
-  }
+  const proxySafeEnv = buildLoopbackSafeProxyEnv(env, input.proxyEnv)
+  Object.assign(env, proxySafeEnv)
   // The Electron binary acts as plain Node, so harness native modules load at their N-API ABI.
   env.ELECTRON_RUN_AS_NODE = '1'
   // B03 (ADR-0526): bridge strict read-only sandbox policy to DSH_PERMISSION_MODE when configured.

@@ -27,7 +27,9 @@
 import { chmodSync, mkdirSync, realpathSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
+import { ensureCsvUtf8Bom } from '../../base/csv-bom.js'
 import { scrubCsvBuyerPii } from '../../base/csv-pii-scrubber.js'
+import { toUtf8BomCsvBuffer } from '../files/csv-export-bom.js'
 import { writeAtomicBytes0600 } from '../../persistence/atomic-json-store.js'
 import { sha256Hex } from '../../profile/digest.js'
 import { isUnderRoot } from '../../profile/root-identity.js'
@@ -145,7 +147,7 @@ export function buildOrdersCsv(lines: readonly StoreOrderLine[]): string {
       line.buyerName ?? '', line.buyerPhone ?? '', line.buyerEmail ?? '', line.shipStreet ?? '',
     ].map(csvCell).join(',')
   })
-  return `${[header.join(','), ...rows].join('\n')}\n`
+  return ensureCsvUtf8Bom(`${[header.join(','), ...rows].join('\n')}\n`)
 }
 
 /** Integer-cent order summary — no float accumulation anywhere in the money path. */
@@ -277,7 +279,8 @@ export function runControlledStoreReadonlyRefresh(input: {
     artifacts.push({ name, relPath, sha256: sha256Hex(content) })
     return true
   }
-  if (!writeArtifact(`${stamp}-orders.csv`, scrub.scrubbedCsv)) return { ok: false, code: 'ERR_REFRESH_PERSISTENCE_FAILED', reason: '订单产物写入失败。' }
+  const ordersCsvText = toUtf8BomCsvBuffer(scrub.scrubbedCsv).toString('utf8')
+  if (!writeArtifact(`${stamp}-orders.csv`, ordersCsvText)) return { ok: false, code: 'ERR_REFRESH_PERSISTENCE_FAILED', reason: '订单产物写入失败。' }
   const payload: AdGrowthL0G2CheckPayload = {
     schemaVersion: AD_GROWTH_CHECK_SCHEMA_VERSION,
     domain: 'ad_growth',
@@ -308,7 +311,7 @@ export function runControlledStoreReadonlyRefresh(input: {
   const recall = input.recall
   if (recall !== undefined && recall !== null) {
     for (const artifact of artifacts) {
-      const content = artifact.name.endsWith('.json') ? JSON.stringify(payload, null, 2) : scrub.scrubbedCsv
+      const content = artifact.name.endsWith('.json') ? JSON.stringify(payload, null, 2) : ordersCsvText
       try {
         recall.upsertDocument({
           docId: `refresh_${input.matterId}_${artifact.sha256.slice(0, 16)}`,

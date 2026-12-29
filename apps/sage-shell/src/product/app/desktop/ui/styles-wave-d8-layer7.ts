@@ -184,4 +184,20 @@ html:root .sage-desktop.sage-desktop :is(
   .sage-desktop .artifact-stage-topbar { padding-left: 36px; }
   .sage-desktop .session-header { padding-left: 36px; }
 }
+.sage-desktop .dsh-billing-track{display:inline-flex;align-items:center;padding:4px 8px;border-radius:999px;background:var(--sage-raised);color:var(--sage-muted);font-size:11px;line-height:1.2;white-space:nowrap;font-variant-numeric:tabular-nums}
+.sage-desktop .dsh-billing-track[data-dsh-billing-track="store"]{background:var(--sage-brand-soft);color:var(--sage-brand)}
+.sage-desktop .dsh-perm-option[data-preset="auto-approve"]{color:var(--sage-warning)}
+.sage-desktop .dsh-permission-badge[data-dsh-permission="auto-approve"]{border-color:var(--sage-warning);color:var(--sage-warning)}
+.sage-desktop .dsh-auto-approve-modal{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:16px;background:var(--sage-scrim)}
+.sage-desktop .dsh-auto-approve-panel{width:min(440px,calc(100vw - 32px));padding:20px;border:1px solid var(--sage-s4-border);border-radius:12px;background:var(--sage-s4);box-shadow:var(--sage-shadow);display:flex;flex-flow:column;gap:12px}
+.sage-desktop .dsh-auto-approve-title{margin:0;font-size:16px;font-weight:600;color:var(--sage-ink)}
+.sage-desktop .dsh-auto-approve-body{margin:0;font-size:13px;line-height:1.5;color:var(--sage-muted)}
+.sage-desktop .dsh-auto-approve-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
+.sage-desktop :is(.dsh-auto-approve-cancel,.dsh-auto-approve-confirm){padding:8px 12px;border-radius:8px;font-size:13px;cursor:pointer}
+.sage-desktop .dsh-auto-approve-cancel{border:1px solid var(--sage-border);background:var(--sage-surface);color:var(--sage-ink);font-weight:500}
+.sage-desktop .dsh-auto-approve-confirm{border:1px solid var(--sage-warning);background:var(--sage-warning-soft);color:var(--sage-warning);font-weight:600}
+.sage-desktop .context-ring[data-tone="brand"] .fill{stroke:var(--sage-brand)}
+.sage-desktop .context-ring-wrap{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.sage-desktop .context-ring-compact-btn{padding:4px 8px;border:0;border-radius:6px;background:var(--sage-warning-soft);color:var(--sage-warning);font-size:11px;font-weight:500;white-space:nowrap;cursor:pointer}
+.sage-desktop .dsh-billing-toast{margin:0;padding:8px 12px;border:0;border-radius:8px;background:var(--sage-success-soft);color:var(--sage-success);font-size:12px;font-weight:500;font-variant-numeric:tabular-nums}
 `

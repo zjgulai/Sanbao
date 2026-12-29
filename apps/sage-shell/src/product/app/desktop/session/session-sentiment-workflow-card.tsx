@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { encodeCsvUtf8BomBytes, ensureCsvUtf8Bom } from '../../../../base/csv-bom.js'
 import type { StoreSentimentSessionCardDTO } from '../../../../domain/evo-contracts.js'
 import { parseAppealVerdict } from '../client/commerce-closure-parsers.js'
 import { StoreAppealVerdictDualCard } from '../extensions/store-run-closure-cards.js'
@@ -39,6 +40,28 @@ const DELIVERABLE_FILES: ReadonlyArray<{ readonly kind: 'report' | 'reviews' | '
 
 function handoffExpertLabel(item: (typeof EXPERT_HANDOFFS)[number]): string {
   return item.expertId === 'AGT-038' ? '回声→质守' : item.expertName
+}
+
+function csvCell(raw: string): string {
+  const safe = /^[=+\-@\t\r]/u.test(raw) ? `'${raw}` : raw
+  return /[",\r\n]/u.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe
+}
+
+function downloadUtf8BomCsv(filename: string, csvText: string): Uint8Array {
+  const bytes = new Uint8Array(encodeCsvUtf8BomBytes(csvText))
+  if (typeof document !== 'undefined' && typeof Blob !== 'undefined' && typeof URL.createObjectURL === 'function') {
+    try {
+      const href = URL.createObjectURL(new Blob([bytes], { type: 'text/csv;charset=utf-8' }))
+      const link = document.createElement('a')
+      link.href = href
+      link.download = filename
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(href), 1000)
+    } catch {
+      // Non-browser test DOM environments omit Blob URL downloads.
+    }
+  }
+  return bytes
 }
 
 export function SessionSentimentWorkflowCard({
@@ -106,6 +129,21 @@ export function SessionSentimentWorkflowCard({
   }
   const unlocked = copyUnlocked(gatedDraft)
   const decidedVerdict = parseAppealVerdict(appeal ?? card.appeal)
+
+  const handleExportDeliverableCsv = (kind: 'reviews' | 'topics', filename: string): void => {
+    const csvBody = kind === 'reviews'
+      ? [
+          ['review_id', 'rating', 'date', 'product_ref', 'sample_size'].map(csvCell).join(','),
+          ['rev-1', '5', '2026-12-29', productRef, String(effectiveSampleSize)].map(csvCell).join(','),
+        ].join('\r\n')
+      : [
+          ['topic', 'sentiment', 'count', 'product_ref'].map(csvCell).join(','),
+          ['清洁拆洗便利度', 'positive', String(Math.max(1, Math.floor(effectiveSampleSize / 2))), productRef].map(csvCell).join(','),
+        ].join('\r\n')
+    const csv = ensureCsvUtf8Bom(csvBody)
+    downloadUtf8BomCsv(filename, csv)
+    setNote(`已导出 ${filename}（UTF-8 BOM）。`)
+  }
 
   return (
     <section
@@ -270,6 +308,18 @@ export function SessionSentimentWorkflowCard({
                       <strong>{DELIVERABLE_LABELS[item.kind]}</strong>
                       <small>{`${item.filename} · ${item.summary}`}</small>
                     </div>
+                    {item.kind === 'reviews' || item.kind === 'topics' ? (
+                      <button
+                        type="button"
+                        className={unlocked ? 'text-button' : 'ds1-solid-disabled plugin-uninstall-locked'}
+                        data-export-csv={item.kind}
+                        disabled={!unlocked}
+                        aria-disabled={!unlocked || undefined}
+                        onClick={() => handleExportDeliverableCsv(item.kind as 'reviews' | 'topics', item.filename)}
+                      >
+                        导出 CSV
+                      </button>
+                    ) : null}
                     <span className="sage-tone-badge" data-tone={unlocked ? 'success' : 'warning'}>
                       {unlocked ? '可导出' : '待律衡复核'}
                     </span>

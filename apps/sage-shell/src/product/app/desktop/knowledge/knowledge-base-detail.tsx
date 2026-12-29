@@ -5,9 +5,18 @@ import type { DesktopKnowledgeBase } from '../client/client-readout-parsers.js'
 import type { DesktopKnowledgeBaseDetail, DesktopKnowledgeEntry } from '../lifecycle-actions.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 import { ExtensionDetailShell } from '../extensions/extension-items.js'
-import { KnowledgeDocumentDetail } from './knowledge-document-detail.js'
+import { D97_SCANNED_PDF_WARNING, KnowledgeDocumentDetail, inspectD97KbEntryStatus, renderD97KbProgressLine, type D97KbEntryView } from './knowledge-document-detail.js'
 import { KnowledgeBaseActions } from './knowledge-base-actions.js'
 import { ExternalKnowledgeBaseDetail } from './external-kb-detail.js'
+
+export interface D97KbImportProgressView {
+  readonly baseId?: string
+  readonly fileName: string
+  readonly percent: number
+  readonly chapterCount?: number
+  readonly scannedPdfSuspected?: boolean
+  readonly extractWarning?: string
+}
 
 export const KB_SCOPE_LABEL: Record<string, string> = { user: '我的', workspace: '工作区' }
 
@@ -32,7 +41,7 @@ function knowledgeEntrySummary(entry: DesktopKnowledgeEntry): string {
 /** R8 + K2: one named base's own page — full-page detail shell, real base facts, searchable
  *  entries whose full `content` expands in place. `unavailable` keeps the store's reason; a true
  *  empty read says 「还没有资料」 and offers no add action, because no add action is wired. */
-export function KnowledgeBaseDetail({ base, detail, onBack, onUseKnowledgeBase, onAppendCard, onImported, onDeleted }: {
+export function KnowledgeBaseDetail({ base, detail, onBack, onUseKnowledgeBase, onAppendCard, onImported, onDeleted, importingProgress = null }: {
   readonly base: DesktopKnowledgeBase | null
   readonly detail: DesktopKnowledgeBaseDetail | null
   readonly onBack: () => void
@@ -41,11 +50,13 @@ export function KnowledgeBaseDetail({ base, detail, onBack, onUseKnowledgeBase, 
   /** A06: the detail is its own read, so an import must re-read it, not just the state slot. */
   readonly onImported?: () => void
   readonly onDeleted?: () => void
+  readonly importingProgress?: D97KbImportProgressView | null
 }): ReactNode {
   const [entryQuery, setEntryQuery] = useState('')
   const [openEntryId, setOpenEntryId] = useState<string | null>(null)
   const [detailEntryId, setDetailEntryId] = useState<string | null>(null)
   const [importing, setImporting] = useState(false)
+  const [localProgress, setLocalProgress] = useState<D97KbImportProgressView | null>(null)
   const [importNote, setImportNote] = useState('')
   const resolvedBase = detail !== null && detail.state === 'read' ? detail.base : base
   const baseCitationEnabled = resolvedBase?.citationEnabled !== false
@@ -75,20 +86,29 @@ export function KnowledgeBaseDetail({ base, detail, onBack, onUseKnowledgeBase, 
     if (base === null) return
     setImporting(true)
     setImportNote('')
+    setLocalProgress({ baseId: base.baseId, fileName: '正在选择文件', percent: 15 })
     try {
       const pick = await pickDesktopImportSource()
       if (!pick.ok) {
+        setLocalProgress(null)
         if (!pick.cancelled) setImportNote(explainRefusal('导入未生效', pick.code ?? 'source-pick-unavailable', '没有写入任何内容。'))
         return
       }
+      const st = inspectD97KbEntryStatus({ entryId: '', baseId: base.baseId, title: pick.fileName, content: pick.text, createdAt: '', sourceRef: null })
+      const isScannedPdf = st.scannedPdfSuspected
+      const estChapters = st.chapterCount
+      setLocalProgress({ baseId: base.baseId, fileName: pick.fileName, percent: 65, chapterCount: estChapters })
       const outcome = await createDesktopKnowledgeBase({ kind: 'document-import', baseId: base.baseId, fileName: pick.fileName, text: pick.text, sourceToken: pick.token })
       if (outcome.ok) {
-        setImportNote(`已导入「${pick.fileName}」。条目数已更新。`)
+        setLocalProgress({ baseId: base.baseId, fileName: pick.fileName, percent: 100, chapterCount: estChapters, scannedPdfSuspected: isScannedPdf, ...(isScannedPdf ? { extractWarning: D97_SCANNED_PDF_WARNING } : {}) })
+        setImportNote(isScannedPdf ? D97_SCANNED_PDF_WARNING : `已导入「${pick.fileName}」 · 已索引 · ${String(estChapters)} 章节。`)
         onImported?.()
       } else {
+        setLocalProgress(null)
         setImportNote(explainRefusal('导入未生效', outcome.code ?? 'knowledge-store-unavailable', '没有写入任何内容。'))
       }
     } catch {
+      setLocalProgress(null)
       setImportNote('读取文件失败——没有写入任何内容。')
     } finally {
       setImporting(false)
@@ -136,6 +156,7 @@ export function KnowledgeBaseDetail({ base, detail, onBack, onUseKnowledgeBase, 
       </div>
       : null}
     {!baseCitationEnabled ? <p className="page-note" role="status" data-citation="disabled">当前知识库处于引用关闭态：发送消息时不会自动检索库内资料。</p> : null}
+    {(importingProgress ?? localProgress) !== null ? renderD97KbProgressLine((importingProgress ?? localProgress)!) : null}
     {importNote !== '' ? <p className="page-note" role="status">{importNote}</p> : null}
     {resolvedBase?.kind === 'mcp' && resolvedBase.mcpBinding !== undefined
       ? <ExternalKnowledgeBaseDetail base={resolvedBase} {...(onImported === undefined ? {} : { onSaved: onImported })} />
@@ -170,12 +191,20 @@ export function KnowledgeBaseDetail({ base, detail, onBack, onUseKnowledgeBase, 
                       ? <p className="knowledge-entry-full">{entry.content.trim() === '' ? '（本条没有正文）' : entry.content}</p>
                       : null}
                     <small className="page-note">
-                      {[
-                        entry.citationEnabled === false || !baseCitationEnabled ? '引用关闭态' : '已索引',
-                        `被引用 ${String(entry.citationCount ?? 0)} 次`,
-                        entry.sourceRef === null ? null : `来源 ${entry.sourceRef}`,
-                        `更新于 ${entry.createdAt}`,
-                      ].filter((part) => part !== null).join(' · ')}
+                      {(() => {
+                        const d97Status = inspectD97KbEntryStatus(entry as D97KbEntryView)
+                        if (d97Status.scannedPdfSuspected) {
+                          return renderD97KbProgressLine({ percent: 100, scannedPdfSuspected: true, extractWarning: `${d97Status.extractWarning ?? D97_SCANNED_PDF_WARNING} · 更新于 ${entry.createdAt}` })
+                        }
+                        return [
+                          entry.citationEnabled === false || !baseCitationEnabled
+                            ? '引用关闭态'
+                            : `已索引 · ${String(d97Status.chapterCount)} 章节`,
+                          `被引用 ${String(entry.citationCount ?? 0)} 次`,
+                          entry.sourceRef === null ? null : `来源 ${entry.sourceRef}`,
+                          `更新于 ${entry.createdAt}`,
+                        ].filter((part) => part !== null).join(' · ')
+                      })()}
                     </small>
                   </li>
                 })}

@@ -52,6 +52,46 @@ export function StepRow({ step }: { readonly step: StepItem }): ReactNode {
   </li>
 }
 
+export interface D97KbLoadedContextItem {
+  readonly id: string
+  readonly title: string
+  readonly sourceKind?: string
+}
+
+export interface D97KbLoadedContextSummary {
+  readonly loadedItems: ReadonlyArray<D97KbLoadedContextItem>
+  readonly skippedByIntersectionCount: number
+}
+
+let latestD97LoadedContext: D97KbLoadedContextSummary | null = null
+
+export function setD97LatestLoadedContext(summary: D97KbLoadedContextSummary | null): void {
+  latestD97LoadedContext = summary
+}
+
+export function getD97LatestLoadedContext(): D97KbLoadedContextSummary | null {
+  return latestD97LoadedContext
+}
+
+export function deriveD97LoadedContextFromSteps(steps: readonly StepItem[]): D97KbLoadedContextSummary | null {
+  const loadedItems: D97KbLoadedContextItem[] = []
+  let skippedByIntersectionCount = 0
+  for (const step of steps) {
+    const raw = `${step.verb} ${step.target ?? ''} ${step.detailRef} ${step.techDetail ?? ''}`
+    const skipMatch = /跳过\s*(\d+)\s*条/u.exec(raw)
+    if (skipMatch !== null) skippedByIntersectionCount = Math.max(skippedByIntersectionCount, Number.parseInt(skipMatch[1]!, 10))
+    if (/知识|knowledge|\bkb:/iu.test(raw)) {
+      loadedItems.push({
+        id: step.callId,
+        title: step.target !== null && step.target !== '' ? step.target : step.verb,
+        sourceKind: /mcp|外部/iu.test(raw) ? '外部知识' : '本地知识',
+      })
+    }
+  }
+  if (loadedItems.length === 0 && skippedByIntersectionCount === 0) return latestD97LoadedContext
+  return { loadedItems, skippedByIntersectionCount }
+}
+
 export interface UnifiedTurnTraceProps {
   readonly status: Extract<ConversationNode, { kind: 'turn-status' }>['status']
   readonly headline: string
@@ -65,6 +105,7 @@ export interface UnifiedTurnTraceProps {
   readonly expandedReasoningIndices?: ReadonlySet<number> | undefined
   readonly foldReplyProcess?: boolean
   readonly onToggleReasoningBlock?: ((blockIndex: number) => void) | undefined
+  readonly loadedContextSummary?: D97KbLoadedContextSummary | undefined
 }
 
 /**
@@ -86,10 +127,12 @@ export function UnifiedTurnTrace({
   expandedReasoningIndices,
   foldReplyProcess = true,
   onToggleReasoningBlock,
+  loadedContextSummary,
 }: UnifiedTurnTraceProps): ReactNode {
   const running = status.type === 'running'
   const toolCount = steps.length
-  const hasDisclosure = toolCount > 0 || reasoningBlocks.length > 0
+  const effectiveLoadedContext = loadedContextSummary ?? deriveD97LoadedContextFromSteps(steps)
+  const hasDisclosure = toolCount > 0 || reasoningBlocks.length > 0 || effectiveLoadedContext !== null
   const detailsRef = useRef<HTMLDetailsElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const userToggledRef = useRef(false)
@@ -191,6 +234,17 @@ export function UnifiedTurnTrace({
         ? <ul className="session-step-list">
           {steps.map((step) => <StepRow step={step} key={step.callId} />)}
         </ul>
+        : null}
+      {effectiveLoadedContext !== null
+        ? <section className="d97-loaded-context" aria-label="本次实际装载上下文">
+          <div className="d97-loaded-context-head"><strong>本次实际装载上下文</strong><span>已选择 ≠ 已加载</span></div>
+          {effectiveLoadedContext.loadedItems.length > 0
+            ? <ul className="d97-loaded-context-list">{effectiveLoadedContext.loadedItems.map((it) => (
+              <li key={it.id}><span>{it.title}</span>{it.sourceKind ? <span className="d97-loaded-context-tag">{it.sourceKind}</span> : null}</li>
+            ))}</ul>
+            : <p className="page-note">本轮未装载知识条目</p>}
+          <p className="d97-loaded-context-skip">{`因六层权限交集跳过 ${String(effectiveLoadedContext.skippedByIntersectionCount)} 条`}</p>
+        </section>
         : null}
     </div>
   )

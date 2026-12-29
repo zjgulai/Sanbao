@@ -1,11 +1,42 @@
 import { useRef, useState, type ReactNode } from 'react'
 
 import { sanitizeDisplayDataRoot } from '../../../../domain/security-display.js'
+import { SAGE_REQUEST_TIMEOUT_MS } from '../../../contracts.js'
 import type { DesktopReadoutDiagnostics } from '../client/client.js'
-import { StatusDot } from '../ui/atelier-primitives.js'
+import { StatusDot, type StatusDotTone } from '../ui/atelier-primitives.js'
 import { useDesktopCopy } from '../ui/i18n.js'
 import { DiagnosticsExportSection, type DiagnosticsTrajectoryInput } from './diagnostics-export-section.js'
 import { RecentRefusalsSection } from './recent-refusals-section.js'
+
+type ProbeState = 'ok' | 'auth-error' | 'billing-error' | 'rate-limited' | 'proxy-error' | 'offline'
+
+interface ProbeRow {
+  readonly id: 'local-host' | 'deepseek-api' | 'cloud-store'
+  readonly label: string
+  readonly state: ProbeState
+  readonly detail: string
+  readonly latencyMs: number | null
+}
+
+const PROBE_META: Readonly<Record<ProbeState, { readonly tone: StatusDotTone; readonly text: string }>> = {
+  ok: { tone: 'success', text: '连通正常' },
+  'auth-error': { tone: 'danger', text: '密钥错误 401' },
+  'billing-error': { tone: 'danger', text: '余额不足 402' },
+  'rate-limited': { tone: 'warning', text: '触发限流 429' },
+  'proxy-error': { tone: 'warning', text: '代理异常' },
+  offline: { tone: 'neutral', text: '离线' },
+}
+
+function buildOfflineProbeRows(diagnostics: DesktopReadoutDiagnostics | undefined): readonly ProbeRow[] {
+  const browserOnline = typeof navigator === 'undefined' || navigator.onLine !== false
+  const localOk = Boolean(diagnostics?.dataRoot)
+  const manifestOk = diagnostics?.manifestVerified === true
+  return [
+    { id: 'local-host', label: '本机引擎', state: localOk ? 'ok' : 'offline', detail: localOk ? '离线推演：数据根与本机通道就绪' : '离线推演：尚未读到本机引擎', latencyMs: null },
+    { id: 'deepseek-api', label: '模型服务', state: !browserOnline ? 'offline' : manifestOk ? 'ok' : 'proxy-error', detail: !browserOnline ? '离线推演：当前设备处于断网态' : '离线推演：请恢复主进程探测接口后复核', latencyMs: null },
+    { id: 'cloud-store', label: '云端商店', state: !browserOnline ? 'offline' : manifestOk ? 'ok' : 'proxy-error', detail: !browserOnline ? '离线推演：网络不可达' : '离线推演：请恢复主进程探测接口后复核', latencyMs: null },
+  ]
+}
 
 function summarizeBuildPosture(diagnostics: DesktopReadoutDiagnostics | undefined): string {
   if (diagnostics === undefined) return '未读到'
@@ -27,7 +58,51 @@ export function DiagnosticsPane({
 }): ReactNode {
   const copy = useDesktopCopy()
   const [checkedAt, setCheckedAt] = useState<string | null>(null)
+  const [probing, setProbing] = useState(false)
+  const [probeRows, setProbeRows] = useState<readonly ProbeRow[] | null>(null)
+  const [probeNote, setProbeNote] = useState<string | null>(null)
   const exportHostRef = useRef<HTMLDivElement | null>(null)
+  const runThreeWayProbe = async (): Promise<void> => {
+    if (probing) return
+    setProbing(true)
+    setProbeNote(null)
+    try {
+      const response = await fetch('/.sage/diagnostics/export?d97=probe-3way', {
+        method: 'GET',
+        cache: 'no-store',
+        signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS),
+      })
+      const body = await response.json().catch(() => null) as { results?: unknown } | null
+      if (response.ok && body !== null && Array.isArray(body.results) && body.results.length > 0) {
+        const parsed: ProbeRow[] = body.results.flatMap((entry) => {
+          if (entry === null || typeof entry !== 'object') return []
+          const r = entry as Record<string, unknown>
+          const id = r.id === 'local-host' || r.id === 'deepseek-api' || r.id === 'cloud-store' ? r.id : null
+          const state = typeof r.state === 'string' && r.state in PROBE_META ? r.state as ProbeState : null
+          if (id === null || state === null) return []
+          return [{
+            id,
+            label: typeof r.label === 'string' ? r.label : id,
+            state,
+            detail: typeof r.detail === 'string' ? r.detail : PROBE_META[state].text,
+            latencyMs: typeof r.latencyMs === 'number' ? r.latencyMs : null,
+          }]
+        })
+        if (parsed.length > 0) {
+          setProbeRows(parsed)
+          setProbeNote('已完成三路并发连通探测。')
+          return
+        }
+      }
+      setProbeRows(buildOfflineProbeRows(diagnostics))
+      setProbeNote('当前未连上探测服务，已基于本机状态展示离线诊断推演。')
+    } catch {
+      setProbeRows(buildOfflineProbeRows(diagnostics))
+      setProbeNote('当前处于离线或受限环境，已基于本机状态展示离线诊断推演。')
+    } finally {
+      setProbing(false)
+    }
+  }
   const reverifyAll = (): void => {
     setCheckedAt(new Date().toISOString().slice(11, 19))
     exportHostRef.current?.querySelector<HTMLButtonElement>('button[aria-label="重新检测运行健康度"]')?.click()
@@ -65,11 +140,30 @@ export function DiagnosticsPane({
       <section className="settings-observed-group settings-observed-card d7-card" aria-label="本机运行环境健康自检">
         <div className="models-section-head">
           <h3>本机运行环境健康自检</h3>
-          <button type="button" className="text-button" aria-label="重新检测运行环境" onClick={() => setCheckedAt(new Date().toISOString().slice(11, 19))}>
-            重新检测
-          </button>
+          <div className="sg-row-actions">
+            <button type="button" className="text-button" aria-label="一键连通探测" disabled={probing} onClick={() => { void runThreeWayProbe() }}>
+              {probing ? '探测中…' : '一键连通探测'}
+            </button>
+            <button type="button" className="text-button" aria-label="重新检测运行环境" onClick={() => setCheckedAt(new Date().toISOString().slice(11, 19))}>
+              重新检测
+            </button>
+          </div>
         </div>
         {checkedAt !== null ? <p className="page-note ds1-num" role="status">{`已完成复检（${checkedAt}）。`}</p> : null}
+        {probeNote !== null ? <p className="page-note" role="status" data-probe-3way="true">{probeNote}</p> : null}
+        {probeRows !== null ? (
+          <ul className="d7-list" aria-label="三路连通探测结果">
+            {probeRows.map((row) => (
+              <li key={row.id} className="d7-row" data-probe-target={row.id} data-probe-state={row.state}>
+                <div className="partition-row-main">
+                  <strong>{row.label}</strong>
+                  <small>{row.latencyMs !== null ? `${row.detail} · ${String(row.latencyMs)} ms` : row.detail}</small>
+                </div>
+                <StatusDot tone={PROBE_META[row.state].tone} label={PROBE_META[row.state].text} />
+              </li>
+            ))}
+          </ul>
+        ) : null}
         <ul className="d7-list" aria-label="环境自检列表">
           {checks.map((item) => (
             <li key={item.id} className="d7-row">

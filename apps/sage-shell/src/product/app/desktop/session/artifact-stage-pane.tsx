@@ -20,6 +20,13 @@ import {
   type WorkbenchStagePayload,
 } from './stage/artifact-stage-adapters.js'
 import {
+  detectOfficePreviewKind,
+  OfficePreviewAdapter,
+  OfficeStageFileActions,
+  triggerD97NativeFileAction,
+  type D97OfficeSheetData,
+} from './stage/office-preview-adapter.js'
+import {
   defaultStageRequestForKind,
   isUnstagedFixtureHarness,
   readExplicitStageMode,
@@ -51,6 +58,9 @@ export interface ArtifactStageRequest {
   readonly subtitle?: string | undefined
   readonly summary?: string | undefined
   readonly artifactId?: string | undefined
+  readonly filePath?: string | undefined
+  readonly pdfSrc?: string | undefined
+  readonly sheets?: readonly D97OfficeSheetData[] | undefined
   readonly view?: string | undefined
   readonly triggerEl?: HTMLElement | null | undefined
   readonly payload?: WorkbenchStagePayload | undefined
@@ -275,6 +285,7 @@ export interface ArtifactTriggerCardProps {
   readonly subtitle?: string | undefined
   readonly summary: string
   readonly artifactId?: string | undefined
+  readonly filePath?: string | undefined
   readonly view?: string | undefined
   readonly tone?: StatusDotTone | undefined
   readonly ctaLabel?: string | undefined
@@ -283,11 +294,20 @@ export interface ArtifactTriggerCardProps {
 }
 
 export function ArtifactTriggerCard({
-  kind, title, subtitle, summary, artifactId, view, tone = 'success',
+  kind, title, subtitle, summary, artifactId, filePath, view, tone = 'success',
   ctaLabel = '在右侧舞台打开', disabled = false, payload,
 }: ArtifactTriggerCardProps): ReactNode {
   return (
-    <div className="artifact-trigger-card" data-stage-kind={kind}>
+    <div
+      className="artifact-trigger-card"
+      data-stage-kind={kind}
+      draggable={Boolean(filePath)}
+      onDragStart={(event) => {
+        if (!filePath) return
+        event.dataTransfer?.setData('text/plain', filePath)
+        void triggerD97NativeFileAction('start-drag', filePath)
+      }}
+    >
       <StatusDot tone={tone} />
       <div className="artifact-trigger-main">
         <strong className="artifact-trigger-title">{title}</strong>
@@ -303,6 +323,7 @@ export function ArtifactTriggerCard({
             ...(subtitle === undefined ? {} : { subtitle }),
             summary,
             ...(artifactId === undefined ? {} : { artifactId }),
+            ...(filePath === undefined ? {} : { filePath }),
             ...(view === undefined ? {} : { view }),
             ...(payload === undefined ? {} : { payload }),
             triggerEl: event.currentTarget,
@@ -491,15 +512,23 @@ export function SessionArtifactStageHost({
     ? (artifacts.cards.find((c) => c.artifactId === req.artifactId) ?? artifacts.cards[0])
     : undefined
 
+  const stageFilePath = req.filePath ?? (selectedArtifact as { readonly filePath?: string } | undefined)?.filePath
+  const officeName = selectedArtifact?.name ?? req.title
+  const showOfficePreview = activeKind === 'artifact'
+    && detectOfficePreviewKind(officeName) !== null
+    && (req.sheets !== undefined || req.pdfSrc !== undefined || stageFilePath !== undefined)
   const stageActions = req.customActions !== undefined
     ? req.customActions
-    : activeKind === 'artifact' && onObserve !== undefined
-      ? (
-        <button type="button" className="text-button" aria-label="观察本次运行的文件变化" disabled={observeBusy === true} onClick={() => { void onObserve() }}>
-          {observeBusy === true ? '观察中…' : '观察变化'}
-        </button>
-      )
-      : null
+    : (
+      <>
+        {stageFilePath !== undefined && stageFilePath !== '' ? <OfficeStageFileActions filePath={stageFilePath} /> : null}
+        {activeKind === 'artifact' && onObserve !== undefined ? (
+          <button type="button" className="text-button" aria-label="观察本次运行的文件变化" disabled={observeBusy === true} onClick={() => { void onObserve() }}>
+            {observeBusy === true ? '观察中…' : '观察变化'}
+          </button>
+        ) : null}
+      </>
+    )
 
   return (
     <ArtifactStagePane
@@ -542,8 +571,19 @@ export function SessionArtifactStageHost({
               onArtifactWindow={onArtifactWindow}
             />
           ) : null}
+          {showOfficePreview ? (
+            <OfficePreviewAdapter fileName={officeName} filePath={stageFilePath} sheets={req.sheets} pdfSrc={req.pdfSrc} />
+          ) : null}
           {selectedArtifact !== undefined ? (
-            <div className="artifact-card">
+            <div
+              className="artifact-card"
+              draggable={Boolean(stageFilePath)}
+              onDragStart={(event) => {
+                if (!stageFilePath) return
+                event.dataTransfer?.setData('text/plain', stageFilePath)
+                void triggerD97NativeFileAction('start-drag', stageFilePath)
+              }}
+            >
               <div className="artifact-card-title">
                 <span className="artifact-name">{selectedArtifact.name}</span>
                 <span className="artifact-kind">{artifactKindLabel(selectedArtifact.kind) ?? '文件'}</span>

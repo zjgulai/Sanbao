@@ -3,17 +3,24 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import type { ExpertRecord } from '../../../expert-registry.generated.js'
 import { StatusDot } from '../ui/atelier-primitives.js'
 import { isImeComposing } from '../ui/keyboard-guards.js'
+import { ComposerContextRing } from './composer-context-ring.js'
+import { AUTO_APPROVE_MODAL_EVENT } from './composer-slash-commands.js'
 
-export type DshPermissionPreset = 'workspace-write-approval' | 'read-only'
+export type DshPermissionPreset = 'read-only' | 'workspace-write-approval' | 'auto-approve'
+
+const RUNTIME_TELEMETRY_EVENT = 'sage:composer-runtime-telemetry'
+const QUOTE_CREDITS_EVENT = 'sage:active-quote-credits'
 
 const PERMISSION_PRESETS: ReadonlyArray<{ readonly id: DshPermissionPreset; readonly label: string; readonly hint: string }> = [
-  { id: 'workspace-write-approval', label: '工作区可写 · 需审批', hint: '可写入本地工作区草稿，高危动作前仍需人工审批' },
   { id: 'read-only', label: '仅只读分析', hint: '仅读取分析资料与会话上下文，禁止写入工作区文件' },
+  { id: 'workspace-write-approval', label: '工作区可写 · 需审批', hint: '默认档：可写入本地工作区草稿，写操作强制人工签字审批' },
+  { id: 'auto-approve', label: '自动放行（慎用）', hint: '未受污染本地写免签字；外发命令与受污染回合仍强制审批' },
 ]
 
 const PRESET_LABEL: Readonly<Record<DshPermissionPreset, string>> = {
-  'workspace-write-approval': '工作区可写 · 需审批',
   'read-only': '仅只读分析',
+  'workspace-write-approval': '工作区可写 · 需审批',
+  'auto-approve': '自动放行（慎用）',
 }
 
 const IMAGE_EXT_RE = /\.(?:png|jpe?g|webp|gif|bmp|svg)$/iu
@@ -43,25 +50,78 @@ export interface ComposerRuntimeBarProps {
   readonly modelLabel?: string
   readonly preset?: DshPermissionPreset
   readonly onChangePreset?: (next: DshPermissionPreset) => void
+  readonly estimatedCredits?: number | null
+  readonly pressureTokens?: number | null
+  readonly contextWindow?: number | null
+  readonly onCompact?: () => void
 }
 
-/** Wave D5 (ADR-0725): DSH runtime summary and session permission preset micro-badge. */
+/** Wave D5 + D9.7 (ADR-0725/0734): runtime summary, 3-tier permission guard, dual-track billing micro-badge, and 14px context ring. */
 export function ComposerRuntimeBar({
   activeExpert,
   modelLabel = '自动',
   preset,
   onChangePreset,
+  estimatedCredits,
+  pressureTokens,
+  contextWindow,
+  onCompact,
 }: ComposerRuntimeBarProps): ReactNode {
   const [localPreset, setLocalPreset] = useState<DshPermissionPreset>('workspace-write-approval')
   const [menuOpen, setMenuOpen] = useState(false)
+  const [confirmAutoOpen, setConfirmAutoOpen] = useState(false)
   const [menuPos, setMenuPos] = useState<{ readonly top: number; readonly left: number }>({ top: 12, left: 12 })
+  const [syncedTelemetry, setSyncedTelemetry] = useState<{ readonly pressureTokens: number | null; readonly contextWindow: number | null }>({ pressureTokens: null, contextWindow: null })
+  const [syncedQuoteCredits, setSyncedQuoteCredits] = useState<number | null>(null)
   const wrapRef = useRef<HTMLSpanElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
+  const cancelAutoRef = useRef<HTMLButtonElement>(null)
 
   const currentPreset = preset ?? localPreset
   const expertAlias = activeExpert?.alias ?? '自动分配'
   const normalizedModel = modelLabel.trim() === '' || modelLabel.trim().toLowerCase() === 'auto' ? '自动' : modelLabel.trim()
+  const activeCredits = estimatedCredits !== undefined ? estimatedCredits : syncedQuoteCredits
+  const hasPaidQuote = activeCredits !== null && Number.isFinite(activeCredits) && activeCredits > 0
+  const effectivePressure = pressureTokens !== undefined ? pressureTokens : syncedTelemetry.pressureTokens
+  const effectiveWindow = contextWindow !== undefined ? contextWindow : syncedTelemetry.contextWindow
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined
+    const numOrNull = (v: unknown): number | null => typeof v === 'number' && Number.isFinite(v) ? v : null
+    const onOpenAuto = (): void => { setMenuOpen(false); setConfirmAutoOpen(true) }
+    const onTelemetry = (ev: Event): void => {
+      const d = (ev as CustomEvent<{ pressureTokens?: unknown; contextWindow?: unknown }>).detail
+      setSyncedTelemetry({ pressureTokens: numOrNull(d?.pressureTokens), contextWindow: numOrNull(d?.contextWindow) })
+    }
+    const onQuoteCredits = (ev: Event): void => {
+      const n = numOrNull((ev as CustomEvent<{ estimatedCredits?: unknown }>).detail?.estimatedCredits)
+      setSyncedQuoteCredits(n !== null && n > 0 ? n : null)
+    }
+    window.addEventListener(AUTO_APPROVE_MODAL_EVENT, onOpenAuto)
+    window.addEventListener(RUNTIME_TELEMETRY_EVENT, onTelemetry)
+    window.addEventListener(QUOTE_CREDITS_EVENT, onQuoteCredits)
+    return () => {
+      window.removeEventListener(AUTO_APPROVE_MODAL_EVENT, onOpenAuto)
+      window.removeEventListener(RUNTIME_TELEMETRY_EVENT, onTelemetry)
+      window.removeEventListener(QUOTE_CREDITS_EVENT, onQuoteCredits)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!confirmAutoOpen) return undefined
+    cancelAutoRef.current?.focus()
+    if (typeof document === 'undefined') return undefined
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (isImeComposing(event) || event.key !== 'Escape') return
+      event.preventDefault()
+      event.stopPropagation()
+      setConfirmAutoOpen(false)
+      triggerRef.current?.focus()
+    }
+    document.addEventListener('keydown', onKeyDown, true)
+    return () => { document.removeEventListener('keydown', onKeyDown, true) }
+  }, [confirmAutoOpen])
 
   useLayoutEffect(() => {
     if (!menuOpen || typeof window === 'undefined') return undefined
@@ -113,17 +173,39 @@ export function ComposerRuntimeBar({
     }
   }, [menuOpen])
 
-  const selectPreset = (next: DshPermissionPreset): void => {
+  const applyPreset = (next: DshPermissionPreset): void => {
     if (preset === undefined) setLocalPreset(next)
     onChangePreset?.(next)
     setMenuOpen(false)
     triggerRef.current?.focus()
   }
 
+  const selectPreset = (next: DshPermissionPreset): void => {
+    if (next === 'auto-approve' && currentPreset !== 'auto-approve') {
+      setMenuOpen(false)
+      setConfirmAutoOpen(true)
+      return
+    }
+    applyPreset(next)
+  }
+
+  const cancelAutoApprove = (): void => {
+    setConfirmAutoOpen(false)
+    triggerRef.current?.focus()
+  }
+
+  const confirmAutoApprove = (): void => {
+    setConfirmAutoOpen(false)
+    applyPreset('auto-approve')
+  }
+
   return (
     <span className="dsh-runtime-bar" data-dsh-runtime-bar="true">
       <span className="dsh-runtime-summary" data-dsh-runtime-summary="true">
         {`主责：${expertAlias} · 模型：${normalizedModel}`}
+      </span>
+      <span className="dsh-billing-track" data-dsh-billing-track={hasPaidQuote ? 'store' : 'local'}>
+        {hasPaidQuote ? `按合格扣费 · 预计 ${String(activeCredits)} credits` : '本机模型 · 0 credits'}
       </span>
       <span className="dsh-permission-wrap" ref={wrapRef}>
         <button
@@ -165,6 +247,30 @@ export function ComposerRuntimeBar({
           </div>
         ) : null}
       </span>
+      <ComposerContextRing pressureTokens={effectivePressure} contextWindow={effectiveWindow} {...(onCompact === undefined ? {} : { onCompact })} />
+      {confirmAutoOpen ? (
+        <div
+          className="dsh-auto-approve-modal"
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="dsh-auto-approve-title"
+          aria-describedby="dsh-auto-approve-desc"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) cancelAutoApprove()
+          }}
+        >
+          <div className="dsh-auto-approve-panel">
+            <h2 id="dsh-auto-approve-title" className="dsh-auto-approve-title">确认开启自动放行（慎用）？</h2>
+            <p id="dsh-auto-approve-desc" className="dsh-auto-approve-body">
+              开启后，未受外部内容污染的本地工作区写入将免签字直接执行。受污染回合以及 curl/wget 等外发敏感命令仍会强制人工审批。
+            </p>
+            <div className="dsh-auto-approve-actions">
+              <button ref={cancelAutoRef} type="button" className="dsh-auto-approve-cancel" onClick={cancelAutoApprove}>取消</button>
+              <button type="button" className="dsh-auto-approve-confirm" onClick={confirmAutoApprove}>确认开启自动放行</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </span>
   )
 }

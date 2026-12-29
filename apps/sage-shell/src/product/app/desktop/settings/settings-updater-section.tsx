@@ -80,13 +80,16 @@ const UPDATE_CHANNEL_CARDS: readonly {
 export function SettingsUpdaterSection({
   updater,
   settings,
+  activeRunningTasks = 0,
 }: {
   readonly updater?: DesktopAppUpdaterStatus | undefined
   readonly settings?: SettingsController
+  readonly activeRunningTasks?: number
 }): ReactNode {
   const locale = useDesktopLocale()
   const [liveStatus, setLiveStatus] = useState<DesktopAppUpdaterStatus | undefined>(undefined)
   const [busy, setBusy] = useState(false)
+  const [deferredInstall, setDeferredInstall] = useState(false)
   const [actionMessage, setActionMessage] = useState('')
   const [settingsSnap, setSettingsSnap] = useState(() => settings?.snapshot())
   const [channelBusy, setChannelBusy] = useState(false)
@@ -144,8 +147,22 @@ export function SettingsUpdaterSection({
     }
   }
 
+  useEffect(() => {
+    if (!deferredInstall || activeRunningTasks > 0 || busy) return
+    setDeferredInstall(false)
+    setBusy(true)
+    void runDesktopUpdaterAction({ action: 'install' }).then((outcome) => {
+      if (outcome.status !== undefined) setLiveStatus(outcome.status)
+    }).finally(() => setBusy(false))
+  }, [deferredInstall, activeRunningTasks, busy])
+
   const triggerInstall = async (): Promise<void> => {
     if (busy || !canInstall) return
+    if (activeRunningTasks > 0) {
+      setDeferredInstall(true)
+      setActionMessage('当前有运行中任务，完成后自动重启更新')
+      return
+    }
     setBusy(true)
     setActionMessage('')
     const outcome = await runDesktopUpdaterAction({ action: 'install' })
@@ -207,7 +224,7 @@ export function SettingsUpdaterSection({
           <div className="d7-pf" style={{ width: `${String(progressPct)}%` }} />
         </div>
       ) : null}
-      {actionMessage !== '' ? <p className="page-note" role="status">{actionMessage}</p> : null}
+      {actionMessage !== '' ? <p className="page-note" role="status" data-deferred-update={deferredInstall ? 'true' : undefined}>{actionMessage}</p> : null}
 
       <div className="settings-channel-block">
         <h4>更新通道与安装策略</h4>

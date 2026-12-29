@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { ScenarioQuickEntry } from './composer/scenario-quick-entry.js'
 import { TaskTemplatesModal } from './composer/task-templates-modal.js'
 import { HomeAttentionCard, type HomeAttentionCardProps } from './matter/home-attention-card.js'
@@ -85,6 +85,115 @@ function KickoffPlanSections({ plan }: { readonly plan: KickoffPlan }): ReactNod
   </div>
 }
 
+export interface D97DemoPreviewSheetRow {
+  readonly cells: readonly (string | number)[]
+  readonly formulas?: Readonly<Record<number, string>>
+}
+
+export interface D97DemoPreviewSheetData {
+  readonly name: string
+  readonly headers: readonly string[]
+  readonly rows: readonly D97DemoPreviewSheetRow[]
+}
+
+export interface D97DemoSandboxPayload {
+  readonly ok: true
+  readonly sandboxId: 'de-x1-demo'
+  readonly title: string
+  readonly readOnly: true
+  readonly sheets: readonly D97DemoPreviewSheetData[]
+  readonly calculationSummary: string
+}
+
+export const D97_DE_X1_DEMO_FALLBACK: D97DemoSandboxPayload = Object.freeze({
+  ok: true,
+  sandboxId: 'de-x1-demo',
+  title: '德国站 X1 示例沙盒',
+  readOnly: true,
+  calculationSummary: 'DE-X1-PRO · €89.90 · 19% VAT €14.35 · 头程4.2kg €8.40 · FBA €5.20 · 净利 €22.30 · 24.8%',
+  sheets: [
+    { name: '德国站X1毛利核算', headers: ['核算项', 'EUR', '占比'], rows: [['SKU', 'DE-X1-PRO', 'DE'], ['含税售价', 89.9, '100%'], ['19% VAT', 14.35, '16%'], ['FOB', 14.5, '16.1%'], ['头程', 8.4, '9.3%'], ['FBA', 5.2, '5.8%'], ['佣金', 13.49, '15%'], ['广告/退货', 11.66, '13%'], ['净利', 22.3, '24.8%']].map((cells) => ({ cells })) },
+    { name: '头程与VAT敏感度', headers: ['方案', '单价', '头程', 'VAT', '净利', '净利率'], rows: [['海派·19%', '€2.0', 8.4, 14.35, 22.3, '24.8%'], ['铁路·19%', '€2.8', 11.76, 14.35, 18.94, '21.1%'], ['空派·19%', '€6.2', 26.04, 14.35, 4.66, '5.2%'], ['海派·0%', '€2.0', 8.4, 0, 36.65, '40.8%']].map((cells) => ({ cells })) },
+  ],
+})
+
+function DemoSandboxSheetPreview({ data }: { readonly data: D97DemoSandboxPayload }): ReactNode {
+  const [sheetIdx, setSheetIdx] = useState(0)
+  const activeSheet = data.sheets[sheetIdx] ?? data.sheets[0]
+  if (activeSheet === undefined) return null
+  return <>
+    <p className="d97-demo-summary">{data.calculationSummary}</p>
+    <div className="d97-demo-sheet-tabs" role="tablist" aria-label="示例工作表切换">
+      {data.sheets.map((sheet, idx) => (
+        <button key={sheet.name} type="button" role="tab" aria-selected={idx === sheetIdx}
+          className="d97-demo-sheet-tab" onClick={() => setSheetIdx(idx)}>
+          {sheet.name}
+        </button>
+      ))}
+    </div>
+    <div className="stream-table-frame">
+      <table className="mm-table">
+        <thead><tr>{activeSheet.headers.map((h) => <th key={h}>{h}</th>)}</tr></thead>
+        <tbody>{activeSheet.rows.map((row, ri) => (
+          <tr key={ri}>{row.cells.map((cell, ci) => <td key={ci}>{typeof cell === 'number' ? cell.toFixed(2) : cell}</td>)}</tr>
+        ))}</tbody>
+      </table>
+    </div>
+  </>
+}
+
+export function DemoSandboxStageDrawer({ data, onClose }: { readonly data: D97DemoSandboxPayload | null; readonly onClose: () => void }): ReactNode {
+  useEffect(() => {
+    if (data === null || typeof window === 'undefined') return undefined
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape' && !event.isComposing) { event.preventDefault(); onClose() }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => { window.removeEventListener('keydown', onKey) }
+  }, [data, onClose])
+  if (data === null) return null
+  return <aside className="artifact-stage-pane d97-demo-stage-drawer" role="region" aria-label={data.title} data-stage-kind="multimodal-stage" data-demo-sandbox="de-x1-demo">
+    <header className="artifact-stage-topbar">
+      <div className="artifact-stage-title">
+        <strong>{`${data.title} · de-x1-demo-profit.xlsx`}</strong>
+        <small>只读脱敏示例 · 双工作表</small>
+      </div>
+      <div className="artifact-stage-actions">
+        <button type="button" className="artifact-stage-close-btn" aria-label="关闭示例沙盒" onClick={onClose}>
+          <Icon name="close" size={14} />
+        </button>
+      </div>
+    </header>
+    <div className="artifact-stage-body">
+      <DemoSandboxSheetPreview data={data} />
+    </div>
+  </aside>
+}
+
+export async function launchDeX1DemoSandbox(onFallbackDrawer?: (data: D97DemoSandboxPayload) => void): Promise<D97DemoSandboxPayload> {
+  let payload: D97DemoSandboxPayload = D97_DE_X1_DEMO_FALLBACK
+  try {
+    const res = await fetch('/.sage/diagnostics/open-crash-dumps?d97=seed-demo-sandbox', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}', cache: 'no-store',
+    })
+    if (res.ok) {
+      const j = await res.json().catch(() => null) as Partial<D97DemoSandboxPayload> | null
+      if (j?.ok === true && Array.isArray(j.sheets) && j.sheets.length > 0 && typeof j.calculationSummary === 'string') {
+        payload = { ok: true, sandboxId: 'de-x1-demo', title: j.title || payload.title, readOnly: true, sheets: j.sheets, calculationSummary: j.calculationSummary }
+      }
+    }
+  } catch {
+    // Offline / Web Harness fallback uses built-in sanitized DE-X1 data.
+  }
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('sage:open-artifact-stage', {
+      detail: { kind: 'multimodal-stage', title: `${payload.title} · de-x1-demo-profit.xlsx`, subtitle: '只读脱敏 · 双工作表', summary: payload.calculationSummary, customBody: <DemoSandboxSheetPreview data={payload} /> },
+    }))
+    if (onFallbackDrawer && !document.querySelector('.artifact-stage-pane')) onFallbackDrawer(payload)
+  }
+  return payload
+}
+
 export function HomeContent({ suggest, now = new Date(), quickStart, attention, credentialGuide, onboardingProfile }: {
   readonly suggest: (text: string) => void
   readonly quickStart?: QuickStartView
@@ -113,6 +222,7 @@ export function HomeContent({ suggest, now = new Date(), quickStart, attention, 
   const [keySaved, setKeySaved] = useState(false)
   const [templatesOpen, setTemplatesOpen] = useState(false)
   const [moreScenariosOpen, setMoreScenariosOpen] = useState(false)
+  const [demoStageData, setDemoStageData] = useState<D97DemoSandboxPayload | null>(null)
   const profileParts = onboardingProfile === undefined
     ? []
     : [...onboardingProfile.markets, ...onboardingProfile.channels, ...onboardingProfile.categories].filter((part) => part.trim() !== '')
@@ -178,6 +288,9 @@ export function HomeContent({ suggest, now = new Date(), quickStart, attention, 
         <div className="welcome-suggestions-head">
           <h2 className="welcome-suggestions-title">试试这些</h2>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+            <button type="button" className="text-button d97-demo-entry-btn" data-action="launch-demo-sandbox" onClick={() => { void launchDeX1DemoSandbox(setDemoStageData) }}>
+              用示例商品体验 1 分钟
+            </button>
             <button type="button" className="text-button home-more-scenarios-btn" data-action="toggle-more-scenarios" aria-expanded={moreScenariosOpen} onClick={() => setMoreScenariosOpen((v) => !v)}>
               {moreScenariosOpen ? '收起场景 ▾' : '更多场景 ▸'}
             </button>
@@ -197,6 +310,7 @@ export function HomeContent({ suggest, now = new Date(), quickStart, attention, 
     {attention === undefined ? null : <HomeAttentionCard {...attention} />}
     <TaskTemplatesModal open={templatesOpen} onClose={() => setTemplatesOpen(false)}
       onSelect={(prompt) => { setTemplatesOpen(false); suggest(enrichPrompt(prompt)) }} />
+    <DemoSandboxStageDrawer data={demoStageData} onClose={() => setDemoStageData(null)} />
   </div>
 }
 
@@ -334,5 +448,6 @@ export function CredentialGuideCard({ guide, onSaved }: {
         <button type="button" className="text-button" onClick={guide.onDismiss}>稍后再说</button>
       </div>
     </div>
+    <p className="sg-egress-note">仅当前对话必要文本会发往所选模型服务商；本地文件与钥匙串凭证始终留在本机</p>
   </section>
 }

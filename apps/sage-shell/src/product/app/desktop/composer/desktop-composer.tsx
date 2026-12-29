@@ -16,6 +16,7 @@ import { Icon } from '../ui/icons.js'
 import { isImeComposing } from '../ui/keyboard-guards.js'
 import { expandCommerceSlash, SLASH_COMMAND_REGISTRY } from '../../../commerce/overseas-commerce-engine.js'
 import { dispatchComposerSlashCommand } from './composer-slash-dispatch.js'
+import { CONTEXT_COMPACT_EVENT, interceptKernelSlashCommand, isKernelStopInput } from './composer-slash-commands.js'
 import { selectDesktopInput } from '../session/session-family.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 import type { DesktopAttachmentStatus } from './attachments.js'
@@ -101,9 +102,20 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
   useEffect(() => {
     if (typeof window === 'undefined') return undefined
     const onDefaultChanged = (): void => { setMultimodalModelLabel(null) }
+    const onCompactReq = (): void => { setNotice('已触发上下文压缩省流') }
     window.addEventListener('sage:model-default-changed', onDefaultChanged)
-    return () => { window.removeEventListener('sage:model-default-changed', onDefaultChanged) }
-  }, [])
+    window.addEventListener(CONTEXT_COMPACT_EVENT, onCompactReq)
+    return () => {
+      window.removeEventListener('sage:model-default-changed', onDefaultChanged)
+      window.removeEventListener(CONTEXT_COMPACT_EVENT, onCompactReq)
+    }
+  }, [setNotice])
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    window.dispatchEvent(new CustomEvent('sage:composer-runtime-telemetry', {
+      detail: { pressureTokens: contextUsage?.pressureTokens ?? null, contextWindow: contextUsage?.contextWindow ?? null },
+    }))
+  }, [contextUsage?.pressureTokens, contextUsage?.contextWindow])
   const activeModelLabel = multimodalModelLabel ?? (catalogDefault !== undefined && catalogDefault.trim() !== '' ? catalogDefault.trim() : '自动')
   const pastes = useComposerFoldedPastes(matterRef)
   const { mode, pickMode, closeMode, skill, setSkill, plugin, setPlugin } = useComposerModeAndSelections({
@@ -130,6 +142,17 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
     if (el !== null) onSelectionTrack?.({ start: el.selectionStart ?? el.value.length, end: el.selectionEnd ?? el.value.length })
   }
   const probeAndInjectWorkspaceRules = makeWorkspaceRulesInjector({ workspaceRoot, draft, matterRef, changeDraft, setNotice })
+  const kernelCtx = {
+    preset: permissionPreset,
+    modelLabel: activeModelLabel,
+    pressureTokens: contextUsage?.pressureTokens ?? null,
+    contextWindow: contextUsage?.contextWindow ?? null,
+    busy,
+    executing,
+    onStop: () => { void onAction('stop') },
+    onNewSession: () => { navigate('新任务') },
+    onChangePreset: changePermissionPreset,
+  }
   const expandSlashCommand = (raw: string): boolean => dispatchComposerSlashCommand(raw, {
     matterRef,
     activeExpertTitle: activeExpert?.title,
@@ -143,6 +166,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
     setNotice,
     onRefreshState,
     onInjectWorkspaceRules: probeAndInjectWorkspaceRules,
+    kernelCtx,
   })
   const flushFoldedPastes = (): string => {
     if (!pastes.hasItems) return draft
@@ -151,9 +175,15 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
     pastes.clear()
     return merged
   }
+  const pendingKernelStop = isKernelStopInput(draft)
   const multimodalBlocked = isComposerMultimodalBlocked(visibleAttachments, activeModelLabel)
   const submit = () => {
+    if (isKernelStopInput(draft)) {
+      interceptKernelSlashCommand(draft, { ...kernelCtx, changeDraft, setNotice })
+      return
+    }
     if ((!draft.trim() && !pastes.hasItems) || busy || uncertain) return
+    if (!pastes.hasItems && interceptKernelSlashCommand(draft, { ...kernelCtx, changeDraft, setNotice }).handled) return
     if (multimodalBlocked) { setNotice('当前纯文本模型不支持图片附件，请点击「切回多模态」后再发送，草稿与图片已保留。'); return }
     if (kb.strictBlocked) { setNotice(`${kb.strictBlockReason ?? '知识范围严格能力缺失'}；请先在知识中心为该连接器设置范围，或取消选择。草稿已保留。`); return }
     if (executing) {
@@ -316,6 +346,9 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
               return
             }
           }
+          if (!ime && event.key === 'Enter' && isKernelStopInput(draft)) {
+            event.preventDefault(); submit(); return
+          }
           if (slashSuggestions.length > 0 && !ime) {
             if (event.key === 'ArrowDown') {
               event.preventDefault()
@@ -374,7 +407,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
           ? <span className="composer-queue-badge" title="排队中的消息">队列 {queue.occurrences.length}</span>
           : null}
         {(() => {
-          const kind = paused ? 'resume' : executing ? (!hasPayload ? 'stop' : 'queue') : 'send'
+          const kind = pendingKernelStop ? 'stop' : paused ? 'resume' : executing ? (!hasPayload ? 'stop' : 'queue') : 'send'
           if (kind === 'resume') {
             return <button type="button" className="send-button composer-send-circle" data-composer-action="resume"
               aria-label="继续会话" title="继续会话" disabled={busy || uncertain}
@@ -393,7 +426,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
           if (kind === 'stop') {
             return <button type="button" className="send-button composer-stop-pill" data-composer-action="stop"
               aria-label="停止生成" title="停止生成"
-              onClick={() => { void onAction('stop') }}><Icon name="stop" size={14} /><span>停止</span></button>
+              onClick={() => { if (pendingKernelStop) { submit(); return } void onAction('stop') }}><Icon name="stop" size={14} /><span>停止</span></button>
           }
           return <button type="button" className="send-button composer-send-circle" data-composer-action="send"
             aria-label="发送任务" title={sendBlocked ?? '发送任务'}

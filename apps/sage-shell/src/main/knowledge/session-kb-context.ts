@@ -207,6 +207,17 @@ export interface KnowledgeCoverageSnippet {
   readonly excerpt: string
 }
 
+export interface D97KbContextLoadedEntry {
+  readonly id: string
+  readonly title: string
+  readonly sourceKind?: string
+}
+
+export interface D97KbContextSummary {
+  readonly loadedItems: readonly D97KbContextLoadedEntry[]
+  readonly skippedByIntersectionCount: number
+}
+
 export function resolveSessionKnowledgeInjection(input: {
   readonly root: string
   readonly combined: string
@@ -234,6 +245,7 @@ export function resolveSessionKnowledgeInjection(input: {
   readonly deniedCount?: number
   readonly deniedNotice?: string | null
   readonly threeWayVerdict?: KnowledgeThreeWayIntersectionVerdict
+  readonly loadedContextSummary?: D97KbContextSummary
 } {
   const kbLines: string[] = []
   const kbSources: string[] = []
@@ -492,6 +504,15 @@ export function resolveSessionKnowledgeInjection(input: {
     kbLines.push(`【权限交集提示：${deniedNotice}】`)
   }
 
+  const loadedContextSummary: D97KbContextSummary = {
+    loadedItems: coverageSources.map((src) => ({
+      id: src.refId,
+      title: src.label,
+      sourceKind: src.kind === 'external' ? '外部知识' : '本地知识',
+    })),
+    skippedByIntersectionCount: deniedEntryCount,
+  }
+
   return {
     kbLines,
     kbSources,
@@ -503,5 +524,6 @@ export function resolveSessionKnowledgeInjection(input: {
     deniedCount: deniedEntryCount,
     deniedNotice,
     threeWayVerdict,
+    loadedContextSummary,
   }
 }

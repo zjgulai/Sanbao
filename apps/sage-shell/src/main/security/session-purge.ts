@@ -15,7 +15,7 @@ import { join } from 'node:path'
 
 import { assertSafePath } from './path-jail.js'
 
-export type PurgeReason = 'logout' | 'token-revoked'
+export type PurgeReason = 'logout' | 'token-revoked' | 'account-switch'
 
 export interface PurgeSessionResidueInput {
   readonly reason: PurgeReason
@@ -27,6 +27,8 @@ export interface PurgeSessionResidueInput {
   readonly clearMemory?: () => boolean
   /** Injectable for tests; defaults to `fs.rmSync`. */
   readonly remove?: (path: string) => void
+  /** Optional callback triggered once residue cleanup finishes for account-switch sync. */
+  readonly onAccountPurged?: (result: PurgeSessionResidueResult) => void
 }
 
 export interface PurgeSessionResidueResult {
@@ -98,11 +100,13 @@ export function purgeSessionResidue(input: PurgeSessionResidueInput): PurgeSessi
     }
   }
 
-  return {
+  const result: PurgeSessionResidueResult = {
     reason: input.reason,
     removedPaths,
     failedPaths,
     memoryCleared,
     complete: failedPaths.length === 0 && memoryCleared,
   }
+  input.onAccountPurged?.(result)
+  return result
 }

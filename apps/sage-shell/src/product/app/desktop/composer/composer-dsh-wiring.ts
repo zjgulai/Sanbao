@@ -11,6 +11,7 @@ import { isRecord } from '../../../../base/record.js'
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../../contracts.js'
 
 const KNOWLEDGE_BASES_PATH = '/.sage/knowledge/bases'
+const D97_PERMISSION_PRESET_PATH = '/.sage/diagnostics/open-crash-dumps?d97=permission-preset'
 import type { ModelRoutesController } from '../settings/model-routes.js'
 import {
   hasImageAttachment,
@@ -25,6 +26,28 @@ export function sandboxModeToPreset(sandboxMode?: 'workspace-write' | 'read-only
 
 export function presetToSandboxMode(preset: DshPermissionPreset): 'workspace-write' | 'read-only' {
   return preset === 'read-only' ? 'read-only' : 'workspace-write'
+}
+
+export async function persistD97PermissionPreset(
+  preset: DshPermissionPreset,
+): Promise<{ readonly ok: true } | { readonly ok: false; readonly code: string }> {
+  if (typeof fetch !== 'function') return { ok: false, code: 'runtime-capabilities-unavailable' }
+  try {
+    const primary = await fetch(D97_PERMISSION_PRESET_PATH, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ preset }),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS),
+    })
+    const parsedPrimary: unknown = await primary.json().catch(() => undefined)
+    if (primary.ok && isRecord(parsedPrimary) && (parsedPrimary.ok === true || parsedPrimary.state === 'saved')) {
+      return { ok: true }
+    }
+  } catch {
+    // Fall through to legacy sandbox-mode persistence endpoint when D9.7 endpoint is unmounted/offline.
+  }
+  return persistComposerSandboxMode(presetToSandboxMode(preset))
 }
 
 export async function persistComposerSandboxMode(
@@ -75,12 +98,14 @@ export function useComposerDshPermission({
   const changePermissionPreset = (next: DshPermissionPreset): void => {
     const prev = permissionPreset
     setPermissionPreset(next)
-    const targetMode = presetToSandboxMode(next)
-    void persistComposerSandboxMode(targetMode).then((outcome) => {
+    void persistD97PermissionPreset(next).then((outcome) => {
       if (outcome.ok) {
-        setNotice(targetMode === 'read-only'
+        const message = next === 'read-only'
           ? '已切至「仅只读分析」，写操作审批将被策略拦截。'
-          : '已切至「工作区可写 · 需审批」，高危写入仍需人工确认。')
+          : next === 'auto-approve'
+            ? '已切至「自动放行（慎用）」，未受污染本地写免审批；外发与污染回合仍需确认。'
+            : '已切至「工作区可写 · 需审批」，高危写入仍需人工确认。'
+        setNotice(message)
         onRefreshState?.()
       } else {
         setPermissionPreset(prev)

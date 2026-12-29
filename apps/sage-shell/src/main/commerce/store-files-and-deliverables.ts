@@ -20,6 +20,8 @@ import { applyProposalsByOccurrence } from '../../domain/content-review-patch.js
 import type { ReviewProposal } from '../../domain/evo-contracts.js'
 import { DATA_FILES } from '../../persistence/data-files.js'
 import { sha256Hex } from '../../profile/digest.js'
+import { ensureCsvUtf8Bom } from '../../base/csv-bom.js'
+import { hasUtf8BomHeader, toUtf8BomCsvBuffer } from '../files/csv-export-bom.js'
 import { indexToColRef, readXlsxWorkbook } from '../files/ooxml.js'
 import { inspectArtifactPreflight, type ArtifactPreflightSummary } from '../matter/artifact-preflight.js'
 import { kindOf } from '../matter/artifacts.js'
@@ -509,7 +511,7 @@ export function parseLocalReviewSampleBytes(input: {
     ok: true,
     data: {
       validReviews, tier: sampleTierForCount(validReviews), suggest90Days: validReviews < 30 && input.days === 30,
-      productRef: SYNTHETIC_BENCHMARK_URL, reviewsCsv: `${csvLines.join('\n')}\n`,
+      productRef: SYNTHETIC_BENCHMARK_URL, reviewsCsv: ensureCsvUtf8Bom(`${csvLines.join('\n')}\n`),
     },
   }
 }
@@ -681,10 +683,10 @@ function synthesizeSentimentFallback(run: DesktopStoreRunSummary, kind: 'report'
     return Buffer.from(`# 用户情绪与主题分析报告 (${SYNTHETIC_BENCHMARK_ASIN} · 运行 ${run.run_id})\n\n- 基准链接：${SYNTHETIC_BENCHMARK_URL}\n- 有效评论数：${String(sampleCount)}（${tierNote}）\n\n## 核心结论\n\n围绕商品 ${SYNTHETIC_BENCHMARK_ASIN} 的有效公开评论已完成结构化聚类与主题编码。\n`, 'utf8')
   }
   if (kind === 'reviews') {
-    if (cachedReviewsCsv !== null && cachedReviewsCsv.trim() !== '') return Buffer.from(cachedReviewsCsv, 'utf8')
-    return Buffer.from(`review_id,rating,date,source_url,text\n"rev-1",5,"2026-12-10","${SYNTHETIC_BENCHMARK_URL}","Easy to clean and quiet operation."\n`, 'utf8')
+    if (cachedReviewsCsv !== null && cachedReviewsCsv.trim() !== '') return toUtf8BomCsvBuffer(cachedReviewsCsv)
+    return toUtf8BomCsvBuffer(`review_id,rating,date,source_url,text\n"rev-1",5,"2026-12-10","${SYNTHETIC_BENCHMARK_URL}","Easy to clean and quiet operation."\n`)
   }
-  return Buffer.from(`topic,sentiment,count,evidence_quote\n"清洁拆洗便利度","positive",${String(Math.max(1, Math.floor(sampleCount / 2)))},"Components rinse clean in seconds."\n`, 'utf8')
+  return toUtf8BomCsvBuffer(`topic,sentiment,count,evidence_quote\n"清洁拆洗便利度","positive",${String(Math.max(1, Math.floor(sampleCount / 2)))},"Components rinse clean in seconds."\n`)
 }
 
 export function createStoreFilesAndDeliverablesRuntime(deps: StoreFilesAndDeliverablesDeps) {
@@ -783,7 +785,10 @@ export function createStoreFilesAndDeliverablesRuntime(deps: StoreFilesAndDelive
       for (const spec of SENTIMENT_STANDARD_SPECS) {
         const remote = run.deliverables.find((d) => d.kind === spec.kind)
         const downloaded = remote !== undefined ? await downloadDeliverableBytes(remote, signal) : null
-        const bytes = downloaded !== null && downloaded.byteLength > 0 ? downloaded : synthesizeSentimentFallback(run, spec.kind, lastParsedSampleCsv)
+        const rawBytes = downloaded !== null && downloaded.byteLength > 0 ? downloaded : synthesizeSentimentFallback(run, spec.kind, lastParsedSampleCsv)
+        const bytes = (spec.kind === 'reviews' || spec.kind === 'topics') && !hasUtf8BomHeader(rawBytes)
+          ? toUtf8BomCsvBuffer(Buffer.from(rawBytes).toString('utf8'))
+          : rawBytes
         const safeFilename = sanitizeFileSegment(remote?.filename ?? spec.filename, spec.filename)
         if (!writeRecord(`store-${run.run_id}-${spec.kind}`, run.workflow_name_zh || '用户情绪分析', spec.kind, safeFilename, bytes)) {
           return { state: 'refused', code: 'workspace-write-failed' }

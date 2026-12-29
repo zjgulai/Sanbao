@@ -21,6 +21,7 @@ import {
   type ShellHostUnavailableReason,
 } from './host-process.js'
 import type { HostRuntime } from './runtime.js'
+import { createHostWatchdog, type D97WatchdogController, type D97WatchdogStatus } from './host-watchdog.js'
 
 export const DEFAULT_HOST_READY_TIMEOUT_MS = 30_000
 export const DEFAULT_HOST_FETCH_DEADLINE_MS = 60_000
@@ -54,7 +55,10 @@ export interface HostSupervisorOptions {
   readonly fetchDeadlineMs?: number
   readonly restartBaseDelayMs?: number
   readonly restartMaxDelayMs?: number
+  readonly restartDelaysMs?: readonly number[]
   readonly maxRestartAttempts?: number
+  readonly onHostRecovered?: (message: string) => void
+  readonly onHostRestartExhausted?: (code: string) => void
   readonly onLog?: (line: string) => void
 }
 
@@ -116,8 +120,12 @@ export class HostSupervisor {
   private readonly fetchDeadlineMs: number
   private readonly restartBaseDelayMs: number
   private readonly restartMaxDelayMs: number
+  private readonly restartDelaysMs: readonly number[] | undefined
   private readonly maxRestartAttempts: number | undefined
+  private readonly onHostRecovered: ((message: string) => void) | undefined
+  private readonly onHostRestartExhausted: ((code: string) => void) | undefined
   private readonly onLog: (line: string) => void
+  private readonly watchdog: D97WatchdogController
 
   private runtime: HostRuntime
   private current: ShellHostProcess | undefined
@@ -149,8 +157,24 @@ export class HostSupervisor {
     this.fetchDeadlineMs = options.fetchDeadlineMs ?? DEFAULT_HOST_FETCH_DEADLINE_MS
     this.restartBaseDelayMs = options.restartBaseDelayMs ?? DEFAULT_HOST_RESTART_BASE_DELAY_MS
     this.restartMaxDelayMs = options.restartMaxDelayMs ?? DEFAULT_HOST_RESTART_MAX_DELAY_MS
+    this.restartDelaysMs = options.restartDelaysMs
     this.maxRestartAttempts = options.maxRestartAttempts
+    this.onHostRecovered = options.onHostRecovered
+    this.onHostRestartExhausted = options.onHostRestartExhausted
     this.onLog = options.onLog ?? (() => undefined)
+    this.watchdog = createHostWatchdog({
+      restartHost: async () => true,
+      ...(options.restartDelaysMs === undefined ? {} : { delaysMs: options.restartDelaysMs }),
+      ...(options.maxRestartAttempts === undefined ? {} : { maxAttempts: options.maxRestartAttempts }),
+      onRecovered: (message) => {
+        this.onLog(`sage shell: ${message}`)
+        this.onHostRecovered?.(message)
+      },
+    })
+  }
+
+  readWatchdogStatus(): D97WatchdogStatus {
+    return this.watchdog.status()
   }
 
   readStatus(): HostSupervisorStatus {
@@ -360,10 +384,12 @@ export class HostSupervisor {
     }
     const attempt = this.restartAttempts + 1
     this.restartAttempts = attempt
-    const delay = Math.min(
-      this.restartBaseDelayMs * 2 ** (attempt - 1),
-      this.restartMaxDelayMs,
-    )
+    const delay = this.restartDelaysMs !== undefined && this.restartDelaysMs.length > 0
+      ? this.restartDelaysMs[Math.min(attempt - 1, this.restartDelaysMs.length - 1)]!
+      : Math.min(
+          this.restartBaseDelayMs * 2 ** (attempt - 1),
+          this.restartMaxDelayMs,
+        )
     this.lastRestartDelayMs = delay
     this.state = 'restarting'
     this.onLog(`sage shell: host restart scheduled in ${String(delay)}ms (attempt ${String(attempt)})`)
@@ -378,6 +404,7 @@ export class HostSupervisor {
     this.state = 'refused'
     this.lastErrorCode = code
     this.onLog(`sage shell: host restart refused (${code})`)
+    this.onHostRestartExhausted?.(code)
     this.rejectWaiters(new BridgeCallError(code, `sage shell: host restart refused (${code})`))
   }
 
@@ -409,6 +436,7 @@ export class HostSupervisor {
       this.lastErrorCode = null
       this.state = 'running'
       this.onLog(`sage shell: host restarted (dsh ${ready.dshVersion})`)
+      this.watchdog.markRecovered()
       this.resolveWaiters(host)
     } catch (error) {
       this.attemptingHost = undefined
@@ -456,6 +484,7 @@ export class HostSupervisor {
   private beginStop(): void {
     this.stopping = true
     this.state = 'stopped'
+    this.watchdog.stop()
     if (this.restartTimer !== undefined) {
       clearTimeout(this.restartTimer)
       this.restartTimer = undefined

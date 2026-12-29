@@ -69,6 +69,99 @@ const DEFAULT_INTERVAL_MS = 30_000
  *  domain engine on start. Older rows predate the domain layer by definition
  *  and stay ledger facts only. */
 const RECONCILE_WINDOW_MS = 24 * 60 * 60 * 1000
+const MAX_MISSED_WALK_STEPS = 200
+
+export interface D97MissedAutomationWindowItem {
+  readonly ruleId: string
+  readonly definitionId: string
+  readonly name: string
+  readonly scheduledHHmm: string
+  readonly scheduledAt: string
+  readonly missedCount: number
+}
+
+export type D97MissedRuleInput = Pick<AutomationDefinition, 'definitionId' | 'name' | 'enabled' | 'schedule'> & {
+  readonly nextRunAt?: string | null | undefined
+  readonly playbookRef?: string | null | undefined
+  readonly workflow?: AutomationWorkflowRef | undefined
+}
+
+function formatScheduledHHmm(ms: number, schedule: AutomationDefinition['schedule']): string {
+  if (schedule.kind === 'daily' || schedule.kind === 'weekly' || schedule.kind === 'monthly') {
+    return schedule.time
+  }
+  const timeZone = schedule.kind === 'cron' ? schedule.timeZone : undefined
+  if (timeZone !== undefined && timeZone !== '') {
+    try {
+      const parts = new Intl.DateTimeFormat('en-GB', {
+        timeZone,
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23',
+      }).formatToParts(new Date(ms))
+      const hh = parts.find((p) => p.type === 'hour')?.value ?? '00'
+      const mm = parts.find((p) => p.type === 'minute')?.value ?? '00'
+      return `${hh}:${mm}`
+    } catch { /* fall through to local wall clock */ }
+  }
+  const d = new Date(ms)
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+}
+
+/**
+ * Pure restart/wake misfire coalescer (Wave D9.7):
+ * Detects all rules that missed >= 1 scheduled window inside `(lastCheckMs, nowMs]` and
+ * strictly merges multiple consecutive misses into at most 1 confirmation item per `ruleId`.
+ * Never triggers execution or deducts credits on its own.
+ */
+export function coalesceMissedAutomationWindows(
+  rules: readonly D97MissedRuleInput[],
+  lastCheckMs: number,
+  nowMs: number,
+): readonly D97MissedAutomationWindowItem[] {
+  if (!Number.isFinite(lastCheckMs) || !Number.isFinite(nowMs) || nowMs <= lastCheckMs) return []
+  const seenRuleIds = new Set<string>()
+  const coalesced: D97MissedAutomationWindowItem[] = []
+  for (const rule of rules) {
+    if (!rule.enabled || rule.schedule.kind === 'manual' || seenRuleIds.has(rule.definitionId)) continue
+    if (rule.playbookRef === null && rule.workflow === undefined) continue
+
+    const explicitNextMs = typeof rule.nextRunAt === 'string' ? Date.parse(rule.nextRunAt) : Number.NaN
+    const firstIso = Number.isFinite(explicitNextMs) && explicitNextMs > lastCheckMs && explicitNextMs <= nowMs
+      ? rule.nextRunAt!
+      : computeNextRunAt(rule.schedule, new Date(lastCheckMs).toISOString())
+    if (firstIso === null) continue
+    const firstMs = Date.parse(firstIso)
+    if (!Number.isFinite(firstMs) || firstMs <= lastCheckMs || firstMs > nowMs) continue
+
+    let missedCount = 1
+    if (rule.schedule.kind === 'minutes') {
+      const stepMs = rule.schedule.everyMinutes * 60_000
+      if (stepMs > 0) missedCount = Math.floor((nowMs - firstMs) / stepMs) + 1
+    } else {
+      let cursorMs = firstMs
+      for (let i = 0; i < MAX_MISSED_WALK_STEPS; i += 1) {
+        const nextIso = computeNextRunAt(rule.schedule, new Date(cursorMs).toISOString())
+        if (nextIso === null) break
+        const nextMs = Date.parse(nextIso)
+        if (!Number.isFinite(nextMs) || nextMs <= cursorMs || nextMs > nowMs) break
+        missedCount += 1
+        cursorMs = nextMs
+      }
+    }
+
+    seenRuleIds.add(rule.definitionId)
+    coalesced.push({
+      ruleId: rule.definitionId,
+      definitionId: rule.definitionId,
+      name: rule.name,
+      scheduledHHmm: formatScheduledHHmm(firstMs, rule.schedule),
+      scheduledAt: new Date(firstMs).toISOString(),
+      missedCount,
+    })
+  }
+  return coalesced
+}
 
 export interface AutomationTickPlan {
   readonly definitions: readonly AutomationDefinition[]

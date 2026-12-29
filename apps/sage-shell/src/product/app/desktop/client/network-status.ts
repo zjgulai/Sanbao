@@ -10,9 +10,21 @@ export interface DesktopNetworkStatus {
   readonly online: boolean
 }
 
+const NETWORK_ERROR_TOAST_RE = /网络|断网|离线|offline|enotfound|err_internet_disconnected|fetch failed|unreachable|timeout|超时|无法连接|连接中断/iu
+
 function readNavigatorOnline(): boolean {
   if (typeof navigator === 'undefined' || typeof navigator.onLine !== 'boolean') return true
   return navigator.onLine
+}
+
+export function isOfflineModeActive(): boolean {
+  return !readNavigatorOnline()
+}
+
+/** Quiet-flight offline guard: suppress noisy red network-error toasts while offline. */
+export function shouldSuppressNetworkErrorToast(message: string, offline: boolean = isOfflineModeActive()): boolean {
+  if (!offline) return false
+  return NETWORK_ERROR_TOAST_RE.test(message)
 }
 
 export function useNetworkStatus(onReconnect?: () => void): DesktopNetworkStatus {

@@ -106,8 +106,11 @@ export function buildCleanStdioEnvironment(options: {
     }
   }
 
-  // Enforce immutable system-CA and host-configured SSL_CERT_FILE after processing user keys.
+  // Enforce immutable system-CA, host-configured SSL_CERT_FILE, and loopback NO_PROXY lock.
   cleanChildEnv.NODE_OPTIONS = '--use-system-ca'
+  const mergedNoProxy = [...new Set([...`${cleanChildEnv.NO_PROXY ?? ''},${cleanChildEnv.no_proxy ?? ''}`.split(',').map((s) => s.trim()).filter(Boolean), '127.0.0.1', 'localhost', '::1'])].join(',')
+  cleanChildEnv.NO_PROXY = mergedNoProxy
+  cleanChildEnv.no_proxy = mergedNoProxy
   if (options.electronRunAsNode === true) {
     cleanChildEnv.ELECTRON_RUN_AS_NODE = '1'
   }

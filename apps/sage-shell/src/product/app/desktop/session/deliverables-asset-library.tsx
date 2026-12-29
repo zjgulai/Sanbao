@@ -19,8 +19,9 @@ import { explainRefusal } from '../ui/reason-copy.js'
 import { readStoreDeliverables } from '../extensions/store-run-client.js'
 import type { AutomationWorkflowOption } from '../automation/automation-form.js'
 import { DeliverableToAutomationModal, type DeliverableAutomationModalSeed } from '../automation/deliverable-to-automation-modal.js'
+import { triggerD97NativeFileAction } from './stage/office-preview-adapter.js'
 
-type ScopedArtifactCard = DesktopArtifactCard & { readonly matterRef?: string }
+type ScopedArtifactCard = DesktopArtifactCard & { readonly matterRef?: string; readonly filePath?: string | undefined }
 
 function triggerBrowserDownload(name: string, mimeType: string, encoding: 'utf8' | 'base64', content: string): boolean {
   if (typeof document === 'undefined' || typeof Blob === 'undefined' || typeof URL.createObjectURL !== 'function') {
@@ -494,7 +495,19 @@ export function DeliverablesAssetLibrarySection({
                 const sourceExpert = resolveDeliverableExpert(card)
                 const historyOpen = expandedHistoryId === card.artifactId
                 const previewOpen = previewId === card.artifactId
-                return <li key={card.artifactId} className="matter-row" data-artifact-card={card.artifactId}>
+                const cardFilePath = typeof card.filePath === 'string' && card.filePath.trim() !== '' ? card.filePath : undefined
+                return <li
+                  key={card.artifactId}
+                  className="matter-row"
+                  data-artifact-card={card.artifactId}
+                  draggable={Boolean(cardFilePath)}
+                  onDragStart={(event) => {
+                    if (!cardFilePath) return
+                    event.dataTransfer?.setData('text/plain', cardFilePath)
+                    if (event.dataTransfer) event.dataTransfer.effectAllowed = 'copy'
+                    void triggerD97NativeFileAction('start-drag', cardFilePath)
+                  }}
+                >
                   <div className="settings-observed-row">
                     <span className="deliverable-file-icon" aria-hidden="true"><Icon name="file" size={18} /></span>
                     <span className="settings-row-text">

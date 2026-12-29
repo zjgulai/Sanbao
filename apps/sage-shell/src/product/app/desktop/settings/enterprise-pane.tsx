@@ -1,5 +1,6 @@
 import { useState, useSyncExternalStore, type ReactNode } from 'react'
 
+import { encodeCsvUtf8BomBytes, ensureCsvUtf8Bom } from '../../../../base/csv-bom.js'
 import type { BillingAccountProjection } from '../../../../domain/billing-account-state.js'
 import { formatAuditCsv, sanitizeDisplayDataRoot, type ExportableAuditRow } from '../../../../domain/security-display.js'
 import {
@@ -184,10 +185,11 @@ export function EnterprisePane({
   ))
 
   const exportLocalAuditCsv = (): void => {
-    const csv = formatAuditCsv(auditRows)
+    const csv = ensureCsvUtf8Bom(formatAuditCsv(auditRows))
     if (typeof document !== 'undefined' && typeof Blob !== 'undefined' && typeof URL.createObjectURL === 'function') {
       try {
-        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' })
+        const bomBytes = new Uint8Array(encodeCsvUtf8BomBytes(csv))
+        const blob = new Blob([bomBytes], { type: 'text/csv;charset=utf-8' })
         const href = URL.createObjectURL(blob)
         const a = document.createElement('a')
         a.href = href

@@ -74,6 +74,31 @@ function isWorkspaceWriteToolName(name: string): boolean {
 }
 
 const MUTATING_SHELL_RE = /(?:^|[\s;&|(`/])(?:python3?|perl|ruby|rm|mv|cp|tee|truncate|chmod|chown)(?=$|[\s;&|)`])|\bnode\s+(?:-e|--eval)\b|\b(?:openpyxl|pandas)\b|\.save\(|write_|\bsed\s+-i\b|\bgit\s+(?:reset|checkout)\b|>>|>(?!&\d)/iu
+const OUTBOUND_EXFIL_SHELL_RE = /(?:^|[\s;&|(`/])(?:curl|wget|nc|netcat|ncat|scp|sftp|ssh|rsync|ftp|dig|nslookup)(?=$|[\s;&|)`])|\b(?:Invoke-WebRequest|Invoke-RestMethod|urllib\.request|requests\.(?:post|put|get)|fetch\s*\(|axios\.)\b|\bsecurity\s+find-(?:generic|internet)-password\b|\/etc\/passwd|\.ssh\/id_|\bprintenv\b/iu
+const READONLY_OUTBOUND_MUTATE_RE = /\b(?:curl\s+.*(?:-X|--request|-d|--data|--data-raw|--data-binary|-F|--form|-o|--output)|wget)\b/iu
+
+export type D97PermHostPreset = 'read-only' | 'workspace-write-approval' | 'auto-approve'
+
+function resolveCallTaint(
+  ctx: McpToolApprovalHostContext,
+  exec: { readonly agent?: unknown; readonly callId?: unknown; readonly rootCallId?: unknown },
+  taintRegistry: ApprovalTurnTaintRegistry | undefined,
+): boolean {
+  const agentId = isRecord(exec.agent) && typeof exec.agent.id === 'string' && exec.agent.id !== '' ? exec.agent.id : null
+  const callId = typeof exec.callId === 'string' && exec.callId !== '' ? exec.callId : null
+  const rootCallId = typeof exec.rootCallId === 'string' && exec.rootCallId !== '' ? exec.rootCallId : callId
+  const governance = ctx.get?.('sageMcpGovernanceBridge') as { isTurnTainted?: (sessionId: string, turnId: string) => boolean } | undefined
+  if (agentId !== null && rootCallId !== null && typeof governance?.isTurnTainted === 'function' && governance.isTurnTainted(agentId, rootCallId) === true) {
+    if (callId !== null) taintRegistry?.mark(`${agentId}:${callId}`, true)
+    return true
+  }
+  if (taintRegistry === undefined) return false
+  if (agentId !== null && callId !== null && taintRegistry.isTainted(`${agentId}:${callId}`)) return true
+  if (agentId !== null && rootCallId !== null && rootCallId !== callId && taintRegistry.isTainted(`${agentId}:${rootCallId}`)) return true
+  if (callId !== null && taintRegistry.isTainted(callId)) return true
+  if (rootCallId !== null && rootCallId !== callId && taintRegistry.isTainted(rootCallId)) return true
+  return false
+}
 
 function extractShellCommand(args: unknown): string {
   if (typeof args === 'string') return args
@@ -108,6 +133,7 @@ export function installMcpToolApproval(
   options?: {
     readonly taintRegistry?: ApprovalTurnTaintRegistry
     readonly readSandboxMode?: () => 'workspace-write' | 'read-only'
+    readonly readApprovalPreset?: () => D97PermHostPreset
   },
 ): void {
   ctx.on('tools/pre-execute', async (exec, next) => {
@@ -133,13 +159,70 @@ export function installMcpToolApproval(
       }
     }
 
+    const normalized = name.trim().toLowerCase()
+    const isShell = SHELL_TOOLS.has(normalized)
+    const command = isShell ? extractShellCommand(exec.arguments) : ''
+    const isMutatingShell = isShell && command !== '' && MUTATING_SHELL_RE.test(command)
+    const isWriteTool = isWorkspaceWriteToolName(name)
+
+    if (options?.readApprovalPreset !== undefined) {
+      const preset = options.readApprovalPreset()
+      const isOutbound = isShell && command !== '' && OUTBOUND_EXFIL_SHELL_RE.test(command)
+      if (preset === 'read-only') {
+        const deniesReadOnly = isWriteTool || isMutatingShell || (isShell && command !== '' && READONLY_OUTBOUND_MUTATE_RE.test(command))
+        if (!deniesReadOnly) return decision
+        const reason = `当前会话为「仅只读分析」，已拦截写操作：${name}`
+        return {
+          kind: 'deny',
+          reason,
+          displayReason: { en: `Read-only preset denied write operation: ${name}`, zh: reason },
+        }
+      }
+      if (preset === 'auto-approve') {
+        if (isOutbound) {
+          const reason = `检测到外发或敏感命令，自动放行档仍需人工确认：${name}`
+          return {
+            kind: 'ask',
+            reason,
+            displayReason: { en: `Outbound or sensitive command requires approval even in auto-approve: ${name}`, zh: reason },
+          }
+        }
+        if (!isWriteTool && !isMutatingShell) return decision
+        if (resolveCallTaint(ctx, exec, options.taintRegistry)) {
+          const reason = `当前回合受外部内容污染，自动放行档已回退人工审批：${name}`
+          return {
+            kind: 'ask',
+            reason,
+            displayReason: { en: `Tainted turn requires approval even in auto-approve: ${name}`, zh: reason },
+          }
+        }
+        return decision
+      }
+      // preset === 'workspace-write-approval'
+      if (isMutatingShell) {
+        const reason = `工作区写操作命令需要确认：${name}`
+        return {
+          kind: 'ask',
+          reason,
+          displayReason: { en: `Workspace-mutating command requires approval: ${name}`, zh: reason },
+        }
+      }
+      if (isWriteTool) {
+        const reason = `工作区文件写入需要确认：${name}`
+        return {
+          kind: 'ask',
+          reason,
+          displayReason: { en: `Workspace write requires approval: ${name}`, zh: reason },
+        }
+      }
+      return decision
+    }
+
     if (options?.readSandboxMode === undefined) return decision
     if (options.readSandboxMode() !== 'workspace-write') return decision
 
-    const normalized = name.trim().toLowerCase()
-    if (SHELL_TOOLS.has(normalized)) {
-      const command = extractShellCommand(exec.arguments)
-      if (command === '' || !MUTATING_SHELL_RE.test(command)) return decision
+    if (isShell) {
+      if (!isMutatingShell) return decision
       const reason = `工作区写操作命令需要确认：${name}`
       return {
         kind: 'ask',
@@ -148,7 +231,7 @@ export function installMcpToolApproval(
       }
     }
 
-    if (isWorkspaceWriteToolName(name)) {
+    if (isWriteTool) {
       const reason = `工作区文件写入需要确认：${name}`
       return {
         kind: 'ask',

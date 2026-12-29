@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { classifyMcpToolClass } from '../../../../base/mcp-tool-classifier.js'
 import type { DesktopUsage } from '../client/client.js'
 import { Composer } from '../composer/desktop-composer.js'
+import { SmartExpertRecommendationBar } from '../composer/smart-expert-router.js'
 import { SessionActionDock } from './session-action-dock.js'
 import type { ActionDockQuotaInfo, EstimatePanelData } from './session-estimate-panel.js'
 import type { SessionControlResult } from './session-controls.js'
@@ -189,12 +190,27 @@ export function SessionComposerSlot({
     </div>
   }
 
-  return <Composer
-    {...composerProps}
-    initialSelection={shouldRestoreFocus ? cursorSelectionRef.current : null}
-    restoreFocusOnMount={shouldRestoreFocus}
-    onSelectionTrack={(selection) => {
-      cursorSelectionRef.current = selection
-    }}
-  />
+  const openExpertPicker = (): void => {
+    if (typeof document === 'undefined') return
+    document.querySelector<HTMLButtonElement>('button.composer-entry[aria-label="专家"], button.composer-binding')?.click()
+  }
+
+  return <>
+    {!hasSession && !composerProps.expertLocked && composerProps.onPickExpert !== undefined
+      ? <SmartExpertRecommendationBar
+        draft={composerProps.draft}
+        activeExpert={composerProps.activeExpert ?? null}
+        onApply={(expert) => composerProps.onPickExpert?.(expert)}
+        onSwitch={openExpertPicker}
+      />
+      : null}
+    <Composer
+      {...composerProps}
+      initialSelection={shouldRestoreFocus ? cursorSelectionRef.current : null}
+      restoreFocusOnMount={shouldRestoreFocus}
+      onSelectionTrack={(selection) => {
+        cursorSelectionRef.current = selection
+      }}
+    />
+  </>
 }

@@ -14,7 +14,8 @@ import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { StatusDot } from '../ui/atelier-primitives.js'
 import { StatePanel } from '../ui/state-panel.js'
 import { ExtensionCard } from '../extensions/extension-items.js'
-import { KB_SCOPE_LABEL, type KnowledgeBaseSessionPick } from './knowledge-base-detail.js'
+import { KB_SCOPE_LABEL, type D97KbImportProgressView, type KnowledgeBaseSessionPick } from './knowledge-base-detail.js'
+import { renderD97KbProgressLine } from './knowledge-document-detail.js'
 import { KnowledgeBaseActions } from './knowledge-base-actions.js'
 import { KnowledgeOwnershipGroups, accessTierText, ownershipOf, readableOnly } from './knowledge-ownership-view.js'
 import { RepoWikiSection } from './repo-wiki-section.js'
@@ -45,6 +46,7 @@ export interface KnowledgeBasesViewProps {
   readonly onKnowledgeChanged?: () => void
   readonly onTopNote?: (text: string) => void
   readonly copy?: DesktopCopyCatalog
+  readonly importingProgress?: D97KbImportProgressView | null
 }
 
 export function KnowledgeBasesView({
@@ -63,6 +65,7 @@ export function KnowledgeBasesView({
   onKnowledgeChanged,
   onTopNote,
   copy: copyOverride,
+  importingProgress = null,
 }: KnowledgeBasesViewProps): ReactNode {
   const options = {
     onOpenBase,
@@ -127,10 +130,12 @@ export function KnowledgeBasesView({
             note={isMcp && base.mcpBinding !== undefined ? `连接器：${base.mcpBinding.mcpServerName}` : base.path}
             metaExtra={(
               <div className="kb-row-status" aria-label="同步与引用状态">
-                <StatusDot
-                  tone={disconnected ? 'danger' : isMcp ? 'neutral' : 'success'}
-                  label={disconnected ? copy.knowledge.mcpDisconnected : isMcp ? '按需查询 · 文档数未知' : '已落盘 · 可引用'}
-                />
+                {importingProgress !== null && (importingProgress.baseId === undefined || importingProgress.baseId === base.baseId)
+                  ? renderD97KbProgressLine(importingProgress)
+                  : <StatusDot
+                    tone={disconnected ? 'danger' : isMcp ? 'neutral' : 'success'}
+                    label={disconnected ? copy.knowledge.mcpDisconnected : isMcp ? '按需查询 · 文档数未知' : base.documentCount > 0 ? `已索引 · ${String(base.documentCount)} 章节` : '已落盘 · 可引用'}
+                  />}
                 <StatusDot
                   tone={base.citationEnabled === false ? 'warning' : 'success'}
                   label={base.citationEnabled === false ? '引用关闭态' : '引用已开启'}

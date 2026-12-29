@@ -9,6 +9,7 @@ import type { DiagnosticBundle, DiagnosticCheck } from '../../appservice/contrac
 import { DATA_FILES } from '../../persistence/data-files.js'
 
 import { listCrashDumpInventory, listMainLogInventory, type DiagnosticsFileEntry } from '../observability/main-logger.js'
+import { redactDiagnosticPayload, redactDiagnosticString } from '../diagnostics/diagnostic-redactor.js'
 import { classifyDiagnostics } from './sage-readout.js'
 
 export interface DiagnosticExportInput {
@@ -64,7 +65,8 @@ export function scrubMachinePath(path: string): string {
  *  enter the bundle; this is defense in depth for metadata such as dump file names. */
 export function scrubDiagnosticDetail(detail: string | null): string | null {
   if (detail === null) return null
-  return scrubMachinePath(detail)
+  const hardScrubbed = redactDiagnosticString(scrubMachinePath(detail)).text
+  return hardScrubbed
     .replace(SECRET_IN_TEXT, '[REDACTED_SECRET]')
     .replace(SECRET_ASSIGNMENT, '[REDACTED_SECRET]')
     .replace(EMAIL_IN_TEXT, '[REDACTED_EMAIL]')
@@ -147,12 +149,13 @@ export function createDiagnosticBundle(input: DiagnosticExportInput): Diagnostic
       detail: typeof input.automationRuleCount === 'number' ? `${String(input.automationRuleCount)} rules` : null,
     },
   ]
-  return {
+  const bundle: DiagnosticBundle = {
     generatedAt: input.generatedAt,
     appVersion: input.appVersion,
     platform: input.platform,
     checks: checks.map((check) => ({ ...check, detail: scrubDiagnosticDetail(check.detail) })),
   }
+  return redactDiagnosticPayload(bundle).payload
 }
 
 /** R12: the bundle is a closed document — exact keys, three check states, scrubbed detail. */

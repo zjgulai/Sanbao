@@ -16,14 +16,24 @@ export function hasActiveUpdaterState(updater?: DesktopAppUpdaterStatus): update
 export function ToplineUpdaterPill({
   updater,
   onOpenAbout,
+  activeRunningTasks = 0,
 }: {
   readonly updater?: DesktopAppUpdaterStatus | undefined
   readonly onOpenAbout: () => void
+  readonly activeRunningTasks?: number
 }): ReactNode {
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [deferredInstall, setDeferredInstall] = useState(false)
   const triggerRef = useRef<HTMLButtonElement | null>(null)
   const isPopoverOpen = updater?.state === 'downloaded' && confirmOpen
+
+  useEffect(() => {
+    if (!deferredInstall || activeRunningTasks > 0 || busy) return
+    setDeferredInstall(false)
+    setBusy(true)
+    void runDesktopUpdaterAction({ action: 'install' }).finally(() => setBusy(false))
+  }, [deferredInstall, activeRunningTasks, busy])
 
   useEffect(() => {
     if (!isPopoverOpen) return undefined
@@ -86,7 +96,8 @@ export function ToplineUpdaterPill({
       {updater.state === 'downloaded' && confirmOpen ? (
         <div className="updater-popover" role="dialog" aria-label="确认重启更新">
           <strong>重启 Sage 以完成更新？</strong>
-          <p>运行中任务将在重启后恢复。</p>
+          <p>{deferredInstall ? '当前有运行中任务，完成后自动重启更新' : '运行中任务将在重启后恢复。'}</p>
+          {deferredInstall ? <p className="page-note" role="status" data-deferred-update="true">当前有运行中任务，完成后自动重启更新</p> : null}
           <div className="updater-popover-actions">
             <button type="button" className="text-button" onClick={() => setConfirmOpen(false)}>稍后</button>
             <button
@@ -94,6 +105,10 @@ export function ToplineUpdaterPill({
               className="primary-button"
               disabled={busy}
               onClick={() => {
+                if (activeRunningTasks > 0) {
+                  setDeferredInstall(true)
+                  return
+                }
                 setBusy(true)
                 void runDesktopUpdaterAction({ action: 'install' }).finally(() => {
                   setBusy(false)

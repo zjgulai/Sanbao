@@ -6,6 +6,7 @@
  * - Danger/failure toasts stay visible (`role="alert"`) until manually dismissed or retried.
  */
 import { useEffect, useState, type ReactNode } from 'react'
+import { shouldSuppressNetworkErrorToast } from '../client/network-status.js'
 
 export function FloatingToast({
   tone,
@@ -14,6 +15,7 @@ export function FloatingToast({
   onAction,
   actionBusy = false,
   autoDismissMs = 5000,
+  suppressWhenOffline = true,
   onDismiss,
 }: {
   readonly tone: 'undo' | 'info' | 'danger'
@@ -22,6 +24,7 @@ export function FloatingToast({
   readonly onAction?: () => void
   readonly actionBusy?: boolean
   readonly autoDismissMs?: number
+  readonly suppressWhenOffline?: boolean
   readonly onDismiss: () => void
 }): ReactNode {
   const initialSeconds = tone === 'danger' || autoDismissMs <= 0 ? 0 : Math.ceil(autoDismissMs / 1000)
@@ -41,6 +44,10 @@ export function FloatingToast({
       clearTimeout(dismissTimer)
     }
   }, [tone, autoDismissMs, initialSeconds, message, onDismiss])
+
+  if (suppressWhenOffline && tone === 'danger' && shouldSuppressNetworkErrorToast(message)) {
+    return null
+  }
 
   return (
     <div

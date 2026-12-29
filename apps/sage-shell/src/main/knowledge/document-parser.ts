@@ -11,9 +11,31 @@ export type DocumentParseFailureCode =
   | 'document-parse-failed'
   | 'source-empty'
 
+export const D97_KB_SCANNED_PDF_WARNING = '未检测到可提取文字（疑似扫描件）'
+export const D97_KB_MIN_PDF_VALID_CHARS = 12
+
+export interface D97KbParseStats {
+  readonly pageCount?: number
+  readonly validCharCount?: number
+  readonly chapterCount?: number
+  readonly scannedPdfSuspected?: boolean
+  readonly extractWarning?: string
+}
+
 export type DocumentParseResult =
-  | { readonly ok: true; readonly text: string; readonly format: DocumentParseFormat }
+  | ({ readonly ok: true; readonly text: string; readonly format: DocumentParseFormat } & D97KbParseStats)
   | { readonly ok: false; readonly code: DocumentParseFailureCode }
+
+function countValidChars(text: string): number {
+  return text.replace(/\s+/gu, '').length
+}
+
+function countChapters(text: string, fallbackCount = 1): number {
+  const headingMatches = text.match(/^#{1,3}\s+\S/gmu) ?? []
+  const cnSectionMatches = text.match(/^第[一二三四五六七八九十百0-9]+[章节条款]/gmu) ?? []
+  const detected = headingMatches.length + cnSectionMatches.length
+  return Math.max(1, detected > 0 ? detected : fallbackCount)
+}
 
 interface MammothLike {
   readonly extractRawText: (input: { readonly buffer: Buffer }) => Promise<{ readonly value?: string }>
@@ -96,7 +118,14 @@ function parseXlsxBuffer(bytes: Buffer): DocumentParseResult {
     sections.push(lines.join('\n'))
   }
   if (sections.length === 0) return { ok: false, code: 'source-empty' }
-  return { ok: true, format: 'xlsx', text: sections.join('\n\n') }
+  const text = sections.join('\n\n')
+  return {
+    ok: true,
+    format: 'xlsx',
+    text,
+    validCharCount: countValidChars(text),
+    chapterCount: sections.length,
+  }
 }
 
 async function parsePdfBuffer(bytes: Buffer): Promise<DocumentParseResult> {
@@ -104,14 +133,41 @@ async function parsePdfBuffer(bytes: Buffer): Promise<DocumentParseResult> {
     const { extractText } = await import('unpdf')
     const out = await extractText(new Uint8Array(bytes), { mergePages: false })
     const rawPages = Array.isArray(out.text) ? out.text : [String(out.text ?? '')]
+    const totalPages = typeof (out as { readonly totalPages?: unknown }).totalPages === 'number'
+      ? Math.max(0, Math.floor((out as { readonly totalPages: number }).totalPages))
+      : 0
+    const pageCount = Math.max(rawPages.length, totalPages)
     const pages = rawPages
       .map((page, idx) => ({ num: idx + 1, body: page.replace(/\r\n?/gu, '\n').trim() }))
       .filter((page) => page.body !== '')
-    if (pages.length === 0) return { ok: false, code: 'source-empty' }
-    const text = pages.length === 1
-      ? pages[0]!.body
-      : pages.map((p) => `## Page ${String(p.num)}\n\n${p.body}`).join('\n\n')
-    return { ok: true, format: 'pdf', text }
+    const joinedText = pages.length === 0
+      ? ''
+      : pages.length === 1
+        ? pages[0]!.body
+        : pages.map((p) => `## Page ${String(p.num)}\n\n${p.body}`).join('\n\n')
+    const validCharCount = countValidChars(pages.map((p) => p.body).join(''))
+    if (pageCount === 0) return { ok: false, code: 'source-empty' }
+    if (validCharCount < D97_KB_MIN_PDF_VALID_CHARS) {
+      return {
+        ok: true,
+        format: 'pdf',
+        text: joinedText !== '' ? joinedText : D97_KB_SCANNED_PDF_WARNING,
+        pageCount,
+        validCharCount,
+        chapterCount: countChapters(joinedText, pageCount),
+        scannedPdfSuspected: true,
+        extractWarning: D97_KB_SCANNED_PDF_WARNING,
+      }
+    }
+    return {
+      ok: true,
+      format: 'pdf',
+      text: joinedText,
+      pageCount,
+      validCharCount,
+      chapterCount: countChapters(joinedText, pages.length),
+      scannedPdfSuspected: false,
+    }
   } catch {
     return { ok: false, code: 'document-parse-failed' }
   }
@@ -128,7 +184,13 @@ async function parseDocxBuffer(bytes: Buffer): Promise<DocumentParseResult> {
     const extracted = await extractRawText({ buffer: bytes })
     const text = (extracted.value ?? '').replace(/\r\n?/gu, '\n').trim()
     if (text === '') return { ok: false, code: 'source-empty' }
-    return { ok: true, format: 'docx', text }
+    return {
+      ok: true,
+      format: 'docx',
+      text,
+      validCharCount: countValidChars(text),
+      chapterCount: countChapters(text, Math.max(1, Math.ceil(text.length / 800))),
+    }
   } catch {
     return { ok: false, code: 'document-parse-failed' }
   }
@@ -175,7 +237,8 @@ function parsePptxBuffer(bytes: Buffer): DocumentParseResult {
     }
   }
   if (slides.length === 0) return { ok: false, code: 'source-empty' }
-  return { ok: true, format: 'pptx', text: slides.join('\n\n') }
+  const text = slides.join('\n\n')
+  return { ok: true, format: 'pptx', text, validCharCount: countValidChars(text), chapterCount: slides.length }
 }
 
 const OLE2_MAGIC = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1] as const
@@ -304,5 +367,11 @@ export async function parseDocumentBuffer(fileName: string, bytes: Buffer): Prom
   }
   const clean = decoded.replace(/^\uFEFF/u, '').replace(/\r\n?/gu, '\n')
   if (clean.trim() === '') return { ok: false, code: 'source-empty' }
-  return { ok: true, format: 'text', text: clean }
+  return {
+    ok: true,
+    format: 'text',
+    text: clean,
+    validCharCount: countValidChars(clean),
+    chapterCount: countChapters(clean, Math.max(1, Math.ceil(clean.length / 800))),
+  }
 }

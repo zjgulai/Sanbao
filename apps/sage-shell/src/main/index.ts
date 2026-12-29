@@ -1,4 +1,4 @@
-import { createCloudCommerceSessionService } from './commerce/cloud-commerce-session-service.js'; import { dispatchStoreAccessPlanDeepLink } from './commerce/access-plan-session-handlers.js'; import { createMainAccessPlanSessionHandlers } from './commerce/main-access-plan-wiring.js'
+import { createCloudCommerceSessionService } from './commerce/cloud-commerce-session-service.js'; import { dispatchStoreAccessPlanDeepLink } from './commerce/access-plan-session-handlers.js'; import { createMainAccessPlanSessionHandlers } from './commerce/main-access-plan-wiring.js'; import { createWaveD97MainHooks } from './shell/wave-d97-main-hooks.js'
 import { createKnowledgeAndCollaborationWiring } from './main-collaboration-knowledge-wiring.js'; import { ensureRuntimeCapabilitiesPatchInitializedSync } from './runtime/runtime-capabilities-store.js'; import { createStorefrontDraftRuntime } from './commerce/storefront-draft-runtime.js'
 import { createSessionAttemptAdjudication, createSessionSatellitesWiring, createMainSessionUxAndTurnDelivery } from './main-session-satellites.js'
 import { createMainSafeStorageCipher, prepareBootAuthorityAndCredentials, reconcileBootPolicyOrTrial, runGatedBootHydrationAndHostStart } from './runtime/boot-host-hydration.js'
@@ -1258,12 +1258,14 @@ async function main(paths: SagePaths, trialScope: TrialScope, startup: ElectronS
     hasReadPolicy: () => readPolicyFor() !== null,
   }
 
+  const waveD97Hooks = createWaveD97MainHooks({ paths, getMainWindow: () => sagePrimaryWindow, isHostActive: () => host.readSnapshot().kind === 'active', getHostWatchdogStatus: () => host.readWatchdogStatus(), onNewTask: () => { void sagePrimaryWindow?.webContents.executeJavaScript("window.dispatchEvent(new CustomEvent('sage:new-task'))").catch(() => {}) }, onPauseAllAutomations: () => { void automationWiring.stop() } })
   protocol.handle(SCHEME, async (request) => {
     const url = new URL(request.url)
     const route = routeSchemeRequest(url)
     if (route.target === 'reject') return Promise.resolve(new Response(null, { status: 404 }))
     if (isSageServicePath(url.pathname)) {
       const callerBinding = verifySageServiceCaller(url, request, framePolicy, callerVerifyPorts)
+      const d97Res = await waveD97Hooks.dispatch(request, url, callerBinding); if (d97Res !== null) return d97Res
       const viewState = toSageViewState(host.readSnapshot())
       const providers = createSageAppServiceProviders({
         ...invariantProviderOptions,
@@ -1296,7 +1298,7 @@ async function main(paths: SagePaths, trialScope: TrialScope, startup: ElectronS
     revokeMobileBridge,
     closeOidcLoopback: () => loopback.closeListen(),
     abortSessionStreams: () => sessionUxWiring.abortAllStreams(),
-    disposeCompanionBrowser: () => { companionBrowser.dispose(); w4Main.dispose() },
+    disposeCompanionBrowser: () => { companionBrowser.dispose(); w4Main.dispose(); waveD97Hooks.dispose() },
     stopHost: () => host.stop(),
     stopHostManaged: () => host.stopWithFacts(12_000),
     closePersistenceStores,

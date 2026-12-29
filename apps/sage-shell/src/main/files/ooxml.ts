@@ -13,6 +13,7 @@
  * - a shared-formula follower carries no formula text in the OOXML cell. Its cached value is
  *   still compared; the missing formula is reported as `null`, never invented.
  */
+import { closeSync, constants, lstatSync, openSync, readFileSync } from 'node:fs'
 import { strFromU8, unzipSync } from 'fflate'
 
 export type XlsxReadFailure =
@@ -271,4 +272,81 @@ export function readXlsxWorkbook(bytes: Buffer): XlsxRead {
   }
   if (read.length === 0) return { state: 'unsupported', code: 'xlsx-no-sheets' }
   return { state: 'read', sheets: read, cellCount: counter.value }
+}
+
+export interface D97OfficeSheetMatrix {
+  readonly name: string
+  readonly rows: readonly (readonly string[])[]
+  readonly rowCount: number
+  readonly colCount: number
+}
+
+export type D97OfficeWorkbookParseResult =
+  | { readonly state: 'read'; readonly sheets: readonly D97OfficeSheetMatrix[]; readonly cellCount: number }
+  | { readonly state: 'unsupported'; readonly code: XlsxReadFailure }
+
+const MAX_DISPLAY_ROWS = 2000
+const MAX_DISPLAY_COLS = 256
+const MAX_XLSX_FILE_BYTES = 32 * 1024 * 1024
+
+function sheetCellsToMatrix(sheet: XlsxSheet): D97OfficeSheetMatrix {
+  const byRow = new Map<number, Map<number, string>>()
+  let maxRow = 0
+  let maxCol = -1
+  for (const [ref, cell] of sheet.cells.entries()) {
+    const col = colRefToIndex(ref)
+    const rowMatch = /(\d+)$/u.exec(ref)
+    if (col < 0 || col >= MAX_DISPLAY_COLS || rowMatch === null) continue
+    const row = Number.parseInt(rowMatch[1]!, 10)
+    if (!Number.isSafeInteger(row) || row < 1 || row > MAX_DISPLAY_ROWS) continue
+    let rowMap = byRow.get(row)
+    if (rowMap === undefined) {
+      rowMap = new Map<number, string>()
+      byRow.set(row, rowMap)
+    }
+    rowMap.set(col, normalizeExcelFloatDisplay(cell.value))
+    if (row > maxRow) maxRow = row
+    if (col > maxCol) maxCol = col
+  }
+  if (maxRow === 0 || maxCol < 0) {
+    return { name: sheet.name, rows: [], rowCount: 0, colCount: 0 }
+  }
+  const colCount = maxCol + 1
+  const rows: string[][] = []
+  for (let r = 1; r <= maxRow; r += 1) {
+    const rowMap = byRow.get(r)
+    rows.push(Array.from({ length: colCount }, (_, c) => rowMap?.get(c) ?? ''))
+  }
+  return { name: sheet.name, rows, rowCount: maxRow, colCount }
+}
+
+/** Parse all sheets of an OOXML `.xlsx` buffer in `xl/workbook.xml` order into 2D string matrices. */
+export function parseXlsxWorkbookSheets(bytes: Uint8Array): D97OfficeWorkbookParseResult {
+  const wb = readXlsxWorkbook(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength))
+  if (wb.state !== 'read') return wb
+  return {
+    state: 'read',
+    sheets: wb.sheets.map(sheetCellsToMatrix),
+    cellCount: wb.cellCount,
+  }
+}
+
+/** Safely read an `.xlsx` file (rejecting symlinks and oversized inputs) into multi-sheet matrices. */
+export function readXlsxWorkbookSheetsFromFile(filePath: string): D97OfficeWorkbookParseResult {
+  try {
+    const st = lstatSync(filePath)
+    if (st.isSymbolicLink() || !st.isFile() || st.size <= 0 || st.size > MAX_XLSX_FILE_BYTES) {
+      return { state: 'unsupported', code: st.size > MAX_XLSX_FILE_BYTES ? 'xlsx-too-large' : 'xlsx-unreadable' }
+    }
+    const fd = openSync(filePath, constants.O_RDONLY | constants.O_NOFOLLOW)
+    let buf: Buffer
+    try {
+      buf = readFileSync(fd)
+    } finally {
+      closeSync(fd)
+    }
+    return parseXlsxWorkbookSheets(new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength))
+  } catch {
+    return { state: 'unsupported', code: 'xlsx-unreadable' }
+  }
 }

@@ -29322,6 +29322,60 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0734",
+      "title": "ADR-0734 · Wave D9.7 九大闭环深度体验、弹性恢复与纵深安全（Loops 04/11/12/13/14/15/16/17/19）",
+      "status": "accepted（2026-12-29）",
+      "date": "2026-12-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "Loop 04：三档权限预设（auto-approve 二次确认默认焦点取消）+ host/mcp-tool-approval.ts 强绑定 + 内核斜杠 /stop（前置守卫）/compact//permission + 惰性 powerSaveKeeper。",
+          "constraints": [
+            "host/ 仅导入 base/protocol/profile",
+            "auto-approve 对受污染回合与 curl/wget 外发强制 ask"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "Loop 11 + 13：demo-sandbox-seeder.ts 生成 0o444 只读双表 OOXML 沙盒 + smart-expert-router.ts 400ms 本地匹配 53 席 + 扫描件 PDF <12 字符诚实告警 + UnifiedTurnTrace 本次实际装载上下文。",
+          "constraints": [
+            "d97-demo-entry-btn 使用 var(--sage-tag-text) 满足 WCAG AA >= 4.5:1",
+            "session-view.tsx 保持 780L 0 B diff"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "Loop 12：ComposerRuntimeBar 双轨计费微标 + 14x14 纯 SVG ComposerContextRing（>=75% var(--sage-warning) + 一键压缩省流）+ session-billing-hydration.ts 获焦净增 Toast 解锁 A05b 报价卡。",
+          "constraints": [
+            "零渐变，零 localStorage 字面量"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "Loop 14 + 15：零 import base/csv-bom.ts 强制 EF BB BF + 多 Sheet .xlsx 与安全白名单原生 PDF 预览 + assertSafePath 守卫 Finder/open/startDrag + macOS 高价值深链通知（>20s 与跨午夜勿扰）/Dock/Tray + coalesceMissedAutomationWindows 合并补跑。",
+          "constraints": [
+            "artifact-stage-pane.tsx 661L < 720L",
+            "零新增 pdfjs-dist 等重依赖"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "Loop 16 + 17 + 19：NO_PROXY 回环强锁与三路探针 + HostWatchdog 500/2000/5000ms + 三段式错误恢复卡 + 出境明示/硬脱敏/非受信围栏/切号清场 + SQLite 0700/0600 滚动 3 份快照回滚 + 69 安全清缓存 + 离线静默与更新延迟锁。",
+          "constraints": [
+            "settings-models-pane.tsx 444L <= 455L，add-model-credential-modal.tsx 726L < 760L"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "新建 main/shell/wave-d97-main-hooks.ts 统一挂载并验权分发全部 ?d97=<action>，复用既有诊断路由保持 106/106，main/index.ts 仅增 +2L 至 1432L。",
+          "constraints": [
+            "main/index.ts <= 1432L，desktop-bundle.js <= 3,620,000 B",
+            "所有冻结锚点与兄弟仓 Sage-Native-soul 保持 0 B diff"
+          ]
+        }
+      ]
     }
   ]
 }

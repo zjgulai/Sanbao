@@ -131,8 +131,9 @@ export function SessionOfflineBanner({
         <>
           <div className="session-offline-banner offline-atelier-bar" role="status" data-offline-mode="read-only">
             <div className="session-offline-banner-copy">
+              <span className="d7-offbadge" data-quiet-offline-badge="true">离线模式</span>
               <StatusDot tone="warning" label="连接中断 · 本地只读" />
-              <span>网络暂时不可达，当前以本地缓存只读展示对话记录。未发送草稿与已生成内容均已安全保留，恢复连接后将自动同步。</span>
+              <span>网络暂时不可达，已静默切换离线模式。本地历史、FTS5 检索与回滚操作均畅用，未发送草稿已安全保留。</span>
             </div>
             <span className="sage-offline-countdown" data-reconnect-countdown="true" data-tabular="true">
               {`${String(countdownSec)}s 后自动尝试重连`}
