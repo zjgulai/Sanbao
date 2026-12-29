@@ -361,7 +361,7 @@ export function AccountEntry({
       aria-current={currentPage === '账号与设置' ? 'page' : undefined}
       aria-expanded={open} aria-controls={open ? 'sage-account-menu' : undefined}
       onClick={() => { if (open) close(); else { setUsageOpen(false); setOpen(true) } }}>
-      <span className="avatar sidebar-account-avatar" data-avatar-kind="human" aria-hidden="true">{avatarInitial}</span><span><strong>账号与设置</strong><small className="sidebar-credits-num">{footerSummary}</small></span><Icon name="down" size={16} />
+      <span className="avatar sidebar-account-avatar" data-avatar-kind="human" aria-hidden="true">{avatarInitial}</span><span className="sidebar-account-copy"><strong>账号与设置</strong><small className="sidebar-credits-num">{footerSummary}</small></span><Icon name="down" size={14} />
     </button>
     <PortalFloatingLayer
       anchorRef={opener}

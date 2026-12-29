@@ -8,39 +8,35 @@
 import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
+import {
+  clampBoundsToWorkArea,
+  MIN_WINDOW_HEIGHT,
+  MIN_WINDOW_WIDTH,
+  resolveClampedDisplayBounds,
+  type WindowDisplayLike,
+  type WindowGeometryRect,
+  type WindowSizeLike,
+} from './macos-native-chrome.js'
+
+export {
+  MIN_WINDOW_HEIGHT,
+  MIN_WINDOW_WIDTH,
+  type WindowDisplayLike,
+  type WindowGeometryRect,
+  type WindowSizeLike,
+}
 
 export const WINDOW_STATE_SCHEMA_VERSION = 'sage.window-state.v1'
 export const DEFAULT_WINDOW_WIDTH = 1440
 export const DEFAULT_WINDOW_HEIGHT = 900
-export const MIN_WINDOW_WIDTH = 800
-export const MIN_WINDOW_HEIGHT = 600
 const MAX_WINDOW_STATE_BYTES = 4_096
-const MIN_VISIBLE_OVERLAP_W = 120
-const MIN_VISIBLE_OVERLAP_H = 80
 const SAVE_DEBOUNCE_MS = 400
-
-export interface WindowGeometryRect {
-  readonly x: number
-  readonly y: number
-  readonly width: number
-  readonly height: number
-}
 
 export interface PersistedWindowState {
   readonly schemaVersion: typeof WINDOW_STATE_SCHEMA_VERSION
   readonly bounds: WindowGeometryRect
   readonly maximized: boolean
   readonly savedAt: string
-}
-
-export interface WindowSizeLike {
-  readonly width: number
-  readonly height: number
-}
-
-export interface WindowDisplayLike {
-  readonly workArea: WindowGeometryRect
-  readonly workAreaSize?: WindowSizeLike
 }
 
 export interface WindowScreenLike {
@@ -80,34 +76,6 @@ function parseRect(value: unknown): WindowGeometryRect | null {
   }
 }
 
-function overlapArea(a: WindowGeometryRect, b: WindowGeometryRect): { readonly w: number; readonly h: number; readonly area: number } {
-  const left = Math.max(a.x, b.x)
-  const right = Math.min(a.x + a.width, b.x + b.width)
-  const top = Math.max(a.y, b.y)
-  const bottom = Math.min(a.y + a.height, b.y + b.height)
-  const w = Math.max(0, right - left)
-  const h = Math.max(0, bottom - top)
-  return { w, h, area: w * h }
-}
-
-/** Clamp a window rectangle into a workArea, keeping the minimum size and anchoring at area.x/y when the area is smaller. */
-function clampBoundsToWorkArea(bounds: WindowGeometryRect, area: WindowGeometryRect): WindowGeometryRect {
-  const safeWidth = Math.max(MIN_WINDOW_WIDTH, Math.round(bounds.width))
-  const safeHeight = Math.max(MIN_WINDOW_HEIGHT, Math.round(bounds.height))
-  const maxWidth = Math.max(MIN_WINDOW_WIDTH, area.width)
-  const maxHeight = Math.max(MIN_WINDOW_HEIGHT, area.height)
-  const width = Math.min(safeWidth, maxWidth)
-  const height = Math.min(safeHeight, maxHeight)
-  const maxX = area.x + Math.max(0, area.width - width)
-  const maxY = area.y + Math.max(0, area.height - height)
-  return {
-    x: Math.min(Math.max(Math.round(bounds.x), area.x), maxX),
-    y: Math.min(Math.max(Math.round(bounds.y), area.y), maxY),
-    width,
-    height,
-  }
-}
-
 function primaryWorkArea(display: WindowDisplayLike): WindowGeometryRect {
   const size = display.workAreaSize
   return size === undefined
@@ -117,59 +85,15 @@ function primaryWorkArea(display: WindowDisplayLike): WindowGeometryRect {
 
 /**
  * Clamp a saved window rectangle onto a reachable display workArea.
- * If the saved rectangle no longer intersects any connected display by at least 120×80 px,
- * center the clamped size on the primary display so the window is never lost off-screen.
+ * Delegates to `resolveClampedDisplayBounds` in `macos-native-chrome.ts`.
  */
 export function clampWindowBounds(
   saved: WindowGeometryRect,
   displays: readonly WindowDisplayLike[],
   matched?: WindowDisplayLike | null,
+  primary?: WindowDisplayLike | (() => WindowDisplayLike) | null,
 ): WindowGeometryRect {
-  const safeWidth = Math.max(MIN_WINDOW_WIDTH, Math.round(saved.width))
-  const safeHeight = Math.max(MIN_WINDOW_HEIGHT, Math.round(saved.height))
-  if (displays.length === 0 && (matched === undefined || matched === null)) {
-    return { x: Math.round(saved.x), y: Math.round(saved.y), width: safeWidth, height: safeHeight }
-  }
-
-  let chosenWorkArea: WindowGeometryRect | null = null
-  let visibleOnSavedDisplay = false
-
-  if (matched !== undefined && matched !== null) {
-    const ov = overlapArea(saved, matched.workArea)
-    if (ov.w >= MIN_VISIBLE_OVERLAP_W && ov.h >= MIN_VISIBLE_OVERLAP_H) {
-      chosenWorkArea = matched.workArea
-      visibleOnSavedDisplay = true
-    }
-  }
-
-  if (!visibleOnSavedDisplay) {
-    let bestArea = 0
-    for (const display of displays) {
-      const ov = overlapArea(saved, display.workArea)
-      if (ov.w >= MIN_VISIBLE_OVERLAP_W && ov.h >= MIN_VISIBLE_OVERLAP_H && ov.area > bestArea) {
-        bestArea = ov.area
-        chosenWorkArea = display.workArea
-        visibleOnSavedDisplay = true
-      }
-    }
-  }
-
-  const area = chosenWorkArea ?? displays[0]?.workArea ?? matched!.workArea
-
-  if (!visibleOnSavedDisplay) {
-    const maxWidth = Math.max(MIN_WINDOW_WIDTH, area.width)
-    const maxHeight = Math.max(MIN_WINDOW_HEIGHT, area.height)
-    const width = Math.min(safeWidth, maxWidth)
-    const height = Math.min(safeHeight, maxHeight)
-    return {
-      x: Math.round(area.x + Math.max(0, (area.width - width) / 2)),
-      y: Math.round(area.y + Math.max(0, (area.height - height) / 2)),
-      width,
-      height,
-    }
-  }
-
-  return clampBoundsToWorkArea(saved, area)
+  return resolveClampedDisplayBounds(saved, displays, matched, primary)
 }
 
 export function readWindowState(file: string): PersistedWindowState | null {
@@ -232,7 +156,12 @@ export function attachWindowStatePersistence(deps: {
       const displays = deps.screen.getAllDisplays()
       if (saved !== null) {
         const matched = displays.length > 0 ? deps.screen.getDisplayMatching(saved.bounds) : null
-        const clamped = clampWindowBounds(saved.bounds, displays, matched)
+        const clamped = clampWindowBounds(
+          saved.bounds,
+          displays,
+          matched,
+          () => deps.screen.getPrimaryDisplay(),
+        )
         deps.window.setBounds(clamped)
         if (saved.maximized) {
           deps.window.once('ready-to-show', () => {

@@ -44,7 +44,8 @@ import { projectNodesForSelectedBranches } from './session-branch-projection.js'
 import { SessionEmptyState } from './session-empty-state.js'
 import { SessionHistoryBanner } from './session-history-banner.js'
 import { MessageFlagBadge } from './session-message-flag.js'
-import { ReasoningDisclosure, stripInjectedUserContext, UserMessageItem } from './session-message-items.js'
+import { ReasoningDisclosure, sanitizeQueuedPreviewText, stripInjectedUserContext, UserMessageItem } from './session-message-items.js'
+import { formatSettledThinkDuration, UnifiedTurnTrace } from './unified-turn-trace.js'
 import type { SideChatLocalController } from './side-chat-local-state.js'
 import { SessionQueuedFollowUpSlots } from './session-queued-followup-slot.js'
 import { SessionReplyActions } from './session-reply-actions.js'
@@ -193,11 +194,18 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
   const [toggledReasoningIndices, setToggledReasoningIndices] = useState<ReadonlySet<number>>(() => new Set())
   const isReasoningExpanded = (idx: number): boolean => foldReplyProcess ? toggledReasoningIndices.has(idx) : !toggledReasoningIndices.has(idx)
   const [selectedBranchPosByRef, setSelectedBranchPosByRef] = useState<Readonly<Record<string, number>>>({})
+  const [liveElapsedSeconds, setLiveElapsedSeconds] = useState(0)
+  const isLiveRunning = execution === 'executing' && streamPhase !== 'settling'
   useEffect(() => {
     setExpandedOlderKeys(new Set())
     setToggledReasoningIndices(new Set())
     setSelectedBranchPosByRef({})
   }, [matterRef])
+  useEffect(() => {
+    if (!isLiveRunning) { setLiveElapsedSeconds(0); return undefined }
+    const timer = globalThis.setInterval(() => setLiveElapsedSeconds((prev) => prev + 1), 1000)
+    return () => globalThis.clearInterval(timer)
+  }, [isLiveRunning])
   const projectedNodes = useMemo(
     () => projectNodesForSelectedBranches(nodes, sessionEdits, selectedBranchPosByRef),
     [nodes, sessionEdits, selectedBranchPosByRef],
@@ -333,12 +341,21 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
     </div>
   )
 
+  const formatAnswerDuration = (node: Extract<ConversationNode, { kind: 'answer' }>): string | null => {
+    const matchedTurn = node.turn === null ? undefined : turns.find((item) => item.turn === node.turn)
+    const turnMs = matchedTurn?.startedAt != null && matchedTurn?.endedAt != null && matchedTurn.endedAt >= matchedTurn.startedAt
+      ? matchedTurn.endedAt - matchedTurn.startedAt
+      : null
+    return formatSettledThinkDuration(turnMs ?? turnProcess?.durationMs ?? null)
+  }
+
   const renderAnswer = (node: Extract<ConversationNode, { kind: 'answer' }>, allowActions: boolean): ReactNode => {
     const isLast = allowActions && node.key === lastAnswerKey
     const flagged = isLast && assistantFlagged
     const forkTurn = node.turn ?? Math.max(0, turns.length - 1)
     const showAdvisorNote = isLast && (node.mgtAdvisor === true || isMgtAdvisor)
     const tokenWarning = isLast ? (node.localTokenWarning ?? null) : null
+    const durationText = isLast ? formatAnswerDuration(node) : null
     return <div className="assistant-message sage-chat-answer msg-assistant-editorial">
       {renderAssistantHeading(formatAnswerTime(node), <>
         {flagged ? <MessageFlagBadge pending={assistantFlagPending} /> : null}
@@ -360,6 +377,7 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
           {...(matterRef === undefined ? {} : { matterRef })}
           sessionId={sessionId}
           forkTurn={forkTurn}
+          durationText={durationText}
           flagControls={flagControls}
           assistantTurn={assistantTurn}
           assistantFlagged={assistantFlagged}
@@ -519,11 +537,20 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
                     ? <ThinkingDot className="sage-status-dot" />
                     : null,
                 )}
-                {streamingReasoning.map((block, position) => <ReasoningDisclosure
-                  key={block.index} block={block}
-                  expanded={isReasoningExpanded(block.index)}
-                  onToggle={() => toggleReasoningBlock(block.index)}
-                  running={execution === 'executing' && streamPhase !== 'settling' && position === streamingReasoning.length - 1} />)}
+                {streamingReasoning.length > 0
+                  ? <UnifiedTurnTrace
+                    status={isLiveRunning ? { type: 'running' } : { type: 'complete' }}
+                    headline={isLiveRunning ? '正在思考' : '已完成'}
+                    reasoningBlocks={streamingReasoning}
+                    elapsedSeconds={liveElapsedSeconds}
+                    durationMs={turnProcess?.durationMs ?? null}
+                    knowledgeRefCount={knowledgeCoverage?.sources.length ?? 0}
+                    hasAnswerText={streaming !== null && streaming !== ''}
+                    expandedReasoningIndices={toggledReasoningIndices}
+                    foldReplyProcess={foldReplyProcess}
+                    onToggleReasoningBlock={toggleReasoningBlock}
+                  />
+                  : null}
                 {streaming !== null && streaming !== ''
                   ? <div className={streamPhase === 'streaming' ? 'reply-body sage-streaming-cursor' : 'reply-body'}>
                     <MarkdownText text={streaming} verifiedUrls={verifiedToolUrls} {...(onOpenExternal === undefined ? {} : { onOpenExternal })} />
@@ -593,7 +620,7 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
         : null}
       <ControlItemList label="待继续输入"
         items={pending.map((item) => ({
-          id: item.itemId, text: item.text,
+          id: item.itemId, text: sanitizeQueuedPreviewText(item.text),
           badge: { pending: '待继续', dispatching: '派发中', submitted: '已提交', consumed: '已消费' }[item.state],
           editable: item.editable,
           removable: item.state !== 'consumed',
@@ -618,7 +645,7 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
           const truncated = occurrence.truncated === true
           const queued = occurrence.position === 'queued'
           return {
-            id: occurrence.queueItemId, text: occurrence.preview,
+            id: occurrence.queueItemId, text: sanitizeQueuedPreviewText(occurrence.preview),
             badge: { queued: '排队', steering: '插队', context: '上下文' }[occurrence.position],
             scopeNote: queueKnowledgeScopes[occurrence.queueItemId] ?? '提交时的知识范围未知（历史排队项）',
             editable: queued && !truncated && !integrityUnknown,

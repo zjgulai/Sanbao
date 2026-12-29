@@ -211,7 +211,7 @@ export function loadDeepseekCatalogModels(
     const applyFallback = (): void => {
       const models = BUILTIN_DEEPSEEK_FALLBACK_MODELS.map(model => ({ id: model.id, name: model.name }))
       setDeepseekRead({ kind: 'read', models })
-      setCheckedModels(previous => (previous === null || previous.length === 0 ? models.map(model => model.id) : previous))
+      setCheckedModels(previous => reconcileDeepseekModelIds(previous, models))
     }
     if (outcome.kind !== 'read') {
       if (options?.allowFallback === true) { applyFallback(); return }

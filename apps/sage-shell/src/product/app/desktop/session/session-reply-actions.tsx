@@ -39,7 +39,7 @@ function summarizeNoteTitle(text: string, matterRef?: string): string {
  *  so the flat transcript path and the turn-stream path render ONE implementation. Menu-open,
  *  note and feedback-request state stay with the view (the flag toggle writes the same note). */
 export function SessionReplyActions({
-  text, matterRef, sessionId, forkTurn,
+  text, matterRef, sessionId, forkTurn, durationText = null,
   flagControls, assistantTurn, assistantFlagged, onToggleAssistantFlag,
   onSideChatChanged, onOpenSideChat, sideChatLocal, onSuggest, onRegenerate, defaultKnowledgeBaseId,
   menuOpen, onMenuOpenChange, note, onNote, feedbackRequestId, onFeedbackRequestId,
@@ -49,6 +49,7 @@ export function SessionReplyActions({
   readonly sessionId?: string | null
   /** The fork provenance's turn number — the durable turn when the stream knows it. */
   readonly forkTurn: number
+  readonly durationText?: string | null
   readonly flagControls: boolean
   readonly assistantTurn: number | null
   readonly assistantFlagged: boolean
@@ -120,13 +121,17 @@ export function SessionReplyActions({
           <Icon name="refresh" size={16} /><span className="icon-button-text">重新生成</span>
         </button>
       )}
-      <button type="button" className="icon-button" aria-label="追问此回复" onClick={triggerFollowUp}>
+      <button type="button" className="icon-button" aria-label="侧边追问" title="侧边追问"
+        onClick={(event) => {
+          if (onOpenSideChat !== undefined) onOpenSideChat(event.currentTarget)
+          else triggerFollowUp()
+        }}>
         <Icon name="chat" size={16} /><span className="icon-button-text">追问</span>
       </button>
       <button type="button" className="icon-button" aria-label="存为成果" onClick={saveReplyToKnowledgeBase}>
         <Icon name="file" size={16} /><span className="icon-button-text">存为成果</span>
       </button>
-      <button type="button" className="icon-button" aria-label="评价回复"
+      <button type="button" className="icon-button" aria-label="评价回复" title="评价回复"
         onClick={() => {
           void submitDesktopFeedback({ text: `评价回复：${text.slice(0, 120) || '空回复'}` }).then((outcome) => {
             if (outcome.kind === 'accepted') {
@@ -136,8 +141,8 @@ export function SessionReplyActions({
               onNote('暂不能保存评价，请稍后重试。')
             }
           })
-        }}><Icon name="chat" size={16} /><span className="icon-button-text">评价</span></button>
-      <button type="button" className="icon-button" aria-label="从回复新建侧聊"
+        }}><Icon name="chat" size={14} /></button>
+      <button type="button" className="icon-button" aria-label="从回复新建侧聊" title="从回复新建侧聊"
         disabled={sideChatBusy}
         aria-disabled={sideChatBusy || undefined}
         onClick={(event) => {
@@ -163,7 +168,7 @@ export function SessionReplyActions({
               onNote(explainRefusal('新建侧聊没成功', outcome.code))
             }
           }).finally(() => { sideChatLocal?.update(state => ({ ...state, busyKey: null })) })
-        }}><Icon name="fork" size={16} /></button>
+        }}><Icon name="fork" size={14} /></button>
       <div className="reply-more-wrap">
         <button type="button" className="icon-button" aria-label="更多回复操作"
           aria-expanded={menuOpen}
@@ -228,6 +233,9 @@ export function SessionReplyActions({
           </div>
           : null}
       </div>
+      {durationText !== null && durationText.trim() !== ''
+        ? <span className="reply-tail-elapsed">{durationText}</span>
+        : null}
     </div>
     {note !== '' ? <p className="control-note" role="status">{note}
       {feedbackRequestId !== null

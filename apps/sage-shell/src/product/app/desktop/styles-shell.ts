@@ -435,4 +435,11 @@ position: relative; display: flex; align-items: center; flex-wrap: nowrap; gap: 
     .experts-tools-side { flex-wrap: wrap; }
   }
 }`,
+  `.sage-desktop * { scrollbar-color: transparent transparent; }
+.sage-desktop *:hover, .sage-desktop *:focus-within { scrollbar-color: color-mix(in oklab, var(--sage-muted) 38%, transparent) transparent; }
+.sage-desktop ::-webkit-scrollbar { width: 6px; height: 6px; }
+.sage-desktop ::-webkit-scrollbar-track { background: transparent; }
+.sage-desktop ::-webkit-scrollbar-thumb { background: transparent; border-radius: 999px; }
+.sage-desktop *:hover::-webkit-scrollbar-thumb, .sage-desktop *:focus-within::-webkit-scrollbar-thumb { background: color-mix(in oklab, var(--sage-muted) 38%, transparent); }
+.sage-desktop ::-webkit-scrollbar-thumb:hover { background: color-mix(in oklab, var(--sage-muted) 58%, transparent); }`,
 ].join('\n')

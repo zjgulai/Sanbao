@@ -570,14 +570,20 @@ describe('ADR-0339: the wired models pane', () => {
     expect(container.textContent).toContain('模型范围已保存（2 个模型）')
   })
 
-  it('ADR-0344: the DeepSeek submit stays disabled with an unreadable directory or zero checked models', async () => {
+  it('ADR-0344 / ADR-0733: unreadable directory falls back with built-in DeepSeek models checked, and zero checked models keeps submit disabled', async () => {
     const degraded = stubController({ catalog: async () => ({ kind: 'unavailable', code: 'bridge-provider-unavailable' }) })
     const first = await mount(degraded.controller)
     const form = await openDeepseekForm(first.container)
+    await act(async () => {})
     click(form.querySelector<HTMLButtonElement>('[aria-label="选择模型"]')!)
     await act(async () => {})
     const menu = form.querySelector('[role="menu"][aria-label="选择模型"]') as HTMLElement
-    expect(menu.textContent).toContain('模型目录读取失败')
+    expect(menu.textContent).toContain('DeepSeek-V4.1-Flash')
+    expect(menu.textContent).toContain('DeepSeek-V4-Pro')
+    const items = Array.from(menu.querySelectorAll('[role="menuitemcheckbox"]')) as HTMLElement[]
+    expect(items.every(el => el.getAttribute('aria-checked') === 'true')).toBe(true)
+    click(items[0]!) // 全选 toggles off all checked models
+    expect(menu.querySelectorAll('[role="menuitemcheckbox"][aria-checked="true"]')).toHaveLength(0)
     type(form, 'API Key', 'sk-deepseek-spec-0123456789')
     expect(button(form, '校验并添加模型').disabled).toBe(true)
 
@@ -592,7 +598,7 @@ describe('ADR-0339: the wired models pane', () => {
     expect(button(form2, '校验并添加模型').disabled).toBe(true)
   })
 
-  it('P1-1: cold-root DeepSeek test ok and fallback catalog unlock [保存模型] with built-in models', async () => {
+  it('P1-1 / ADR-0733: cold-root DeepSeek eager fallback unlocks 1-click [保存模型] with built-in models and preserves test ok', async () => {
     const stub = stubController({
       catalog: async () => ({ kind: 'unavailable', code: 'bridge-provider-unavailable' }),
       testDraftConnection: async () => ({
@@ -608,7 +614,7 @@ describe('ADR-0339: the wired models pane', () => {
     const form = await openDeepseekForm(container)
     await act(async () => {})
     type(form, 'API Key', 'sk-deepseek-cold-0123456789')
-    expect(button(form, '校验并添加模型').disabled).toBe(true)
+    expect(button(form, '校验并添加模型').disabled).toBe(false)
     await act(async () => { button(form, '测试连接').click() })
     expect(button(form, '校验并添加模型').disabled).toBe(false)
     await act(async () => { button(form, '校验并添加模型').click() })

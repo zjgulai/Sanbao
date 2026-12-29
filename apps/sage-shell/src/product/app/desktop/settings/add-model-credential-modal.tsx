@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { StatusDot, type StatusDotTone } from '../ui/atelier-primitives.js'
 import { Modal } from '../ui/dialog.js'
@@ -63,6 +63,7 @@ export interface AddModelCredentialModalProps {
   readonly checkedModels: readonly string[] | null
   readonly setCheckedModels: (updater: (previous: readonly string[] | null) => readonly string[] | null) => void
   readonly onLoadDeepseekModels: () => void
+  readonly onPrefetchDeepseekModels?: () => void
   readonly onDeepseekModelsResolved?: (models: readonly { readonly id: string; readonly name: string }[]) => void
   readonly keyDraft: string
   readonly setKeyDraft: (keyDraft: string) => void
@@ -109,6 +110,7 @@ export function AddModelCredentialModal(props: AddModelCredentialModalProps): Re
     checkedModels,
     setCheckedModels,
     onLoadDeepseekModels,
+    onPrefetchDeepseekModels,
     onDeepseekModelsResolved,
     keyDraft,
     setKeyDraft,
@@ -129,6 +131,17 @@ export function AddModelCredentialModal(props: AddModelCredentialModalProps): Re
   const [connectionName, setConnectionName] = useState(editRoute?.displayName ?? '')
   const [testingConn, setTestingConn] = useState(false)
   const [testReceipt, setTestReceipt] = useState<TestReceipt>(null)
+  const deepseekPrefetchAttemptedRef = useRef(false)
+  useEffect(() => {
+    if (provider !== 'deepseek' || modelRoutes === undefined) {
+      deepseekPrefetchAttemptedRef.current = false
+      return
+    }
+    if (deepseekRead !== null || deepseekPrefetchAttemptedRef.current) return
+    deepseekPrefetchAttemptedRef.current = true
+    if (onPrefetchDeepseekModels !== undefined) onPrefetchDeepseekModels()
+    else onLoadDeepseekModels()
+  }, [provider, deepseekRead, modelRoutes, onPrefetchDeepseekModels, onLoadDeepseekModels])
 
   const activeQuickId: (typeof QUICK_PROVIDERS)[number]['id'] | null =
     catalogRoute === 'openai'

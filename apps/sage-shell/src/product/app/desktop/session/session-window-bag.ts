@@ -1,6 +1,15 @@
 import { SAGE_SETTINGS_PATH } from '../../../contracts.js'
+import {
+  consumeLocalDraftTextsForRecovery,
+  MAX_LOCAL_DRAFT_CHARS,
+  readSessionWindowBag,
+  resetLocalDraftStoreForTest,
+  writeAllLocalDrafts,
+  writeSessionWindowBag,
+} from './local-draft-store.js'
 
-const WINDOW_SETTINGS_PREFIX = 'sage-settings-session:'
+export { readSessionWindowBag, writeSessionWindowBag }
+
 let observedSessionToggles: Record<string, boolean> = {}
 let authoritativeGeneralToggles: Record<string, boolean> = {}
 let shortcutSessionCustom: Record<string, string> = {}
@@ -24,30 +33,6 @@ export function hydrateSessionWindowBagFromGeneral(general: object): void {
       authoritativeGeneralToggles[label] = val
     }
   }
-}
-
-export function readSessionWindowBag(): Record<string, unknown> {
-  try {
-    if (typeof window !== 'undefined' && typeof window.name === 'string' && window.name !== '') {
-      const raw = window.name.startsWith(WINDOW_SETTINGS_PREFIX)
-        ? window.name.slice(WINDOW_SETTINGS_PREFIX.length)
-        : window.name
-      const parsed: unknown = JSON.parse(raw)
-      if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        return parsed as Record<string, unknown>
-      }
-    }
-  } catch {}
-  return {}
-}
-
-export function writeSessionWindowBag(patch: Record<string, unknown>): void {
-  try {
-    if (typeof window !== 'undefined') {
-      const prev = readSessionWindowBag()
-      window.name = WINDOW_SETTINGS_PREFIX + JSON.stringify({ ...prev, ...patch })
-    }
-  } catch {}
 }
 
 function syncFromWindowName(): void {
@@ -120,7 +105,64 @@ const QUEUE_SCOPE_RECOVERY_KEY = 'sageQueueScopeRecovery'
 const MAX_RECOVERY_DRAFTS = 16
 const MAX_RECOVERY_QUEUE_SCOPES = 32
 const MAX_QUEUE_SCOPE_CHARS = 400
-const MAX_RECOVERY_DRAFT_CHARS = 8_192
+const MAX_RECOVERY_DRAFT_CHARS = MAX_LOCAL_DRAFT_CHARS
+export const MAX_UI_SESSION_DRAFT_ENTRY_BYTES = 900
+export const MAX_UI_SESSION_REQUEST_BYTES = 3_400
+
+const utf8Encoder = new TextEncoder()
+
+function utf8ByteLength(value: string): number {
+  return utf8Encoder.encode(value).byteLength
+}
+
+function filterUiSessionDrafts(drafts: Readonly<Record<string, string>>): Record<string, string> {
+  const filtered: Record<string, string> = {}
+  let count = 0
+  for (const [key, value] of Object.entries(drafts)) {
+    if (count >= MAX_RECOVERY_DRAFTS) break
+    if (key === '' || key.length > 128 || typeof value !== 'string' || value === '') continue
+    if (utf8ByteLength(value) > MAX_UI_SESSION_DRAFT_ENTRY_BYTES) continue
+    filtered[key] = value
+    count += 1
+  }
+  return filtered
+}
+
+function stripOversizedDraftsForRequest(patch: DurableUiSessionPatch): DurableUiSessionPatch | null {
+  const next: {
+    draftsByMatter?: Record<string, string>
+    commandRecents?: readonly string[]
+    sidebarCollapsed?: boolean
+    expandedSidebarGroups?: readonly string[]
+  } = { ...patch }
+
+  if (patch.draftsByMatter !== undefined) {
+    const rawCount = Object.keys(patch.draftsByMatter).length
+    const filtered = filterUiSessionDrafts(patch.draftsByMatter)
+    if (rawCount > 0 && Object.keys(filtered).length === 0) {
+      delete next.draftsByMatter
+    } else {
+      next.draftsByMatter = filtered
+    }
+  }
+
+  const encode = () => JSON.stringify({ family: 'uiSession', patch: next })
+  if (utf8ByteLength(encode()) > MAX_UI_SESSION_REQUEST_BYTES && next.draftsByMatter !== undefined) {
+    const mutable = { ...next.draftsByMatter }
+    const keysBySizeDesc = Object.keys(mutable).sort((a, b) => utf8ByteLength(mutable[b]!) - utf8ByteLength(mutable[a]!))
+    for (const key of keysBySizeDesc) {
+      delete mutable[key]
+      if (Object.keys(mutable).length === 0) {
+        delete next.draftsByMatter
+      } else {
+        next.draftsByMatter = mutable
+      }
+      if (utf8ByteLength(encode()) <= MAX_UI_SESSION_REQUEST_BYTES) break
+    }
+  }
+
+  return Object.keys(next).length === 0 ? null : next
+}
 
 export interface PersistedUiChromeState {
   readonly sidebarCollapsed?: boolean
@@ -162,6 +204,7 @@ export function resetBootUiSessionConsumedForTest(): void {
     uiSessionFlushTimer = null
   }
   pendingUiSessionPatch = {}
+  resetLocalDraftStoreForTest()
 }
 
 export function readBootCommandRecents(): readonly string[] {
@@ -185,12 +228,16 @@ export async function persistUiSessionPatchNow(
   patch: DurableUiSessionPatch,
   fetcher: typeof fetch = fetch,
 ): Promise<boolean> {
+  const safePatch = stripOversizedDraftsForRequest(patch)
+  if (safePatch === null) return false
   try {
+    const body = JSON.stringify({ family: 'uiSession', patch: safePatch })
+    if (utf8ByteLength(body) > MAX_UI_SESSION_REQUEST_BYTES) return false
     const response = await fetcher(SAGE_SETTINGS_PATH, {
       method: 'POST',
       cache: 'no-store',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ family: 'uiSession', patch }),
+      body,
     })
     if (!response.ok) return false
     const receipt: unknown = await response.json()
@@ -225,20 +272,28 @@ export function buildBoundedDraftRecord(drafts: ReadonlyMap<string, string>): Re
 }
 
 /**
- * UX-W3-1 + ADR-0642 (SRG-03): flush per-matter draft text on pagehide/beforeunload AND schedule
- * sealed `sage.settings.v1` `uiSession` persistence across full app restarts. Zero localStorage.
+ * UX-W3-1 + ADR-0642 (SRG-03) + D95-R3-02 (ADR-0733): persist all drafts locally (up to 65,536 chars
+ * via `local-draft-store.ts`) and only sync short entries (`<= 900 B` UTF-8) into `/.sage/settings`.
  */
 export function writeDraftRecoveryBag(drafts: ReadonlyMap<string, string>): void {
-  const entries = buildBoundedDraftRecord(drafts)
-  const count = Object.keys(entries).length
-  writeSessionWindowBag({ [DRAFT_RECOVERY_KEY]: count > 0 ? entries : null })
+  writeAllLocalDrafts(drafts)
+  writeSessionWindowBag({ [DRAFT_RECOVERY_KEY]: null })
 }
 
 export function schedulePersistDraftsToUiSession(drafts: ReadonlyMap<string, string>): void {
-  schedulePersistUiSessionPatch({ draftsByMatter: buildBoundedDraftRecord(drafts) })
+  writeAllLocalDrafts(drafts, { persistWindowName: false })
+  const bounded = filterUiSessionDrafts(buildBoundedDraftRecord(drafts))
+  if (Object.keys(bounded).length === 0 && drafts.size > 0) return
+  schedulePersistUiSessionPatch({ draftsByMatter: bounded })
 }
 
 export function consumeDraftRecoveryBag(): Record<string, string> {
+  const localRestored = consumeLocalDraftTextsForRecovery()
+  if (Object.keys(localRestored).length > 0) {
+    writeSessionWindowBag({ [DRAFT_RECOVERY_KEY]: null })
+    bootDraftConsumed = true
+    return localRestored
+  }
   const bag = readSessionWindowBag()
   const raw = bag[DRAFT_RECOVERY_KEY]
   if (raw !== null && raw !== undefined && typeof raw === 'object' && !Array.isArray(raw)) {

@@ -71,7 +71,21 @@ export function stripInjectedUserContext(raw: string): {
     hadInjectedTag = true
     return ''
   })
+  // D95-R3-01: strip truncated/unclosed <sage_*> tail blocks and dangling tag prefixes.
+  working = working.replace(/\n?<sage_([a-z0-9_]+)(?:\s[^>]*)?>[\s\S]*$/giu, () => {
+    hadInjectedTag = true
+    return ''
+  })
+  working = working.replace(/\n?<sage_[a-z0-9_]*(?:\s[^>]*)?$/giu, () => {
+    hadInjectedTag = true
+    return ''
+  })
   working = working.replace(/<\/?sage_[a-z0-9_]+(?:\s[^>]*)?>/giu, () => {
+    hadInjectedTag = true
+    return ''
+  })
+  // D95-R3-01: strip truncated/unclosed 【EffectiveContext... fragments (preserve closed legacy head headers).
+  working = working.replace(/\n?【EffectiveContext(?![^】]*】)[\s\S]*$/u, () => {
     hadInjectedTag = true
     return ''
   })
@@ -91,6 +105,15 @@ export function stripInjectedUserContext(raw: string): {
     ? resolvedEc[2]!.trim().split(',').map((item) => item.trim()).filter(Boolean)
     : []
   return { displayUserText, ecHash, ecSources }
+}
+
+/** D95-R3-01: sanitize queued follow-up / pending preview text so injected tags never leak. */
+export function sanitizeQueuedPreviewText(raw: string): string {
+  const cleaned = stripInjectedUserContext(raw).displayUserText
+    .replace(/【EffectiveContext[\s\S]*$/u, '')
+    .replace(/\s+/gu, ' ')
+    .trim()
+  return cleaned !== '' ? cleaned : '（排队补充指令）'
 }
 
 export const UserMessageItem = memo(function UserMessageItem({

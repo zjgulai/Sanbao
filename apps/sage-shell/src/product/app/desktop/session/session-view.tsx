@@ -57,6 +57,8 @@ import type { SessionControlResult } from './session-controls.js'
 import type { DesktopSessionEditRecord } from './session-edits.js'
 import { useSessionMessageFlags } from './session-message-flag.js'
 import { readGeneralToggle } from '../settings/settings-view.js'
+import { postMemory } from '../settings/memory-directory.js'
+import { dispatchSessionNativeContextAction, useNativeContextActionListener, useRightPaneCoordinator } from './stage/right-pane-coordinator.js'
 
 import { recordRelayFailure } from '../../../models/relay-hub-engine.js'
 
@@ -224,16 +226,21 @@ export function DesktopSessionView({
   const [sideChatSelection, setSideChatSelection] = useState<string | null>(null)
   const sideChatLocal = useSideChatLocalState(matterRef)
   const sideChatOpener = useRef<{ node: HTMLElement | null; matterRef: string | undefined } | null>(null)
-  const openSideChat = (opener?: HTMLElement) => {
+  const stage = useArtifactStageController({ matterRef, defaultArtifactTitle: artifacts?.state === 'read' ? artifacts.cards[0]?.name : undefined })
+  const rightPane = useRightPaneCoordinator({ onExternalClose: () => { setSideChatDrawerOpen(false); if (stage.open) stage.closeStage(); onArtifactClose?.() } })
+  const openSideChat = (opener?: HTMLElement, explicitSelection?: string) => {
     if (!sideChatLocal.isCurrent()) return
     preserveScrollBeforeLayout()
-    const sel = typeof window !== 'undefined' ? window.getSelection()?.toString().trim() ?? '' : ''
+    if (stage.open) stage.closeStage()
+    onArtifactClose?.(); rightPane.claim('side-chat')
+    const sel = explicitSelection !== undefined ? explicitSelection.trim() : (typeof window !== 'undefined' ? window.getSelection()?.toString().trim() ?? '' : '')
     setSideChatSelection(sel !== '' ? sel : null)
     const active = opener ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null)
     sideChatOpener.current = { node: active?.closest('.reply-more-wrap')?.querySelector<HTMLElement>('button[aria-label="更多回复操作"]') ?? active, matterRef }
     setRailClosed(false); setSideChatOpenTick(value => value + 1); setSideChatDrawerOpen(true)
   }
-  const closeSideChat = () => setSideChatDrawerOpen(false)
+  const closeSideChat = () => { setSideChatDrawerOpen(false); rightPane.release('side-chat') }
+  useEffect(() => { if (stage.open) { setSideChatDrawerOpen(false); rightPane.claim('artifact-stage') } }, [stage.open, rightPane.claim])
   useEffect(() => {
     if (sideChatDrawerOpen) return
     const opener = sideChatOpener.current
@@ -248,7 +255,8 @@ export function DesktopSessionView({
   const [subRuns, setSubRuns] = useState<DesktopSubRuns | null>(null)
   const [workflowIntakeTitle, setWorkflowIntakeTitle] = useState<string | null>(initialWorkflowIntakeTitle)
   const [, bumpFallbackDock] = useState(0)
-  const stage = useArtifactStageController({ matterRef, defaultArtifactTitle: artifacts?.state === 'read' ? artifacts.cards[0]?.name : undefined })
+  const ctxDeps = { onSuggest, saveMemory: (content: string) => postMemory({ action: 'item-create', category: 'lessons', content }), onNote: setReplyNote, explainError: explainRefusal }
+  useNativeContextActionListener({ onSideChatSelection: (t) => dispatchSessionNativeContextAction('side-chat-selection', t, { ...ctxDeps, hasMatterSideChats: matterRef !== undefined && sideChats !== null, onOpenSideChatWithText: (s) => openSideChat(undefined, s) }), onSaveLongTermMemory: (t) => dispatchSessionNativeContextAction('save-long-term-memory', t, { ...ctxDeps, hasMatterSideChats: false, onOpenSideChatWithText: () => undefined }) })
 
   const seenDockPendingIdsRef = useRef<Set<string>>(new Set())
   const dismissedDockLapsedRef = useRef<Set<string>>(new Set())

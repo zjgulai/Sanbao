@@ -7,7 +7,7 @@ import type { DesktopWorkspaceMutationOutcome } from './workspace/workspace-muta
 import type { Page } from './desktop-home-content.js'
 import type { DevicePreferencesController } from './settings/device-preferences.js'
 import type { SettingsNavPaneId } from './settings/settings-nav-schema.js'
-import { Icon, SageBrandLogo } from './ui/icons.js'
+import { Icon } from './ui/icons.js'
 import { MenuSurface } from './ui/menu-surface.js'
 import type { DesktopAppUpdaterStatus } from './client/client-readout-parsers.js'
 import type { DesktopReadState } from './session/session-controller.js'
@@ -19,6 +19,8 @@ import { attentionBadgeForMatter, SidebarAttention, type DesktopAttentionItem, t
 import { AccountEntry, type DesktopAccountState } from './ui/sidebar-account-entry.js'
 import type { DesktopMonitorSummary } from './ui/sidebar-usage-entry.js'
 import { NO_SIDEBAR_OVERLAY, SidebarOverlayDialogs, type SidebarOverlay } from './ui/sidebar-overlay-dialogs.js'
+import { resolveMatterSubAgents, SidebarSubAgentTree, type SidebarSubAgentEntry } from './ui/sidebar-subagent-tree.js'
+import type { DesktopSubRun } from './lifecycle-actions.js'
 import { workspaceGlyph, workspaceTone } from './workspace/workspace-appearance.js'
 
 export { AccountEntry, type DesktopAccountState } from './ui/sidebar-account-entry.js'
@@ -123,7 +125,7 @@ export function workspaceSummaryOf(state: DesktopReadState): WorkspaceSummaryCar
   return entry === undefined ? { bound: false } : { bound: true, workspaceId: entry.workspaceId, title: entry.title, path: entry.path }
 }
 
-export function Sidebar({ page, hasActiveMatter, navigate, account, preferences, workspaceId, workspaceTitle, searchTrigger, monitor, diagnostics, inboxCount, inProgressCount, attention, onSelectAttention, onOpenUsage, onOpenSettingsPane, matterGroups, onOpenMatter, onOpenWorkspace, onWorkspaceMutate, onMatterAction, onMatterBatch, onNewInWorkspace }: { readonly page: Page; /** Wave U2: when a workspace matter session is active, suppress nav active highlight for single-active mutual exclusion. */ readonly hasActiveMatter?: boolean; readonly navigate: (page: Page) => void; readonly account: DesktopAccountState; readonly preferences: DevicePreferencesController; readonly workspaceId?: string; /** P7-O3: the bound workspace's real title; undefined = not yet read (never the literal fallback). */ readonly workspaceTitle?: string; readonly searchTrigger?: RefObject<HTMLButtonElement | null>; readonly monitor?: DesktopMonitorSummary; readonly diagnostics?: { readonly appVersion?: string | null; readonly build?: { readonly distribution: string; readonly trialBuild: boolean } | null; readonly dataRoot?: string | null; readonly harnessVersion: string | null; readonly profileGeneration: string | null; readonly manifestSha256Short: string | null; readonly updater?: DesktopAppUpdaterStatus | undefined }; /** ADR-0438 D8: the 收件 badge is the待处理 total and the 进行中 badge is the in-progress count. Both are the SAME `matterList.counts` the workspace page shows — one source, so the two surfaces can never disagree. `null` = not read yet, which renders no badge rather than a fabricated 0. */ readonly inboxCount?: number | null; readonly inProgressCount?: number | null; readonly attention?: DesktopAttentionSummary | null; readonly onSelectAttention?: (item: DesktopAttentionItem) => void; readonly onOpenUsage?: () => void; readonly onOpenSettingsPane?: (pane: SettingsNavPaneId) => void; /** Frame 03 workspace tree; undefined = matter list unread (bound-workspace row fallback stays). */ readonly matterGroups?: readonly SidebarMatterGroup[]; readonly onOpenMatter?: (matterRef: string) => void; readonly onOpenWorkspace?: (workspaceId: string) => void
+export function Sidebar({ page, hasActiveMatter, navigate, account, preferences, workspaceId, workspaceTitle, searchTrigger, monitor, diagnostics, inboxCount, inProgressCount, attention, onSelectAttention, onOpenUsage, onOpenSettingsPane, matterGroups, onOpenMatter, onOpenWorkspace, onWorkspaceMutate, onMatterAction, onMatterBatch, onNewInWorkspace, subRunsByMatter, onOpenSubRun }: { readonly page: Page; /** Wave U2: when a workspace matter session is active, suppress nav active highlight for single-active mutual exclusion. */ readonly hasActiveMatter?: boolean; readonly navigate: (page: Page) => void; readonly account: DesktopAccountState; readonly preferences: DevicePreferencesController; readonly workspaceId?: string; /** P7-O3: the bound workspace's real title; undefined = not yet read (never the literal fallback). */ readonly workspaceTitle?: string; readonly searchTrigger?: RefObject<HTMLButtonElement | null>; readonly monitor?: DesktopMonitorSummary; readonly diagnostics?: { readonly appVersion?: string | null; readonly build?: { readonly distribution: string; readonly trialBuild: boolean } | null; readonly dataRoot?: string | null; readonly harnessVersion: string | null; readonly profileGeneration: string | null; readonly manifestSha256Short: string | null; readonly updater?: DesktopAppUpdaterStatus | undefined }; /** ADR-0438 D8: the 收件 badge is the待处理 total and the 进行中 badge is the in-progress count. Both are the SAME `matterList.counts` the workspace page shows — one source, so the two surfaces can never disagree. `null` = not read yet, which renders no badge rather than a fabricated 0. */ readonly inboxCount?: number | null; readonly inProgressCount?: number | null; readonly attention?: DesktopAttentionSummary | null; readonly onSelectAttention?: (item: DesktopAttentionItem) => void; readonly onOpenUsage?: () => void; readonly onOpenSettingsPane?: (pane: SettingsNavPaneId) => void; /** Frame 03 workspace tree; undefined = matter list unread (bound-workspace row fallback stays). */ readonly matterGroups?: readonly SidebarMatterGroup[]; readonly onOpenMatter?: (matterRef: string) => void; readonly onOpenWorkspace?: (workspaceId: string) => void
   /** Figma 24 「…」菜单的真实写路径：rename/delete 走 workspace/mutate；未提供时菜单不渲染。 */
   readonly onWorkspaceMutate?: (request: WorkspaceMutationRequest) => Promise<DesktopWorkspaceMutationOutcome>
   /** Figma 25 任务行交互：右键菜单/双击重命名/悬停归档/置顶分区的写路径；未提供时全部不渲染。 */
@@ -133,6 +135,9 @@ export function Sidebar({ page, hasActiveMatter, navigate, account, preferences,
   readonly onMatterBatch?: (operation: 'pin' | 'unpin' | 'mark-read' | 'mark-unread', targets: readonly string[]) => Promise<MatterAdminActionResult>
   /** F01 / Figma 24: 笔形按钮「在此工作区新建任务」（⌘⇧N）。 */
   readonly onNewInWorkspace?: (workspaceKey: string, label: string) => void
+  /** Loop 01: optional 1-level sub-agent child sessions keyed by parent matterRef. */
+  readonly subRunsByMatter?: Readonly<Record<string, readonly DesktopSubRun[]>>
+  readonly onOpenSubRun?: (matterRef: string, subSessionId: string) => void
 }): ReactNode {
   const [collapsed, setCollapsed] = useState(() => consumeUiChromeRecoveryField('sidebarCollapsed') ?? false)
   const [mobileExpanded, setMobileExpanded] = useState(false)
@@ -348,47 +353,62 @@ export function Sidebar({ page, hasActiveMatter, navigate, account, preferences,
     const actionable = onMatterAction !== undefined && item.matterRef !== null
     const stamp = formatRelativeTime(item.updatedAt)
     const attnBadge = attentionBadgeForMatter(attention, item.matterRef)
-    return <button type="button" key={item.itemId} className="sidebar-tree-matter" title={item.title}
-      aria-label={attnBadge === null ? item.title : `${item.title}，${attnBadge.label}`} data-unread={item.unread ? 'true' : undefined}
-      disabled={!openable}
-      onClick={openable ? () => {
-        if (item.unread && item.matterRef !== null && onMatterAction !== undefined) {
-          void onMatterAction({ op: 'mark-read', matterRef: item.matterRef })
-        }
-        onOpenMatter(item.matterRef as string)
-      } : undefined}
-      onContextMenu={actionable ? (event) => openMatterMenu(item, event) : undefined}
-      onKeyDown={actionable ? (event) => {
-        if (event.key !== 'ContextMenu' && !(event.key === 'F10' && event.shiftKey)) return
-        event.preventDefault()
-        const rect = event.currentTarget.getBoundingClientRect()
-        openMatterMenu(item, { clientX: rect.left + 16, clientY: rect.top + 16, preventDefault: () => undefined })
-      } : undefined}
-      onDoubleClick={actionable ? (event) => {
-        if (!(event.target instanceof Element) || event.target.closest('.sidebar-tree-matter-title') === null) return
-        setMatterRenameTitle(item.title)
-        setMatterDialogNote('')
-        setOverlay({ kind: 'matter-dialog', mode: 'rename', matterRef: item.matterRef as string, title: item.title })
-      } : undefined}>
-      <span className={`sidebar-tree-dot ${item.partition === 'in-progress' ? 'live' : ''}`} aria-hidden="true" />
-      <span className="sidebar-tree-matter-title">{item.title}</span>
-      {attnBadge !== null
-        ? <span className="sidebar-attention-badge" data-attention-kind={attnBadge.kind}>{attnBadge.label}</span>
-        : null}
-      {showWorkspace && item.workspaceTitle !== null
-        ? <span className="sidebar-tree-ws-tag">{item.workspaceTitle}</span> : null}
-      {stamp === null ? null : <span className="sidebar-tree-time" aria-hidden="true" title={item.updatedAt}>{stamp}</span>}
-      {actionable && item.lifecycle === 'active'
-        ? <span className="sidebar-tree-archive" role="button" tabIndex={-1} aria-label={`归档任务 ${item.title}`} title={`归档任务 ${item.title}`}
-            onClick={(event) => {
-              event.stopPropagation()
-              event.preventDefault()
-              setMatterArchiveGround('completed')
-              setMatterDialogNote('')
-              setOverlay({ kind: 'matter-dialog', mode: 'archive', matterRef: item.matterRef as string, title: item.title })
-            }}><Icon name="archive" size={16} /></span>
-        : null}
-    </button>
+    const isMenuOpen = matterMenu !== null && matterMenu.matterRef === item.matterRef
+    const inlineSubAgents = (item as DesktopMatterListItem & { readonly subAgents?: readonly SidebarSubAgentEntry[] }).subAgents
+    const subAgents = resolveMatterSubAgents(item.matterRef, subRunsByMatter, inlineSubAgents)
+    return <div className="sidebar-tree-matter-group" key={item.itemId}>
+      <div className="sidebar-tree-matter-wrap" data-menu-open={isMenuOpen ? 'true' : undefined}>
+        <button type="button" className="sidebar-tree-matter" title={item.title}
+          aria-label={attnBadge === null ? item.title : `${item.title}，${attnBadge.label}`} data-unread={item.unread ? 'true' : undefined}
+          disabled={!openable}
+          onClick={openable ? () => {
+            if (item.unread && item.matterRef !== null && onMatterAction !== undefined) {
+              void onMatterAction({ op: 'mark-read', matterRef: item.matterRef })
+            }
+            onOpenMatter(item.matterRef as string)
+          } : undefined}
+          onContextMenu={actionable ? (event) => openMatterMenu(item, event) : undefined}
+          onKeyDown={actionable ? (event) => {
+            if (event.key !== 'ContextMenu' && !(event.key === 'F10' && event.shiftKey)) return
+            event.preventDefault()
+            const rect = event.currentTarget.getBoundingClientRect()
+            openMatterMenu(item, { clientX: rect.left + 16, clientY: rect.top + 16, preventDefault: () => undefined })
+          } : undefined}
+          onDoubleClick={actionable ? (event) => {
+            if (!(event.target instanceof Element) || event.target.closest('.sidebar-tree-matter-title') === null) return
+            setMatterRenameTitle(item.title)
+            setMatterDialogNote('')
+            setOverlay({ kind: 'matter-dialog', mode: 'rename', matterRef: item.matterRef as string, title: item.title })
+          } : undefined}>
+          <span className={`sidebar-tree-dot ${item.partition === 'in-progress' ? 'live' : ''}`} aria-hidden="true" />
+          <span className="sidebar-tree-matter-title">{item.title}</span>
+          <span className="sidebar-row-slot sidebar-matter-rest">
+            {attnBadge !== null
+              ? <span className="sidebar-attention-badge" data-attention-kind={attnBadge.kind}>{attnBadge.label}</span>
+              : showWorkspace && item.workspaceTitle !== null
+                ? <span className="sidebar-tree-ws-tag">{item.workspaceTitle}</span>
+                : stamp !== null
+                  ? <span className="sidebar-tree-time" aria-hidden="true" title={item.updatedAt}>{stamp}</span>
+                  : null}
+          </span>
+        </button>
+        {actionable && item.lifecycle === 'active'
+          ? <button type="button" className="icon-button sidebar-tree-archive" aria-label={`任务 ${item.title} 操作`} title={`任务 ${item.title} 操作`}
+              aria-haspopup="menu" aria-expanded={isMenuOpen}
+              onClick={(event) => {
+                const rect = event.currentTarget.getBoundingClientRect()
+                openMatterMenu(item, { clientX: rect.left, clientY: rect.bottom + 4, preventDefault: () => event.preventDefault() })
+              }}><Icon name="more" size={16} /></button>
+          : null}
+      </div>
+      <SidebarSubAgentTree
+        parentRef={item.matterRef}
+        parentTitle={item.title}
+        entries={subAgents}
+        {...(onOpenSubRun === undefined ? {} : { onOpenSubRun })}
+        {...(onOpenMatter === undefined ? {} : { onOpenMatter })}
+      />
+    </div>
   }
   const activeNavPage: Page | null = hasActiveMatter === true ? null : page
   const sidebarClassName = [
@@ -400,21 +420,17 @@ export function Sidebar({ page, hasActiveMatter, navigate, account, preferences,
   ].filter(Boolean).join(' ')
   return <aside className={sidebarClassName} aria-label="桌面侧栏">
     <div className="sidebar-top">
-      {/* Reserve source titlebar geometry; native window controls remain main-owned. */}
-      <span className="window-dots" aria-hidden="true" />
-      <div className="sg-brand-row">
-        <SageBrandLogo width={78} height={24} />
-      </div>
+      {/* Reserve macOS traffic-light clearance (76px); keep sg-brand-row class referenced. */}
+      <span className="window-dots sg-brand-row" aria-hidden="true" />
       {stageOpen
-        ? <button type="button" className="icon-button stage-rail-expand-btn" aria-label={stageSidebarExpanded ? '收起侧栏回到图标条' : '展开侧栏'} title={stageSidebarExpanded ? '收起侧栏回到图标条' : '展开侧栏'} aria-expanded={stageSidebarExpanded}
+        ? <button type="button" className="icon-button sidebar-collapse-btn stage-rail-expand-btn" aria-label={stageSidebarExpanded ? '收起侧栏回到图标条' : '展开侧栏'} title={stageSidebarExpanded ? '收起侧栏回到图标条 (⌘\\)' : '展开侧栏 (⌘\\)'} aria-expanded={stageSidebarExpanded}
           aria-controls="desktop-sidebar-content" onClick={() => setStageSidebarExpanded(value => !value)}><Icon name="panel" /></button>
-        : <button className="icon-button" aria-label={collapsed ? '展开侧栏' : '收起侧栏'} title={collapsed ? '展开侧栏' : '收起侧栏'} aria-expanded={!collapsed}
+        : <button type="button" className="icon-button sidebar-collapse-btn" aria-label={collapsed ? '展开侧栏' : '收起侧栏'} title={collapsed ? '展开侧栏 (⌘\\)' : '收起侧栏 (⌘\\)'} aria-expanded={!collapsed}
           aria-controls="desktop-sidebar-content" onClick={() => setCollapsed(value => !value)}><Icon name="panel" /></button>}
     </div>
     <nav id="desktop-sidebar-content" className="sidebar-content" aria-label="主导航" hidden={collapsed && !stageOpen}>
       <div className="sidebar-primary">
-        <button className={`sidebar-row new-task ${activeNavPage === '新任务' ? 'active' : ''}`} aria-label="新任务" title="新任务" aria-current={activeNavPage === '新任务' ? 'page' : undefined} onClick={() => navigate('新任务')}><Icon name="compose" />新任务<kbd className="sidebar-kbd">⌘N</kbd></button>
-        <SidebarAttention summary={attention} onSelectItem={(item) => { if (onSelectAttention !== undefined) onSelectAttention(item); else onOpenMatter?.(item.matterRef) }} />
+        <button type="button" className={`sidebar-row new-task ${activeNavPage === '新任务' ? 'active' : ''}`} aria-label="新任务" title="新任务" aria-current={activeNavPage === '新任务' ? 'page' : undefined} onClick={() => navigate('新任务')}><Icon name="compose" size={16} /><span>+ 新任务</span><kbd className="sidebar-kbd">⌘N</kbd></button>
         <SidebarNavGroups
           items={navigation.map((item): SidebarNavItemSpec => {
             const badge = navBadge(item.label)
@@ -424,128 +440,138 @@ export function Sidebar({ page, hasActiveMatter, navigate, account, preferences,
               group: item.group,
               ...(badge === null ? {} : { badge }),
               ...(item.label === '搜索'
-                ? { shortcut: '⌘K', ...(searchTrigger === undefined ? {} : { buttonRef: searchTrigger }) }
+                ? { shortcut: '⌘K', title: '搜索 · ⌘K', ...(searchTrigger === undefined ? {} : { buttonRef: searchTrigger }) }
                 : {}),
             }
           })}
           activeLabel={activeNavPage ?? ''}
           onSelect={(label) => navigate(label as Page)}
         />
-        <div className="sidebar-divider" />
-        <div className="sidebar-label"><button type="button" className="sidebar-label-link" aria-label="工作区" title="工作区" aria-current={activeNavPage === '工作区' ? 'page' : undefined} onClick={() => navigate('工作区')}>工作区</button><span className="sidebar-label-actions">
-          <button type="button" className={activeNavPage === '全部任务' ? 'sidebar-label-link is-active' : 'sidebar-label-link'} aria-label="全部任务" title="全部任务" aria-current={activeNavPage === '全部任务' ? 'page' : undefined} onClick={() => navigate('全部任务')}>全部任务</button>
-        </span></div>
-        {/* ADR-0448 D5: an unread binding renders no row text — frame 03's workspace tree has no
-            placeholder entry, and the old fixed copy stayed on screen for every fresh install.
-            Frame 03: once the matter list is read, the workspace tree (icon'd workspace rows +
-            matter rows + 展开显示 expander) replaces the single bound-workspace row. */}
-        {matterGroups !== undefined && matterGroups.length > 0
-          ? <>
-            {/* Figma 备注帧 24 置顶/全部分区：pinned 任务进置顶区（跨工作区平铺，带工作区
-                标记），全部区的工作区组只渲染未置顶项——分区语义，不重复出现。 */}
-            {(() => {
-              const pinnedRows = matterGroups.flatMap((group) => group.items).filter((item) => item.pinned)
-              return pinnedRows.length === 0 ? null : <>
-                <div className="sidebar-label sidebar-tree-section"><span>置顶</span></div>
-                {pinnedRows.map((item) => renderMatterRow(item, true))}
-              </>
-            })()}
-            <div className="sidebar-label sidebar-tree-section"><span>全部</span></div>
-            {matterGroups.map((group) => {
-              const groupItems = group.items.filter((item) => !item.pinned)
-              const expanded = expandedGroups.has(group.key)
-              const visible = expanded ? groupItems : groupItems.slice(0, TREE_GROUP_VISIBLE)
-              const hidden = groupItems.length - visible.length
-              const workspaceMutable = group.key !== '__unassigned__' && onWorkspaceMutate !== undefined
-              const unreadInGroup = group.items.filter((item) => item.unread).length
-              return <div className="sidebar-tree-group" key={group.key}>
-                <div className="sidebar-tree-workspace-row"
-                  onPointerEnter={() => {
-                    if (hoverLeaveRef.current !== null) { clearTimeout(hoverLeaveRef.current); hoverLeaveRef.current = null }
-                    if (hoverTimerRef.current !== null) clearTimeout(hoverTimerRef.current)
-                    hoverTimerRef.current = setTimeout(() => setHoveredWs(group.key), 350)
-                  }}
-                  onPointerLeave={() => {
-                    if (hoverTimerRef.current !== null) { clearTimeout(hoverTimerRef.current); hoverTimerRef.current = null }
-                    hoverLeaveRef.current = setTimeout(() => setHoveredWs((cur) => cur === group.key ? null : cur), 180)
-                  }}>
-                  <button type="button" className="icon-button sidebar-tree-chevron"
-                    aria-label={expanded ? `收起工作区列表 ${group.label}` : `展开工作区列表 ${group.label}`}
-                    title={expanded ? '仅收起任务列表' : '仅展开任务列表'}
-                    aria-expanded={expanded}
-                    onClick={() => setExpandedGroups((current) => {
-                      const next = new Set(current)
-                      if (next.has(group.key)) next.delete(group.key); else next.add(group.key)
-                      return next
-                    })}><Icon name={expanded ? 'down' : 'right'} size={12} /></button>
-                  {/* Figma 24: 单击工作区名 = 打开工作区页 + 展开/收起任务列表（再单击只切换展开）。
-                      展开态复用 expandedGroups——它同时是「展开显示 · 另 n 个」的显隐开关。 */}
-                  <button type="button" className="sidebar-tree-workspace" aria-label={`工作区 ${group.label}`} title={group.label}
-                    aria-expanded={expanded}
-                    onClick={() => {
-                      if (group.key !== '__unassigned__' && onOpenWorkspace !== undefined) onOpenWorkspace(group.key)
-                      else navigate('工作区')
-                      setExpandedGroups((current) => {
+        <SidebarAttention summary={attention} onSelectItem={(item) => { if (onSelectAttention !== undefined) onSelectAttention(item); else onOpenMatter?.(item.matterRef) }} />
+        <div className="sidebar-divider" aria-hidden="true" />
+        <div className="sidebar-workspace-zone">
+          <div className="sidebar-label sidebar-workspace-header"><button type="button" className="sidebar-label-link" aria-label="工作区" title="工作区" aria-current={activeNavPage === '工作区' ? 'page' : undefined} onClick={() => navigate('工作区')}>工作区</button><span className="sidebar-label-actions">
+            <button type="button" className={activeNavPage === '全部任务' ? 'sidebar-label-link is-active' : 'sidebar-label-link'} aria-label="全部任务" title="全部任务" aria-current={activeNavPage === '全部任务' ? 'page' : undefined} onClick={() => navigate('全部任务')}>全部任务</button>
+          </span></div>
+          <div className="sidebar-workspace-scroll">
+          {/* ADR-0448 D5: an unread binding renders no row text — frame 03's workspace tree has no
+              placeholder entry, and the old fixed copy stayed on screen for every fresh install.
+              Frame 03: once the matter list is read, the workspace tree (icon'd workspace rows +
+              matter rows + 展开显示 expander) replaces the single bound-workspace row. */}
+          {matterGroups !== undefined && matterGroups.length > 0
+            ? <>
+              {/* Figma 备注帧 24 置顶/全部分区：pinned 任务进置顶区（跨工作区平铺，带工作区
+                  标记），全部区的工作区组只渲染未置顶项——分区语义，不重复出现。 */}
+              {(() => {
+                const pinnedRows = matterGroups.flatMap((group) => group.items).filter((item) => item.pinned)
+                return pinnedRows.length === 0 ? null : <>
+                  <div className="sidebar-label sidebar-tree-section"><span>置顶</span></div>
+                  {pinnedRows.map((item) => renderMatterRow(item, true))}
+                </>
+              })()}
+              <div className="sidebar-label sidebar-tree-section"><span>全部</span></div>
+              {matterGroups.map((group) => {
+                const groupItems = group.items.filter((item) => !item.pinned)
+                const expanded = expandedGroups.has(group.key)
+                const visible = expanded ? groupItems : groupItems.slice(0, TREE_GROUP_VISIBLE)
+                const hidden = groupItems.length - visible.length
+                const workspaceMutable = group.key !== '__unassigned__' && onWorkspaceMutate !== undefined
+                const canNewInWorkspace = group.key !== '__unassigned__' && onNewInWorkspace !== undefined
+                const unreadInGroup = group.items.filter((item) => item.unread).length
+                return <div className="sidebar-tree-group" key={group.key}>
+                  <div className="sidebar-tree-workspace-row"
+                    data-menu-open={wsMenu === group.key ? 'true' : undefined}
+                    onPointerEnter={() => {
+                      if (hoverLeaveRef.current !== null) { clearTimeout(hoverLeaveRef.current); hoverLeaveRef.current = null }
+                      if (hoverTimerRef.current !== null) clearTimeout(hoverTimerRef.current)
+                      hoverTimerRef.current = setTimeout(() => setHoveredWs(group.key), 350)
+                    }}
+                    onPointerLeave={() => {
+                      if (hoverTimerRef.current !== null) { clearTimeout(hoverTimerRef.current); hoverTimerRef.current = null }
+                      hoverLeaveRef.current = setTimeout(() => setHoveredWs((cur) => cur === group.key ? null : cur), 180)
+                    }}>
+                    <button type="button" className="icon-button sidebar-tree-chevron"
+                      aria-label={expanded ? `收起工作区列表 ${group.label}` : `展开工作区列表 ${group.label}`}
+                      title={expanded ? '仅收起任务列表' : '仅展开任务列表'}
+                      aria-expanded={expanded}
+                      onClick={() => setExpandedGroups((current) => {
                         const next = new Set(current)
                         if (next.has(group.key)) next.delete(group.key); else next.add(group.key)
                         return next
-                      })
-                    }}><span className="sidebar-tree-ws-glyph" aria-hidden="true"
-                      {...(group.icon === undefined ? {} : { 'data-icon': group.icon })}
-                      {...(workspaceTone(group.color) === undefined ? {} : { 'data-tone': workspaceTone(group.color) })}><Icon name={workspaceGlyph(group.icon)} size={16} /></span><span>{group.label}</span></button>
-                  {group.key !== '__unassigned__' && onNewInWorkspace !== undefined
-                    ? <button type="button" className="icon-button sidebar-tree-workspace-menu-btn" aria-label={`在 ${group.label} 新建任务`} title="在此工作区新建任务"
-                      onClick={() => onNewInWorkspace(group.key, group.label)}><Icon name="compose" size={16} /></button>
-                    : null}
-                  {workspaceMutable
-                    ? <button type="button" className="icon-button sidebar-tree-workspace-menu-btn" aria-label={`工作区 ${group.label} 操作`} title={`工作区 ${group.label} 操作`}
-                      aria-haspopup="menu" aria-expanded={wsMenu === group.key} data-workspace-menu-key={group.key}
+                      })}><Icon name={expanded ? 'down' : 'right'} size={12} /></button>
+                    {/* Figma 24: 单击工作区名 = 打开工作区页 + 展开/收起任务列表（再单击只切换展开）。
+                        展开态复用 expandedGroups——它同时是「展开显示 · 另 n 个」的显隐开关。 */}
+                    <button type="button" className="sidebar-tree-workspace" aria-label={`工作区 ${group.label}`} title={group.label}
+                      aria-expanded={expanded}
                       onClick={() => {
-                        setWsDialogNote('')
-                        setOverlay((current) => current.kind === 'ws-menu' && current.key === group.key ? NO_SIDEBAR_OVERLAY : { kind: 'ws-menu', key: group.key })
-                      }}><Icon name="more" size={16} /></button>
+                        if (group.key !== '__unassigned__' && onOpenWorkspace !== undefined) onOpenWorkspace(group.key)
+                        else navigate('工作区')
+                        setExpandedGroups((current) => {
+                          const next = new Set(current)
+                          if (next.has(group.key)) next.delete(group.key); else next.add(group.key)
+                          return next
+                        })
+                      }}><span className="sidebar-tree-ws-glyph" aria-hidden="true"
+                        {...(group.icon === undefined ? {} : { 'data-icon': group.icon })}
+                        {...(workspaceTone(group.color) === undefined ? {} : { 'data-tone': workspaceTone(group.color) })}><Icon name={workspaceGlyph(group.icon)} size={16} /></span><span>{group.label}</span></button>
+                    <span className="sidebar-row-slot">
+                      <span className="sidebar-row-count" aria-hidden="true">{String(group.items.length)}</span>
+                      {canNewInWorkspace
+                        ? <button type="button" className="icon-button sidebar-tree-workspace-menu-btn" aria-label={`在 ${group.label} 新建任务`} title="在此工作区新建任务"
+                          onClick={() => onNewInWorkspace(group.key, group.label)}><Icon name="compose" size={16} /></button>
+                        : null}
+                      {workspaceMutable
+                        ? <button type="button" className="icon-button sidebar-tree-workspace-menu-btn" aria-label={`工作区 ${group.label} 操作`} title={`工作区 ${group.label} 操作`}
+                          aria-haspopup="menu" aria-expanded={wsMenu === group.key} data-workspace-menu-key={group.key}
+                          onClick={() => {
+                            setWsDialogNote('')
+                            setOverlay((current) => current.kind === 'ws-menu' && current.key === group.key ? NO_SIDEBAR_OVERLAY : { kind: 'ws-menu', key: group.key })
+                          }}><Icon name="more" size={16} /></button>
+                        : null}
+                    </span>
+                  </div>
+                  {hoveredWs === group.key && overlay.kind === 'none'
+                    ? <div className="sidebar-ws-hovercard" role="tooltip" aria-label={`工作区概览 ${group.label}`}
+                        onPointerEnter={() => { if (hoverLeaveRef.current !== null) { clearTimeout(hoverLeaveRef.current); hoverLeaveRef.current = null } }}
+                        onPointerLeave={() => { hoverLeaveRef.current = setTimeout(() => setHoveredWs((cur) => cur === group.key ? null : cur), 180) }}>
+                      <strong>{group.label}</strong>
+                      <small>{`${String(group.items.length)} 个任务${unreadInGroup > 0 ? ` · ${String(unreadInGroup)} 个未读` : ''}`}</small>
+                    </div>
+                    : null}
+                  {wsMenu === group.key && workspaceMutable
+                    ? <MenuSurface className="small-menu sidebar-tree-ws-menu" label={`工作区 ${group.label} 操作`}
+                        onClose={() => { setOverlay(NO_SIDEBAR_OVERLAY); focusWorkspaceTrigger(group.label) }}>
+                      {onMatterBatch !== undefined && group.items.some((item) => item.pinned)
+                        ? <button type="button" className="sg-menu-item" role="menuitem"
+                            onClick={() => runWorkspaceBatch('unpin', group.items.filter((item) => item.pinned), group.label)}>取消置顶</button>
+                        : null}
+                      <button type="button" className="sg-menu-item" role="menuitem" onClick={() => { setWsRenameTitle(group.label); setOverlay({ kind: 'ws-dialog', mode: 'rename', key: group.key, label: group.label }) }}>编辑工作区</button>
+                      {onMatterBatch !== undefined && group.items.some((item) => item.unread)
+                        ? <button type="button" className="sg-menu-item" role="menuitem"
+                            onClick={() => runWorkspaceBatch('mark-read', group.items.filter((item) => item.unread), group.label)}>全部标为已读</button>
+                        : null}
+                      <div className="sg-menu-divider" role="separator" />
+                      <button type="button" className="sg-menu-item" role="menuitem" data-danger="true" onClick={() => setOverlay({ kind: 'ws-dialog', mode: 'delete', key: group.key, label: group.label })}>移除工作区</button>
+                    </MenuSurface>
+                    : null}
+                  {visible.map((item) => renderMatterRow(item))}
+                  {groupItems.length > TREE_GROUP_VISIBLE
+                    ? <button type="button" className="sidebar-tree-more" aria-expanded={expanded}
+                      title={expanded ? '收起' : `展开显示 · 另 ${String(hidden)} 个`}
+                      onClick={() => setExpandedGroups((current) => {
+                        const next = new Set(current)
+                        if (next.has(group.key)) next.delete(group.key); else next.add(group.key)
+                        return next
+                      })}>{expanded ? '收起' : `展开显示 · 另 ${String(hidden)} 个`}</button>
                     : null}
                 </div>
-                {hoveredWs === group.key && overlay.kind === 'none'
-                  ? <div className="sidebar-ws-hovercard" role="tooltip" aria-label={`工作区概览 ${group.label}`}
-                      onPointerEnter={() => { if (hoverLeaveRef.current !== null) { clearTimeout(hoverLeaveRef.current); hoverLeaveRef.current = null } }}
-                      onPointerLeave={() => { hoverLeaveRef.current = setTimeout(() => setHoveredWs((cur) => cur === group.key ? null : cur), 180) }}>
-                    <strong>{group.label}</strong>
-                    <small>{`${String(group.items.length)} 个任务${unreadInGroup > 0 ? ` · ${String(unreadInGroup)} 个未读` : ''}`}</small>
-                  </div>
-                  : null}
-                {wsMenu === group.key && workspaceMutable
-                  ? <MenuSurface className="small-menu sidebar-tree-ws-menu" label={`工作区 ${group.label} 操作`}
-                      onClose={() => { setOverlay(NO_SIDEBAR_OVERLAY); focusWorkspaceTrigger(group.label) }}>
-                    {onMatterBatch !== undefined && group.items.some((item) => item.pinned)
-                      ? <button type="button" className="sg-menu-item" role="menuitem"
-                          onClick={() => runWorkspaceBatch('unpin', group.items.filter((item) => item.pinned), group.label)}>取消置顶</button>
-                      : null}
-                    <button type="button" className="sg-menu-item" role="menuitem" onClick={() => { setWsRenameTitle(group.label); setOverlay({ kind: 'ws-dialog', mode: 'rename', key: group.key, label: group.label }) }}>编辑工作区</button>
-                    {onMatterBatch !== undefined && group.items.some((item) => item.unread)
-                      ? <button type="button" className="sg-menu-item" role="menuitem"
-                          onClick={() => runWorkspaceBatch('mark-read', group.items.filter((item) => item.unread), group.label)}>全部标为已读</button>
-                      : null}
-                    <div className="sg-menu-divider" role="separator" />
-                    <button type="button" className="sg-menu-item" role="menuitem" data-danger="true" onClick={() => setOverlay({ kind: 'ws-dialog', mode: 'delete', key: group.key, label: group.label })}>移除工作区</button>
-                  </MenuSurface>
-                  : null}
-                {visible.map((item) => renderMatterRow(item))}
-                {groupItems.length > TREE_GROUP_VISIBLE
-                  ? <button type="button" className="sidebar-tree-more" aria-expanded={expanded}
-                    title={expanded ? '收起' : `展开显示 · 另 ${String(hidden)} 个`}
-                    onClick={() => setExpandedGroups((current) => {
-                      const next = new Set(current)
-                      if (next.has(group.key)) next.delete(group.key); else next.add(group.key)
-                      return next
-                    })}>{expanded ? '收起' : `展开显示 · 另 ${String(hidden)} 个`}</button>
-                  : null}
-              </div>
-            })}
-          </>
-          : workspaceTitle === undefined
-            ? null
-            : <button className="sidebar-row workspace-row" aria-label={`工作区 ${workspaceTitle}`} title={workspaceTitle} onClick={() => { if (workspaceId !== undefined && onOpenWorkspace !== undefined) onOpenWorkspace(workspaceId); else navigate('工作区') }}><span className="workspace-mark"><Icon name="folder" size={16} /></span><span>{workspaceTitle}</span><Icon name="down" size={16} /></button>}
+              })}
+            </>
+            : workspaceTitle === undefined
+              ? null
+              : <button type="button" className="sidebar-row workspace-row" aria-label={`工作区 ${workspaceTitle}`} title={workspaceTitle} onClick={() => { if (workspaceId !== undefined && onOpenWorkspace !== undefined) onOpenWorkspace(workspaceId); else navigate('工作区') }}><span className="workspace-mark"><Icon name="folder" size={16} /></span><span>{workspaceTitle}</span><Icon name="down" size={16} /></button>}
+          </div>
+        </div>
       </div>
       <div className="sidebar-bottom">
         <AccountEntry account={account} navigate={navigate} preferences={preferences} {...(activeNavPage === null ? {} : { currentPage: activeNavPage })} {...(monitor === undefined ? {} : { monitor })} {...(diagnostics === undefined ? {} : { diagnostics })} {...(onOpenUsage === undefined ? {} : { onOpenUsage })} {...(onOpenSettingsPane === undefined ? {} : { onOpenSettingsPane })} />

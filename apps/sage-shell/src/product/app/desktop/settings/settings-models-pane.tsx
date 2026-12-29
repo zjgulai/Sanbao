@@ -234,11 +234,12 @@ export function ModelsPane({ credential, modelRoutes, routeMetrics, routing, set
       setBusy, setNotice, leaveForm, refresh,
     })
   }
+  const prefetchDeepseekModels = (): void => {
+    loadDeepseekCatalogModels(modelRoutes, setDeepseekRead, setCheckedModels, { allowFallback: true })
+  }
   const loadDeepseekModels = (): void => {
     setPanel('models')
-    loadDeepseekCatalogModels(modelRoutes, setDeepseekRead, setCheckedModels, {
-      allowFallback: credentialConfigured === false || keyDraft.trim() !== '',
-    })
+    prefetchDeepseekModels()
   }
   const handleDeepseekModelsResolved = (models: readonly { readonly id: string; readonly name: string }[]): void => {
     setDeepseekRead({ kind: 'read', models })
@@ -422,7 +423,7 @@ export function ModelsPane({ credential, modelRoutes, routeMetrics, routing, set
           credentialConfigured={credentialConfigured} modelRoutes={modelRoutes} providersRead={providersRead}
           setProvidersRead={setProvidersRead} apiType={apiType} setApiType={setApiType} endpoint={endpoint}
           setEndpoint={setEndpoint} deepseekRead={deepseekRead} checkedModels={checkedModels}
-          setCheckedModels={setCheckedModels} onLoadDeepseekModels={loadDeepseekModels} onDeepseekModelsResolved={handleDeepseekModelsResolved} keyDraft={keyDraft}
+          setCheckedModels={setCheckedModels} onLoadDeepseekModels={loadDeepseekModels} onPrefetchDeepseekModels={prefetchDeepseekModels} onDeepseekModelsResolved={handleDeepseekModelsResolved} keyDraft={keyDraft}
           setKeyDraft={setKeyDraft} notice={notice} saveBlockedReason={saveBlockedReason} busy={busy}
           derived={derived} modelIdsCount={modelIds.length} canSubmit={canSubmit} deepseekCanSubmit={deepseekCanSubmit}
           onSubmitEdit={() => { void submitEdit() }} onSubmitAdd={() => { void submitAdd() }}

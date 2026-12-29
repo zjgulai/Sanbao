@@ -29274,6 +29274,54 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0733",
+      "title": "ADR-0733 · Wave D9.6 侧栏栅格宪法、四段式流式排版、多产物舞台标签页与 macOS 原生外壳",
+      "status": "accepted（2026-12-29）",
+      "date": "2026-12-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "闭环 D9.5 三项尾项：stripInjectedUserContext 剥离未闭合 <sage_*> 与 【EffectiveContext... 碎片并导出 sanitizeQueuedPreviewText；新增 session/local-draft-store.ts（Map + window.name sageLocalDraftsV2 + indexedDB sage-local-drafts-v1，上限 65_536 字符，零 localStorage），session-window-bag.ts 限制 POST /.sage/settings 单条 <= 900 B、整包 <= 3_400 B，composer-paste-and-drop.tsx 按 matterRef 持久折叠芯片；applyFallback() 改用 reconcileDeepseekModelIds，settings-models-pane.tsx 默认 allowFallback=true，add-model-credential-modal.tsx 打开即预加载并勾选 2 个内置 DeepSeek 模型。",
+          "constraints": [
+            "src/product/ 零 localStorage 字面量",
+            "超长草稿与粘贴芯片切换页面 100% 保留且零触发 POST /.sage/settings 413"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "落地 Loop 01 侧栏栅格宪法：42px 可拖拽 .sidebar-top（76px 红绿灯留空并保留 .sg-brand-row，右侧单一 32x32 收起按钮含 ⌘\\ 提示）、padding 0 10px 与 34px 主入口对齐、三区 16px 间距与独立滚动工作区、新增 ui/sidebar-subagent-tree.tsx 一级 16px 缩进子代理会话树（6px 状态点）、单行元素 <= 3 且用 display none/inline-flex 切换（零 opacity 0/0.4/0.5）、52px 窄轨居中 32x32 图标与 1px 分隔线、固定 56px 底部账号栏与 nowrap tabular-nums 副行。",
+          "constraints": [
+            "desktop-sidebar-shell.tsx < 740L，styles-sidebar.ts < 220L，sidebar-account-entry.tsx < 720L",
+            "navigation 保持 9 项锁定顺序且 zero orphan CSS classes"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "落地 Loop 02 四段式流式排版：新增 session/unified-turn-trace.tsx 四合一折叠胶囊（思考块/工具步骤/实时与完成耗时/知识库引用数），.unified-thinking-scroll 与 .reasoning-body 锁定 max-height 220px 且首字流出自动折叠；正文 14px/1.72/680px，markdown.tsx 表格包入 .stream-table-frame（S2 12px、横向滚动、粘性表头），stream-frame-coalescer.ts 接入 stabilizeInFlightMarkdownStream 与原生默认双 rAF 合批；.artifact-trigger-card 56px；session-reply-actions.tsx 28px 无边框四主操作尾栏加右对齐 .reply-tail-elapsed。",
+          "constraints": [
+            "styles-session.ts 保持 223L 与 0 B diff",
+            "CSS 零 !important、零渐变、零十六进制/rgb/oklch、零 nested solid border"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "落地 Loop 03 右侧面板协调器与多产物标签页：新增 session/stage/right-pane-coordinator.ts 实现 RightPaneSlot 互斥状态机与 sage:right-pane-claim 跨树广播，接线 sage:native-context-action 处理选区追问与长期记忆写入；artifact-stage-pane.tsx 与 session-view.tsx 接线 useStageArtifactTabs 与 .artifact-stage-tabs（role=tablist），多产物切换不覆盖先前交付物。",
+          "constraints": [
+            "session-view.tsx <= 790L（实测 780L），artifact-stage-pane.tsx <= 740L（实测 621L）",
+            "保持 52+548+840=1440、52+412+560=1024、52+748=800 几何不变量"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "落地 Loop 18 macOS 原生外壳与乐观页缓存：新增 main/shell/macos-native-chrome.ts（7 项中文顶栏菜单 Sage/文件/编辑/视图/会话/窗口/帮助、中文编辑/选区右键菜单且打包态严禁 Inspect/检查元素、resolveClampedDisplayBounds 离屏钳制居中回主屏 workArea），由 app-menu.ts、window.ts（拦截 devtools-opened）与 window-state.ts 委托；styles-shell.ts 追加 6px 隐形语义悬停滚动条；新增 ui/optimistic-page-cache.ts 与 composer/composer-slash-dispatch.ts 并将 page.tsx 压至 713L、desktop-composer.tsx 压至 421L。",
+          "constraints": [
+            "main/index.ts 保持 1430L 与 0 B diff，不新增未登记 env 键",
+            "desktop-bundle.js <= 3,590,000 B（实测 3,554,321 B），零 Google Chrome.app 调用"
+          ]
+        }
+      ]
     }
   ]
 }

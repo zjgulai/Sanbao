@@ -7,8 +7,9 @@ import { ThinkingTraceRail } from './thinking-trace-rail.js'
  * X-C06 + CUX-04 + CUX-08 + Wave D3 (ADR-0723): the turn-status card — one process home per turn.
  * Delegates live breathing ThinkingDot + collapsed settled micro-bar to ThinkingTraceRail.
  */
-export function SessionTurnStatus({ node, onFocusActionDock }: {
+export function SessionTurnStatus({ node, knowledgeRefCount, onFocusActionDock }: {
   readonly node: Extract<ConversationNode, { kind: 'turn-status' }>
+  readonly knowledgeRefCount?: number
   readonly onFocusActionDock?: () => void
 }): ReactNode {
   const state = node.status.type
@@ -30,6 +31,7 @@ export function SessionTurnStatus({ node, onFocusActionDock }: {
     <ThinkingTraceRail
       node={node}
       elapsedSeconds={elapsedSeconds}
+      {...(knowledgeRefCount === undefined ? {} : { knowledgeRefCount })}
       {...(onFocusActionDock === undefined ? {} : { onFocusActionDock })}
     />
   </div>

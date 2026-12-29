@@ -19,8 +19,20 @@ import {
   type WorkbenchStageKind,
   type WorkbenchStagePayload,
 } from './stage/artifact-stage-adapters.js'
+import {
+  defaultStageRequestForKind,
+  isUnstagedFixtureHarness,
+  readExplicitStageMode,
+  readStageModeFromSearch,
+  STAGE_CHANGE_EVENT,
+  STAGE_OPEN_EVENT,
+  syncShellStageAttrs,
+  useStageArtifactTabs,
+  type StageArtifactTabItem,
+} from './stage/right-pane-coordinator.js'
 
 export type { WorkbenchStagePayload }
+export { readStageModeFromSearch }
 
 export type ArtifactStageKind =
   | 'companion-browser'
@@ -32,18 +44,6 @@ export type ArtifactStageKind =
   | 'workbench-a08d'
   | 'workbench-s23'
   | 'multimodal-stage'
-
-const STAGE_KINDS: ReadonlySet<string> = new Set<ArtifactStageKind>([
-  'companion-browser',
-  'parallel-subruns',
-  'artifact',
-  'workbench-a08f',
-  'workbench-a08e',
-  'workbench-a08c',
-  'workbench-a08d',
-  'workbench-s23',
-  'multimodal-stage',
-])
 
 export interface ArtifactStageRequest {
   readonly kind: ArtifactStageKind
@@ -68,9 +68,6 @@ export interface ArtifactStageController {
   readonly setActiveView: (view: string) => void
 }
 
-const STAGE_OPEN_EVENT = 'sage:open-artifact-stage'
-const STAGE_CHANGE_EVENT = 'sage:stage-open-change'
-
 let activeStageRequest: ArtifactStageRequest | null = null
 const activeStageListeners = new Set<(req: ArtifactStageRequest | null) => void>()
 
@@ -94,48 +91,6 @@ export function dispatchOpenArtifactStage(req: ArtifactStageRequest): void {
   window.dispatchEvent(new CustomEvent<ArtifactStageRequest>(STAGE_OPEN_EVENT, { detail: req }))
 }
 
-export function readStageModeFromSearch(search: string): ArtifactStageKind | null {
-  const raw = new URLSearchParams(search).get('stageMode')
-  if (raw !== null && STAGE_KINDS.has(raw)) return raw as ArtifactStageKind
-  return null
-}
-
-function defaultStageRequestForKind(kind: ArtifactStageKind, fallbackArtifactTitle?: string): ArtifactStageRequest {
-  const header = resolveStageAdapterHeader(kind, fallbackArtifactTitle)
-  return {
-    kind,
-    title: header.title,
-    subtitle: header.subtitle,
-    summary: kind === 'companion-browser'
-      ? '在右侧舞台实时观察或接管页面'
-      : kind === 'parallel-subruns'
-        ? '实时追踪各子分支执行进度与收敛状态'
-        : '在右侧舞台查看完整宽幅内容',
-  }
-}
-
-function readExplicitStageMode(): ArtifactStageKind | null {
-  const g = globalThis as { readonly __SAGE_STAGE_MODE__?: string }
-  if (g.__SAGE_STAGE_MODE__ !== undefined && STAGE_KINDS.has(g.__SAGE_STAGE_MODE__)) {
-    return g.__SAGE_STAGE_MODE__ as ArtifactStageKind
-  }
-  if (typeof window === 'undefined') return null
-  return readStageModeFromSearch(window.location.search)
-}
-
-function syncShellStageAttrs(open: boolean): void {
-  if (typeof document === 'undefined') return
-  const targets = new Set<Element>()
-  const primary = document.querySelector('.sage-desktop')
-  const compat = document.querySelector('.desktop-shell')
-  if (primary !== null) targets.add(primary)
-  if (compat !== null) targets.add(compat)
-  for (const el of targets) {
-    el.classList.toggle('is-stage-open', open)
-    el.setAttribute('data-stage-open', open ? 'true' : 'false')
-  }
-}
-
 export function useArtifactStageController(options?: {
   readonly matterRef?: string | undefined
   readonly defaultArtifactTitle?: string | undefined
@@ -149,9 +104,8 @@ export function useArtifactStageController(options?: {
   const wasOpenRef = useRef(false)
 
   const openStage = useCallback((req: ArtifactStageRequest) => {
-    if (req.triggerEl !== undefined) {
-      triggerElRef.current = req.triggerEl
-    } else if (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement) {
+    if (req.triggerEl !== undefined) triggerElRef.current = req.triggerEl
+    else if (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement) {
       triggerElRef.current = document.activeElement
     }
     setRequest(req)
@@ -163,9 +117,7 @@ export function useArtifactStageController(options?: {
     triggerElRef.current = null
     pendingRestoreRef.current = { pending: true, trigger }
     setRequest(null)
-    if (trigger !== null && trigger.isConnected) {
-      trigger.focus()
-    }
+    if (trigger !== null && trigger.isConnected) trigger.focus()
   }, [])
 
   useEffect(() => {
@@ -188,8 +140,7 @@ export function useArtifactStageController(options?: {
     if (typeof window === 'undefined') return undefined
     const onOpenEvent = (event: Event) => {
       const detail = (event as CustomEvent<ArtifactStageRequest | undefined>).detail
-      if (detail === undefined || detail === null) return
-      openStage(detail)
+      if (detail !== undefined && detail !== null) openStage(detail)
     }
     window.addEventListener(STAGE_OPEN_EVENT, onOpenEvent)
     return () => window.removeEventListener(STAGE_OPEN_EVENT, onOpenEvent)
@@ -223,10 +174,7 @@ export function useArtifactStageController(options?: {
     const { trigger } = pendingRestoreRef.current
     pendingRestoreRef.current = { pending: false, trigger: null }
     const restore = (): void => {
-      if (trigger !== null && trigger.isConnected && trigger !== document.body) {
-        trigger.focus()
-        return
-      }
+      if (trigger !== null && trigger.isConnected && trigger !== document.body) { trigger.focus(); return }
       document.querySelector<HTMLElement>('.artifact-trigger-cta:not(:disabled)')?.focus()
     }
     restore()
@@ -256,16 +204,6 @@ interface StageAutoOpenMemory {
   initialized: boolean
 }
 
-function isUnstagedFixtureHarness(): boolean {
-  if (typeof window === 'undefined') return false
-  return new URLSearchParams(window.location.search).get('mode') === 'fixture' && readExplicitStageMode() === null
-}
-
-/**
- * Auto-open the 840px Live Artifact Stage for newly arrived deliverables while keeping strict
- * mutual exclusion with the legacy 512px preview and remembering manual closes per deliverable
- * signature in the current session.
- */
 export function useDeliverableStageAutoOpen(input: {
   readonly stage: ArtifactStageController
   readonly matterRef?: string | undefined
@@ -284,12 +222,7 @@ export function useDeliverableStageAutoOpen(input: {
   const getMemory = (k: string): StageAutoOpenMemory => {
     const existing = memoryMapRef.current.get(k)
     if (existing !== undefined) return existing
-    const created: StageAutoOpenMemory = {
-      baseline: new Set(),
-      autoOpened: new Set(),
-      dismissed: new Set(),
-      initialized: false,
-    }
+    const created: StageAutoOpenMemory = { baseline: new Set(), autoOpened: new Set(), dismissed: new Set(), initialized: false }
     memoryMapRef.current.set(k, created)
     return created
   }
@@ -306,9 +239,8 @@ export function useDeliverableStageAutoOpen(input: {
   useEffect(() => {
     const current = getMemory(key)
     const prev = prevStateRef.current
-    if (prev.key !== key) {
-      activeAutoSigRef.current = null
-    } else if (prev.open && !stage.open && activeAutoSigRef.current !== null) {
+    if (prev.key !== key) activeAutoSigRef.current = null
+    else if (prev.open && !stage.open && activeAutoSigRef.current !== null) {
       current.dismissed.add(activeAutoSigRef.current)
       activeAutoSigRef.current = null
     }
@@ -322,9 +254,7 @@ export function useDeliverableStageAutoOpen(input: {
       }
     }
     if (candidate === null) return
-    if (current.baseline.has(candidate.signature) || current.dismissed.has(candidate.signature) || current.autoOpened.has(candidate.signature)) {
-      return
-    }
+    if (current.baseline.has(candidate.signature) || current.dismissed.has(candidate.signature) || current.autoOpened.has(candidate.signature)) return
     current.autoOpened.add(candidate.signature)
     activeAutoSigRef.current = candidate.signature
     stage.openStage(candidate.request)
@@ -332,14 +262,8 @@ export function useDeliverableStageAutoOpen(input: {
 
   const legacyPreviewOpen = previewState === 'opening' || previewState === 'ready'
   useEffect(() => {
-    if (!stage.open || !legacyPreviewOpen) {
-      closedPreviewRef.current = false
-      return
-    }
-    if (!closedPreviewRef.current) {
-      closedPreviewRef.current = true
-      onArtifactClose?.()
-    }
+    if (!stage.open || !legacyPreviewOpen) { closedPreviewRef.current = false; return }
+    if (!closedPreviewRef.current) { closedPreviewRef.current = true; onArtifactClose?.() }
   }, [stage.open, legacyPreviewOpen, onArtifactClose])
 
   return { suppressLegacyAutopen }
@@ -359,16 +283,8 @@ export interface ArtifactTriggerCardProps {
 }
 
 export function ArtifactTriggerCard({
-  kind,
-  title,
-  subtitle,
-  summary,
-  artifactId,
-  view,
-  tone = 'success',
-  ctaLabel = '在右侧舞台打开',
-  disabled = false,
-  payload,
+  kind, title, subtitle, summary, artifactId, view, tone = 'success',
+  ctaLabel = '在右侧舞台打开', disabled = false, payload,
 }: ArtifactTriggerCardProps): ReactNode {
   return (
     <div className="artifact-trigger-card" data-stage-kind={kind}>
@@ -383,8 +299,7 @@ export function ArtifactTriggerCard({
         disabled={disabled}
         onClick={(event) => {
           dispatchOpenArtifactStage({
-            kind,
-            title,
+            kind, title,
             ...(subtitle === undefined ? {} : { subtitle }),
             summary,
             ...(artifactId === undefined ? {} : { artifactId }),
@@ -406,19 +321,17 @@ export interface ArtifactStagePaneProps {
   readonly viewOptions?: ReadonlyArray<SegmentedOption<string>> | undefined
   readonly activeView?: string | undefined
   readonly onViewChange?: ((view: string) => void) | undefined
+  readonly artifactTabs?: readonly StageArtifactTabItem[] | undefined
+  readonly activeTabId?: string | null | undefined
+  readonly onSelectArtifactTab?: ((req: ArtifactStageRequest) => void) | undefined
   readonly actions?: ReactNode
   readonly onClose: () => void
   readonly children: ReactNode
 }
 
 export function ArtifactStagePane({
-  request,
-  viewOptions,
-  activeView,
-  onViewChange,
-  actions,
-  onClose,
-  children,
+  request, viewOptions, activeView, onViewChange, artifactTabs, activeTabId, onSelectArtifactTab,
+  actions, onClose, children,
 }: ArtifactStagePaneProps): ReactNode {
   const [maximized, setMaximized] = useState(false)
   return (
@@ -430,13 +343,7 @@ export function ArtifactStagePane({
       data-stage-maximized={maximized ? 'true' : undefined}
     >
       <header className="artifact-stage-topbar">
-        <button
-          type="button"
-          className="artifact-stage-back-btn"
-          aria-label="返回对话"
-          title="返回对话"
-          onClick={onClose}
-        >
+        <button type="button" className="artifact-stage-back-btn" aria-label="返回对话" title="返回对话" onClick={onClose}>
           <Icon name="back" size={14} />
           <span>返回对话</span>
         </button>
@@ -444,14 +351,8 @@ export function ArtifactStagePane({
           <strong>{request.title}</strong>
           {request.subtitle !== undefined && request.subtitle !== '' ? <small>{request.subtitle}</small> : null}
         </div>
-        {viewOptions !== undefined && viewOptions.length > 1 && activeView !== undefined && onViewChange !== undefined
-          ? <SegmentedControl
-            options={viewOptions}
-            value={activeView}
-            onChange={onViewChange}
-            label="右侧舞台视图"
-            roleMode="tablist"
-          />
+        {(artifactTabs?.length ?? 0) <= 1 && viewOptions !== undefined && viewOptions.length > 1 && activeView !== undefined && onViewChange !== undefined
+          ? <SegmentedControl options={viewOptions} value={activeView} onChange={onViewChange} label="右侧舞台视图" roleMode="tablist" />
           : null}
         <div className="artifact-stage-actions">
           {actions}
@@ -470,17 +371,27 @@ export function ArtifactStagePane({
                 : <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />}
             </svg>
           </button>
-          <button
-            type="button"
-            className="artifact-stage-close-btn"
-            aria-label="关闭交付舞台"
-            title="关闭交付舞台"
-            onClick={onClose}
-          >
+          <button type="button" className="artifact-stage-close-btn" aria-label="关闭交付舞台" title="关闭交付舞台" onClick={onClose}>
             <Icon name="close" size={14} />
           </button>
         </div>
       </header>
+      {artifactTabs !== undefined && artifactTabs.length > 0 && onSelectArtifactTab !== undefined
+        ? <div className="artifact-stage-tabs" role="tablist" aria-label="舞台多产物切换">
+          {artifactTabs.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={tab.id === activeTabId}
+              className="artifact-stage-tab"
+              onClick={() => onSelectArtifactTab(tab.request)}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+        : null}
       <div className="artifact-stage-body">
         {children}
       </div>
@@ -489,11 +400,7 @@ export function ArtifactStagePane({
 }
 
 export function SessionStageInlineTrigger({
-  stageOpen,
-  companionBrowserEnabled,
-  companionInitialUrl,
-  artifacts,
-  hasArtifactNodeInThread,
+  stageOpen, companionBrowserEnabled, companionInitialUrl, artifacts, hasArtifactNodeInThread,
 }: {
   readonly stageOpen: boolean
   readonly companionBrowserEnabled: boolean
@@ -533,25 +440,9 @@ export function SessionStageInlineTrigger({
 }
 
 export function SessionArtifactStageHost({
-  stage,
-  artifacts,
-  subRuns,
-  sessionId,
-  matterRef,
-  execution,
-  companionBrowserEnabled,
-  companionInitialUrl,
-  toolResults,
-  reviews,
-  onSuggest,
-  onBusinessAction,
-  onApplyContentReview,
-  onArtifactOpen,
-  onArtifactClose,
-  onArtifactFullscreen,
-  onArtifactWindow,
-  onObserve,
-  observeBusy,
+  stage, artifacts, subRuns, sessionId, matterRef, execution, companionBrowserEnabled, companionInitialUrl,
+  toolResults, reviews, onSuggest, onBusinessAction, onApplyContentReview, onArtifactOpen, onArtifactClose,
+  onArtifactFullscreen, onArtifactWindow, onObserve, observeBusy,
 }: {
   readonly stage: ArtifactStageController
   readonly artifacts?: DesktopArtifacts | undefined
@@ -576,23 +467,18 @@ export function SessionArtifactStageHost({
   const req = stage.request
   const hasArtifacts = artifacts?.state === 'read' && artifacts.cards.length > 0
   const hasSubRuns = subRuns?.state === 'read' && subRuns.subRuns.length > 0
+  const { tabs: artifactTabs, activeTabId } = useStageArtifactTabs({
+    matterRef, activeRequest: req, artifacts, subRuns, companionBrowserEnabled, companionInitialUrl, toolResults,
+  })
 
   const viewOptions = useMemo<ReadonlyArray<SegmentedOption<string>>>(() => {
     if (req === null) return []
     if (req.customViewOptions !== undefined && req.customViewOptions.length > 0) return req.customViewOptions
     const opts: SegmentedOption<string>[] = []
-    if (isWorkbenchStageKind(req.kind)) {
-      opts.push({ value: req.kind, label: resolveStageAdapterHeader(req.kind, req.title).tabLabel })
-    }
-    if (req.kind === 'companion-browser' || companionBrowserEnabled) {
-      opts.push({ value: 'companion-browser', label: '浏览器' })
-    }
-    if (req.kind === 'parallel-subruns' || hasSubRuns) {
-      opts.push({ value: 'parallel-subruns', label: '并行任务' })
-    }
-    if (req.kind === 'artifact' || hasArtifacts) {
-      opts.push({ value: 'artifact', label: '交付物' })
-    }
+    if (isWorkbenchStageKind(req.kind)) opts.push({ value: req.kind, label: resolveStageAdapterHeader(req.kind, req.title).tabLabel })
+    if (req.kind === 'companion-browser' || companionBrowserEnabled) opts.push({ value: 'companion-browser', label: '浏览器' })
+    if (req.kind === 'parallel-subruns' || hasSubRuns) opts.push({ value: 'parallel-subruns', label: '并行任务' })
+    if (req.kind === 'artifact' || hasArtifacts) opts.push({ value: 'artifact', label: '交付物' })
     return opts
   }, [req, companionBrowserEnabled, hasSubRuns, hasArtifacts])
 
@@ -609,13 +495,7 @@ export function SessionArtifactStageHost({
     ? req.customActions
     : activeKind === 'artifact' && onObserve !== undefined
       ? (
-        <button
-          type="button"
-          className="text-button"
-          aria-label="观察本次运行的文件变化"
-          disabled={observeBusy === true}
-          onClick={() => { void onObserve() }}
-        >
+        <button type="button" className="text-button" aria-label="观察本次运行的文件变化" disabled={observeBusy === true} onClick={() => { void onObserve() }}>
           {observeBusy === true ? '观察中…' : '观察变化'}
         </button>
       )
@@ -627,17 +507,14 @@ export function SessionArtifactStageHost({
       viewOptions={viewOptions}
       activeView={activeKind}
       onViewChange={stage.setActiveView}
+      artifactTabs={artifactTabs}
+      activeTabId={activeTabId}
+      onSelectArtifactTab={(tabReq) => stage.openStage(tabReq)}
       actions={stageActions}
       onClose={stage.closeStage}
     >
       {isWorkbenchStageKind(activeKind) ? (
-        renderStageAdapterContent(activeKind, req, {
-          toolResults,
-          reviews,
-          onSuggest,
-          onBusinessAction,
-          onApplyContentReview,
-        })
+        renderStageAdapterContent(activeKind, req, { toolResults, reviews, onSuggest, onBusinessAction, onApplyContentReview })
       ) : activeKind === 'companion-browser' ? (
         <SessionCompanionBrowserPanel
           inStage={true}
@@ -708,10 +585,10 @@ function useActiveStageKind(): ArtifactStageKind | null {
       else if (detail?.open === true && detail.kind !== undefined) setKind(detail.kind)
       else sync()
     }
-    window.addEventListener('sage:stage-open-change', onStageChange)
+    window.addEventListener(STAGE_CHANGE_EVENT, onStageChange)
     return () => {
       unsubscribe()
-      window.removeEventListener('sage:stage-open-change', onStageChange)
+      window.removeEventListener(STAGE_CHANGE_EVENT, onStageChange)
     }
   }, [])
   return kind
@@ -728,26 +605,15 @@ export interface WorkbenchThreadEntryProps {
 }
 
 export function WorkbenchThreadEntry({
-  kind,
-  title,
-  subtitle,
-  summary,
-  tone = 'success',
-  payload,
-  children,
+  kind, title, subtitle, summary, tone = 'success', payload, children,
 }: WorkbenchThreadEntryProps): ReactNode {
   const activeStageKind = useActiveStageKind()
   const openedInStage = activeStageKind === kind
   return (
     <div className="workbench-thread-entry" data-workbench-kind={kind} data-in-stage={openedInStage ? 'true' : undefined}>
       <ArtifactTriggerCard
-        kind={kind}
-        title={title}
-        subtitle={subtitle}
-        summary={summary}
-        tone={tone}
-        ctaLabel={openedInStage ? '右侧舞台已展开' : '在右侧舞台打开'}
-        payload={payload}
+        kind={kind} title={title} subtitle={subtitle} summary={summary} tone={tone}
+        ctaLabel={openedInStage ? '右侧舞台已展开' : '在右侧舞台打开'} payload={payload}
       />
       {openedInStage ? null : children}
     </div>

@@ -50,8 +50,9 @@ export function SidebarNavGroups({ items, activeLabel, onSelect }: SidebarNavGro
         <span>{item.label}</span>
         {item.badge !== undefined && item.badge > 0
           ? <span className="sidebar-badge" aria-label={`${String(item.badge)} 项`}>{String(item.badge)}</span>
-          : null}
-        {item.shortcut === undefined ? null : <kbd className="sidebar-kbd">{item.shortcut}</kbd>}
+          : item.shortcut !== undefined
+            ? <kbd className="sidebar-kbd">{item.shortcut}</kbd>
+            : null}
       </button>
     )
   }

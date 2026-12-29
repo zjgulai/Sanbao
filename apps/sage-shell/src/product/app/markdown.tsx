@@ -734,7 +734,7 @@ export const MarkdownText = memo(function MarkdownText({ text, onOpenExternal, v
     section: ({ children, ...rest }: { readonly children?: ReactNode; readonly 'data-footnotes'?: unknown }) => (
       rest['data-footnotes'] !== undefined ? null : <section {...rest}>{children}</section>
     ),
-    table: ({ children }: { readonly children?: ReactNode }) => <div className="md-table-wrap"><table>{children}</table></div>,
+    table: ({ children }: { readonly children?: ReactNode }) => <div className="md-table-wrap stream-table-frame"><table>{children}</table></div>,
     pre: ({ children }: { readonly children?: ReactNode }) => <CodeBlockPre onOpenExternal={onOpenExternal}>{children}</CodeBlockPre>,
   }) as MarkdownComponents, [footnotes, onOpenExternal, verifiedUrls])
 

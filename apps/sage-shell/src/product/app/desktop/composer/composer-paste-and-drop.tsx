@@ -1,13 +1,16 @@
-import { useCallback, useRef, useState, type ClipboardEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ClipboardEvent, type ReactNode } from 'react'
+import {
+  clearLocalFoldedPastes,
+  normalizeDraftMatterKey,
+  readLocalFoldedPastes,
+  writeLocalFoldedPastes,
+  type FoldedPasteItem,
+} from '../session/local-draft-store.js'
 import { Icon } from '../ui/icons.js'
 
-export const LONG_PASTE_FOLD_THRESHOLD = 1500
+export type { FoldedPasteItem }
 
-export interface FoldedPasteItem {
-  readonly id: string
-  readonly text: string
-  readonly expanded: boolean
-}
+export const LONG_PASTE_FOLD_THRESHOLD = 1500
 
 export function mergeFoldedPastesWithDraft(draft: string, items: readonly FoldedPasteItem[]): string {
   if (items.length === 0) return draft
@@ -16,9 +19,26 @@ export function mergeFoldedPastesWithDraft(draft: string, items: readonly Folded
   return trimmed === '' ? blocks : `${trimmed}\n\n${blocks}`
 }
 
-export function useComposerFoldedPastes() {
-  const [items, setItems] = useState<readonly FoldedPasteItem[]>([])
+export function useComposerFoldedPastes(matterRef?: string) {
+  const draftKey = normalizeDraftMatterKey(matterRef)
+  const [items, setItems] = useState<readonly FoldedPasteItem[]>(() => readLocalFoldedPastes(draftKey))
+  const activeKeyRef = useRef(draftKey)
+  const itemsRef = useRef<readonly FoldedPasteItem[]>(items)
   const seqRef = useRef(0)
+
+  useEffect(() => {
+    if (activeKeyRef.current === draftKey) return
+    activeKeyRef.current = draftKey
+    const restored = readLocalFoldedPastes(draftKey)
+    itemsRef.current = restored
+    setItems(restored)
+  }, [draftKey])
+
+  const commit = useCallback((next: readonly FoldedPasteItem[]) => {
+    itemsRef.current = next
+    writeLocalFoldedPastes(activeKeyRef.current, next)
+    setItems(next)
+  }, [])
 
   const handlePaste = useCallback((event: ClipboardEvent<HTMLTextAreaElement>, adoptFiles: (files: File[]) => void): boolean => {
     const files = [...event.clipboardData.files]
@@ -32,19 +52,21 @@ export function useComposerFoldedPastes() {
     event.preventDefault()
     seqRef.current += 1
     const id = `paste-${String(Date.now())}-${String(seqRef.current)}`
-    setItems((prev) => [...prev, { id, text, expanded: false }])
+    commit([...itemsRef.current, { id, text, expanded: false }])
     return true
-  }, [])
+  }, [commit])
 
   const toggle = useCallback((id: string) => {
-    setItems((prev) => prev.map((item) => (item.id === id ? { ...item, expanded: !item.expanded } : item)))
-  }, [])
+    commit(itemsRef.current.map((item) => (item.id === id ? { ...item, expanded: !item.expanded } : item)))
+  }, [commit])
 
   const remove = useCallback((id: string) => {
-    setItems((prev) => prev.filter((item) => item.id !== id))
-  }, [])
+    commit(itemsRef.current.filter((item) => item.id !== id))
+  }, [commit])
 
   const clear = useCallback(() => {
+    itemsRef.current = []
+    clearLocalFoldedPastes(activeKeyRef.current)
     setItems([])
   }, [])
 

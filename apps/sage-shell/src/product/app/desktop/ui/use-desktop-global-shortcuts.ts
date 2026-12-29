@@ -15,6 +15,9 @@ export interface DesktopGlobalShortcutsOptions {
   readonly setSearchOpen: (value: boolean) => void
   readonly setSettingsInitialPane: (pane: SettingsPane) => void
   readonly setOpenRailOrchestrationTick: (updater: (prev: number) => number) => void
+  readonly onNavigateBack?: () => void
+  readonly onNavigateForward?: () => void
+  readonly onStopGeneration?: () => void
 }
 
 export function useDesktopGlobalShortcuts({
@@ -26,6 +29,9 @@ export function useDesktopGlobalShortcuts({
   setSearchOpen,
   setSettingsInitialPane,
   setOpenRailOrchestrationTick,
+  onNavigateBack,
+  onNavigateForward,
+  onStopGeneration,
 }: DesktopGlobalShortcutsOptions): void {
   useEffect(() => {
     const isEditable = (target: EventTarget | null): boolean => target instanceof HTMLElement
@@ -91,9 +97,18 @@ export function useDesktopGlobalShortcuts({
         if (window.innerWidth >= 860) {
           document.querySelector<HTMLButtonElement>('[aria-label="展开侧栏"], [aria-label="收起侧栏"]')?.click()
         }
+      } else if (ev.key === '[' && !ev.shiftKey && !ev.altKey && onNavigateBack !== undefined) {
+        ev.preventDefault()
+        onNavigateBack()
+      } else if (ev.key === ']' && !ev.shiftKey && !ev.altKey && onNavigateForward !== undefined) {
+        ev.preventDefault()
+        onNavigateForward()
+      } else if (ev.key === '.' && !ev.shiftKey && !ev.altKey && onStopGeneration !== undefined) {
+        ev.preventDefault()
+        onStopGeneration()
       }
     }
     window.addEventListener('keydown', onGlobalKey)
     return () => window.removeEventListener('keydown', onGlobalKey)
-  }, [settingsController, shellGateRef, sessionRailShortcutRef, setPage, setComposeNew, setSearchOpen, setSettingsInitialPane, setOpenRailOrchestrationTick])
+  }, [settingsController, shellGateRef, sessionRailShortcutRef, setPage, setComposeNew, setSearchOpen, setSettingsInitialPane, setOpenRailOrchestrationTick, onNavigateBack, onNavigateForward, onStopGeneration])
 }

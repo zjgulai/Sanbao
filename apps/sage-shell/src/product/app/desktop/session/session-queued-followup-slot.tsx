@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 
 import type { DesktopQueue } from './session.js'
 import type { SessionControlResult } from './session-controls.js'
+import { sanitizeQueuedPreviewText } from './session-message-items.js'
 
 export interface SessionQueuedFollowUpSlotsProps {
   readonly matterRef?: string | undefined
@@ -47,6 +48,7 @@ export function SessionQueuedFollowUpSlots({
     <>
       {items.map((item) => {
         const steered = steeredQueueIds.has(item.queueItemId)
+        const previewText = sanitizeQueuedPreviewText(item.preview)
         return (
           <div
             key={item.queueItemId}
@@ -57,7 +59,7 @@ export function SessionQueuedFollowUpSlots({
             role="status"
           >
             <div className="dsh-queued-main">
-              <span className="dsh-queued-preview">{item.preview}</span>
+              <span className="dsh-queued-preview">{previewText}</span>
               <span className="dsh-queued-meta">
                 {steered ? '已插队 · 将在下一推理步插入' : '排队中 · 本轮完成后自动发送'}
               </span>
@@ -72,7 +74,7 @@ export function SessionQueuedFollowUpSlots({
                 disabled={steered}
                 onClick={() => {
                   setSteeredQueueIds((prev) => new Set(prev).add(item.queueItemId))
-                  onSteerQueued?.({ queueItemId: item.queueItemId, preview: item.preview })
+                  onSteerQueued?.({ queueItemId: item.queueItemId, preview: previewText })
                 }}
               >
                 立即插队
@@ -88,7 +90,7 @@ export function SessionQueuedFollowUpSlots({
                   if (item.queueItemId !== 'a07-queued-seed') {
                     void onQueueChange?.({ kind: 'remove', itemId: item.queueItemId })
                   }
-                  onSuggest?.(item.preview, false)
+                  onSuggest?.(previewText, false)
                 }}
               >
                 撤回

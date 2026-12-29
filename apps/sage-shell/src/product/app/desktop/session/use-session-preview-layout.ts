@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { SAGE_PREVIEW_PANEL_WIDTH } from '../../../contracts.js'
 import type { DesktopArtifacts } from '../client/client.js'
+import { claimGlobalRightPane } from './stage/right-pane-coordinator.js'
 
 export interface UseSessionPreviewLayoutInput {
   readonly artifacts?: DesktopArtifacts | undefined
@@ -72,7 +73,12 @@ export function useSessionPreviewLayout({
     return () => observer.disconnect()
   }, [previewActive, railClosed])
 
-  useEffect(() => { if (previewActive) setRailClosed(false) }, [previewActive, setRailClosed])
+  useEffect(() => {
+    if (previewActive) {
+      setRailClosed(false)
+      claimGlobalRightPane('legacy-preview', 'preview-layout')
+    }
+  }, [previewActive, setRailClosed])
   useEffect(() => { if (openRailOrchestrationTick > 0) setRailClosed(false) }, [openRailOrchestrationTick, setRailClosed])
 
   return {

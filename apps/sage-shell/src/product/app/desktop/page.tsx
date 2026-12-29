@@ -73,12 +73,6 @@ export const SHELL_RUNTIME_LABEL: Record<SageRuntimeStatus, string> = {
 
 export type DesktopShellGate = 'login' | 'onboarding' | 'shell'
 
-function isDraftHintNotice(text: string): boolean {
-  return text.includes('建议已填入草稿，尚未发送。')
-    || text.includes('已将所选内容追加至当前草稿，尚未发送。')
-    || text.includes('草稿已保留')
-}
-
 export function deriveDesktopShellGate(input: {
   readonly accountRead: DesktopBootstrapRead | { readonly kind: 'loading' }
   readonly trialEntry: boolean
@@ -89,10 +83,9 @@ export function deriveDesktopShellGate(input: {
   return 'shell'
 }
 
-// Sanbao b861d04: ProductPages.tsx:31–36,73–75 and Controls.tsx:199–234.
-// Keep the research desktop's structure, not its routes, fixtures or optimistic send/clear behavior.
 import { StartupSecurityGateModal, type StartupSecurityGateState } from './ui/startup-security-gate-modal.js'
 import { useDesktopGlobalShortcuts } from './ui/use-desktop-global-shortcuts.js'
+import { isDraftHintNotice, useOptimisticPageAndMenuBridge } from './ui/optimistic-page-cache.js'
 import type { Page } from './desktop-home-content.js'
 export function DesktopPage({
   readState = readDesktopState,
@@ -126,10 +119,13 @@ export function DesktopPage({
   const [settingsController] = useState(() => createSettingsController())
   // P04: the extensions store controller behind the installed-plugins tab.
   const [extensionsController] = useState(() => createExtensionsController())
-  const { state, session, draft, changeDraft, notice, setNotice, busy, uncertain, online, staleOffline, pendingSend, settlingStale, streamingText, streamingReasoning, streamPhase, refreshNow, retry, withdraw, actOnSession, queueKnowledgeScopes, forgetQueueScope } = useDesktopSession(readState)
+  const { state: rawState, session, draft, changeDraft, notice, setNotice, busy, uncertain, online, staleOffline, pendingSend, settlingStale, streamingText, streamingReasoning, streamPhase, refreshNow, retry, withdraw, actOnSession, queueKnowledgeScopes, forgetQueueScope } = useDesktopSession(readState)
+  const { state, navigateBack, navigateForward } = useOptimisticPageAndMenuBridge({
+    page, rawState, readState, setPage,
+    onOpenUsageLedger: () => { navigateRef.current('用量与账单') },
+    onStopGeneration: () => { void actOnSession('stop') },
+  })
   const sessionRailShortcutRef = useRef(false)
-  // ADR-0300: one action path for the artifact rail — the route answers, then the projection
-  // is re-read; a refusal leaves the surface as-is (the card state still tells the truth).
   const runArtifactAction = (action: () => Promise<boolean>): Promise<boolean> => action().then((ok) => { refreshNow(); return ok })
   const runSessionControl = (action: () => Promise<SessionControlResult>): Promise<SessionControlResult> =>
     action().then((result) => { refreshNow(); return result })
@@ -169,19 +165,10 @@ export function DesktopPage({
     }
   }
   const archive = {
-    runs,
-    anchors,
+    runs, anchors,
     selectedInputs: state.kind === 'read' && state.inputSelections?.state === 'read' ? state.inputSelections.selected : selectedInputs,
-    onReadRuns: async () => {
-      const outcome = await readDesktopRuns()
-      setRuns(outcome)
-      return outcome
-    },
-    onMoreRuns: async (beforeSeq: number) => {
-      const outcome = await readDesktopRuns(beforeSeq)
-      setRuns((prev) => outcome.kind === 'read' && prev !== null && prev.kind === 'read' ? { ...outcome, runs: [...prev.runs, ...outcome.runs] } : outcome)
-      return outcome
-    },
+    onReadRuns: async () => { const outcome = await readDesktopRuns(); setRuns(outcome); return outcome },
+    onMoreRuns: async (beforeSeq: number) => { const outcome = await readDesktopRuns(beforeSeq); setRuns((prev) => outcome.kind === 'read' && prev !== null && prev.kind === 'read' ? { ...outcome, runs: [...prev.runs, ...outcome.runs] } : outcome); return outcome },
     onReadRunDetail: (runSeq: number) => readDesktopRunDetail(runSeq),
     onReadAnchors: async () => { const outcome = await readDesktopAnchors(); setAnchors(outcome); return outcome },
     onLocateAnchor: (runSeq: number) => locateDesktopAnchor(runSeq),
@@ -213,17 +200,7 @@ export function DesktopPage({
       else setNotice(explainRefusal('打不开这个链接', outcome.code))
     })
   }
-  const {
-    accountRead,
-    accountBusy,
-    loginConverging,
-    refreshAccount,
-    actOnAccount,
-    workspaceLocked,
-    workspaceLockReason,
-    lockWorkspace,
-    unlockWorkspace,
-  } = useDesktopAccountAndLock({ readBootstrap, withdraw, refreshNow, setNotice, projectedWorkspaceLock: state.kind === 'read' && state.runtimeCapabilities?.state === 'read' ? state.runtimeCapabilities.workspaceLock : undefined })
+  const { accountRead, accountBusy, loginConverging, refreshAccount, actOnAccount, workspaceLocked, workspaceLockReason, lockWorkspace, unlockWorkspace } = useDesktopAccountAndLock({ readBootstrap, withdraw, refreshNow, setNotice, projectedWorkspaceLock: state.kind === 'read' && state.runtimeCapabilities?.state === 'read' ? state.runtimeCapabilities.workspaceLock : undefined })
   const [composeNew, setComposeNew] = useState(false)
   const [pendingKbIds, setPendingKbIds] = useState<readonly string[]>([])
   const [pendingKbExcludedIds, setPendingKbExcludedIds] = useState<readonly string[]>([])
@@ -298,14 +275,9 @@ export function DesktopPage({
     ? suppliedStartupGate
     : (globalThis as { readonly __SAGE_STARTUP_SECURITY_GATE__?: StartupSecurityGateState | null }).__SAGE_STARTUP_SECURITY_GATE__ ?? null
   useDesktopGlobalShortcuts({
-    settingsController,
-    shellGateRef,
-    sessionRailShortcutRef,
-    setPage,
-    setComposeNew,
-    setSearchOpen,
-    setSettingsInitialPane,
-    setOpenRailOrchestrationTick,
+    settingsController, shellGateRef, sessionRailShortcutRef,
+    setPage, setComposeNew, setSearchOpen, setSettingsInitialPane, setOpenRailOrchestrationTick,
+    onNavigateBack: navigateBack, onNavigateForward: navigateForward, onStopGeneration: () => { void actOnSession('stop') },
   })
   // Display facts apply to the whole desktop, not only the Settings route. Reading at mount keeps
   // root theme/density tokens authoritative even when Settings has not been opened yet.
@@ -357,12 +329,6 @@ export function DesktopPage({
   }
   const navigateRef = useRef(navigate)
   navigateRef.current = navigate
-  useEffect(() => {
-    if (typeof window === 'undefined') return undefined
-    const onOpenLedger = (): void => { navigateRef.current('用量与账单') }
-    window.addEventListener('sage:open-usage-ledger', onOpenLedger)
-    return () => { window.removeEventListener('sage:open-usage-ledger', onOpenLedger) }
-  }, [])
   const openMatterFromRoster = (matterRef: string): void => {
     const cas = state.kind === 'read' ? state.activeContext?.contextGeneration ?? null : null
     if (cas === null) { setNotice('事项上下文尚未就绪，暂不能打开该事项。'); return }
@@ -435,15 +401,13 @@ export function DesktopPage({
   })
   if (injectedStartupGate !== null) {
     return <DesktopLocaleProvider locale={locale}><div className="sage-desktop product-window" data-desktop-read="blocked">
-      <StartupSecurityGateModal
-        code={injectedStartupGate.code}
+      <StartupSecurityGateModal code={injectedStartupGate.code}
         {...(injectedStartupGate.rootPath === undefined ? {} : { rootPath: injectedStartupGate.rootPath })}
         {...(injectedStartupGate.onConfirmBind === undefined ? {} : { onConfirmBind: injectedStartupGate.onConfirmBind })}
         {...(injectedStartupGate.onPickEmptyDir === undefined ? {} : { onPickEmptyDir: injectedStartupGate.onPickEmptyDir })}
         {...(injectedStartupGate.onSwitchDataDir === undefined ? {} : { onSwitchDataDir: injectedStartupGate.onSwitchDataDir })}
         {...(injectedStartupGate.onRevealDataRoot === undefined ? {} : { onRevealDataRoot: injectedStartupGate.onRevealDataRoot })}
-        onExit={injectedStartupGate.onExit ?? (() => { if (typeof window !== 'undefined') window.close() })}
-      />
+        onExit={injectedStartupGate.onExit ?? (() => { if (typeof window !== 'undefined') window.close() })} />
     </div></DesktopLocaleProvider>
   }
   if (shellGate === 'login') {
@@ -478,20 +442,7 @@ export function DesktopPage({
   const contextUsageRatio = liveCtx !== null && liveCtx.pressureTokens !== null && liveCtx.contextWindow !== null && liveCtx.contextWindow > 0
     ? Math.max(0, Math.min(100, Math.round((liveCtx.pressureTokens / liveCtx.contextWindow) * 100)))
     : null
-  const zone0Controls = (
-    <Zone0ToplineControls
-      state={state}
-      page={page}
-      readOnlyOffline={readOnlyOffline}
-      online={online}
-      busy={busy}
-      runtimeLabels={SHELL_RUNTIME_LABEL}
-      retry={retry}
-      onOpenAbout={() => { setSettingsInitialPane('about'); setPage('账号与设置') }}
-      onOpenDiagnostics={() => { setSettingsInitialPane('diagnostics'); setPage('账号与设置') }}
-      onOpenNotifications={() => navigate('通知中心')}
-    />
-  )
+  const zone0Controls = <Zone0ToplineControls state={state} page={page} readOnlyOffline={readOnlyOffline} online={online} busy={busy} runtimeLabels={SHELL_RUNTIME_LABEL} retry={retry} onOpenAbout={() => { setSettingsInitialPane('about'); setPage('账号与设置') }} onOpenDiagnostics={() => { setSettingsInitialPane('diagnostics'); setPage('账号与设置') }} onOpenNotifications={() => navigate('通知中心')} />
   const signedInOnline = accountRead.kind === 'read' && accountRead.state.auth === 'signed-in' && !accountBusy
   const sidebarMonitor = state.kind === 'read' && state.monitor !== undefined
     ? {

@@ -192,6 +192,8 @@ export function stabilizeInFlightMarkdownStream(markdown: string): string {
 }
 
 export function createStreamFrameCoalescer(options: StreamFrameCoalescerOptions): StreamFrameCoalescer {
+  const useDoubleRaf = options.requestFrame === undefined
+    && typeof globalThis.requestAnimationFrame === 'function'
   const reqFrame = options.requestFrame
     ?? (typeof globalThis.requestAnimationFrame === 'function'
       ? (cb: (ts: number) => void) => globalThis.requestAnimationFrame(cb)
@@ -215,7 +217,7 @@ export function createStreamFrameCoalescer(options: StreamFrameCoalescerOptions)
     options.onFlush({
       deltaText,
       accumulatedText: accumulated,
-      stabilizedText: stabilizeInFlightMarkdownTable(accumulated),
+      stabilizedText: stabilizeInFlightMarkdownStream(accumulated),
       chunkCount,
       frameTimestampMs: ts,
     })
@@ -227,7 +229,15 @@ export function createStreamFrameCoalescer(options: StreamFrameCoalescerOptions)
       accumulated += chunk
       pendingChunks.push(chunk)
       if (frameHandle === null) {
-        frameHandle = reqFrame((ts) => flushInternal(ts))
+        if (useDoubleRaf) {
+          // ~32ms double-rAF coalescing when using native requestAnimationFrame.
+          frameHandle = reqFrame(() => {
+            if (disposed) { frameHandle = null; return }
+            frameHandle = reqFrame((ts) => flushInternal(ts))
+          })
+        } else {
+          frameHandle = reqFrame((ts) => flushInternal(ts))
+        }
       }
     },
     flushNow(timestampMs = Date.now()): void {
@@ -245,7 +255,7 @@ export function createStreamFrameCoalescer(options: StreamFrameCoalescerOptions)
       disposed = true
     },
     getAccumulatedText: () => accumulated,
-    getStabilizedText: () => stabilizeInFlightMarkdownTable(accumulated),
+    getStabilizedText: () => stabilizeInFlightMarkdownStream(accumulated),
     hasPendingFrame: () => frameHandle !== null,
   }
 }

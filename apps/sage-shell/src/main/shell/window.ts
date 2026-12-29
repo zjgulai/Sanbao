@@ -7,10 +7,16 @@
  * before any navigation can happen.
  */
 
-import { BrowserWindow, nativeTheme, type WebContents } from 'electron'
+import * as electron from 'electron'
+import type { BrowserWindow, WebContents } from 'electron'
+const { BrowserWindow: ElectronBrowserWindow, Menu, nativeTheme } = electron
 import { FramePolicy } from './frame-policy.js'
 import { sageWindowBackgroundColor, sageWindowChromeOptions } from './window-chrome.js'
-import { installEditContextMenu, installSageApplicationMenu } from './app-menu.js'
+import {
+  installMacosApplicationMenu,
+  installMacosContextMenu,
+  readElectronAppIsPackaged,
+} from './macos-native-chrome.js'
 import {
   DEFAULT_WINDOW_HEIGHT,
   DEFAULT_WINDOW_WIDTH,
@@ -93,7 +99,7 @@ export function isTrustedSageNavigationUrl(url: string): boolean {
 
 /** Create the one privileged Sage window with the frame policy already attached. */
 export function createSageWindow(policy: FramePolicy): BrowserWindow {
-  const window = new BrowserWindow({
+  const window = new ElectronBrowserWindow({
     width: DEFAULT_WINDOW_WIDTH,
     height: DEFAULT_WINDOW_HEIGHT,
     minWidth: MIN_WINDOW_WIDTH,
@@ -108,12 +114,18 @@ export function createSageWindow(policy: FramePolicy): BrowserWindow {
   contents.on('will-navigate', (event, url) => {
     if (!isTrustedSageNavigationUrl(url)) event.preventDefault()
   })
+  const isPackaged = readElectronAppIsPackaged(electron)
+  if (isPackaged && process.env.SAGE_DEVTOOLS !== '1') {
+    contents.on('devtools-opened', () => {
+      if (!contents.isDestroyed()) contents.closeDevTools()
+    })
+  }
   attachFramePolicy(contents, policy)
   window.once('ready-to-show', () => {
     if (!window.isDestroyed()) window.show()
   })
-  installSageApplicationMenu(() => (window.isDestroyed() ? null : window))
-  installEditContextMenu(window)
+  installMacosApplicationMenu(() => (window.isDestroyed() ? null : window), Menu)
+  installMacosContextMenu(window, { isPackaged, menuApi: Menu })
   return window
 }
 
@@ -129,7 +141,7 @@ export function createIsolatedSageWindow(options: {
   readonly minHeight: number
   readonly allowNavigation: (url: string) => boolean
 }): BrowserWindow {
-  const window = new BrowserWindow({
+  const window = new ElectronBrowserWindow({
     parent: options.parent,
     width: options.width,
     height: options.height,
