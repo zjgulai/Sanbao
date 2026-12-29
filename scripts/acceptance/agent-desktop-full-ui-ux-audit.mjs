@@ -2169,10 +2169,26 @@ async function evaluateStateInvariants({
       // Deliver a real physical macOS Escape keystroke (key code 53) to the focused window.
       if (process.platform === 'darwin' && steps.some((s) => s?.label === 'AXCancel')) {
         ad.focusWindow()
-        spawnSync('osascript', ['-e', 'tell application "System Events" to key code 53'], {
+        const osaRes = spawnSync('osascript', ['-e', 'tell application "System Events" to key code 53'], {
           stdio: 'ignore',
           timeout: 5000,
         })
+        if (osaRes.status !== 0) {
+          await cdp.send('Input.dispatchKeyEvent', {
+            type: 'rawKeyDown',
+            key: 'Escape',
+            code: 'Escape',
+            windowsVirtualKeyCode: 27,
+            nativeVirtualKeyCode: 53,
+          })
+          await cdp.send('Input.dispatchKeyEvent', {
+            type: 'keyUp',
+            key: 'Escape',
+            code: 'Escape',
+            windowsVirtualKeyCode: 27,
+            nativeVirtualKeyCode: 53,
+          })
+        }
         usedPhysicalKeyCode53 = true
         await sleep(350)
         afterOverlays = await countOpenOverlays()

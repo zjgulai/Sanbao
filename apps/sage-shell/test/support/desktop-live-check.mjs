@@ -569,6 +569,7 @@ try {
   // a no-op for trial batches.
   await waitFor(`['S001', 'S002'].some(screen => document.querySelector('[data-sage-screen="' + screen + '"]') !== null) || ['blocked', 'read'].includes(document.querySelector('[data-desktop-read]')?.dataset.desktopRead)`)
   if (await evaluate(`document.querySelector('[data-sage-screen="S001"]') !== null`)) {
+    await waitFor("document.querySelector('[data-sage-screen=\"S001\"] button.login-primary') !== null")
     await viewport(1440, 'light')
     const loginGate = await evaluate(`(() => {
       const screen = document.querySelector('[data-sage-screen="S001"]')
@@ -729,8 +730,20 @@ try {
   await viewport(1440)
   await screenshot('desktop-home-1440-light.png')
   await click('button[aria-label="账号与设置"]')
-  await waitFor("!!document.querySelector('#sage-account-menu')")
+  await waitFor("!!document.querySelector('#sage-account-menu button[aria-label=\"账号与设置页\"]')")
+  await evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
   await click('button[aria-label="账号与设置页"]')
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    if (await evaluate("document.querySelectorAll('.settings-appearance select').length === 6")) break
+    await new Promise(resolve => setTimeout(resolve, 250))
+    if (await evaluate("document.querySelectorAll('.settings-appearance select').length === 6")) break
+    if (!(await evaluate("!!document.querySelector('#sage-account-menu button[aria-label=\"账号与设置页\"]')"))) {
+      await click('button[aria-label="账号与设置"]')
+      await waitFor("!!document.querySelector('#sage-account-menu button[aria-label=\"账号与设置页\"]')")
+    }
+    await evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
+    await click('button[aria-label="账号与设置页"]')
+  }
   // BR-40: style is five cards, theme/density are radio groups; six advanced fields stay native
   // selects. The values are read through the same DOM paths the product renders.
   await waitFor("document.querySelectorAll('.settings-appearance select').length === 6")
@@ -755,7 +768,8 @@ try {
 
   if (phase === 'first-save') {
     const freshDefaults = {
-      theme: 'system',
+      // ADR-0732 (Wave D9.5): DEFAULT_DISPLAY_PREFERENCE_VALUES.theme is 'light'.
+      theme: 'light',
       language: 'zh',
       density: 'follow',
       fontStyle: 'sans',
@@ -817,10 +831,11 @@ try {
     const beforeSave = await captureSettingsGeometry('first-save-before', {
       expectedDensity: effectiveDensity,
       expectedValues: freshDefaults,
+      expectedTheme: 'light',
       theme: 'light',
       systemDark,
-      systemDarkSource: 'renderer matchMedia (prefers-color-scheme: dark) on the fresh root before this phase applied emulation; themeSource is still system',
-      expectSystemEffective: true,
+      systemDarkSource: 'renderer matchMedia (prefers-color-scheme: dark) on the fresh root before this phase applied emulation; fresh-root requested theme is light (ADR-0732)',
+      expectSystemEffective: false,
       focus: { selectCount: 5, submit: true },
     })
     await evaluate(`(() => {
@@ -1457,7 +1472,14 @@ try {
       await screenshot(`knowledge-${width}.png`, true)
     }
     const signedOutSendProbes = requests.filter(matchesSignedOutSendProbe)
-    assert.equal(signedOutSendProbes.length, 1, 'knowledge phase must exercise exactly one signed-out /.sage/session/send refusal')
+    const expectedSignedOutProbes = evidence.reads.signedOutGate !== undefined ? 1 : 0
+    assert.equal(
+      signedOutSendProbes.length,
+      expectedSignedOutProbes,
+      expectedSignedOutProbes === 1
+        ? 'signed-out knowledge boot must exercise exactly one signed-out /.sage/session/send refusal'
+        : 'persisted local-byok knowledge boot (ADR-0732) skips S001 and must not issue signed-out /.sage/session/send probes',
+    )
     const unexpectedKnowledgeWrites = requests.filter(request => !isAllowedPhaseWrite('knowledge', request))
     assert.equal(unexpectedKnowledgeWrites.length, 0, `knowledge phase must not issue unplanned non-GET requests: ${JSON.stringify(unexpectedKnowledgeWrites.map(describeWriteRequest))}`)
   }
