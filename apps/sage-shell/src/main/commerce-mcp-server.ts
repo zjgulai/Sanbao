@@ -239,11 +239,22 @@ export function handleCommerceMcpMessage(raw: unknown): JsonRpcResponse | null {
         }
       }
       const calcOutcome = invokeDeterministicCalculatorTool(toolName, args)
+      const mcpPayload = calcOutcome.ok
+        ? (calcOutcome.invocation.verdict === 'INDETERMINATE_MISSING_INPUT'
+          ? {
+            ...calcOutcome,
+            agent_instruction: "ABSTAIN_FINAL_DO_NOT_RETRY: Required user parameters are missing. Do NOT call this tool again in this turn; display '—' honestly and ask the user to provide the missing parameters.",
+          }
+          : calcOutcome)
+        : {
+          ...calcOutcome,
+          message: `${calcOutcome.message} Expected JSON shape: { currency: "USD", unit_declarations: { length_unit: "cm", weight_unit: "kg", quantity_unit: "carton" }, inputs: { ... } }`,
+        }
       return {
         jsonrpc: '2.0',
         id,
         result: {
-          content: [{ type: 'text', text: JSON.stringify(calcOutcome) }],
+          content: [{ type: 'text', text: JSON.stringify(mcpPayload) }],
           isError: !calcOutcome.ok,
         },
       }

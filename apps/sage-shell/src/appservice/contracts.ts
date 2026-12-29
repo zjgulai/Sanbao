@@ -2475,7 +2475,7 @@ export interface ModelCatalogRead {
 
 /** The one defaults literal: the store and the unavailable-first fallback both read it. */
 export const DEFAULT_DISPLAY_PREFERENCE_VALUES: DisplayPreferenceValues = {
-  theme: 'system',
+  theme: 'light',
   language: 'zh',
   density: 'follow',
   fontStyle: 'sans',

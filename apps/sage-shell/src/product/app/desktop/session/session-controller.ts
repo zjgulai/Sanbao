@@ -119,7 +119,11 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
   const inFlight = useRef<symbol | null>(null)
+  const stopInFlight = useRef(false)
+  const streamingAbort = useRef<AbortController | null>(null)
   const uncertainMatters = useRef(new Set<string>())
+  const uncertainBaselines = useRef(new Map<string, string>())
+  const awaitingIdlePolls = useRef(new Map<string, number>())
   const [, setUncertaintyRevision] = useState(0)
   const epoch = useRef(0)
   const sequence = useRef(0)
@@ -152,25 +156,69 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
     }
   }, [])
   // ADR-0297: one read-only reconciliation query per background read while the matter is
-  // uncertain. It settles the gate ONLY on positive evidence — no active attempt answers — and
-  // anything else (unavailable, another matter, still active) keeps the conservative block.
+  // uncertain. Settle when no active attempt remains, when the active attempt has concrete
+  // turn evidence (`turn-running` / `turn-ended`), or when the durable projection itself has
+  // moved (`executing` or fingerprint changed). Stay locked only on `awaiting-evidence` with
+  // an unchanged non-executing snapshot.
+  const clearUncertainty = useCallback((matterRef: string, message: string): void => {
+    if (!uncertainMatters.current.has(matterRef)) return
+    uncertainMatters.current.delete(matterRef)
+    uncertainBaselines.current.delete(matterRef)
+    awaitingIdlePolls.current.delete(matterRef)
+    setUncertaintyRevision(value => value + 1)
+    setNotice(message)
+  }, [])
   const resolvingUncertainty = useRef(false)
-  const resolveUncertainty = useCallback(async (matterRef: string): Promise<void> => {
+  const resolveUncertainty = useCallback(async (matterRef: string, countAwaitingIdle = true): Promise<void> => {
     if (resolvingUncertainty.current) return
     resolvingUncertainty.current = true
     try {
       const status = await queryDesktopAttemptStatus()
-      if (!mounted.current || status.kind !== 'read' || status.matterRef !== matterRef) return
-      if (status.active !== null || !uncertainMatters.current.has(matterRef)) return
-      uncertainMatters.current.delete(matterRef)
-      setUncertaintyRevision(value => value + 1)
-      setNotice(status.last === null
-        ? '已核对：没有进行中的发送。'
-        : `已核对：上一条发送已结算（${status.last.status === 'failed' ? '失败' : '成功'}），以会话记录为准。`)
+      if (!mounted.current || !uncertainMatters.current.has(matterRef)) return
+      const activeEvidence = status.kind === 'read' && status.matterRef === matterRef
+        ? status.active?.evidence
+        : undefined
+      if (activeEvidence !== 'awaiting-evidence') awaitingIdlePolls.current.delete(matterRef)
+      if (status.kind === 'read' && status.matterRef === matterRef) {
+        if (status.active === null) {
+          clearUncertainty(matterRef, status.last === null
+            ? '已核对：没有进行中的发送。'
+            : `已核对：上一条发送已结算（${status.last.status === 'failed' ? '失败' : '成功'}），以会话记录为准。`)
+          return
+        }
+        if (status.active.evidence === 'turn-running') {
+          clearUncertainty(matterRef, '已核对：会话正在执行，已恢复实时流式跟随。')
+          return
+        }
+        if (status.active.evidence === 'turn-ended') {
+          clearUncertainty(matterRef, '已核对：上一轮执行已结束，以会话记录为准。')
+          return
+        }
+      }
+      const latest = stateRef.current.kind === 'read' ? stateRef.current.session : undefined
+      const baseline = uncertainBaselines.current.get(matterRef)
+      if (latest !== undefined && latest.context.matterRef === matterRef
+        && (latest.execution === 'executing' || (baseline !== undefined && durableFingerprint(latest) !== baseline))) {
+        clearUncertainty(
+          matterRef,
+          latest.execution === 'executing'
+            ? '已核对：会话正在执行，已恢复实时流式跟随。'
+            : '已核对：会话记录已更新，已解除锁定。',
+        )
+        return
+      }
+      if (countAwaitingIdle && activeEvidence === 'awaiting-evidence'
+        && latest !== undefined && latest.context.matterRef === matterRef && latest.execution === 'idle') {
+        const nextCount = (awaitingIdlePolls.current.get(matterRef) ?? 0) + 1
+        awaitingIdlePolls.current.set(matterRef, nextCount)
+        if (nextCount >= 2) {
+          clearUncertainty(matterRef, '已核对：未检测到运行中的生成，已解除发送锁定，可重新发送。')
+        }
+      }
     } finally {
       resolvingUncertainty.current = false
     }
-  }, [])
+  }, [clearUncertainty])
   const publish = useCallback((next: DesktopReadState, nextStaleOffline = false) => {
     stateRef.current = next
     staleOfflineRef.current = nextStaleOffline
@@ -182,7 +230,7 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
   // unmounted every couple of seconds. On a background transport outage (`unavailable`) while a
   // readable snapshot exists, retain it in `stale-offline` read-only mode instead of blanking the
   // transcript; `blocked` (auth/policy) and foreground reads always publish immediately.
-  const refresh = useCallback(async (mode: 'foreground' | 'background'): Promise<DesktopRead | null> => {
+  const refresh = useCallback(async (mode: 'foreground' | 'background', countAwaitingIdle = true): Promise<DesktopRead | null> => {
     const capturedEpoch = epoch.current
     const request = ++sequence.current
     if (mode === 'foreground') publish({ kind: 'loading' }, false)
@@ -203,7 +251,7 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
     publish(result, false)
     if (result.kind === 'read' && result.session !== undefined
       && uncertainMatters.current.has(result.session.context.matterRef)) {
-      void resolveUncertainty(result.session.context.matterRef)
+      void resolveUncertainty(result.session.context.matterRef, countAwaitingIdle)
     }
     return result
   }, [readState, publish, resolveUncertainty])
@@ -253,13 +301,15 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
       if (executingNow) return 2_000
       return IDLE_BACKOFF_MS[Math.min(unchangedStreak, IDLE_BACKOFF_MS.length - 1)]!
     }
+    const hasActiveRun = (): boolean => executingNow || streamingAbort.current !== null
     const isHidden = (): boolean => typeof document !== 'undefined' && document.hidden === true
+    const pauseWhenHidden = (): boolean => isHidden() && !hasActiveRun()
     const schedule = (): void => {
-      if (cancelled || timer !== null || isHidden()) return
+      if (cancelled || timer !== null || pauseWhenHidden()) return
       if (!bound && unboundReads.current >= UNBOUND_READ_BUDGET) return
       timer = setTimeout(() => {
         timer = null
-        if (cancelled || isHidden()) return
+        if (cancelled || pauseWhenHidden()) return
         if (!bound) unboundReads.current += 1
         void refresh('background').then((next) => {
           // If readDesktopState returned an identical reference (304 Not Modified / same hash),
@@ -282,7 +332,7 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
     const onVisibility = (): void => {
       if (cancelled) return
       if (isHidden()) {
-        if (timer !== null) { clearTimeout(timer); timer = null }
+        if (!hasActiveRun() && timer !== null) { clearTimeout(timer); timer = null }
         return
       }
       wakeNow()
@@ -301,7 +351,6 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
   // ADR-0298 + ADR-0585 CUX-02: rAF-batched live stream with Settling Bridge so stream EOF
   // never flashes blank before the durable projection arrives.
   const [streamSnapshot, setStreamSnapshot] = useState<SessionStreamBufferSnapshot>(IDLE_STREAM_SNAPSHOT)
-  const streamingAbort = useRef<AbortController | null>(null)
   const streamBaseline = useRef<DurableStreamBaseline | null>(null)
   const liveSession = state.kind === 'read' ? state.session : undefined
   const liveSessionRef = useRef<DesktopSession | undefined>(liveSession)
@@ -481,6 +530,38 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
     kind: DesktopSessionAction['kind'],
     options?: { readonly mode?: 'queue' | 'steer'; readonly agentPreset?: string; readonly knowledgeSelection?: import('../../../../domain/evo-contracts.js').KnowledgeSelectionIntent; readonly knowledgeSummary?: string },
   ): Promise<void> => {
+    if (kind === 'stop') {
+      if (stopInFlight.current) return
+      const read = stateRef.current
+      const current = read.kind === 'read' ? read.session : undefined
+      if (current === undefined) {
+        setNotice('当前没有可停止的会话。')
+        return
+      }
+      stopInFlight.current = true
+      const startedEpoch = epoch.current
+      streamingAbort.current?.abort()
+      try {
+        const outcome = await submitDesktopSession(current, { kind: 'stop' })
+        if (!mounted.current || startedEpoch !== epoch.current) return
+        if (outcome.kind === 'settled') {
+          if (uncertainMatters.current.delete(current.context.matterRef)) {
+            uncertainBaselines.current.delete(current.context.matterRef)
+            awaitingIdlePolls.current.delete(current.context.matterRef)
+            setUncertaintyRevision(value => value + 1)
+          }
+          setNotice(outcome.interrupted ? '恢复过程中再次暂停，以最新会话状态为准。' : '已收到操作回执，正在核对最新会话状态。')
+        } else if (outcome.kind === 'refused') {
+          setNotice(describeControlRefusal(outcome.code) ?? explainRefusal('停止未受理', outcome.code, ''))
+        } else {
+          setNotice('停止回执未确认，正在核对最新会话状态。')
+        }
+        await refresh('background')
+      } finally {
+        stopInFlight.current = false
+      }
+      return
+    }
     if (inFlight.current !== null || (kind === 'send' && draftRef.current.text.trim() === '')) return
     const read = stateRef.current
     const current = read.kind === 'read' ? read.session : undefined
@@ -545,6 +626,21 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
         setNotice(SUBMIT_GATE_SENTENCE[fresh.submitBlocked ?? 'matter-not-ready'])
         return
       }
+      let submitSession = fresh
+      if (kind === 'send' && fresh.paused && (fresh.pending?.length ?? 0) === 0) {
+        const resumed = await submitDesktopSession(fresh, { kind: 'resume' })
+        if (!mounted.current || startedEpoch !== epoch.current) return
+        if (resumed.kind === 'settled' && !resumed.interrupted) {
+          submitSession = { ...fresh, paused: false }
+        } else if (resumed.kind === 'refused') {
+          setNotice(describeControlRefusal(resumed.code) ?? explainRefusal('恢复会话未受理', resumed.code, '草稿已保留。'))
+          return
+        } else {
+          setNotice('会话仍处于暂停状态，本次未发送，草稿已保留。')
+          await refresh('background')
+          return
+        }
+      }
       const action: DesktopSessionAction = kind === 'send'
         ? {
             kind,
@@ -555,7 +651,7 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
             ...(clientRequestId === undefined ? {} : { clientRequestId }),
           }
         : { kind }
-      let outcome = await submitDesktopSession(fresh, action)
+      let outcome = await submitDesktopSession(submitSession, action)
       // On a cold root, the first send right after kickoff can arrive before the background
       // runtime-inventory scan settles (`runtime-inventory-pending`). Wait briefly and retry
       // while the context has not moved, so the user's first message is not dropped into a refusal.
@@ -565,9 +661,13 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
         if (!mounted.current || startedEpoch !== epoch.current) return
         const latest = stateRef.current.kind === 'read' ? stateRef.current.session : undefined
         if (latest !== undefined && !sameContext(current.context, latest.context)) return
-        outcome = await submitDesktopSession(fresh, action)
+        outcome = await submitDesktopSession(submitSession, action)
       }
-      if (outcome.kind === 'unknown') uncertainMatters.current.add(current.context.matterRef)
+      if (outcome.kind === 'unknown') {
+        uncertainMatters.current.add(current.context.matterRef)
+        uncertainBaselines.current.set(current.context.matterRef, durableFingerprint(current))
+        awaitingIdlePolls.current.delete(current.context.matterRef)
+      }
       if (!mounted.current || startedEpoch !== epoch.current) return
       const latest = stateRef.current.kind === 'read' ? stateRef.current.session : undefined
       if (latest === undefined || !sameContext(current.context, latest.context)) return
@@ -589,7 +689,7 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
       } else {
         setNotice(outcome.interrupted ? '恢复过程中再次暂停，以最新会话状态为准。' : '已收到操作回执，正在核对最新会话状态。')
       }
-      await refresh('background')
+      await refresh('background', false)
     } finally {
       if (inFlight.current === operation) {
         inFlight.current = null
@@ -627,7 +727,11 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
     // BUG-6.2b: scope uncertainMatters to the active auth session so logout never leaks uncertainty.
     if (uncertainMatters.current.size > 0) {
       uncertainMatters.current.clear()
+      uncertainBaselines.current.clear()
+      awaitingIdlePolls.current.clear()
       setUncertaintyRevision(value => value + 1)
+    } else {
+      awaitingIdlePolls.current.clear()
     }
     void refresh('foreground')
   }

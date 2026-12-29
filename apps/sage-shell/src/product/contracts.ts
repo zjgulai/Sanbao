@@ -57,6 +57,8 @@ export const SAGE_APP_ORIGIN = 'dsh-app://app' as const
 export const SAGE_PREVIEW_PANEL_WIDTH = 512
 
 export const SAGE_REQUEST_TIMEOUT_MS = 5_000
+/** Longer bound for interactive session operations (send, resume, stop, side-chat mutations, promote). */
+export const SAGE_SESSION_OPERATION_TIMEOUT_MS = 30_000
 
 /**
  * Refusals whose answer is a pure function of the loaded publication and the observed runtime:

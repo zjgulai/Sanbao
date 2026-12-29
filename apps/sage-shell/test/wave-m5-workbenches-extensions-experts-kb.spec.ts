@@ -103,7 +103,7 @@ async function openChrome(allowedPort: number) {
         allow = parsed.hostname === '127.0.0.1' && Number(parsed.port) === allowedPort
       } catch { allow = false }
     }
-    void send(allow ? 'Fetch.continueRequest' : 'Fetch.failRequest', allow ? { requestId: msg.params.requestId } : { requestId: msg.params.requestId, errorReason: 'BlockedByClient' })
+    void send(allow ? 'Fetch.continueRequest' : 'Fetch.failRequest', allow ? { requestId: msg.params.requestId } : { requestId: msg.params.requestId, errorReason: 'BlockedByClient' }).catch(() => {})
   })
   const evalJson = async <T,>(expr: string): Promise<T> => {
     const out = await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true })

@@ -24,6 +24,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import type { SageRuntimeStatus } from '../../contracts.js'
 import { openDesktopCloudWebsite, readDesktopBootstrapState, readDesktopState, selectDesktopBillingAccount, type DesktopBootstrapRead, type DesktopCloudWebsiteSection, type DesktopRead } from './client/client.js'
 import { selectDesktopMatter } from './matter/matter-selection.js'
+import { selectMatterWithCasRetry } from './matter/matter-open-cas.js'
 import { restoreDesktopMatter } from './matter/matter-admin-actions.js'
 import { mutateDesktopWorkspace } from './workspace/workspace-mutations.js'
 import { createDevicePreferencesController, type DevicePreferencesController } from './settings/device-preferences.js'
@@ -366,7 +367,7 @@ export function DesktopPage({
     const cas = state.kind === 'read' ? state.activeContext?.contextGeneration ?? null : null
     if (cas === null) { setNotice('事项上下文尚未就绪，暂不能打开该事项。'); return }
     const seq = ++matterOpenSeqRef.current
-    void selectDesktopMatter(matterRef, cas).then((res) => {
+    void selectMatterWithCasRetry({ matterRef, expectedGeneration: cas, readState }).then((res) => {
       if (seq !== matterOpenSeqRef.current) return
       refreshNow()
       if (res.state === 'selected') { setComposeNew(false); setPage('新任务') }
@@ -507,10 +508,15 @@ export function DesktopPage({
         ...(state.kind === 'read' && state.cloudBilling !== undefined ? { cloudBilling: state.cloudBilling } : {}),
         onRefreshState: refreshNow,
       }
+  const newTaskInWorkspace = (wsId: string, label: string): void => {
+    const wsEntry = state.kind === 'read' && state.workspaces?.state === 'read' ? state.workspaces.entries.find((e) => e.workspaceId === wsId) : undefined
+    if (wsEntry !== undefined) workspacePick.selectWorkspace({ workspaceId: wsEntry.workspaceId, title: wsEntry.title, path: wsEntry.path })
+    setComposeNew(true); setNotice(`已定位工作区「${wsEntry?.title ?? label}」，输入目标后即可开始。`); setPage('新任务')
+  }
   return <DesktopLocaleProvider locale={locale}><div className="sage-desktop product-window" data-desktop-read={state.kind} data-network-online={online ? 'true' : 'false'} data-stale-offline={staleOffline ? 'true' : undefined} data-macos-traffic-lights={isMacElectron ? 'true' : undefined} data-content-width={prefVals?.contentWidth ?? 'standard'} data-font-style={prefVals?.fontStyle ?? 'sans'} data-terminal-theme={prefVals?.terminalTheme ?? 'follow'} data-icon-appearance={prefVals?.iconAppearance ?? 'system'} data-file-icons={prefVals?.fileIcons ?? 'product'} data-sage-language={prefVals?.language ?? 'zh'}>
     <Sidebar page={page} hasActiveMatter={sessionActiveView} navigate={navigate} account={{ read: accountRead, busy: accountBusy, onAction: actOnAccount, onRefresh: refreshAccount }} preferences={preferencesController} searchTrigger={searchTrigger} {...(boundWorkspace.bound ? { workspaceId: boundWorkspace.workspaceId } : {})} {...(boundWorkspaceTitle === undefined ? {} : { workspaceTitle: boundWorkspaceTitle })} monitor={sidebarMonitor} {...(state.kind === 'read' && state.readoutDiagnostics !== undefined ? { diagnostics: state.readoutDiagnostics } : {})} onOpenUsage={() => navigate('用量与账单')} onOpenSettingsPane={(pane) => { setSettingsInitialPane(pane); setPage('账号与设置') }} {...(state.kind === 'read' && state.matterList?.state === 'read' ? { inboxCount: state.matterList.counts.action, inProgressCount: state.matterList.counts.inProgress } : {})} attention={attention} onSelectAttention={onSelectAttention} {...(sidebarGroups === undefined ? {} : { matterGroups: sidebarGroups })} {...(sidebarOpenMatter === undefined ? {} : { onOpenMatter: sidebarOpenMatter })} onOpenWorkspace={(workspaceId) => { setSelectedWorkspaceId(workspaceId); setSearchOpen(false); setPage('工作区') }}
       onWorkspaceMutate={async (request) => { const outcome = await mutateDesktopWorkspace(request); if (outcome.state === 'settled') refreshNow(); return outcome }}
-      onNewInWorkspace={(_wsKey, label) => { setComposeNew(true); setNotice(`已定位工作区「${label}」，输入目标后即可开始。`); setPage('新任务') }}
+      onNewInWorkspace={newTaskInWorkspace}
       onMatterAction={createSidebarMatterAction(refreshNow)} onMatterBatch={createSidebarMatterBatch(refreshNow)} />
     <main className="product-surface" aria-label="Sage 桌面">
       <div className="home-page">
@@ -615,7 +621,15 @@ export function DesktopPage({
               contextUsage={session.contextUsage}
               expectedContextGeneration={state.kind === 'read' && state.activeContext !== undefined ? (state.activeContext.contextGeneration ?? 0) : 0}
               {...(boundWorkspace.bound ? { workspaceId: boundWorkspace.workspaceId } : {})}
-              onPromoteMatterCreated={(newMatterRef, carriedSummary) => { openMatterFromRoster(newMatterRef); changeDraft(carriedSummary); setNotice('已将侧边追问转为独立任务并切换至新会话。') }}
+              onPromoteMatterCreated={(newMatterRef, carriedSummary) => {
+                const seq = ++matterOpenSeqRef.current; const expectedGeneration = state.kind === 'read' ? state.activeContext?.contextGeneration ?? null : null
+                setComposeNew(false); setPage('新任务'); changeDraft(carriedSummary); setNotice('已将侧边追问转为独立任务并切换至新会话。'); refreshNow()
+                void selectMatterWithCasRetry({ matterRef: newMatterRef, expectedGeneration, readState, preferReadFirst: true }).then((res) => {
+                  if (seq !== matterOpenSeqRef.current) return
+                  if (res.state === 'selected') refreshNow()
+                  else setNotice(describeControlRefusal(res.code) ?? '事项选择未完成，可重试。')
+                })
+              }}
               billingQuoteBlock={state.kind === 'read' ? (state.billingAccounts?.activeQuoteBlock ?? null) : null}
               onSwitchPersonalAccount={() => {
                 const personal = state.kind === 'read'
@@ -682,6 +696,7 @@ export function DesktopPage({
             actOnAccount,
             refreshAccount,
             onLockWorkspace: () => lockWorkspace('manual'),
+            onNewTaskInWorkspace: newTaskInWorkspace,
             ...(session === undefined ? {} : {
               onRevokeApprovalGrant: (grantId: string) => runSessionControl(() => revokeDesktopApprovalGrant(session.context.matterRef, grantId)),
             }),

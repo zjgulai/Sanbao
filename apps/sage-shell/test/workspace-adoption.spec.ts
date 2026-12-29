@@ -300,6 +300,48 @@ describe('adoption asks to pick first and only then asks to create', () => {
     expect(bridge.calls).toEqual([{ endpoint: 'workspace/create', payload: [{ path: '/Users/someone/project' }] }])
   })
 
+  it('retries lagging post-create folds and adopts from authoritative workspace/create record when no conflict exists', async () => {
+    const bridge = recordingBridge({ 'workspace/create': adoptedAnswer })
+    let reads = 0
+    const adoptEventually = createWorkspaceAdoption(bridge.call, {
+      sageRoot: SAGE_ROOT,
+      pickDirectory: async () => ({ state: 'picked', path: canonicalPath }),
+      realpath: async (p) => p,
+      stat: async () => ({ isDirectory: () => true }),
+      access: async () => undefined,
+      readWorkspaces: async () => {
+        reads += 1
+        const entries = reads >= 4 ? [{ ...workspaceRow, title: 'follow-title' }] : []
+        return {
+          source: 'workspace-follow' as const, state: 'read' as const, reason: null,
+          entries, order: entries.map((entry) => entry.workspaceId), archivedSessions: 0, frames: 1, unapplied: 0,
+        }
+      },
+      authorize: async () => ({ state: 'allowed', binding: 'session:one|policy:one|frame:one' }),
+    })
+    expect(await adoptEventually()).toEqual({ state: 'adopted', workspaceId: 'ws-1', path: canonicalPath, title: 'follow-title' })
+    expect(reads).toBe(4)
+
+    let lagReads = 0
+    const adoptLagging = createWorkspaceAdoption(bridge.call, {
+      sageRoot: SAGE_ROOT,
+      pickDirectory: async () => ({ state: 'picked', path: canonicalPath }),
+      realpath: async (p) => p,
+      stat: async () => ({ isDirectory: () => true }),
+      access: async () => undefined,
+      readWorkspaces: async () => {
+        lagReads += 1
+        return {
+          source: 'workspace-follow' as const, state: 'read' as const, reason: null,
+          entries: [], order: [], archivedSessions: 0, frames: 1, unapplied: 0,
+        }
+      },
+      authorize: async () => ({ state: 'allowed', binding: 'session:one|policy:one|frame:one' }),
+    })
+    expect(await adoptLagging()).toEqual({ state: 'adopted', workspaceId: 'ws-1', path: canonicalPath, title: 'project' })
+    expect(lagReads).toBe(6)
+  })
+
   it('stops after a cancelled main picker — no create call, nothing to record', async () => {
     const bridge = recordingBridge({ 'workspace/create': adoptedAnswer })
     const adopt = createWorkspaceAdoption(bridge.call, nativePorts({ pickDirectory: async () => ({ state: 'picked', path: null }) }))

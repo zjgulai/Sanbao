@@ -7,6 +7,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { createIdentityRegistry } from '../src/main/authority/identity-registry.js'
 import { createIdentitySessionManager } from '../src/main/authority/identity-session-manager.js'
 import {
+  AUTHORITY_LOCAL_BYOK_SESSION_SCHEMA,
+  AUTHORITY_SESSION_VAULT_OUTER_SCHEMA,
   SESSION_VAULT_KEYCHAIN_NOTICE,
   authoritySessionVaultPath,
   createMainAuthorityVault,
@@ -316,5 +318,116 @@ describe('TokenVault safeStorage sealed persistence', () => {
     expect(existsSync(vaultFile)).toBe(false)
     const quarantined = readdirSync(dirname(vaultFile)).filter((name) => name.includes('.corrupt-'))
     expect(quarantined.length).toBe(1)
+  })
+
+  it('persists local-byok via safeStorage when packaged, or zero-secret 0600 metadata when cipher is null (unpackaged)', () => {
+    const localByokSession: VaultSession = {
+      accessToken: '',
+      idToken: '',
+      displayName: '本机密钥模式',
+      identityHandle: 'identity:local-byok-operator',
+      issuer: 'urn:sage:local-byok',
+      authenticatedAt: '2026-12-29T00:00:00.000Z',
+      expiresAt: '2027-12-29T00:00:00.000Z',
+      verifiedClaims: {
+        issuer: 'urn:sage:local-byok',
+        subject: 'local-byok-operator',
+        audience: ['sage-desktop'],
+      },
+    }
+
+    // 1. Packaged app (cipher ready): sealed ciphertext envelope
+    const packagedRoot = makeTempRoot()
+    const cipher = makeAesGcmCipher()
+    const pkg1 = createPersistentTokenVault({
+      sageRoot: packagedRoot,
+      cipher,
+      resolveIdentity: () => ({ identityHandle: 'h-pkg-1' }),
+      mintSessionRef: () => 'sref-pkg-1',
+      nowMs: () => Date.parse('2026-12-29T01:00:00.000Z'),
+    })
+    expect(pkg1.vault.signIn(pkg1.vault.beginPending()!, localByokSession)).toBe(true)
+    const pkgFile = authoritySessionVaultPath(packagedRoot)
+    expect(existsSync(pkgFile)).toBe(true)
+    expect(statSync(pkgFile).mode & 0o777).toBe(0o600)
+    expect(JSON.parse(readFileSync(pkgFile, 'utf8')).schemaVersion).toBe(AUTHORITY_SESSION_VAULT_OUTER_SCHEMA)
+
+    const pkg2 = createPersistentTokenVault({
+      sageRoot: packagedRoot,
+      cipher,
+      resolveIdentity: () => ({ identityHandle: 'h-pkg-2' }),
+      mintSessionRef: () => 'sref-pkg-2',
+      nowMs: () => Date.parse('2026-12-29T02:00:00.000Z'),
+    })
+    expect(pkg2.hydration).toEqual({ state: 'hydrated', displayName: '本机密钥模式' })
+    expect(pkg2.vault.identitySession()?.issuer).toBe('urn:sage:local-byok')
+    pkg2.vault.signOut()
+    expect(existsSync(pkgFile)).toBe(false)
+
+    // 2. Unpackaged Electron (cipher === null): zero-secret 0600 localByokSession envelope
+    const devRoot = makeTempRoot()
+    const dev1 = createPersistentTokenVault({
+      sageRoot: devRoot,
+      cipher: null,
+      resolveIdentity: () => ({ identityHandle: 'h-dev-1' }),
+      mintSessionRef: () => 'sref-dev-1',
+      nowMs: () => Date.parse('2026-12-29T01:00:00.000Z'),
+    })
+    expect(dev1.vault.signIn(dev1.vault.beginPending()!, localByokSession)).toBe(true)
+    const devFile = authoritySessionVaultPath(devRoot)
+    expect(existsSync(devFile)).toBe(true)
+    expect(statSync(devFile).mode & 0o777).toBe(0o600)
+    const diskObj = JSON.parse(readFileSync(devFile, 'utf8')) as Record<string, unknown>
+    expect(diskObj.schemaVersion).toBe(AUTHORITY_LOCAL_BYOK_SESSION_SCHEMA)
+    expect(JSON.stringify(diskObj)).not.toContain('accessToken')
+    expect(JSON.stringify(diskObj)).not.toContain('idToken')
+    expect(JSON.stringify(diskObj)).not.toContain('refreshToken')
+    expect(JSON.stringify(diskObj)).not.toContain('identityHandle')
+
+    const dev2 = createPersistentTokenVault({
+      sageRoot: devRoot,
+      cipher: null,
+      resolveIdentity: () => ({ identityHandle: 'h-dev-2' }),
+      mintSessionRef: () => 'sref-dev-2',
+      nowMs: () => Date.parse('2026-12-29T02:00:00.000Z'),
+    })
+    expect(dev2.hydration).toEqual({ state: 'hydrated', displayName: '本机密钥模式' })
+    expect(dev2.vault.identitySession()?.issuer).toBe('urn:sage:local-byok')
+    dev2.vault.signOut()
+    expect(existsSync(devFile)).toBe(false)
+
+    // 3. Strictly refuse non-empty tokens unencrypted even for local-byok
+    const nonEmptyRoot = makeTempRoot()
+    const refused = createPersistentTokenVault({
+      sageRoot: nonEmptyRoot,
+      cipher: null,
+      resolveIdentity: () => ({ identityHandle: 'h-ref' }),
+      mintSessionRef: () => 'sref-ref',
+    })
+    expect(refused.vault.signIn(refused.vault.beginPending()!, { ...localByokSession, accessToken: 'sk-should-not-write' })).toBe(true)
+    expect(existsSync(authoritySessionVaultPath(nonEmptyRoot))).toBe(false)
+
+    // 4. Tampered localByokSession carrying token fields is quarantined
+    writeFileSync(devFile, JSON.stringify({
+      schemaVersion: AUTHORITY_LOCAL_BYOK_SESSION_SCHEMA,
+      sealedAt: '2026-12-29T01:00:00.000Z',
+      localByokSession: {
+        displayName: '本机密钥模式',
+        issuer: 'urn:sage:local-byok',
+        authenticatedAt: '2026-12-29T00:00:00.000Z',
+        expiresAt: '2027-12-29T00:00:00.000Z',
+        accessToken: 'leaked',
+        verifiedClaims: localByokSession.verifiedClaims,
+      },
+    }))
+    const tampered = createPersistentTokenVault({
+      sageRoot: devRoot,
+      cipher: null,
+      resolveIdentity: () => ({ identityHandle: 'h-bad' }),
+      mintSessionRef: () => 'sref-bad',
+      nowMs: () => Date.parse('2026-12-29T02:00:00.000Z'),
+    })
+    expect(tampered.hydration.state).toBe('corrupt')
+    expect(existsSync(devFile)).toBe(false)
   })
 })

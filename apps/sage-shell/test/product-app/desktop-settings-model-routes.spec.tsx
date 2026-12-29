@@ -50,29 +50,35 @@ function stubController(options: {
   readonly saveCredential?: () => Promise<ModelRouteSaveOutcome>
   readonly removeRoute?: () => Promise<ModelRouteSaveOutcome>
   readonly testConnection?: () => Promise<ModelRouteTestOutcome>
+  readonly testDraftConnection?: () => Promise<ModelRouteTestOutcome>
   readonly providers?: () => Promise<ModelProvidersOutcome>
   readonly catalog?: () => Promise<ModelCatalogOutcome>
+  readonly saveProviderModels?: (req: { readonly provider: string; readonly modelIds: readonly string[] }) => Promise<ModelRouteSaveOutcome>
 } = {}) {
   const listMock = vi.fn(async () => typeof options.list === 'function' ? await options.list() : options.list ?? emptyRead)
   const saveRouteMock = vi.fn(options.saveRoute ?? (async () => ({ kind: 'saved' as const })))
   const saveCredentialMock = vi.fn(options.saveCredential ?? (async () => ({ kind: 'saved' as const })))
   const removeRouteMock = vi.fn(options.removeRoute ?? (async () => ({ kind: 'saved' as const })))
   const testConnectionMock = vi.fn(options.testConnection ?? (async () => ({ kind: 'refused' as const, code: 'unreachable' })))
+  const testDraftConnectionMock = options.testDraftConnection === undefined ? undefined : vi.fn(options.testDraftConnection)
   const providersMock = vi.fn(options.providers ?? (async (): Promise<ModelProvidersOutcome> => ({ kind: 'read' as const, providers: [] })))
   const catalogMock = vi.fn(options.catalog ?? (async (): Promise<ModelCatalogOutcome> => ({ kind: 'unavailable' as const, code: 'unreachable' })))
-  const saveProviderModelsMock = vi.fn(async () => ({ kind: 'saved' as const }))
+  const saveProviderModelsMock = vi.fn(options.saveProviderModels ?? (async () => ({ kind: 'saved' as const })))
   const controller: ModelRoutesController = {
     list: listMock,
     saveRoute: saveRouteMock,
     saveCredential: saveCredentialMock,
     removeRoute: removeRouteMock,
     testConnection: testConnectionMock,
+    ...(testDraftConnectionMock === undefined ? {} : { testDraftConnection: testDraftConnectionMock }),
     providers: providersMock,
     catalog: catalogMock,
     saveProviderModels: saveProviderModelsMock,
     unsetCredential: vi.fn(async () => ({ kind: 'saved' as const })),
+    setDefault: vi.fn(async (req) => ({ kind: 'set' as const, selection: req })),
+    saveRouting: vi.fn(async () => ({ kind: 'saved' as const })),
   }
-  return { controller, listMock, saveRouteMock, saveCredentialMock, removeRouteMock, testConnectionMock, providersMock, catalogMock, saveProviderModelsMock }
+  return { controller, listMock, saveRouteMock, saveCredentialMock, removeRouteMock, testConnectionMock, testDraftConnectionMock, providersMock, catalogMock, saveProviderModelsMock }
 }
 
 async function mount(modelRoutes: ModelRoutesController, credential?: InstanceCredentialController) {
@@ -586,6 +592,79 @@ describe('ADR-0339: the wired models pane', () => {
     expect(button(form2, '校验并添加模型').disabled).toBe(true)
   })
 
+  it('P1-1: cold-root DeepSeek test ok and fallback catalog unlock [保存模型] with built-in models', async () => {
+    const stub = stubController({
+      catalog: async () => ({ kind: 'unavailable', code: 'bridge-provider-unavailable' }),
+      testDraftConnection: async () => ({
+        kind: 'tested',
+        test: { state: 'ok', latencyMs: 42, modelIds: [], testedAt: '2026-12-29T00:00:00.000Z', current: true },
+      }),
+    })
+    const credential: InstanceCredentialController = {
+      read: vi.fn(async () => ({ kind: 'read' as const, configured: false, source: null, writable: true })),
+      save: vi.fn(async () => ({ outcome: 'saved' as const, read: { kind: 'read' as const, configured: true, source: 'file', writable: true } })),
+    }
+    const { container } = await mount(stub.controller, credential)
+    const form = await openDeepseekForm(container)
+    await act(async () => {})
+    type(form, 'API Key', 'sk-deepseek-cold-0123456789')
+    expect(button(form, '校验并添加模型').disabled).toBe(true)
+    await act(async () => { button(form, '测试连接').click() })
+    expect(button(form, '校验并添加模型').disabled).toBe(false)
+    await act(async () => { button(form, '校验并添加模型').click() })
+    expect(stub.saveProviderModelsMock).toHaveBeenCalledWith({
+      provider: 'deepseek-official',
+      modelIds: ['DeepSeek-V4.1-Flash', 'DeepSeek-V4-Pro'],
+    })
+
+    const stub2 = stubController({
+      catalog: async () => ({ kind: 'unavailable', code: 'bridge-provider-unavailable' }),
+    })
+    const second = await mount(stub2.controller, credential)
+    const form2 = await openDeepseekForm(second.container)
+    await act(async () => {})
+    click(form2.querySelector<HTMLButtonElement>('[aria-label="选择模型"]')!)
+    await act(async () => {})
+    const menu2 = form2.querySelector('[role="menu"][aria-label="选择模型"]') as HTMLElement
+    expect(menu2.textContent).toContain('DeepSeek-V4.1-Flash')
+    expect(menu2.textContent).toContain('DeepSeek-V4-Pro')
+    expect(form2.querySelector<HTMLButtonElement>('[aria-label="选择模型"]')?.textContent).toContain('已选择 2 个模型')
+    expect(menu2.querySelectorAll('[role="menuitemcheckbox"] svg').length).toBeGreaterThanOrEqual(3)
+    type(form2, 'API Key', 'sk-deepseek-cold-0123456789')
+    expect(button(form2, '校验并添加模型').disabled).toBe(false)
+  })
+
+  it('D95-01: saves credential before saveProviderModels, maps catalog aliases, and closes cleanly on unresolved model entry', async () => {
+    const order: string[] = []
+    const stub = stubController({
+      catalog: async () => ({ kind: 'read', catalog: { default: null, failures: [], groups: [{ id: 'deepseek-official', name: 'DeepSeek', models: [{ id: 'DeepSeek-V4.1-Flash', name: 'DeepSeek-V4.1-Flash' }, { id: 'DeepSeek-V4-Pro', name: 'DeepSeek-V4-Pro' }] }] } }),
+      saveCredential: async () => { order.push('saveCredential'); return { kind: 'saved' } },
+      saveProviderModels: async (req) => { order.push(`saveProviderModels:${req.modelIds.join(',')}`); return { kind: 'saved' } },
+    })
+    const first = await mount(stub.controller)
+    const form = await openDeepseekForm(first.container)
+    click(form.querySelector<HTMLButtonElement>('[aria-label="选择模型"]')!)
+    await act(async () => {})
+    type(form, 'API Key', 'sk-deepseek-order-0123456789')
+    await act(async () => { button(form, '校验并添加模型').click() })
+    expect(order).toEqual(['saveCredential', 'saveProviderModels:DeepSeek-V4.1-Flash,DeepSeek-V4-Pro'])
+    expect(first.container.querySelector('[role="dialog"]')).toBeNull()
+
+    const unresolved = stubController({
+      catalog: async () => ({ kind: 'unavailable', code: 'bridge-provider-unavailable' }),
+      testDraftConnection: async () => ({ kind: 'tested', test: { state: 'ok', latencyMs: 31, modelIds: [], testedAt: '2026-12-29T00:00:00.000Z', current: true } }),
+      saveCredential: async () => ({ kind: 'saved' }),
+      saveProviderModels: async () => ({ kind: 'refused', code: 'bridge-model-entry-unresolved' }),
+    })
+    const second = await mount(unresolved.controller)
+    const form2 = await openDeepseekForm(second.container)
+    type(form2, 'API Key', 'sk-deepseek-unresolved-0123456789')
+    await act(async () => { button(form2, '测试连接').click() })
+    await act(async () => { button(form2, '校验并添加模型').click() })
+    expect(second.container.querySelector('[role="dialog"]')).toBeNull()
+    expect(second.container.textContent).toContain('密钥已保存')
+  })
+
   it('ADR-0345: the observed OpenRouter entry enters the key-only catalog form and saves', async () => {
     const stub = stubController()
     const { container } = await mount(stub.controller)
@@ -743,5 +822,33 @@ describe('QDR.P06.settings.models: the real controller drives the real routes', 
 
     expect(urls[0]).toContain('/.sage/credentials')
     expect(outcome).toEqual({ kind: 'refused', code: 'credential-identity-unavailable' })
+  })
+
+  it('P1-4a: dispatches sage:model-default-changed on successful setDefault/saveRoute/removeRoute/saveProviderModels', async () => {
+    const { createModelRoutesController, MODEL_DEFAULT_CHANGED_EVENT } = await realRoutesDriver()
+    let fired = 0
+    const listener = (): void => { fired += 1 }
+    window.addEventListener(MODEL_DEFAULT_CHANGED_EVENT, listener)
+    try {
+      vi.stubGlobal('fetch', (async (_input: RequestInfo | URL, init?: RequestInit) => {
+        const body = JSON.parse(String(init?.body ?? '{}')) as { action?: string }
+        if (body.action === 'set-default') {
+          return Response.json({ state: 'default-set', selection: { provider: 'deepseek-official', model: 'deepseek-chat' } })
+        }
+        if (body.action === 'save-route') return Response.json({ state: 'saved' })
+        if (body.action === 'remove-route') return Response.json({ state: 'removed' })
+        if (body.action === 'save-provider-models') return Response.json({ state: 'provider-models-saved' })
+        return Response.json({ state: 'refused', code: 'bad' })
+      }) as typeof fetch)
+
+      const controller = createModelRoutesController()
+      expect((await controller.setDefault({ provider: 'deepseek-official', model: 'deepseek-chat' })).kind).toBe('set')
+      expect((await controller.saveRoute({ route: 'r', profile: { apiKeyEnv: 'R_API_KEY' } })).kind).toBe('saved')
+      expect((await controller.removeRoute({ route: 'r' })).kind).toBe('saved')
+      expect((await controller.saveProviderModels({ provider: 'deepseek-official', modelIds: ['deepseek-chat'] })).kind).toBe('saved')
+      expect(fired).toBe(4)
+    } finally {
+      window.removeEventListener(MODEL_DEFAULT_CHANGED_EVENT, listener)
+    }
   })
 })

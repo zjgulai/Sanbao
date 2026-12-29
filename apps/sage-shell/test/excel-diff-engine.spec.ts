@@ -13,7 +13,7 @@ import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
 import { createExcelDiffWiring } from '../src/main/files/excel-diff-wiring.js'
 import { createExcelDiffReviewRunner } from '../src/main/local-system-runners.js'
 import { confirmDesktopExcelDiff, openDesktopExcelDiff, rollbackDesktopExcelSnapshot } from '../src/product/app/desktop/composer/excel-diff.js'
-import { readXlsxWorkbook } from '../src/main/files/ooxml.js'
+import { normalizeExcelFloatDisplay, readXlsxWorkbook } from '../src/main/files/ooxml.js'
 import { createMatterLifecycleEvents, type MatterLifecycleEvents } from '../src/main/matter/matter-lifecycle-events.js'
 import { createBusinessMatter, enterEvidence, projectBusinessMatter, startAttempt } from '../src/domain/business-matter.js'
 import { encodeBusinessMatterEvents } from '../src/domain/business-matter-codec.js'
@@ -121,6 +121,51 @@ describe('OOXML cell reading and diffing', () => {
     expect(draftPathOf('dir/报价表.xlsx')).toBe('dir/报价表.draft.xlsx')
     expect(draftPathOf('报价表.XLSX')).toBe('报价表.draft.xlsx')
     expect(draftPathOf('报价表.xls')).toBeNull()
+  })
+
+  it('strips IEEE-754 float tail noise from numeric OOXML cells while preserving strings, leading zeros, and true precision (P2-3)', () => {
+    expect(normalizeExcelFloatDisplay('79.90000000000001')).toBe('79.9')
+    expect(normalizeExcelFloatDisplay('0.30000000000000004')).toBe('0.3')
+    expect(normalizeExcelFloatDisplay('00123.10000000000001')).toBe('00123.10000000000001')
+    expect(normalizeExcelFloatDisplay('3.141592653589793')).toBe('3.141592653589793')
+    expect(normalizeExcelFloatDisplay('0.25')).toBe('0.25')
+
+    const wb = readXlsxWorkbook(workbook(
+      '<row r="1"><c r="A1"><v>79.90000000000001</v></c><c r="B1" t="str"><v>79.90000000000001</v></c><c r="C1" t="s"><v>0</v></c></row>',
+      ['79.90000000000001'],
+    ))
+    expect(wb.state).toBe('read')
+    if (wb.state !== 'read') return
+    expect(wb.sheets[0]?.cells.get('A1')?.value).toBe('79.9')
+    expect(wb.sheets[0]?.cells.get('B1')?.value).toBe('79.90000000000001')
+    expect(wb.sheets[0]?.cells.get('C1')?.value).toBe('79.90000000000001')
+  })
+
+  it('notifies parentWindow when confirm writes or rollback undoes (P1-5b)', async () => {
+    const fixture = await workspace()
+    const executeJavaScript = vi.fn(async () => undefined)
+    const parent = { isDestroyed: () => false, webContents: { executeJavaScript } }
+    try {
+      await writePair(fixture.root, originalBytes(), draftBytes())
+      const wiring = createExcelDiffWiring({
+        dataRoot: fixture.dataRoot,
+        parentWindow: () => parent as never,
+        artifactOf: () => undefined,
+        trustedWorkspaceRoot: (ref) => ref === 'matter:1' ? fixture.root : undefined,
+      })
+      const opened = wiring.providers.excelDiffLocal({ action: 'open', matterRef: 'matter:1', path: 'quote.xlsx' })
+      expect(opened.state).toBe('opened')
+      if (opened.state !== 'opened') return
+      const written = wiring.providers.excelDiffConfirm({ reviewId: opened.review.reviewId, admittedMatterRef: 'matter:1' })
+      expect(written.state).toBe('written')
+      expect(executeJavaScript).toHaveBeenCalledTimes(1)
+      expect(executeJavaScript.mock.calls[0]?.[0]).toContain('sage:excel-snapshots-changed')
+      const undone = wiring.providers.excelDiffConfirm({ snapshotId: opened.review.reviewId, admittedMatterRef: 'matter:1' })
+      expect(undone.state).toBe('undone')
+      expect(executeJavaScript).toHaveBeenCalledTimes(2)
+    } finally {
+      await fixture.cleanup()
+    }
   })
 })
 

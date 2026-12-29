@@ -1,4 +1,4 @@
-import { SAGE_REQUEST_TIMEOUT_MS } from '../../../contracts.js'
+import { SAGE_REQUEST_TIMEOUT_MS, SAGE_SESSION_OPERATION_TIMEOUT_MS } from '../../../contracts.js'
 import { reference, type DesktopSideChat } from './session.js'
 import { isRecord } from '../../../../base/record.js'
 import { identityRefusal } from '../client/client-request.js'
@@ -61,12 +61,13 @@ function parseSideChatItem(item: unknown): DesktopSideChat | null {
 }
 
 async function post(body: Record<string, unknown>): Promise<unknown> {
+  const timeoutMs = body.action === 'read' ? SAGE_REQUEST_TIMEOUT_MS : SAGE_SESSION_OPERATION_TIMEOUT_MS
   const response = await fetch(SIDE_CHAT_PATH, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body),
     cache: 'no-store',
-    signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS),
+    signal: AbortSignal.timeout(timeoutMs),
   })
   const transportRefusal = TRANSPORT_REFUSALS[response.status]
   if (transportRefusal !== undefined) return { state: 'refused', code: transportRefusal }
@@ -205,7 +206,7 @@ export async function promoteSideChatToTask(input: {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(body),
         cache: 'no-store',
-        signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS),
+        signal: AbortSignal.timeout(SAGE_SESSION_OPERATION_TIMEOUT_MS),
       })
       return await response.json().catch(() => undefined)
     } catch {

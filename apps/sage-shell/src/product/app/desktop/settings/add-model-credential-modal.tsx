@@ -6,6 +6,7 @@ import { Icon } from '../ui/icons.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 import type { ModelProvidersOutcome, ModelRouteRead, ModelRoutesController } from './model-routes.js'
 import {
+  BUILTIN_DEEPSEEK_FALLBACK_MODELS,
   DEEPSEEK_MODEL_OPTIONS,
   DEEPSEEK_TYPE_OPTIONS,
   OBSERVED_CATALOG_PROVIDERS,
@@ -62,6 +63,7 @@ export interface AddModelCredentialModalProps {
   readonly checkedModels: readonly string[] | null
   readonly setCheckedModels: (updater: (previous: readonly string[] | null) => readonly string[] | null) => void
   readonly onLoadDeepseekModels: () => void
+  readonly onDeepseekModelsResolved?: (models: readonly { readonly id: string; readonly name: string }[]) => void
   readonly keyDraft: string
   readonly setKeyDraft: (keyDraft: string) => void
   readonly notice: string | null
@@ -107,6 +109,7 @@ export function AddModelCredentialModal(props: AddModelCredentialModalProps): Re
     checkedModels,
     setCheckedModels,
     onLoadDeepseekModels,
+    onDeepseekModelsResolved,
     keyDraft,
     setKeyDraft,
     notice,
@@ -221,6 +224,12 @@ export function AddModelCredentialModal(props: AddModelCredentialModalProps): Re
         ...(keyDraft.trim() === '' ? {} : { apiKey: keyDraft.trim() }),
       })
       if (outcome.kind === 'tested' && outcome.test.state === 'ok') {
+        if (deepseekWired && onDeepseekModelsResolved !== undefined) {
+          const resolvedModels = outcome.test.modelIds !== undefined && outcome.test.modelIds.length > 0
+            ? outcome.test.modelIds.map((id) => ({ id, name: id }))
+            : BUILTIN_DEEPSEEK_FALLBACK_MODELS.map((model) => ({ id: model.id, name: model.name }))
+          onDeepseekModelsResolved(resolvedModels)
+        }
         setTestReceipt({
           state: 'ok',
           tone: 'success',
@@ -249,6 +258,7 @@ export function AddModelCredentialModal(props: AddModelCredentialModalProps): Re
   }
 
   const keyEditable = wired || catalogMode || deepseekWired
+  const allDeepseekChecked = deepseekRead !== null && deepseekRead.kind === 'read' && deepseekRead.models.length > 0 && deepseekRead.models.every((model) => checkedModels?.includes(model.id) === true)
 
   return (
     <Modal
@@ -494,7 +504,7 @@ export function AddModelCredentialModal(props: AddModelCredentialModalProps): Re
                     <ModelSelectMenu
                       panel="models"
                       label="选择模型"
-                      value="选择模型"
+                      value={(checkedModels?.length ?? 0) > 0 ? `已选择 ${String(checkedModels!.length)} 个模型` : '选择模型'}
                       describedBy="models-models-count"
                       open={panel === 'models'}
                       onOpen={onLoadDeepseekModels}
@@ -519,13 +529,13 @@ export function AddModelCredentialModal(props: AddModelCredentialModalProps): Re
                                 <button
                                   type="button"
                                   role="menuitemcheckbox"
-                                  aria-checked={deepseekRead.models.length > 0 && (checkedModels?.length ?? 0) === deepseekRead.models.length}
+                                  aria-checked={allDeepseekChecked}
                                   tabIndex={-1}
-                                  onClick={() => setCheckedModels(() => (checkedModels?.length ?? 0) === deepseekRead.models.length
+                                  onClick={() => setCheckedModels(() => allDeepseekChecked
                                     ? []
                                     : deepseekRead.models.map((model) => model.id))}
                                 >
-                                  <span>全选</span>
+                                  <span>全选</span>{allDeepseekChecked ? <Icon name="check" size={16} /> : null}
                                 </button>
                                 {deepseekRead.models.map((model) => {
                                   const checked = checkedModels?.includes(model.id) === true
@@ -543,7 +553,7 @@ export function AddModelCredentialModal(props: AddModelCredentialModalProps): Re
                                           : [...current, model.id]
                                       })}
                                     >
-                                      <span>{model.name}</span>
+                                      <span>{model.name}</span>{checked ? <Icon name="check" size={16} /> : null}
                                     </button>
                                   )
                                 })}

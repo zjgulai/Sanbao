@@ -97,6 +97,7 @@ export interface SecondaryDesktopPageContext {
   readonly refreshAccount: () => Promise<void>
   readonly onRevokeApprovalGrant?: (grantId: string) => Promise<SessionControlResult>
   readonly onLockWorkspace?: () => void
+  readonly onNewTaskInWorkspace?: (workspaceId: string, label: string) => void
 }
 
 function readSessionRedactedCount(session: DesktopSession | undefined): number | null {
@@ -171,6 +172,7 @@ export function renderSecondaryDesktopPage(ctx: SecondaryDesktopPageContext): Re
     refreshAccount,
     onRevokeApprovalGrant,
     onLockWorkspace,
+    onNewTaskInWorkspace,
   } = ctx
 
   const agentPresetMetrics = state.kind === 'read' ? state.modelConfig?.agentPresetMetrics ?? null : null
@@ -496,7 +498,11 @@ export function renderSecondaryDesktopPage(ctx: SecondaryDesktopPageContext): Re
         onSelectWorkspace={setSelectedWorkspaceId}
         onOpenMatter={openMatterFromRoster}
         onEnterActiveSession={() => { setComposeNew(false); setPage('新任务') }}
-        onNewTaskInWorkspace={(_wsKey, label) => {
+        onNewTaskInWorkspace={(wsKey, label) => {
+          if (onNewTaskInWorkspace !== undefined) {
+            onNewTaskInWorkspace(wsKey, label)
+            return
+          }
           setComposeNew(true)
           setNotice(`已定位工作区「${label}」，输入目标后即可开始。`)
           setPage('新任务')

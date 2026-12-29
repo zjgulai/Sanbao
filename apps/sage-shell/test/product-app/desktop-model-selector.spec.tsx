@@ -239,4 +239,29 @@ describe('ADR-0340: the composer model selector', () => {
     click(container.querySelector('.model-selector-backdrop') as HTMLElement)
     expect(container.querySelector('[role="menu"]')).toBeNull()
   })
+
+  it('P1-4a: refreshes on sage:model-default-changed and clears stale read when initialDefault changes while closed', async () => {
+    let current = readCatalog
+    const { controller } = stubController({ catalog: () => Promise.resolve(current) })
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    cleanups.push(() => { act(() => { root.unmount() }); container.remove() })
+
+    act(() => { root.render(createElement(ModelSelector, { controller, initialDefault: 'Flash' })) })
+    expect(trigger(container).textContent).toContain('Flash')
+
+    current = {
+      kind: 'read',
+      catalog: { ...readCatalog.catalog, default: { provider: 'openai-api-deepseek-com', model: 'deepseek-chat' } },
+    }
+    await act(async () => {
+      window.dispatchEvent(new CustomEvent('sage:model-default-changed'))
+      await Promise.resolve()
+    })
+    expect(trigger(container).textContent).toContain('Chat via gateway')
+
+    act(() => { root.render(createElement(ModelSelector, { controller, initialDefault: 'Fresh Default' })) })
+    expect(trigger(container).textContent).toContain('Fresh Default')
+  })
 })

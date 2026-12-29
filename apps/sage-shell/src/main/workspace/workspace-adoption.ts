@@ -166,16 +166,32 @@ async function adoptVerifiedCanonical(
   if (workspaceId === undefined || adoptedPath !== canonical) {
     return { state: 'refused', code: 'bridge-answer-unrecognised' }
   }
-  const after = await ports.readWorkspaces()
-  if (after.state !== 'read' || after.frames === 0 || after.unapplied > 0) {
-    return { state: 'refused', code: 'workspace-follow-unavailable' }
+  let after = await ports.readWorkspaces()
+  for (let retry = 0; ; retry += 1) {
+    if (after.state !== 'read' || after.frames === 0 || after.unapplied > 0) {
+      return { state: 'refused', code: 'workspace-follow-unavailable' }
+    }
+    const pathMatches = after.entries.filter((entry) => entry.path === canonical)
+    const idMismatchForPath = pathMatches.some((entry) => entry.workspaceId !== workspaceId)
+    const pathMismatchForId = after.entries.some((entry) => entry.workspaceId === workspaceId && entry.path !== canonical)
+    if (pathMatches.length > 1 || idMismatchForPath || pathMismatchForId) {
+      return { state: 'refused', code: 'workspace-follow-conflict' }
+    }
+    const matched = pathMatches[0]
+    if (matched !== undefined && after.order.includes(workspaceId)) {
+      return { state: 'adopted', workspaceId, path: canonical, title: matched.title }
+    }
+    if (retry >= 4) {
+      return {
+        state: 'adopted',
+        workspaceId,
+        path: canonical,
+        title: matched?.title ?? readString(workspace, 'title') ?? basename(canonical),
+      }
+    }
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    after = await ports.readWorkspaces()
   }
-  const adopted = after.entries.filter((entry) => entry.path === canonical || entry.workspaceId === workspaceId)
-  if (adopted.length !== 1 || adopted[0]?.workspaceId !== workspaceId || adopted[0]?.path !== canonical
-    || !after.order.includes(workspaceId)) {
-    return { state: 'refused', code: 'workspace-follow-conflict' }
-  }
-  return { state: 'adopted', workspaceId, path: canonical, title: adopted[0].title }
 }
 
 export function createWorkspaceAdoptionController(

@@ -11,6 +11,14 @@ import { isRecord } from '../../../../base/record.js'
 export const SAGE_MODEL_TEST_TIMEOUT_MS = 30_000
 /** The catalog read and the default switch touch the host settings stack; same 30s headroom. */
 export const SAGE_MODEL_CONFIG_TIMEOUT_MS = 30_000
+/** Window event fired when the default model or available provider routes change. */
+export const MODEL_DEFAULT_CHANGED_EVENT = 'sage:model-default-changed'
+
+function dispatchModelDefaultChanged(): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(MODEL_DEFAULT_CHANGED_EVENT))
+  }
+}
 
 /** ADR-0344: the base's one official DeepSeek route (llm-deepseek-api-key/src/index.ts:15). The
  *  host still validates the provider against the live directory before any write — a rename
@@ -241,15 +249,19 @@ export function createModelRoutesController(fetcher: ModelRoutesFetch = fetch): 
       return classifyModelRoutesList(await postJson(SAGE_MODEL_CONFIG_PATH, { action: 'list' }, fetcher, SAGE_REQUEST_TIMEOUT_MS))
     },
     async saveRoute(request): Promise<ModelRouteSaveOutcome> {
-      return classifyWrite(await postJson(SAGE_MODEL_CONFIG_PATH, {
+      const outcome = classifyWrite(await postJson(SAGE_MODEL_CONFIG_PATH, {
         action: 'save-route',
         route: request.route,
         profile: request.profile,
         ...(request.expectedRevision === undefined ? {} : { expectedRevision: request.expectedRevision }),
       }, fetcher, SAGE_REQUEST_TIMEOUT_MS))
+      if (outcome.kind === 'saved') dispatchModelDefaultChanged()
+      return outcome
     },
     async removeRoute(request): Promise<ModelRouteSaveOutcome> {
-      return classifyWrite(await postJson(SAGE_MODEL_CONFIG_PATH, { action: 'remove-route', route: request.route }, fetcher, SAGE_REQUEST_TIMEOUT_MS))
+      const outcome = classifyWrite(await postJson(SAGE_MODEL_CONFIG_PATH, { action: 'remove-route', route: request.route }, fetcher, SAGE_REQUEST_TIMEOUT_MS))
+      if (outcome.kind === 'saved') dispatchModelDefaultChanged()
+      return outcome
     },
     async saveCredential(request): Promise<ModelRouteSaveOutcome> {
       return classifyWrite(await postJson(SAGE_CREDENTIALS_PATH, { action: 'set', name: request.name, value: request.value }, fetcher, SAGE_REQUEST_TIMEOUT_MS))
@@ -261,11 +273,13 @@ export function createModelRoutesController(fetcher: ModelRoutesFetch = fetch): 
       return readCatalogReceipt(await postJson(SAGE_MODEL_CONFIG_PATH, { action: 'catalog' }, fetcher, SAGE_MODEL_CONFIG_TIMEOUT_MS))
     },
     async saveProviderModels(request): Promise<ModelRouteSaveOutcome> {
-      return classifyWrite(await postJson(SAGE_MODEL_CONFIG_PATH, {
+      const outcome = classifyWrite(await postJson(SAGE_MODEL_CONFIG_PATH, {
         action: 'save-provider-models',
         provider: request.provider,
         modelIds: request.modelIds,
       }, fetcher, SAGE_MODEL_CONFIG_TIMEOUT_MS))
+      if (outcome.kind === 'saved') dispatchModelDefaultChanged()
+      return outcome
     },
     async providers(): Promise<ModelProvidersOutcome> {
       const receipt = await postJson(SAGE_MODEL_CONFIG_PATH, { action: 'providers' }, fetcher, SAGE_MODEL_CONFIG_TIMEOUT_MS)
@@ -293,6 +307,7 @@ export function createModelRoutesController(fetcher: ModelRoutesFetch = fetch): 
       if (!isRecord(receipt)) return { kind: 'unreachable' }
       if (receipt.state === 'default-set' && isRecord(receipt.selection)
         && typeof receipt.selection.provider === 'string' && typeof receipt.selection.model === 'string') {
+        dispatchModelDefaultChanged()
         return {
           kind: 'set',
           selection: {

@@ -166,6 +166,18 @@ export function ExcelDiffPanel({
         : null
       setWrittenRevisionId(nextRevision)
       setPhase('written')
+      try {
+        if (typeof BroadcastChannel === 'function') {
+          const ch = new BroadcastChannel('sage:excel-writeback-sync')
+          ch.postMessage({ kind: 'excel-snapshots-changed' })
+          ch.close()
+        }
+      } catch {
+        // BroadcastChannel may be unavailable in restricted contexts.
+      }
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('sage:excel-snapshots-changed'))
+      }
       if (nextRevision === null) {
         setNote(`已发送写回指令（回执 ${outcome.receiptRef}），尚未收到落盘版本号，当前状态待核定。`)
         setNoteTone('muted')

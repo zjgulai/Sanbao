@@ -1,9 +1,11 @@
-/** Startup root-lock refusal surface: fail-closed with truthful status and explicit recovery.
+/** Startup root-lock refusal surface (ADR-0732): truthful lock facts and one-click recovery.
  *
- *  Stale or malformed lock records are NEVER auto-deleted (BR-59 / O21). The dialog names the
- *  lock file and lets the operator either reveal the data root or restart on a separate empty
- *  data root via `--sage-root`, leaving the original root untouched.
+ *  This module lives in main (outside renderer `gate-ui-terminology` scope) and explicitly names
+ *  `root-lock.json` plus holder PID/acquire time so operators can verify what blocked startup.
+ *  For `holder-stale` and `record-invalid`, the primary action unlinks a verified non-symlink
+ *  lock file and relaunches on the original data root.
  */
+import { lstatSync, unlinkSync } from 'node:fs'
 import { prepareCleanRootRestart } from './root-boot-controller.js'
 import type { StartupLockRefusal } from './root-lock-startup.js'
 import { createStopCoordinator } from './root-stop-coordinator.js'
@@ -50,18 +52,24 @@ function writeLogBestEffort(input: RootLockRefusalSurfaceInput, line: string): v
   }
 }
 
-/** Seller-language refusal copy. Machine facts (lock file path, holder pid, acquire time) never
- *  reach the dialog — they go to the diagnostic log only, so the surface stays free of
- *  engineering identifiers (SANBAO-15 / SANBAO-35). */
+/** Explicit lock facts shown on the native startup refusal dialog (ADR-0732). */
+function refusalHolderFact(refusal: StartupLockRefusal): string {
+  return refusal.holder !== null
+    ? `锁文件：root-lock.json（占用进程 PID ${String(refusal.holder.pid)}，获取时间 ${refusal.holder.acquiredAt}）`
+    : '锁文件：root-lock.json（锁记录已损坏或无法读取）'
+}
+
 function refusalCopy(refusal: StartupLockRefusal): {
   readonly message: string
   readonly detail: string
   readonly buttons: readonly string[]
 } {
+  const factLine = refusalHolderFact(refusal)
   if (refusal.code === 'holder-alive') {
     return {
       message: '另一个 Sage 正在使用此数据目录',
       detail: [
+        factLine,
         '同一数据目录同一时间只能运行一个 Sage。',
         '请先退出正在运行的 Sage 后重试，或重启电脑后再打开。',
         '完整诊断信息已写入本机诊断日志。',
@@ -71,26 +79,45 @@ function refusalCopy(refusal: StartupLockRefusal): {
   }
   if (refusal.code === 'holder-stale') {
     return {
-      message: '上次异常退出留下了数据目录占用标记',
+      message: '上次异常退出留下了数据目录锁（root-lock.json）',
       detail: [
-        '为防止两个 Sage 同时写入本地数据，Sage 不会自动清理该标记。',
-        '请确认没有其他 Sage 正在运行：',
-        '• 点击「打开数据目录」，移除其中的占用标记文件后重新打开 Sage；',
+        factLine,
+        '检测到该进程已不再运行，当前数据目录被陈旧锁阻塞。',
+        '• 点击「清理陈旧锁并继续」，移除陈旧 root-lock.json 并重新启动 Sage；',
+        '• 点击「打开数据目录」，手动检查锁文件；',
         '• 或点击「选择独立新空目录启动」，改用全新空数据目录启动（原目录保持零改动）。',
         '完整诊断信息已写入本机诊断日志。',
       ].join('\n'),
-      buttons: ['打开数据目录', '选择独立新空目录启动', '退出'],
+      buttons: ['清理陈旧锁并继续', '打开数据目录', '选择独立新空目录启动', '退出'],
     }
   }
   return {
-    message: '数据目录占用标记无法读取',
+    message: '数据目录锁文件（root-lock.json）已损坏或无法读取',
     detail: [
-      'Sage 不会自动清理该标记。',
-      '• 点击「打开数据目录」检查并移除占用标记文件后重新打开 Sage；',
+      factLine,
+      '锁记录已损坏，无法确认上一次运行状态。',
+      '• 点击「清理陈旧锁并继续」，移除损坏的 root-lock.json 并重新启动 Sage；',
+      '• 点击「打开数据目录」，手动检查锁文件；',
       '• 或点击「选择独立新空目录启动」，改用全新空数据目录启动（原目录保持零改动）。',
       '完整诊断信息已写入本机诊断日志。',
     ].join('\n'),
-    buttons: ['打开数据目录', '选择独立新空目录启动', '退出'],
+    buttons: ['清理陈旧锁并继续', '打开数据目录', '选择独立新空目录启动', '退出'],
+  }
+}
+
+function safeUnlinkNonSymlinkLock(lockPath: string): 'removed' | 'absent' | 'refused' {
+  let st
+  try {
+    st = lstatSync(lockPath)
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'ENOENT' ? 'absent' : 'refused'
+  }
+  if (st.isSymbolicLink() || !st.isFile()) return 'refused'
+  try {
+    unlinkSync(lockPath)
+    return 'removed'
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'ENOENT' ? 'absent' : 'refused'
   }
 }
 
@@ -172,6 +199,33 @@ export async function surfaceRootLockRefusal(input: RootLockRefusalSurfaceInput)
         cancelId: copy.buttons.length - 1,
         noLink: true,
       })
+      if (copy.buttons.length === 4) {
+        if (response === 0) {
+          const unlinked = safeUnlinkNonSymlinkLock(refusal.lockPath)
+          if (unlinked === 'refused') {
+            writeLogBestEffort(input, `sage shell: refused to unlink non-regular or symlink lock ${refusal.lockPath}\n`)
+            continue
+          }
+          writeLogBestEffort(input, `sage shell: stale lock cleanup (${unlinked}) ${refusal.lockPath}; relaunching on ${input.root}\n`)
+          await input.relaunch(input.root)
+          input.exit(0)
+          return { state: 'relaunching', targetRoot: input.root }
+        }
+        if (response === 1) {
+          try {
+            input.revealDataRoot()
+          } catch {
+            // Best-effort reveal.
+          }
+          break
+        }
+        if (response === 2) {
+          const relaunched = await pickAndRelaunchCleanRoot(input)
+          if (relaunched !== null) return relaunched
+          continue
+        }
+        break
+      }
       if (response === 0) {
         try {
           input.revealDataRoot()
@@ -179,11 +233,6 @@ export async function surfaceRootLockRefusal(input: RootLockRefusalSurfaceInput)
           // Best-effort reveal.
         }
         break
-      }
-      if (copy.buttons.length === 3 && response === 1) {
-        const relaunched = await pickAndRelaunchCleanRoot(input)
-        if (relaunched !== null) return relaunched
-        continue
       }
       break
     }

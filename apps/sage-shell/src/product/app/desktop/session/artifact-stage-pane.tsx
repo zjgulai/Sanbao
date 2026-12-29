@@ -249,6 +249,102 @@ export function useArtifactStageController(options?: {
   return { open, request, activeView, openStage, closeStage, setActiveView }
 }
 
+interface StageAutoOpenMemory {
+  readonly baseline: Set<string>
+  readonly autoOpened: Set<string>
+  readonly dismissed: Set<string>
+  initialized: boolean
+}
+
+function isUnstagedFixtureHarness(): boolean {
+  if (typeof window === 'undefined') return false
+  return new URLSearchParams(window.location.search).get('mode') === 'fixture' && readExplicitStageMode() === null
+}
+
+/**
+ * Auto-open the 840px Live Artifact Stage for newly arrived deliverables while keeping strict
+ * mutual exclusion with the legacy 512px preview and remembering manual closes per deliverable
+ * signature in the current session.
+ */
+export function useDeliverableStageAutoOpen(input: {
+  readonly stage: ArtifactStageController
+  readonly matterRef?: string | undefined
+  readonly execution: 'idle' | 'executing'
+  readonly candidate: { readonly signature: string; readonly request: ArtifactStageRequest } | null
+  readonly previewState?: string | undefined
+  readonly onArtifactClose?: (() => void) | undefined
+}): { readonly suppressLegacyAutopen: boolean } {
+  const { stage, matterRef, execution, candidate, previewState, onArtifactClose } = input
+  const key = typeof matterRef === 'string' ? matterRef : ''
+  const memoryMapRef = useRef<Map<string, StageAutoOpenMemory>>(new Map())
+  const activeAutoSigRef = useRef<string | null>(null)
+  const prevStateRef = useRef<{ readonly key: string; readonly open: boolean }>({ key, open: stage.open })
+  const closedPreviewRef = useRef(false)
+
+  const getMemory = (k: string): StageAutoOpenMemory => {
+    const existing = memoryMapRef.current.get(k)
+    if (existing !== undefined) return existing
+    const created: StageAutoOpenMemory = {
+      baseline: new Set(),
+      autoOpened: new Set(),
+      dismissed: new Set(),
+      initialized: false,
+    }
+    memoryMapRef.current.set(k, created)
+    return created
+  }
+
+  const mem = getMemory(key)
+  const isBaselineEligible = !mem.initialized && candidate !== null && (execution !== 'executing' || isUnstagedFixtureHarness())
+  const shouldAutoOpen = candidate !== null
+    && !isBaselineEligible
+    && !mem.baseline.has(candidate.signature)
+    && !mem.dismissed.has(candidate.signature)
+    && !mem.autoOpened.has(candidate.signature)
+  const suppressLegacyAutopen = stage.open || shouldAutoOpen || (candidate !== null && mem.dismissed.has(candidate.signature))
+
+  useEffect(() => {
+    const current = getMemory(key)
+    const prev = prevStateRef.current
+    if (prev.key !== key) {
+      activeAutoSigRef.current = null
+    } else if (prev.open && !stage.open && activeAutoSigRef.current !== null) {
+      current.dismissed.add(activeAutoSigRef.current)
+      activeAutoSigRef.current = null
+    }
+    prevStateRef.current = { key, open: stage.open }
+
+    if (!current.initialized) {
+      current.initialized = true
+      if (candidate !== null && (execution !== 'executing' || isUnstagedFixtureHarness())) {
+        current.baseline.add(candidate.signature)
+        return
+      }
+    }
+    if (candidate === null) return
+    if (current.baseline.has(candidate.signature) || current.dismissed.has(candidate.signature) || current.autoOpened.has(candidate.signature)) {
+      return
+    }
+    current.autoOpened.add(candidate.signature)
+    activeAutoSigRef.current = candidate.signature
+    stage.openStage(candidate.request)
+  }, [key, execution, candidate, stage.open, stage.openStage])
+
+  const legacyPreviewOpen = previewState === 'opening' || previewState === 'ready'
+  useEffect(() => {
+    if (!stage.open || !legacyPreviewOpen) {
+      closedPreviewRef.current = false
+      return
+    }
+    if (!closedPreviewRef.current) {
+      closedPreviewRef.current = true
+      onArtifactClose?.()
+    }
+  }, [stage.open, legacyPreviewOpen, onArtifactClose])
+
+  return { suppressLegacyAutopen }
+}
+
 export interface ArtifactTriggerCardProps {
   readonly kind: ArtifactStageKind
   readonly title: string

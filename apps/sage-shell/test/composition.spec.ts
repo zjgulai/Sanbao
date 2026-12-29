@@ -63,6 +63,7 @@ describe('composeShellPatches', () => {
       'desktop-product-telemetry', 'product-analytics',
       'deepseek-account', 'llm-deepseek-account',
       'workspace-changes', 'ui-deliverables',
+      'hooks-claude-code', 'hooks-codex',
     ])
   })
 

@@ -119,7 +119,7 @@ describe('startup lock slice', () => {
     const lockPath = rootLockPath(staleRoot)
     const holder = { token: 'stale-token', pid: 999999, acquiredAt: '2026-12-15T00:00:00.000Z' }
     writeFileSync(lockPath, `${JSON.stringify(holder)}\n`)
-    const stale = acquireStartupLock(staleRoot)
+    const stale = acquireStartupLock(staleRoot, { autoHealStale: false })
     expect(stale).toMatchObject({
       state: 'refused',
       code: 'holder-stale',
@@ -129,6 +129,28 @@ describe('startup lock slice', () => {
       lockPath,
     })
     expect(JSON.parse(readFileSync(lockPath, 'utf8'))).toEqual(holder)
+  })
+
+  it('auto-heals a dead-PID stale lock by default (ADR-0732) and refuses symlinks', () => {
+    const staleRoot = root()
+    const lockPath = rootLockPath(staleRoot)
+    const deadHolder = { token: 'dead-token', pid: 999999, acquiredAt: '2026-12-15T00:00:00.000Z' }
+    writeFileSync(lockPath, `${JSON.stringify(deadHolder)}\n`)
+    const healed = acquireStartupLock(staleRoot, { probeHolderAlive: () => false })
+    expect(healed.state).toBe('held')
+    const current = JSON.parse(readFileSync(lockPath, 'utf8')) as { pid: number; token: string }
+    expect(current.pid).toBe(process.pid)
+    expect(current.token).not.toBe(deadHolder.token)
+    releaseStartupLock()
+
+    const linkRoot = root()
+    const targetDir = root()
+    const targetLock = join(targetDir, 'target-lock.json')
+    writeFileSync(targetLock, `${JSON.stringify(deadHolder)}\n`)
+    symlinkSync(targetLock, rootLockPath(linkRoot))
+    const refused = acquireStartupLock(linkRoot, { probeHolderAlive: () => false })
+    expect(refused).toMatchObject({ state: 'refused', code: 'holder-stale' })
+    expect(JSON.parse(readFileSync(targetLock, 'utf8'))).toEqual(deadHolder)
   })
 
   it('treats a reused PID that started after the lock timestamp as stale', async () => {

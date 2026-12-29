@@ -13,7 +13,7 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import type { InstanceCredentialController, InstanceCredentialRead, InstanceCredentialSaveOutcome } from './instance-credential.js'
-import { DEEPSEEK_OFFICIAL_PROVIDER, type ModelCatalogOutcome, type ModelRouteTestOutcome, type ModelRoutesController } from './model-routes.js'
+import { DEEPSEEK_OFFICIAL_PROVIDER, MODEL_DEFAULT_CHANGED_EVENT, type ModelCatalogOutcome, type ModelRouteTestOutcome, type ModelRoutesController } from './model-routes.js'
 import { selectionLabel } from '../composer/model-selector.js'
 import type { SettingsController } from './settings-controller.js'
 
@@ -62,7 +62,7 @@ export function useHomeGuideFacts(options: {
       setCatalogDefaultProvider(outcome.catalog.default?.provider ?? null)
       const group = outcome.catalog.groups.find((entry) => entry.id === DEEPSEEK_OFFICIAL_PROVIDER)
       setFirstDeepseekModel(group?.models[0]?.id ?? null)
-      if (outcome.catalog.default !== null) setCatalogDefault(selectionLabel(outcome.catalog))
+      setCatalogDefault(outcome.catalog.default !== null ? selectionLabel(outcome.catalog) : undefined)
     })
   }
   useEffect(() => {
@@ -70,6 +70,14 @@ export function useHomeGuideFacts(options: {
     catalogPreRead.current = true
     refreshCatalog()
     // refreshCatalog is stable for the controller's lifetime; the guard latches anyway.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, signedIn, modelRoutes])
+  useEffect(() => {
+    if (!ready || !signedIn || typeof window === 'undefined') return undefined
+    const onChanged = (): void => { refreshCatalog() }
+    window.addEventListener(MODEL_DEFAULT_CHANGED_EVENT, onChanged)
+    return () => { window.removeEventListener(MODEL_DEFAULT_CHANGED_EVENT, onChanged) }
+    // refreshCatalog uses only the stable controller prop and React state setters.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, signedIn, modelRoutes])
 

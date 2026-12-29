@@ -58,6 +58,15 @@ const COMMERCIAL_HOST_HARDENING_ROWS: readonly PatchOptions[] = [
   { id: 'ui-deliverables', disabled: true },
 ]
 
+function buildRootScopedHookIsolationRows(home: string): readonly PatchOptions[] {
+  const claudeConfigPath = join(home, '.claude/settings.json')
+  const codexConfigPath = join(home, '.codex/hooks.json')
+  return [
+    { id: 'hooks-claude-code', disabled: !existsSync(claudeConfigPath), config: { configPath: claudeConfigPath } },
+    { id: 'hooks-codex', disabled: !existsSync(codexConfigPath), config: { configPath: codexConfigPath } },
+  ]
+}
+
 /**
  * Build the launcher-owned {@link ProfileContext} exactly as the base recomputes it, and fail
  * loud on the one composition drift the equation cannot tolerate: a NON-EMPTY in-generation
@@ -89,7 +98,11 @@ export function createShellProfileContext(input: ShellCompositionInput): {
   }
   // overlays is a FLAT row list in the base's ProfileContext (`...context.overlays` spreads
   // ROWS, not layers): concatenate each layer's rows in merge order.
-  const overlays: PatchOptions[] = [...loadOverlayPatches(SHELL_LABEL, input.overlayPatchPath), ...COMMERCIAL_HOST_HARDENING_ROWS]
+  const overlays: PatchOptions[] = [
+    ...loadOverlayPatches(SHELL_LABEL, input.overlayPatchPath),
+    ...COMMERCIAL_HOST_HARDENING_ROWS,
+    ...buildRootScopedHookIsolationRows(input.home),
+  ]
   // A09: the generated expert-preset rows sit between the shell overlay and the instance-local
   // layer, so a user's own local patch can still override a preset row by id.
   if (input.expertPresetsPatchPath !== undefined && existsSync(input.expertPresetsPatchPath)) {

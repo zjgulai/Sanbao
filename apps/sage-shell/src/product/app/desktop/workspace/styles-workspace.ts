@@ -57,7 +57,10 @@ export const SAGE_DESKTOP_WORKSPACE_CSS: string = [
 .ws-rules-history{gap:8px}
 .ws-files-panel{gap:16px}
 .ws-files-breadcrumbs{gap:8px;flex-wrap:wrap;font-size:var(--sage-fs-sm);color:var(--sage-muted)}
-.ws-files-row{justify-content:space-between;padding:8px 16px;font-size:var(--sage-fs-body-sm)}
+.ws-files-row{flex-wrap:wrap;justify-content:space-between;row-gap:4px;column-gap:8px;padding:8px 12px;font-size:var(--sage-fs-body-sm)}
+.ws-files-row > :is(button,.page-note){white-space:nowrap;flex-shrink:0}
+.ws-files-row > button:first-child{min-width:min(168px,100%);flex:1 1 168px;flex-shrink:1;overflow:hidden;justify-content:flex-start}
+.ws-files-row > button:first-child > span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ws-files-row:first-child { border-top: 0; }
 .ws-file-preview{gap:12px;padding:12px 16px}
 .ws-appearance-picker{gap:12px}

@@ -18,7 +18,7 @@ const PRESET_LABEL: Readonly<Record<DshPermissionPreset, string>> = {
 
 const IMAGE_EXT_RE = /\.(?:png|jpe?g|webp|gif|bmp|svg)$/iu
 const MULTIMODAL_MODEL_RE = /(?:vl|vision|omni|4o|gemini|claude|multimodal|pixtral)/iu
-const TEXT_ONLY_MODEL_RE = /(?:deepseek-(?:chat|reasoner|coder|r1|v3)|qwen-(?:turbo|plus|max)|llama|mistral|mixtral|glm-4-flash)/iu
+const TEXT_ONLY_MODEL_RE = /(?:deepseek(?!.*(?:vl|vision|omni|multimodal))|qwen-(?:turbo|plus|max)|llama|mistral|mixtral|glm-4-flash)/iu
 
 export interface ComposerAttachmentLike {
   readonly itemId: string

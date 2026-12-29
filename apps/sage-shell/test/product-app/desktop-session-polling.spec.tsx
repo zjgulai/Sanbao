@@ -96,4 +96,33 @@ describe('useDesktopSession keeps reading until a session appears', () => {
     expect(readState.mock.calls.length).toBeGreaterThan(1)
     expect(get()?.session?.contextUsage).toEqual({ pressureTokens: 27308, contextWindow: 1000000 })
   })
+
+  it('keeps polling active runs while document.hidden and wakes immediately on return to visible (P1-4b)', async () => {
+    let hidden = true
+    const originalHidden = Object.getOwnPropertyDescriptor(document, 'hidden')
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden })
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(new ReadableStream<Uint8Array>({ start() {} }), { headers: { 'content-type': 'text/event-stream' } })))
+    try {
+      const executingRead = {
+        ...sessionRead(null),
+        session: {
+          ...(sessionRead(null) as Extract<DesktopRead, { kind: 'read' }>).session!,
+          execution: 'executing' as const,
+        },
+      } as DesktopRead
+      const { readState } = renderController([executingRead])
+      await act(async () => { await vi.advanceTimersByTimeAsync(0) })
+      expect(readState).toHaveBeenCalledTimes(1)
+      await act(async () => { await vi.advanceTimersByTimeAsync(2100) })
+      expect(readState).toHaveBeenCalledTimes(2)
+
+      hidden = false
+      await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
+      expect(readState).toHaveBeenCalledTimes(3)
+    } finally {
+      if (originalHidden !== undefined) Object.defineProperty(document, 'hidden', originalHidden)
+      else delete (document as { hidden?: boolean }).hidden
+      vi.unstubAllGlobals()
+    }
+  })
 })

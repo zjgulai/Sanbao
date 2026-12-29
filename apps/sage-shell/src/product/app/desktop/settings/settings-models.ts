@@ -36,6 +36,12 @@ export const OBSERVED_CATALOG_PROVIDERS: Readonly<Record<string, string>> = {
 export const DEEPSEEK_TYPE_OPTIONS: readonly string[] = ['按量付费']
 export const DEEPSEEK_MODEL_OPTIONS: readonly string[] = ['全选', 'DeepSeek-V4-Pro', 'DeepSeek-Flash']
 
+/** Built-in DeepSeek model fallback when a cold root catalog cannot yet list official models. */
+export const BUILTIN_DEEPSEEK_FALLBACK_MODELS = [
+  { id: 'DeepSeek-V4.1-Flash', name: 'DeepSeek-V4.1-Flash' },
+  { id: 'DeepSeek-V4-Pro', name: 'DeepSeek-V4-Pro' },
+] as const
+
 /** QB20 openai-compatible: the observed api-type options. */
 export const OPENAI_COMPATIBLE_API_TYPES: readonly string[] = ['Chat Completions API', 'Responses API']
 

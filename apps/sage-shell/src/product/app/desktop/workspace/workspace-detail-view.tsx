@@ -136,6 +136,30 @@ export function WorkspaceDetailView({
     void refreshExcelSnapshots()
   }, [activeTab, refreshExcelSnapshots])
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined
+    const onChanged = (): void => { void refreshExcelSnapshots() }
+    window.addEventListener('sage:excel-snapshots-changed', onChanged)
+    window.addEventListener('focus', onChanged)
+    let channel: BroadcastChannel | null = null
+    try {
+      if (typeof BroadcastChannel === 'function') {
+        channel = new BroadcastChannel('sage:excel-writeback-sync')
+        channel.addEventListener('message', (event: MessageEvent) => {
+          const data = event.data as { readonly kind?: unknown } | null
+          if (data?.kind === 'excel-snapshots-changed') onChanged()
+        })
+      }
+    } catch {
+      channel = null
+    }
+    return () => {
+      window.removeEventListener('sage:excel-snapshots-changed', onChanged)
+      window.removeEventListener('focus', onChanged)
+      channel?.close()
+    }
+  }, [refreshExcelSnapshots])
+
   const handleReadExcelSnapshotDiff = useCallback(
     (snapshotId: string): Promise<ExcelDiffSnapshotDiffOutcome> => {
       if (onReadExcelSnapshotDiff !== undefined) return onReadExcelSnapshotDiff(snapshotId)

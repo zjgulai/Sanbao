@@ -181,11 +181,26 @@ export function createSideChats(deps: SideChatsDeps): SideChats {
   })
 
   const refreshFold = async (record: LiveRecord): Promise<SessionChannelStatus | { readonly code: string }> => {
+    const MAX_DURABLE_FOLLOW_FRAMES = 4096
     const frames: unknown[] = []
+    let liveStreamText = ''
+    let hitFrameCap = false
     let streamBroken = false
     let code: string | null = null
     try {
-      const answer = asBridgeAnswer(await deps.streamCall('session/follow', [{ sessionId: record.sessionId }], (frame) => { frames.push(frame); return frames.length < 512 }))
+      const answer = asBridgeAnswer(await deps.streamCall('session/follow', [{ sessionId: record.sessionId }], (frame) => {
+        if (isRecord(frame) && frame.type === 'assistant-stream') {
+          const delta = liveChunkDeltaOf(frame)
+          if (delta?.kind === 'text') liveStreamText += delta.text
+          return true
+        }
+        frames.push(frame)
+        if (frames.length >= MAX_DURABLE_FOLLOW_FRAMES) {
+          hitFrameCap = true
+          return false
+        }
+        return true
+      }))
       if (!answer.ok) {
         streamBroken = true
         code = answer.code
@@ -195,12 +210,6 @@ export function createSideChats(deps: SideChatsDeps): SideChats {
       code = isRecord(error) && typeof error.code === 'string' ? error.code : 'bridge-host-not-ready'
     }
     let fold = foldSessionFrames(frames)
-    let liveStreamText = ''
-    for (const frame of frames) {
-      if (!isRecord(frame) || frame.type !== 'assistant-stream') continue
-      const delta = liveChunkDeltaOf(frame)
-      if (delta?.kind === 'text') liveStreamText += delta.text
-    }
     let reconciled = false
     if (streamBroken || fold.assistantText === null) {
       // A1a: a negative fold cursor means nothing was observed yet — ask for the latest cut
@@ -229,8 +238,13 @@ export function createSideChats(deps: SideChatsDeps): SideChats {
           records: fold.records + page.result.records.length,
           turns: pageFold.turns.length > 0 ? pageFold.turns : fold.turns,
         }
+        const complete = page.result.hasMore !== true
+        const batchCapOnly = code === 'bridge-stream-overflow' || (hitFrameCap && code === 'bridge-stream-closed')
         reconciled = true
-        if (streamBroken && pageFold.assistantText !== null) streamBroken = false
+        if (streamBroken && (pageFold.assistantText !== null || (batchCapOnly && complete))) {
+          streamBroken = false
+          if (batchCapOnly) code = null
+        }
         if (streamBroken) code = code ?? 'reconcile-empty'
       } else if (streamBroken) {
         code = code ?? (page.ok ? 'reconcile-unrecognised' : page.code)

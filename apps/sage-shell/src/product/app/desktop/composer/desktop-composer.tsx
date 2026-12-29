@@ -98,6 +98,13 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
   const [focused, setFocused] = useState(false); const [imeActive, setImeActive] = useState(false)
   const { permissionPreset, changePermissionPreset } = useComposerDshPermission({ sandboxMode, setNotice, onRefreshState })
   const [multimodalModelLabel, setMultimodalModelLabel] = useState<string | null>(null)
+  useEffect(() => { setMultimodalModelLabel(null) }, [catalogDefault])
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined
+    const onDefaultChanged = (): void => { setMultimodalModelLabel(null) }
+    window.addEventListener('sage:model-default-changed', onDefaultChanged)
+    return () => { window.removeEventListener('sage:model-default-changed', onDefaultChanged) }
+  }, [])
   const activeModelLabel = multimodalModelLabel ?? (catalogDefault !== undefined && catalogDefault.trim() !== '' ? catalogDefault.trim() : '自动')
   const pastes = useComposerFoldedPastes()
   const { mode, pickMode, closeMode, skill, setSkill, plugin, setPlugin } = useComposerModeAndSelections({
@@ -530,7 +537,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
           }
           if (kind === 'stop') {
             return <button type="button" className="send-button composer-stop-pill" data-composer-action="stop"
-              aria-label="停止生成" title="停止生成" disabled={busy || uncertain}
+              aria-label="停止生成" title="停止生成"
               onClick={() => { void onAction('stop') }}><Icon name="stop" size={14} /><span>停止</span></button>
           }
           return <button type="button" className="send-button composer-send-circle" data-composer-action="send"

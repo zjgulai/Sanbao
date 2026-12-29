@@ -39,11 +39,11 @@ describe('the preference record', () => {
     const initial = store.snapshot(null)
     expect(initial.savedAt).toBeNull()
     expect(initial.requested).toEqual({
-      theme: 'system', language: 'zh', density: 'follow', fontStyle: 'sans',
+      theme: 'light', language: 'zh', density: 'follow', fontStyle: 'sans',
       contentWidth: 'standard', terminalTheme: 'follow', fileIcons: 'product', iconAppearance: 'system', style: 'sage',
     })
-    // `system` with no observation is unresolved, not "light".
-    expect(initial.effectiveTheme).toBeNull()
+    // Default theme is explicit `light`, so it resolves even with no system observation.
+    expect(initial.effectiveTheme).toBe('light')
 
     const saved = store.save({ theme: 'dark' }, false)
     expect(saved?.savedAt).toBe('2026-10-02T12:00:01.000Z')
@@ -102,8 +102,8 @@ describe('the preference record', () => {
       randomKey: () => randomBytes(32),
     })
     expect(store.save({ theme: 'light', fontStyle: 'serif' }, false)).toBeUndefined()
-    // Nothing was recorded: the snapshot still shows the unresolved defaults, not the attempt.
-    expect(store.snapshot(false).requested.theme).toBe('system')
+    // Nothing was recorded: the snapshot still shows the defaults, not the attempt.
+    expect(store.snapshot(false).requested.theme).toBe('light')
     expect(store.snapshot(false).requested.fontStyle).toBe('sans')
     expect(store.snapshot(false).savedAt).toBeNull()
   })
@@ -158,7 +158,7 @@ describe('the preference record', () => {
 
 describe('the preferences route', () => {
   const defaults = {
-    theme: 'system', language: 'zh', density: 'follow', fontStyle: 'sans',
+    theme: 'light', language: 'zh', density: 'follow', fontStyle: 'sans',
     contentWidth: 'standard', terminalTheme: 'follow', fileIcons: 'product', iconAppearance: 'system', style: 'sage',
   } as const
   it('accepts only the eight known keys and their known values, and answers unavailable-first when unwired', async () => {
@@ -318,7 +318,7 @@ describe('a record this build does not understand', () => {
     // Not adopted: the defaults come back and nothing claims it was saved.
     let snapshot = store.snapshot(false)
     expect(snapshot.requested).toEqual({
-      theme: 'system', language: 'zh', density: 'follow', fontStyle: 'sans',
+      theme: 'light', language: 'zh', density: 'follow', fontStyle: 'sans',
       contentWidth: 'standard', terminalTheme: 'follow', fileIcons: 'product', iconAppearance: 'system', style: 'sage',
     })
     expect(snapshot.savedAt).toBeNull()
@@ -327,7 +327,7 @@ describe('a record this build does not understand', () => {
     // value is never claimed from a record that only asked for three.
     seal({ schemaVersion: 'sage.preferences.v1', values: { theme: 'dark', language: 'en', density: 'compact' }, savedAt: 't9' })
     snapshot = store.snapshot(false)
-    expect(snapshot.requested.theme).toBe('system')
+    expect(snapshot.requested.theme).toBe('light')
     expect(snapshot.requested.fontStyle).toBe('sans')
     expect(snapshot.savedAt).toBeNull()
   })

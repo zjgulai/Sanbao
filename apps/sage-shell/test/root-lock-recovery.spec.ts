@@ -1,4 +1,4 @@
-import { mkdtempSync, mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, mkdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -51,16 +51,16 @@ function surfaceHarness(
 }
 
 describe('startup root-lock refusal surface', () => {
-  it('names stale residue, offers clean-root restart and never auto-deletes the lock', async () => {
+  it('names root-lock.json and stale holder PID, with one-click cleanup as default (ADR-0732)', async () => {
     const h = surfaceHarness(staleRefusal(), {
       showMessageBox: async (options) => {
         h.events.push(`box:${options.title}:${options.message}:${options.buttons.join('/')}`)
-        expect(options.detail).toContain('不会自动清理该标记')
-        expect(options.detail).not.toContain('/Users/ll')
-        expect(options.detail).not.toContain('root-lock.json')
-        expect(options.detail).not.toContain('11156')
-        expect(options.detail).not.toMatch(/pid/iu)
-        return { response: 2 }
+        expect(options.defaultId).toBe(0)
+        expect(options.cancelId).toBe(3)
+        expect(options.detail).toContain('root-lock.json')
+        expect(options.detail).toContain('PID 11156')
+        expect(options.detail).toContain('2026-12-15T01:02:03.000Z')
+        return { response: 3 }
       },
     })
     await surfaceRootLockRefusal(h.input)
@@ -68,12 +68,64 @@ describe('startup root-lock refusal surface', () => {
       'log:sage shell: startup root lock refused (holder-stale: stale（pid 11156，进程已不存在）)',
       'log:sage shell: lock file /Users/ll/Library/Application Support/Sage/root-lock.json; holder pid 11156; acquiredAt 2026-12-15T01:02:03.000Z',
       'ready',
-      'box:Sage 无法启动:上次异常退出留下了数据目录占用标记:打开数据目录/选择独立新空目录启动/退出',
+      'box:Sage 无法启动:上次异常退出留下了数据目录锁（root-lock.json）:清理陈旧锁并继续/打开数据目录/选择独立新空目录启动/退出',
       'exit:2',
     ])
   })
 
-  it('keeps a live holder to reveal/exit only', async () => {
+  it('unlinks non-symlink lock on response 0 and relaunches on original root; refuses symlinks', async () => {
+    const base = makeTmp('root-lock-heal-')
+    const lockPath = join(base, 'root-lock.json')
+    writeFileSync(lockPath, JSON.stringify({ token: 'stale-token', pid: 11156, acquiredAt: '2026-12-15T01:02:03.000Z' }))
+    const h = surfaceHarness(staleRefusal(lockPath), {
+      root: base,
+      showMessageBox: async () => ({ response: 0 }),
+    })
+    const outcome = await surfaceRootLockRefusal(h.input)
+    expect(outcome).toEqual({ state: 'relaunching', targetRoot: base })
+    expect(existsSync(lockPath)).toBe(false)
+    expect(h.events).toContain(`relaunch:${base}`)
+    expect(h.events.at(-1)).toBe('exit:0')
+
+    const symRoot = makeTmp('root-lock-sym-')
+    const targetFile = join(base, 'do-not-delete.json')
+    const symLock = join(symRoot, 'root-lock.json')
+    writeFileSync(targetFile, '{}')
+    symlinkSync(targetFile, symLock)
+    let calls = 0
+    const symHarness = surfaceHarness(staleRefusal(symLock), {
+      root: symRoot,
+      showMessageBox: async () => ({ response: calls++ === 0 ? 0 : 3 }),
+    })
+    const symOutcome = await surfaceRootLockRefusal(symHarness.input)
+    expect(symOutcome).toEqual({ state: 'exited', exitCode: 2 })
+    expect(existsSync(targetFile)).toBe(true)
+  })
+
+  it('shows corrupted wording and 4 recovery buttons for record-invalid', async () => {
+    const invalid: StartupLockRefusal = {
+      state: 'refused',
+      code: 'record-invalid',
+      problem: 'recovery-required（记录不可读）',
+      lockPath: '/root/root-lock.json',
+      holder: null,
+      holderAlive: null,
+    }
+    const h = surfaceHarness(invalid, {
+      showMessageBox: async (options) => {
+        h.events.push(`box:${options.message}:${options.buttons.join('/')}`)
+        expect(options.defaultId).toBe(0)
+        expect(options.cancelId).toBe(3)
+        expect(options.detail).toContain('root-lock.json')
+        expect(options.detail).toContain('锁记录已损坏')
+        return { response: 3 }
+      },
+    })
+    await surfaceRootLockRefusal(h.input)
+    expect(h.events).toContain('box:数据目录锁文件（root-lock.json）已损坏或无法读取:清理陈旧锁并继续/打开数据目录/选择独立新空目录启动/退出')
+  })
+
+  it('keeps a live holder to reveal/exit only while showing root-lock.json and holder PID', async () => {
     const live: StartupLockRefusal = {
       state: 'refused',
       code: 'holder-alive',
@@ -85,10 +137,9 @@ describe('startup root-lock refusal surface', () => {
     const h = surfaceHarness(live, {
       showMessageBox: async (options) => {
         h.events.push(`box:${options.message}:${options.buttons.join('/')}`)
-        expect(options.detail).not.toContain('/root')
-        expect(options.detail).not.toContain('root-lock.json')
-        expect(options.detail).not.toContain('22222')
-        expect(options.detail).not.toMatch(/pid/iu)
+        expect(options.detail).toContain('root-lock.json')
+        expect(options.detail).toContain('PID 22222')
+        expect(options.detail).toContain('2026-12-15T01:02:03.000Z')
         return { response: 1 }
       },
     })
@@ -104,7 +155,7 @@ describe('startup root-lock refusal surface', () => {
 
   it('reveals the data root then exits without restart', async () => {
     const h = surfaceHarness(staleRefusal(), {
-      showMessageBox: async () => ({ response: 0 }),
+      showMessageBox: async () => ({ response: 1 }),
     })
     await surfaceRootLockRefusal(h.input)
     expect(h.events).toContain('reveal')
@@ -126,14 +177,14 @@ describe('startup root-lock refusal surface', () => {
         h.events.push(`box:${options.title}:${options.buttons.join('/')}`)
         if (options.title !== 'Sage 无法启动') return { response: 0 }
         mainBoxCalls += 1
-        return { response: 1 }
+        return { response: 2 }
       },
       showOpenDialog: async () => ({ canceled: false, filePaths: [openTargets.shift()!] }),
     })
     const outcome = await surfaceRootLockRefusal(h.input)
     expect(outcome).toEqual({ state: 'exited', exitCode: 0 })
     expect(mainBoxCalls).toBe(2)
-    expect(h.events).toContain('box:Sage 无法启动:打开数据目录/选择独立新空目录启动/退出')
+    expect(h.events).toContain('box:Sage 无法启动:清理陈旧锁并继续/打开数据目录/选择独立新空目录启动/退出')
     expect(h.events).toContain('box:所选目录不可用作全新数据目录:重新选择')
     expect(h.events).toContain(`relaunch:${cleanRoot}`)
     expect(h.events.at(-1)).toBe('exit:0')
@@ -218,5 +269,31 @@ describe('startup quit guard', () => {
     finishShutdown()
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(events).toEqual(['shutdown'])
+  })
+
+  it('handles optional SIGTERM shutdown and unregisters on dispose', async () => {
+    const events: string[] = []
+    let sigtermListener: (() => void) | null = null
+    const guard = installStartupQuitGuard({
+      onBeforeQuit: () => undefined,
+      offBeforeQuit: () => undefined,
+      onProcessExit: () => undefined,
+      offProcessExit: () => undefined,
+      onSigterm: (listener) => { sigtermListener = listener },
+      offSigterm: (listener) => { if (sigtermListener === listener) sigtermListener = null },
+      getActiveHost: () => null,
+      shutdown: async (input) => {
+        events.push('sigterm-shutdown')
+        input.releaseLock()
+      },
+      releaseLock: () => { events.push('release') },
+      exit: (code) => { events.push(`exit:${code}`) },
+    })
+    sigtermListener!()
+    expect(guard.isQuitRequested()).toBe(true)
+    await vi.waitFor(() => expect(events).toContain('exit:0'))
+    expect(events).toEqual(['sigterm-shutdown', 'release', 'exit:0'])
+    guard.dispose()
+    expect(sigtermListener).toBeNull()
   })
 })

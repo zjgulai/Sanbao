@@ -1480,4 +1480,73 @@ describe('ADR-0670 T1 runtime model failover (session/select-model)', () => {
     await h.channel.read({ matterRef: 'matter:ctx' })
     expect(h.calls.filter((call) => call.endpoint === 'session/select-model')).toHaveLength(1)
   })
+
+  it('skips assistant-stream frames during durable read, accepts >512 durable frames, and clears streamBroken after batch-cap page reconcile (P0-1)', async () => {
+    const mixedFrames: unknown[] = []
+    for (let i = 0; i < 600; i += 1) {
+      mixedFrames.push({ type: 'assistant-stream', index: i, chunk: { type: 'text-delta', text: 'd' } })
+    }
+    mixedFrames.push(snapshot([turnStart(1), assistantEvent(2, '完整回复'), turnEnd(3, 'completed')], 3))
+    for (let i = 4; i <= 700; i += 1) {
+      mixedFrames.push(turnStart(i))
+    }
+    const h = await channel({
+      'session/create': { ok: true, result: { sessionId: 'session-1' } },
+      'session/prompt': { ok: true, result: { accepted: true } },
+      'session/follow': { ok: true, result: { frames: 698 } },
+    }, mixedFrames)
+    await h.channel.send({ matterRef: 'matter:p01', workspaceRoot: '/w', text: '长输出' })
+    const readOk = await h.channel.read({ matterRef: 'matter:p01' })
+    expect(readOk).toMatchObject({ state: 'read', streamBroken: false })
+    expect(h.calls.find((call) => call.endpoint === 'session/follow')?.payload).toEqual([
+      { sessionId: 'session-1', assistantStream: false },
+    ])
+
+    const overflow = await channel({
+      'session/create': { ok: true, result: { sessionId: 'session-1' } },
+      'session/prompt': { ok: true, result: { accepted: true } },
+      'session/follow': { ok: false, code: 'bridge-stream-overflow' },
+      'session/page': { ok: true, result: { records: [turnStart(1)], hasMore: false } },
+    }, [turnStart(1)])
+    await overflow.channel.send({ matterRef: 'matter:ovf', workspaceRoot: '/w', text: '工具流' })
+    const reconciled = await overflow.channel.read({ matterRef: 'matter:ovf' })
+    expect(reconciled).toMatchObject({ state: 'read', reconciled: true, streamBroken: false, code: null })
+
+    const providerFail = await channel({
+      'session/create': { ok: true, result: { sessionId: 'session-1' } },
+      'session/prompt': { ok: true, result: { accepted: true } },
+      'session/follow': { ok: false, code: 'bridge-provider-failed' },
+      'session/page': { ok: true, result: { records: [turnStart(1)], hasMore: false } },
+    }, [turnStart(1)])
+    await providerFail.channel.send({ matterRef: 'matter:fail', workspaceRoot: '/w', text: '失败流' })
+    const stillBroken = await providerFail.channel.read({ matterRef: 'matter:fail' })
+    expect(stillBroken).toMatchObject({ state: 'read', reconciled: true, streamBroken: true, code: 'bridge-provider-failed' })
+  })
+
+  it('D95-05: returns refused instead of throwing when ensureSessionTracked throws before session/prompt', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'sage-d95-05-send-'))
+    const calls: string[] = []
+    try {
+      const ch = createSessionChannel(
+        async (endpoint) => {
+          calls.push(endpoint)
+          if (endpoint === 'session/create') {
+            throw Object.assign(new Error('bridge call did not answer in time'), { code: 'bridge-result-unknown' })
+          }
+          return { ok: true, result: { accepted: true } }
+        },
+        {
+          bindingsFile: join(dir, 'bindings.json'),
+          now: () => '2026-12-29T00:00:00.000Z',
+          nextId: () => '1',
+          streamCall: async () => ({ ok: true, result: { frames: 0 } }),
+        },
+      )
+      const outcome = await ch.send({ matterRef: 'matter:new', workspaceRoot: '/w', text: 'first send' })
+      expect(outcome).toEqual({ state: 'refused', code: 'bridge-result-unknown' })
+      expect(calls).toEqual(['session/create'])
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
 })

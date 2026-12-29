@@ -128,7 +128,7 @@ interface SessionControllerProvider {
 interface SessionControllerStreamProvider {
   follow(input: {
     readonly address: { readonly kind: 'session', readonly sessionId: string }
-    readonly assistantStream?: true
+    readonly assistantStream?: boolean
     readonly turnWindow?: { readonly minMessages?: number, readonly minTurns?: number }
   }, signal: AbortSignal): unknown
   control(signal: AbortSignal): unknown
@@ -3580,13 +3580,18 @@ export async function resolveBridgeStreamCall(
   }
 
   if (endpoint === 'session/follow') {
-    const record = readWorkspaceRequest(payload, ['sessionId'])
+    const record = readRequestWithOptional(payload, ['sessionId'], ['assistantStream'])
     if (record === undefined) return { ok: false, code: 'bridge-payload-invalid' }
     if (!isWorkspaceRef(record.sessionId)) return { ok: false, code: 'bridge-workspace-ref-invalid' }
+    if (record.assistantStream !== undefined && typeof record.assistantStream !== 'boolean') {
+      return { ok: false, code: 'bridge-payload-invalid' }
+    }
+    const includeAssistantStream = record.assistantStream ?? true
     const sessions = ctx.get('sessionController') as Partial<SessionControllerStreamProvider> | undefined
     if (typeof sessions?.follow !== 'function') return { ok: false, code: 'bridge-provider-unavailable' }
     const cancellation = new AbortController()
     let frames = 0
+    let boundedFrames = 0
     let emitClosed = false
     type FollowFrame = { readonly frame: unknown; readonly encodedBytes: number }
     const mux = createTurnMuxController<FollowFrame>({
@@ -3627,7 +3632,7 @@ export async function resolveBridgeStreamCall(
     try {
       const iterator = (sessions.follow({
         address: { kind: 'session', sessionId: record.sessionId as string },
-        assistantStream: true,
+        assistantStream: includeAssistantStream,
         // TB-03 keeps turn/start inside the window; 12 turns is the transcript's ordering
         // horizon — the fold retains MAX_STREAM_TURNS and the history banner arms at the same
         // count, so the snapshot and both consumers agree on one window.
@@ -3638,7 +3643,11 @@ export async function resolveBridgeStreamCall(
         if (next === 'quiet' || next.done === true) return { ok: true, result: { frames } }
         const frame = next.value
         if (!isPlainData(frame, new Set<object>())) return { ok: false, code: 'bridge-result-not-plain-data' }
-        if (frames >= MAX_BRIDGE_STREAM_FRAMES) return { ok: false, code: 'bridge-stream-overflow' }
+        const isAssistantDelta = isRecord(frame) && frame.type === 'assistant-stream'
+        if (!isAssistantDelta) {
+          if (boundedFrames >= MAX_BRIDGE_STREAM_FRAMES) return { ok: false, code: 'bridge-stream-overflow' }
+          boundedFrames += 1
+        }
         frames += 1
         const encodedBytes = Buffer.byteLength(JSON.stringify(frame), 'utf8')
         try {

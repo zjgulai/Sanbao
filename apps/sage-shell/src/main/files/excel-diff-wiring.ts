@@ -102,6 +102,19 @@ export function createExcelDiffWiring(options: {
     return null
   }
 
+  const notifySnapshotsChanged = (): void => {
+    try {
+      const parent = options.parentWindow()
+      if (parent !== null && !parent.isDestroyed()) {
+        void parent.webContents
+          .executeJavaScript("window.dispatchEvent(new CustomEvent('sage:excel-snapshots-changed'))")
+          .catch(() => undefined)
+      }
+    } catch {
+      // Parent window may already be closing during shutdown.
+    }
+  }
+
   const openPrepared = (
     matterRef: string,
     workspaceRoot: string,
@@ -168,20 +181,26 @@ export function createExcelDiffWiring(options: {
         return engine.discard(request.reviewId)
       },
       excelDiffConfirm: (request) => {
-        if ('reviewId' in request) return engine.confirm(request.reviewId, request.admittedMatterRef)
+        if ('reviewId' in request) {
+          const outcome = engine.confirm(request.reviewId, request.admittedMatterRef)
+          if (outcome.state === 'written') notifySnapshotsChanged()
+          return outcome
+        }
         let trustedWorkspaceRoot: string | undefined
         if (request.workspaceId !== undefined) {
           const trusted = resolveScopeWorkspace(request.workspaceId, request.admittedMatterRef)
           if (trusted === null) return { state: 'refused', code: 'session-workspace-unavailable' }
           trustedWorkspaceRoot = trusted
         }
-        return engine.rollbackWritebackSnapshot(request.snapshotId, {
+        const outcome = engine.rollbackWritebackSnapshot(request.snapshotId, {
           ...(trustedWorkspaceRoot === undefined && request.admittedMatterRef !== undefined
             ? { admittedMatterRef: request.admittedMatterRef }
             : {}),
           ...(trustedWorkspaceRoot === undefined ? {} : { workspaceRoot: trustedWorkspaceRoot }),
           ...(request.forceOverwriteConflict === undefined ? {} : { forceOverwriteConflict: request.forceOverwriteConflict }),
         })
+        if (outcome.state === 'undone') notifySnapshotsChanged()
+        return outcome
       },
     },
     windows: () => {

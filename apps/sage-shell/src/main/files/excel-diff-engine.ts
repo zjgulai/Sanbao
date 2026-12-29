@@ -44,7 +44,9 @@ import type { MatterLifecycleEvents } from '../matter/matter-lifecycle-events.js
 import { createExcelLifecycleLedger, type ExcelLifecycleOperation } from './excel-diff-lifecycle.js'
 import { assertSafePath, checkSafePath, PathJailError } from '../security/path-jail.js'
 import { patchSpreadsheetBytes, type SpreadsheetPatchOp } from './formula-preserving-patcher.js'
-import { colRefToIndex, indexToColRef, readXlsxWorkbook, type XlsxCell, type XlsxSheet } from './ooxml.js'
+import { colRefToIndex, indexToColRef, normalizeExcelFloatDisplay, readXlsxWorkbook, type XlsxCell, type XlsxSheet } from './ooxml.js'
+
+export { normalizeExcelFloatDisplay }
 
 export type { ExcelRollbackOutcome }
 

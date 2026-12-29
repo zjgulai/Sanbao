@@ -1,6 +1,9 @@
 import type { DesktopAcceptance, DesktopArtifacts, DesktopReviews } from '../client/client.js'
 import { explainTurnFailure } from '../../turn-failure.js'
-import type { DeliveryAcceptanceViewModel, ReviewReportViewModel } from './session-assembly.js'
+import type { ConversationNode, DeliveryAcceptanceViewModel, ReviewReportViewModel } from './session-assembly.js'
+import type { ArtifactStageRequest } from './artifact-stage-pane.js'
+import type { DesktopToolResults } from './session.js'
+import { artifactKindLabel } from './session-copy.js'
 import type { DeliverableContractCheck } from './delivery-acceptance-card.js'
 import type { DesktopTurnStream } from './session-turns.js'
 
@@ -122,4 +125,113 @@ export function deriveDeliverableContractFromArtifacts(artifacts: DesktopArtifac
       required: card.preflight!.status === 'failed',
     })),
   }
+}
+
+export interface StageAutoOpenCandidate {
+  readonly signature: string
+  readonly request: ArtifactStageRequest
+}
+
+/**
+ * Resolve the latest deliverable eligible for auto-opening in the 840px Live Artifact Stage:
+ * deterministic commerce calculator cards take priority, followed by conversation artifact/calc
+ * nodes, followed by ready artifact cards.
+ */
+export function resolveStageAutoOpenCandidate(input: {
+  readonly toolResults?: DesktopToolResults | null | undefined
+  readonly nodes: readonly ConversationNode[]
+  readonly artifacts?: DesktopArtifacts | undefined
+}): StageAutoOpenCandidate | null {
+  if (input.toolResults?.state === 'read') {
+    for (let i = input.toolResults.results.length - 1; i >= 0; i -= 1) {
+      const result = input.toolResults.results[i]!
+      if (result.state === 'read' && result.businessCard?.kind === 'deterministic-calculator') {
+        return {
+          signature: `calc:${result.resultId}`,
+          request: {
+            kind: 'workbench-a08f',
+            title: '确定性核算工作台',
+            subtitle: '精准计算 · 缺参诚实弃权',
+            payload: { kind: 'workbench-a08f', card: result.businessCard.card },
+          },
+        }
+      }
+    }
+  }
+  for (let i = input.nodes.length - 1; i >= 0; i -= 1) {
+    const node = input.nodes[i]!
+    if (node.kind === 'deterministic-calculator') {
+      return {
+        signature: `node:${node.key}`,
+        request: {
+          kind: 'workbench-a08f',
+          title: '确定性核算工作台',
+          subtitle: '精准计算 · 缺参诚实弃权',
+          payload: { kind: 'workbench-a08f', card: node.card },
+        },
+      }
+    }
+    if (node.kind === 'artifact' && node.state === 'ready') {
+      return {
+        signature: `artifact:${node.artifactRef}`,
+        request: {
+          kind: 'artifact',
+          title: node.title,
+          subtitle: artifactKindLabel(node.artifactType) ?? '文件',
+          summary: node.summary ?? '可实时预览交付内容',
+          artifactId: node.artifactRef,
+        },
+      }
+    }
+  }
+  if (input.artifacts?.state === 'read') {
+    for (let i = input.artifacts.cards.length - 1; i >= 0; i -= 1) {
+      const card = input.artifacts.cards[i]!
+      if (card.state === 'ready') {
+        return {
+          signature: `artifact:${card.artifactId}`,
+          request: {
+            kind: 'artifact',
+            title: card.name,
+            subtitle: artifactKindLabel(card.kind) ?? '文件',
+            summary: card.preflight?.summary ?? '可实时预览交付内容',
+            artifactId: card.artifactId,
+          },
+        }
+      }
+    }
+  }
+  return null
+}
+
+/**
+ * Resolve side-chat quoted excerpt: prefer a non-empty user text selection captured on drawer
+ * open, otherwise fall back to the latest assistant message/turn text excerpt (<= 160 chars).
+ * Never falls back to turnStatusSummary.
+ */
+export function resolveSideChatQuotedExcerpt(input: {
+  readonly selection?: string | null | undefined
+  readonly messages: readonly { readonly role: 'user' | 'assistant'; readonly text: string }[]
+  readonly turns?: readonly DesktopTurnStream[] | undefined
+}): string | null {
+  const rawSel = (input.selection !== undefined ? input.selection : (typeof window !== 'undefined' ? window.getSelection()?.toString() : '')) ?? ''
+  const trimmedSel = rawSel.trim()
+  if (trimmedSel !== '') return trimmedSel.slice(0, 160)
+  for (let i = input.messages.length - 1; i >= 0; i -= 1) {
+    const msg = input.messages[i]
+    if (msg?.role === 'assistant' && msg.text.trim() !== '') {
+      return msg.text.trim().slice(0, 160)
+    }
+  }
+  const turns = input.turns ?? []
+  for (let i = turns.length - 1; i >= 0; i -= 1) {
+    const parts = turns[i]!.parts
+    for (let j = parts.length - 1; j >= 0; j -= 1) {
+      const part = parts[j]!
+      if (part.kind === 'text' && part.text.trim() !== '') {
+        return part.text.trim().slice(0, 160)
+      }
+    }
+  }
+  return null
 }

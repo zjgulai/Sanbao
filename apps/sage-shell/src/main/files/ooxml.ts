@@ -155,6 +155,22 @@ function inlineString(body: string): string {
   return parts.join('')
 }
 
+const IEEE_FLOAT_TAIL_RE = /^-?(?:0|[1-9]\d*)\.\d{10,}(?:e[+-]?\d+)?$/iu
+
+/** Strip binary IEEE-754 representation tail noise from numeric OOXML `<v>` strings while
+ *  preserving string cells, leading zeros, and genuine high-precision decimals. */
+export function normalizeExcelFloatDisplay(raw: string): string {
+  if (!IEEE_FLOAT_TAIL_RE.test(raw)) return raw
+  const n = Number(raw)
+  if (!Number.isFinite(n)) return raw
+  const rounded = Number(n.toPrecision(12))
+  if (!Number.isFinite(rounded)) return raw
+  if (Math.abs(n - rounded) <= Number.EPSILON * Math.max(1, Math.abs(n)) * 16) {
+    return String(rounded)
+  }
+  return raw
+}
+
 function cellValue(body: string, cellType: string | null, sharedStrings: readonly string[]): string {
   if (cellType === 'inlineStr') return inlineString(body).replace(/\r?\n/gu, ' ')
   const valueMatch = /<v\b[^>]*>([\s\S]*?)<\/v>/u.exec(body)
@@ -165,7 +181,9 @@ function cellValue(body: string, cellType: string | null, sharedStrings: readonl
     return Number.isInteger(index) && index >= 0 && index < sharedStrings.length ? (sharedStrings[index] ?? '') : ''
   }
   if (cellType === 'b') return raw === '1' ? 'TRUE' : raw === '0' ? 'FALSE' : raw
-  return raw.replace(/\r?\n/gu, ' ')
+  const cleaned = raw.replace(/\r?\n/gu, ' ')
+  if (cellType === 'str' || cellType === 'e') return cleaned
+  return normalizeExcelFloatDisplay(cleaned)
 }
 
 function parseWorksheetCells(

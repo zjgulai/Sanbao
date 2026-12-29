@@ -27,6 +27,18 @@ const READONLY_BRIDGE_TIMEOUT_MS = 10_000
 /** Ticket 014: one attachment commit runs the base's own `uploadStream`, which lasts as long as the
  *  whole file takes to reach the store; the read-only window would cut every real upload short. */
 const ATTACHMENT_COMMIT_TIMEOUT_MS = 120_000
+/** Session and workspace write calls need headroom past the 10s read-only window (D95-05). */
+const SESSION_BRIDGE_CALL_TIMEOUT_MS = 30_000
+const SESSION_BRIDGE_CALL_ENDPOINTS = new Set([
+  'session/create',
+  'session/prompt',
+  'session/cancel',
+  'session/resume',
+  'sideChat/create',
+  'sideChat/prompt',
+  'commands/execute',
+  'workspace/create',
+])
 /** `bridgeStream` is bounded by the gap between consecutive frames rather than total duration: a
  *  live stream that keeps emitting heartbeats/progress frames may run far longer than 10 seconds. */
 const BRIDGE_STREAM_IDLE_TIMEOUT_MS = READONLY_BRIDGE_TIMEOUT_MS
@@ -719,11 +731,13 @@ export class ShellHostProcess {
       ? ATTACHMENT_COMMIT_TIMEOUT_MS
       : endpoint === 'directory/pick'
         ? 120_000
-        : endpoint === 'modelConfig/test'
-          ? 25_000
-          : endpoint === 'mcp/probe'
-            ? 20_000
-            : READONLY_BRIDGE_TIMEOUT_MS
+        : SESSION_BRIDGE_CALL_ENDPOINTS.has(endpoint)
+          ? SESSION_BRIDGE_CALL_TIMEOUT_MS
+          : endpoint === 'modelConfig/test'
+            ? 25_000
+            : endpoint === 'mcp/probe'
+              ? 20_000
+              : READONLY_BRIDGE_TIMEOUT_MS
     const timeout = setTimeout(() => {
       const pending = this.bridgePending.get(callId)
       if (pending === undefined) return

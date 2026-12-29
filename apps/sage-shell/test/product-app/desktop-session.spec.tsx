@@ -3,6 +3,9 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { describeControlRefusal, retryableForRefusal } from '../../src/product/app/desktop/session/session-controls.js'
+import { SAGE_REQUEST_TIMEOUT_MS, SAGE_SESSION_OPERATION_TIMEOUT_MS } from '../../src/product/contracts.js'
+import { useDesktopSession } from '../../src/product/app/desktop/session/session-controller.js'
+import { submitDesktopSession } from '../../src/product/app/desktop/session/session-transport.js'
 import { DesktopPage } from '../../src/product/app/desktop/page.js'
 import { ToolResultsSection } from '../../src/product/app/desktop/session/session-control-sections.js'
 import { openDesktopArtifact } from '../../src/product/app/desktop/session/artifacts.js'
@@ -1196,7 +1199,7 @@ describe('default desktop session submission lifecycle', () => {
     const executing = classifyDesktopState({ ...payload, sessionChannel: { ...payload.sessionChannel, execution: 'executing', lastTurnEnd: null } })
     const paused = classifyDesktopState({ ...payload, sessionChannel: { ...payload.sessionChannel, execution: 'idle', paused: true } })
     const follow = deferred<DesktopRead>()
-    const read = vi.fn<() => Promise<DesktopRead>>().mockResolvedValueOnce(executing).mockResolvedValueOnce(executing).mockReturnValueOnce(follow.promise).mockResolvedValue(paused)
+    const read = vi.fn<() => Promise<DesktopRead>>().mockResolvedValueOnce(executing).mockReturnValueOnce(follow.promise).mockResolvedValue(paused)
     const paths: string[] = []
     vi.stubGlobal('fetch', async (url: string) => { paths.push(url); return Response.json({ state: 'stopped', paused: true, drained: [], consumed: [], code: null }) })
     const { container } = await mount(read)
@@ -1207,6 +1210,168 @@ describe('default desktop session submission lifecycle', () => {
     expect(control(container, '继续会话')).not.toBeNull()
     // ADR-0298: the live-stream subscription rides alongside; the command path is the assertion.
     expect(paths.filter((path) => path !== '/.sage/session/stream')).toEqual(['/.sage/session/stop'])
+  })
+
+  it('decouples stop from streamBroken/inFlight/uncertain and auto-resumes empty paused send (P0-1)', async () => {
+    const payload = desktopSessionPayload()
+    const brokenExecuting = classifyDesktopState({
+      ...payload,
+      sessionChannel: { ...payload.sessionChannel, execution: 'executing', lastTurnEnd: null, streamBroken: true },
+    })
+    expect(brokenExecuting.kind === 'read' ? brokenExecuting.session?.canSubmit : null).toBe(false)
+    const seen: string[] = []
+    vi.stubGlobal('fetch', async (url: string) => {
+      seen.push(url)
+      if (url === '/.sage/session/stop') return Response.json({ state: 'stopped', paused: true, drained: [], consumed: [], code: null })
+      if (url === '/.sage/session/resume') return Response.json({ state: 'resumed', paused: false, drained: [], consumed: [], code: null })
+      return ack()
+    })
+    const stopDirect = await submitDesktopSession(brokenExecuting.kind === 'read' ? brokenExecuting.session! : null, { kind: 'stop' })
+    expect(stopDirect).toEqual({ kind: 'settled', action: 'stop', interrupted: false })
+
+    const mountedStop = await mount(async () => brokenExecuting)
+    await click(control(mountedStop.container, '停止生成'))
+    expect(seen).toContain('/.sage/session/stop')
+    expect(mountedStop.container.textContent).not.toContain('连接刚断开，本次没发出去')
+
+    // Controller-level stop works even when a send is in flight or the matter is uncertain.
+    const slowSend = deferred<Response>()
+    let stopCalls = 0
+    vi.stubGlobal('fetch', async (url: string) => {
+      if (url === '/.sage/session/send') return slowSend.promise
+      if (url === '/.sage/session/stop') {
+        stopCalls += 1
+        return Response.json({ state: 'stopped', paused: true, drained: [], consumed: [], code: null })
+      }
+      return Response.json({ state: 'unavailable' })
+    })
+    let ctrl!: ReturnType<typeof useDesktopSession>
+    let probeRead = snapshot()
+    const readProbe = async () => probeRead
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    function Probe() {
+      ctrl = useDesktopSession(readProbe)
+      return null
+    }
+    await act(async () => { root.render(createElement(Probe)) })
+    cleanups.push(() => { act(() => root.unmount()); host.remove() })
+    await act(async () => { ctrl.changeDraft('挂起的请求') })
+    let sendPromise!: Promise<void>
+    await act(async () => {
+      sendPromise = ctrl.actOnSession('send')
+      await Promise.resolve()
+    })
+    await act(async () => { await ctrl.actOnSession('stop') })
+    expect(stopCalls).toBe(1)
+    await act(async () => {
+      slowSend.resolve(Response.json({ state: 'refused', code: 'protected-effect-outcome-unknown' }))
+      await sendPromise
+    })
+    expect(ctrl.uncertain).toBe(true)
+    probeRead = brokenExecuting
+    await act(async () => { ctrl.refreshNow(); await Promise.resolve() })
+    await act(async () => { await ctrl.actOnSession('stop') })
+    expect(stopCalls).toBe(2)
+    expect(ctrl.uncertain).toBe(false)
+    expect(ctrl.notice).not.toContain('连接刚断开，本次没发出去')
+
+    // Auto-resume before send when paused with empty pending queue.
+    const pausedEmpty = classifyDesktopState({
+      ...payload,
+      sessionChannel: { ...payload.sessionChannel, execution: 'idle', paused: true, pending: [] },
+    })
+    const sendSeq: string[] = []
+    vi.stubGlobal('fetch', async (url: string) => {
+      sendSeq.push(url)
+      if (url === '/.sage/session/resume') return Response.json({ state: 'resumed', paused: false, drained: [], consumed: [], code: null })
+      return ack()
+    })
+    const readPaused = async () => pausedEmpty
+    let pausedCtrl!: ReturnType<typeof useDesktopSession>
+    const pausedHost = document.createElement('div')
+    document.body.append(pausedHost)
+    const pausedRoot = createRoot(pausedHost)
+    function PausedProbe() {
+      pausedCtrl = useDesktopSession(readPaused)
+      return null
+    }
+    await act(async () => { pausedRoot.render(createElement(PausedProbe)) })
+    cleanups.push(() => { act(() => pausedRoot.unmount()); pausedHost.remove() })
+    await act(async () => { pausedCtrl.changeDraft('暂停后继续发送') })
+    await act(async () => { await pausedCtrl.actOnSession('send') })
+    expect(sendSeq.filter((url) => url !== '/.sage/session/stream')).toEqual(['/.sage/session/resume', '/.sage/session/send'])
+  })
+
+  it('uses 30s session operation timeout and reconciles awaiting-evidence / turn-running uncertainty (P0-2)', async () => {
+    expect(SAGE_REQUEST_TIMEOUT_MS).toBe(5_000)
+    expect(SAGE_SESSION_OPERATION_TIMEOUT_MS).toBe(30_000)
+    const timeoutSpy = vi.spyOn(AbortSignal, 'timeout')
+    vi.stubGlobal('fetch', async () => ack())
+    const s = snapshot()
+    if (s.kind !== 'read' || s.session === undefined) throw new Error('expected session')
+    await submitDesktopSession(s.session, { kind: 'send', text: '检查超时' })
+    expect(timeoutSpy).toHaveBeenCalledWith(30_000)
+    timeoutSpy.mockRestore()
+
+    const payload = desktopSessionPayload()
+    let current = snapshot()
+    let attemptEvidence: 'awaiting-evidence' | 'turn-running' = 'awaiting-evidence'
+    vi.stubGlobal('fetch', async (url: string) => {
+      if (url === '/.sage/session/attempt-status') {
+        return Response.json({
+          state: 'read', matterRef: 'matter:one', last: null,
+          active: { attemptId: 'att:1', requestId: 'req:1', dispatchUnknown: true, evidence: attemptEvidence },
+        })
+      }
+      if (url === '/.sage/session/stream') {
+        return new Response(new ReadableStream<Uint8Array>({ start() {} }), { headers: { 'content-type': 'text/event-stream' } })
+      }
+      return Response.json({ state: 'refused', code: 'protected-effect-outcome-unknown' })
+    })
+    let ctrl!: ReturnType<typeof useDesktopSession>
+    const readCurrent = async () => current
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    function Probe() {
+      ctrl = useDesktopSession(readCurrent)
+      return null
+    }
+    await act(async () => { root.render(createElement(Probe)) })
+    cleanups.push(() => { act(() => root.unmount()); host.remove() })
+    await act(async () => { ctrl.changeDraft('核对中请求') })
+    await act(async () => { await ctrl.actOnSession('send') })
+    expect(ctrl.uncertain).toBe(true)
+
+    // Still locked after 1st awaiting-evidence poll when snapshot unchanged/non-executing.
+    await act(async () => { ctrl.refreshNow(); await Promise.resolve() })
+    expect(ctrl.uncertain).toBe(true)
+
+    // Unlocks after 2 consecutive awaiting-evidence polls while idle and unchanged (D95-05).
+    await act(async () => { ctrl.refreshNow(); await Promise.resolve() })
+    expect(ctrl.uncertain).toBe(false)
+    expect(ctrl.notice).toContain('已核对：未检测到运行中的生成，已解除发送锁定，可重新发送。')
+
+    // Re-arms on unknown send and unlocks immediately when attempt-status reports turn-running.
+    await act(async () => { await ctrl.actOnSession('send') })
+    expect(ctrl.uncertain).toBe(true)
+    attemptEvidence = 'turn-running'
+    await act(async () => { ctrl.refreshNow(); await Promise.resolve() })
+    expect(ctrl.uncertain).toBe(false)
+    expect(ctrl.notice).toContain('已核对：会话正在执行，已恢复实时流式跟随。')
+
+    // Also unlocks on awaiting-evidence when durable projection moves to executing.
+    attemptEvidence = 'awaiting-evidence'
+    await act(async () => { await ctrl.actOnSession('send') })
+    expect(ctrl.uncertain).toBe(true)
+    current = classifyDesktopState({
+      ...payload,
+      sessionChannel: { ...payload.sessionChannel, execution: 'executing', lastTurnEnd: null },
+    })
+    await act(async () => { ctrl.refreshNow(); await Promise.resolve() })
+    expect(ctrl.uncertain).toBe(false)
   })
 
   // S08.reply.continued: resuming must produce a NEW assistant turn, not merely clear the paused

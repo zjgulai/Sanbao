@@ -58,6 +58,8 @@ export interface StartupQuitGuardDeps {
   readonly offBeforeQuit: (listener: (event: { preventDefault: () => void }) => void) => void
   readonly onProcessExit: (listener: () => void) => void
   readonly offProcessExit: (listener: () => void) => void
+  readonly onSigterm?: (listener: () => void) => void
+  readonly offSigterm?: (listener: () => void) => void
   readonly getActiveHost: () => StartupQuitGuardHost | null
   readonly shutdown: (input: { readonly host: StartupQuitGuardHost | null; readonly releaseLock: () => void }) => Promise<unknown>
   readonly releaseLock: () => void
@@ -72,9 +74,7 @@ export interface StartupQuitGuardHandle {
 export function installStartupQuitGuard(deps: StartupQuitGuardDeps): StartupQuitGuardHandle {
   let disposed = false
   let shutdownPromise: Promise<unknown> | null = null
-  const onBeforeQuit = (event: { preventDefault: () => void }): void => {
-    if (disposed) return
-    event.preventDefault()
+  const startShutdown = (): void => {
     if (shutdownPromise !== null) return
     let pending: Promise<unknown>
     try {
@@ -87,17 +87,28 @@ export function installStartupQuitGuard(deps: StartupQuitGuardDeps): StartupQuit
       .catch(() => undefined)
       .finally(() => { if (!disposed) deps.exit(0) })
   }
+  const onBeforeQuit = (event: { preventDefault: () => void }): void => {
+    if (disposed) return
+    event.preventDefault()
+    startShutdown()
+  }
+  const onSigterm = (): void => {
+    if (disposed) return
+    startShutdown()
+  }
   const onProcessExit = (): void => {
     if (!disposed && shutdownPromise === null && deps.getActiveHost() === null) deps.releaseLock()
   }
   deps.onBeforeQuit(onBeforeQuit)
   deps.onProcessExit(onProcessExit)
+  deps.onSigterm?.(onSigterm)
   return {
     dispose: () => {
       if (disposed) return
       disposed = true
       deps.offBeforeQuit(onBeforeQuit)
       deps.offProcessExit(onProcessExit)
+      deps.offSigterm?.(onSigterm)
     },
     isQuitRequested: () => shutdownPromise !== null,
   }

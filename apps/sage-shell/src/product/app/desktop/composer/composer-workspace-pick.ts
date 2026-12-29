@@ -20,9 +20,13 @@ export function useComposerWorkspacePick({ sessionActive, setNotice }: {
 }): {
   readonly pendingWorkspace: ComposerWorkspacePick | null
   readonly addWorkspaceFolder: () => void
+  readonly selectWorkspace: (entry: ComposerWorkspacePick) => void
   readonly clearWorkspacePick: () => void
 } {
   const [pendingWorkspace, setPendingWorkspace] = useState<ComposerWorkspacePick | null>(null)
+  const selectWorkspace = (entry: ComposerWorkspacePick): void => {
+    setPendingWorkspace({ workspaceId: entry.workspaceId, title: entry.title, path: entry.path })
+  }
   const addWorkspaceFolder = (): void => {
     if (sessionActive) {
       setNotice('当前会话的工作目录在创建时确定；如需使用其他目录，请新建任务。')
@@ -39,5 +43,5 @@ export function useComposerWorkspacePick({ sessionActive, setNotice }: {
       }
     })
   }
-  return { pendingWorkspace, addWorkspaceFolder, clearWorkspacePick: () => setPendingWorkspace(null) }
+  return { pendingWorkspace, addWorkspaceFolder, selectWorkspace, clearWorkspacePick: () => setPendingWorkspace(null) }
 }

@@ -331,10 +331,20 @@ export function DeterministicCalculatorCard({ card, inStage, onSuggest }: Determ
         <button
           type="button"
           className="text-button"
-          onClick={() => triggerAction(
-            '补充头程必填依据',
-            `请协助补充 ${skuLabel} 的头程外箱长宽高（cm）与起运港渠道阶梯报价，完成后重算头程材积重与总运费。`,
-          )}
+          onClick={() => {
+            const freightAbstains = abstainList.filter((item) => item.calculator_kind === 'first_leg_dimensional_freight')
+            if (freightAbstains.length > 0) {
+              setOpenForms((prev) => {
+                const next = new Set(prev)
+                for (const item of freightAbstains) next.add(item.invocation_id)
+                return next
+              })
+            }
+            triggerAction(
+              '补充头程必填依据',
+              `请协助补充 ${skuLabel} 的头程外箱长宽高（cm）与起运港渠道阶梯报价，完成后重算头程材积重与总运费。`,
+            )
+          }}
         >
           补充头程必填依据
         </button>

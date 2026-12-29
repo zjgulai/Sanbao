@@ -8,7 +8,7 @@ import { isMgtAdvisoryRef } from '../../../experts/mgt-advisory.js'
 import { fetchSessionSubRuns, forkDesktopDraft, type DesktopSubRuns } from '../lifecycle-actions.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 import { SessionCompanionBrowserPanel } from './session-companion-browser.js'
-import { SessionArtifactStageHost, SessionStageInlineTrigger, useArtifactStageController } from './artifact-stage-pane.js'
+import { SessionArtifactStageHost, SessionStageInlineTrigger, useArtifactStageController, useDeliverableStageAutoOpen } from './artifact-stage-pane.js'
 import { SessionHeaderState } from './session-header-actions.js'
 import { deriveWorkflowProgressSteps, SessionWorkflowProgressRail } from './session-workflow-progress-rail.js'
 import { TerminalSection, JobsSection, SideChatsSection, SessionArchiveSection, MaterialsSection, OrchestrationSection } from './session-rail-sections.js'
@@ -22,6 +22,8 @@ import {
   buildDeliveryAcceptanceViewModel,
   buildReviewReportViewModel,
   explainDesktopTurnFailure,
+  resolveSideChatQuotedExcerpt,
+  resolveStageAutoOpenCandidate,
   turnFailureSummary,
 } from './session-view-helpers.js'
 export { explainDesktopTurnFailure }
@@ -219,16 +221,17 @@ export function DesktopSessionView({
   }, [])
   const [sideChatDrawerOpen, setSideChatDrawerOpen] = useState(false)
   const [sideChatOpenTick, setSideChatOpenTick] = useState(0)
+  const [sideChatSelection, setSideChatSelection] = useState<string | null>(null)
   const sideChatLocal = useSideChatLocalState(matterRef)
   const sideChatOpener = useRef<{ node: HTMLElement | null; matterRef: string | undefined } | null>(null)
   const openSideChat = (opener?: HTMLElement) => {
     if (!sideChatLocal.isCurrent()) return
     preserveScrollBeforeLayout()
+    const sel = typeof window !== 'undefined' ? window.getSelection()?.toString().trim() ?? '' : ''
+    setSideChatSelection(sel !== '' ? sel : null)
     const active = opener ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null)
     sideChatOpener.current = { node: active?.closest('.reply-more-wrap')?.querySelector<HTMLElement>('button[aria-label="更多回复操作"]') ?? active, matterRef }
-    setRailClosed(false)
-    setSideChatOpenTick(value => value + 1)
-    setSideChatDrawerOpen(true)
+    setRailClosed(false); setSideChatOpenTick(value => value + 1); setSideChatDrawerOpen(true)
   }
   const closeSideChat = () => setSideChatDrawerOpen(false)
   useEffect(() => {
@@ -259,18 +262,10 @@ export function DesktopSessionView({
   useEffect(() => { setSideChatDrawerOpen(false) }, [matterRef])
 
   const { previewActive, previewSingle, previewLayoutRef: previewLayout, previewToolbarRef: previewToolbar } = useSessionPreviewLayout({
-    artifacts,
-    matterRef,
-    railClosed,
-    setRailClosed,
-    openRailOrchestrationTick,
+    artifacts, matterRef, railClosed, setRailClosed, openRailOrchestrationTick, stageOpen: stage.open,
   })
-
-  const autopen = useArtifactAutopen({
-    matterRef: matterRef ?? null,
-    ...(artifacts === undefined ? {} : { artifacts }),
-    ...(onArtifactOpen === undefined ? {} : { onAutoOpen: (id) => { setRailClosed(false); void onArtifactOpen(id) } }),
-  })
+  const effectivePreviewActive = previewActive && !stage.open
+  const effectivePreviewSingle = previewSingle && !stage.open
   const lastTurn = turns !== undefined && turns.length > 0 ? turns[turns.length - 1] : undefined
   const hasPendingDock = (approvals?.state === 'read' && approvals.pending.length > 0)
     || (clarifications?.state === 'read' && clarifications.pending.length > 0)
@@ -498,6 +493,13 @@ export function DesktopSessionView({
     failureTechDetail: replyError?.message ?? null,
   }), [execution, visibleTurns, turnStreams, messages, messageEditableRefs, turnProcess, lastTurnEnd, replyError, failureCopy, failureActions, streamBroken, approvals, clarifications, effectiveSuggestions, artifacts, subRuns, deliveryAcceptance, reviewReport, modelQueue, lastCommand, agentPreset, localTokenWarning, toolResults])
 
+  const stageCandidate = useMemo(() => resolveStageAutoOpenCandidate({ toolResults, nodes, artifacts }), [toolResults, nodes, artifacts])
+  const { suppressLegacyAutopen } = useDeliverableStageAutoOpen({ stage, matterRef, execution, candidate: stageCandidate, previewState: artifacts?.preview.state, onArtifactClose })
+  const autopen = useArtifactAutopen({
+    matterRef: matterRef ?? null, suppressed: suppressLegacyAutopen,
+    ...(artifacts === undefined ? {} : { artifacts }),
+    ...(onArtifactOpen === undefined ? {} : { onAutoOpen: (id) => { setRailClosed(false); void onArtifactOpen(id) } }),
+  })
   const effectiveParticipants = useMemo(() => (
     participants !== undefined ? participants : (reviews?.state === 'read' && matterRef !== undefined
       ? [...new Set(reviews.reports.filter((r) => r.matterId === matterRef).flatMap((r) => r.expertIds))].map((eid) => {
@@ -550,7 +552,7 @@ export function DesktopSessionView({
     dock.scrollIntoView?.({ block: 'nearest' })
   }
 
-  return <section className={stage.open ? 'session-page is-stage-open' : 'session-page'} aria-label="当前会话" data-rail={!stage.open && railVisible ? 'open' : 'closed'} data-stage-open={stage.open ? 'true' : 'false'} data-preview-mode={previewActive ? (previewSingle ? 'single' : 'parallel') : undefined}>
+  return <section className={stage.open ? 'session-page is-stage-open' : 'session-page'} aria-label="当前会话" data-rail={!stage.open && railVisible ? 'open' : 'closed'} data-stage-open={stage.open ? 'true' : 'false'} data-preview-mode={effectivePreviewActive ? (effectivePreviewSingle ? 'single' : 'parallel') : undefined}>
     <header className="session-header">
       <SessionTitleEdit title={title} {...(matterRef === undefined ? {} : { matterRef })} {...(onTitleCommit === undefined ? {} : { onCommit: onTitleCommit })} {...(onSuggest === undefined ? {} : { onNote: (text: string) => setReplyNote(text) })} />
       <SessionHeaderState state={state} label={label} {...(agentPreset === undefined ? {} : { agentPreset })} />
@@ -587,11 +589,11 @@ export function DesktopSessionView({
         onNotifyAdmin={() => { if (onNotifyAdmin !== undefined) { onNotifyAdmin(); return } if (billingQuoteBlock !== null) void copyAdminReminderText(buildQuoteAdminReminder(billingQuoteBlock)).then(setReplyNote) }}
         {...(onOpenBilling === undefined ? {} : { onOpenBilling })} {...(onSwitchPersonalAccount === undefined ? {} : { onSwitchPersonal: onSwitchPersonalAccount })} {...(onOpenWebsiteCredits === undefined ? {} : { onOpenWebsiteCredits })} />
     </div> : null}
-    {previewActive ? <div ref={previewToolbar} className="session-preview-toolbar">
+    {effectivePreviewActive ? <div ref={previewToolbar} className="session-preview-toolbar">
       <ArtifactPreviewControls artifacts={artifacts} onArtifactClose={onArtifactClose} onArtifactFullscreen={onArtifactFullscreen} onArtifactWindow={onArtifactWindow} />
     </div> : null}
-    <div ref={previewLayout} className={`session-layout${previewActive ? ' preview-open' : ''}`}>
-      <div className="session-main" inert={previewSingle}>
+    <div ref={previewLayout} className={`session-layout${effectivePreviewActive ? ' preview-open' : ''}`}>
+      <div className="session-main" inert={effectivePreviewSingle}>
         <SessionMainColumn
           scrollerRef={scroller}
           transcriptEndRef={transcriptEnd}
@@ -658,7 +660,7 @@ export function DesktopSessionView({
           {...(lastUserPrompt !== null && onRetryTurn !== undefined ? { onRegenerate: () => { onRetryTurn(lastUserPrompt) } } : {})}
           {...(onOpenExternal === undefined ? {} : { onOpenExternal })}
           {...(onArtifactOpen === undefined ? {} : {
-            onArtifactPreview: (id) => { preserveScrollBeforeLayout(); setRailClosed(false); void onArtifactOpen(id) },
+            onArtifactPreview: (id) => { preserveScrollBeforeLayout(); if (stage.open) stage.closeStage(); setRailClosed(false); void onArtifactOpen(id) },
             onArtifactOpen: (id) => { preserveScrollBeforeLayout(); void onArtifactOpen(id) },
           })}
           {...(onVerifyQueue === undefined ? {} : { onVerifyQueue })}
@@ -714,7 +716,7 @@ export function DesktopSessionView({
           {...(artifacts === undefined ? {} : { artifacts })}
           {...(onArtifactOpen === undefined ? {} : { onArtifactOpen })} {...(onArtifactRetry === undefined ? {} : { onArtifactRetry })}
           {...(onArtifactClose === undefined ? {} : { onArtifactClose })} {...(onArtifactFullscreen === undefined ? {} : { onArtifactFullscreen })}
-          {...(previewActive ? { previewControlsInToolbar: true, inert: previewSingle } : {})}
+          {...(effectivePreviewActive ? { previewControlsInToolbar: true, inert: effectivePreviewSingle } : {})}
           {...(onArtifactWindow === undefined ? {} : { onArtifactWindow })} {...(onObserve === undefined ? {} : { onObserve })}
           {...(observeBusy === undefined ? {} : { observeBusy })} {...(observeNote === undefined ? {} : { observeNote })}
           materialsContent={<MaterialsSection {...(attachments === undefined ? {} : { attachments })} />}
@@ -737,7 +739,7 @@ export function DesktopSessionView({
               openTick: sideChatOpenTick,
               localState: sideChatLocal,
               sideChats,
-              quotedExcerpt: turnStatusSummary ?? messages.filter((m) => m.role === 'assistant').at(-1)?.text.slice(0, 120) ?? null,
+              quotedExcerpt: resolveSideChatQuotedExcerpt({ selection: sideChatSelection, messages, turns: turnStreams }),
               ...(onSuggest === undefined ? {} : { onAdoptToMain: (text: string) => onSuggest(text, true) }),
               onPromoteToTask: async (carriedSummary: string) => {
                 if (matterRef !== undefined && matterRef !== '') {
@@ -764,7 +766,7 @@ export function DesktopSessionView({
           ]}
         />
         : null}
-      {previewActive ? <div className="session-preview-slot" data-preview-slot="true" aria-hidden="true" /> : null}
+      {effectivePreviewActive ? <div className="session-preview-slot" data-preview-slot="true" aria-hidden="true" /> : null}
     </div>
   </section>
 }

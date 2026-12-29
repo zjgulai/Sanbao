@@ -33,6 +33,8 @@ const MAX_SEALED_FILE_BYTES = 65_536
 
 export const AUTHORITY_SESSION_VAULT_OUTER_SCHEMA = 'sage.authority.session-vault.sealed.v1'
 export const AUTHORITY_SESSION_VAULT_INNER_SCHEMA = 'sage.authority.session-vault.inner.v1'
+export const AUTHORITY_LOCAL_BYOK_SESSION_SCHEMA = 'sage.authority.local-byok-session.v1'
+export const LOCAL_BYOK_ISSUER = 'urn:sage:local-byok'
 export const SESSION_VAULT_KEYCHAIN_NOTICE = '钥匙串暂不可用，请重试授权'
 
 export interface SafeStorageCipherPort {
@@ -65,6 +67,35 @@ interface InnerSealedSessionPayload {
   readonly expiresAt: string
   readonly refreshToken?: string
   readonly verifiedClaims: VaultVerifiedClaims
+}
+
+interface LocalByokSessionMetadata {
+  readonly displayName: string | null
+  readonly issuer: typeof LOCAL_BYOK_ISSUER
+  readonly authenticatedAt: string
+  readonly expiresAt: string
+  readonly verifiedClaims: VaultVerifiedClaims
+}
+
+function parseLocalByokEnvelope(outer: unknown): LocalByokSessionMetadata | null {
+  if (!isRecord(outer) || outer.schemaVersion !== AUTHORITY_LOCAL_BYOK_SESSION_SCHEMA) return null
+  const meta = outer.localByokSession
+  if (!isRecord(meta)) return null
+  // Refuse any envelope carrying token properties so zero-secret invariant holds on read too.
+  if ('accessToken' in meta || 'idToken' in meta || 'refreshToken' in meta || 'identityHandle' in meta) return null
+  if (meta.issuer !== LOCAL_BYOK_ISSUER) return null
+  if (meta.displayName !== null && typeof meta.displayName !== 'string') return null
+  if (typeof meta.authenticatedAt !== 'string' || !Number.isFinite(Date.parse(meta.authenticatedAt))) return null
+  if (typeof meta.expiresAt !== 'string' || !Number.isFinite(Date.parse(meta.expiresAt))) return null
+  const verifiedClaims = parseVerifiedClaims(meta.verifiedClaims)
+  if (verifiedClaims === null || verifiedClaims.issuer !== LOCAL_BYOK_ISSUER) return null
+  return {
+    displayName: meta.displayName,
+    issuer: LOCAL_BYOK_ISSUER,
+    authenticatedAt: meta.authenticatedAt,
+    expiresAt: meta.expiresAt,
+    verifiedClaims,
+  }
 }
 
 export function authoritySessionVaultPath(sageRoot: string): string {
@@ -146,12 +177,38 @@ function sealCurrentVaultState(
   cipher: SafeStorageCipherPort | null,
   nowIso: () => string,
 ): boolean {
-  if (!isEncryptionReady(cipher)) return false
   const identity = vault.identitySession()
   const material = vault.refreshMaterial()
   const snap = vault.snapshot()
   if (identity === null || material === null || snap.status !== 'signed-in' || material.verifiedClaims === null) {
     return false
+  }
+  const hasEmptyTokens = material.accessToken === ''
+    && material.idToken === ''
+    && (material.refreshToken === null || material.refreshToken === '')
+  if (!isEncryptionReady(cipher)) {
+    // Unpackaged Electron (cipher === null) may persist ONLY a zero-secret local-byok metadata envelope.
+    // Non-empty tokens or any other issuer are strictly refused unencrypted.
+    if (
+      cipher !== null
+      || identity.issuer !== LOCAL_BYOK_ISSUER
+      || material.verifiedClaims.issuer !== LOCAL_BYOK_ISSUER
+      || !hasEmptyTokens
+    ) {
+      return false
+    }
+    const localByokSession: LocalByokSessionMetadata = {
+      displayName: snap.displayName,
+      issuer: LOCAL_BYOK_ISSUER,
+      authenticatedAt: identity.authenticatedAt,
+      expiresAt: identity.expiresAt,
+      verifiedClaims: material.verifiedClaims,
+    }
+    return writeAtomicJson0600(filePath, {
+      schemaVersion: AUTHORITY_LOCAL_BYOK_SESSION_SCHEMA,
+      sealedAt: nowIso(),
+      localByokSession,
+    }).ok
   }
   const inner: InnerSealedSessionPayload = {
     schemaVersion: AUTHORITY_SESSION_VAULT_INNER_SCHEMA,
@@ -201,7 +258,7 @@ function readAndHydrateIntoVault(input: {
     return { state: 'corrupt' }
   }
   // A keychain outage is transient and must never delete a valid sealed session file.
-  if (!isEncryptionReady(input.cipher)) {
+  if (input.cipher !== null && !isEncryptionReady(input.cipher)) {
     return { state: 'cipher-unavailable' }
   }
   let outerRaw: string
@@ -222,6 +279,39 @@ function readAndHydrateIntoVault(input: {
   } catch {
     quarantineCorruptFile(input.filePath)
     return { state: 'corrupt' }
+  }
+  if (isRecord(outer) && outer.schemaVersion === AUTHORITY_LOCAL_BYOK_SESSION_SCHEMA) {
+    const localMeta = parseLocalByokEnvelope(outer)
+    if (localMeta === null) {
+      quarantineCorruptFile(input.filePath)
+      return { state: 'corrupt' }
+    }
+    if (Date.parse(localMeta.expiresAt) <= input.nowMs()) {
+      clearSealedSessionFile(input.filePath)
+      return { state: 'expired-unrefreshable' }
+    }
+    const { identityHandle } = input.resolveIdentity({
+      issuer: localMeta.verifiedClaims.issuer,
+      subject: localMeta.verifiedClaims.subject,
+      candidateOrgRefs: [],
+    })
+    const flow = input.vault.beginPending()
+    if (flow === null) return { state: 'corrupt' }
+    const accepted = input.vault.signIn(flow, {
+      accessToken: '',
+      idToken: '',
+      displayName: localMeta.displayName,
+      identityHandle,
+      issuer: localMeta.issuer,
+      authenticatedAt: localMeta.authenticatedAt,
+      expiresAt: localMeta.expiresAt,
+      verifiedClaims: localMeta.verifiedClaims,
+    })
+    if (!accepted) return { state: 'corrupt' }
+    return { state: 'hydrated', displayName: localMeta.displayName }
+  }
+  if (!isEncryptionReady(input.cipher)) {
+    return { state: 'cipher-unavailable' }
   }
   if (
     !isRecord(outer)

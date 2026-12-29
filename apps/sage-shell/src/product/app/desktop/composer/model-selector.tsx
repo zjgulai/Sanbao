@@ -5,12 +5,13 @@
  * the current default marked, unavailable providers named with their message, and an explicit
  * note about what switching does (and does not) change.
  */
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { clearRelayCooldowns, deriveCrossRelayModelPool, isRelayInCooldown, pickSmartTierSelection, type ModelRoutingTier } from '../../../models/relay-hub-engine.js'
 
 import { Icon } from '../ui/icons.js'
 import { useDesktopCopy } from '../ui/i18n.js'
 import {
+  MODEL_DEFAULT_CHANGED_EVENT,
   type ModelCatalogOutcome,
   type ModelRoutesController,
 } from '../settings/model-routes.js'
@@ -53,6 +54,25 @@ export function ModelSelector({ controller, initialDefault, onConfigureModels, b
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
+  const prevInitialDefault = useRef(initialDefault)
+  useEffect(() => {
+    if (prevInitialDefault.current !== initialDefault) {
+      prevInitialDefault.current = initialDefault
+      if (!open) setRead(null)
+    }
+  }, [initialDefault, open])
+  useEffect(() => {
+    if (controller === undefined || typeof window === 'undefined') return undefined
+    let active = true
+    const onChanged = (): void => {
+      void controller.catalog().then((next) => { if (active) setRead(next) })
+    }
+    window.addEventListener(MODEL_DEFAULT_CHANGED_EVENT, onChanged)
+    return () => {
+      active = false
+      window.removeEventListener(MODEL_DEFAULT_CHANGED_EVENT, onChanged)
+    }
+  }, [controller])
   const refresh = async (): Promise<void> => {
     if (controller === undefined) return
     setRead({ kind: 'loading' })

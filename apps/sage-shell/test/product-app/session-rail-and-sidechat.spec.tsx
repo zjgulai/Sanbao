@@ -8,6 +8,11 @@ import { ArtifactRail } from '../../src/product/app/desktop/session/session-arti
 import { SessionRailTechDetail } from '../../src/product/app/desktop/session/session-rail-tech-detail.js'
 import { SessionSideChatDrawer } from '../../src/product/app/desktop/session/session-side-chat-drawer.js'
 import { useArtifactAutopen, type ArtifactAutopenResult } from '../../src/product/app/desktop/session/use-artifact-autopen.js'
+import { useArtifactStageController, useDeliverableStageAutoOpen } from '../../src/product/app/desktop/session/artifact-stage-pane.js'
+import { resolveSideChatQuotedExcerpt, resolveStageAutoOpenCandidate } from '../../src/product/app/desktop/session/session-view-helpers.js'
+import { selectMatterWithCasRetry } from '../../src/product/app/desktop/matter/matter-open-cas.js'
+import { useComposerWorkspacePick } from '../../src/product/app/desktop/composer/composer-workspace-pick.js'
+import type { DesktopRead } from '../../src/product/app/desktop/client/client.js'
 import type { DesktopSideChats } from '../../src/product/app/desktop/session/session.js'
 
 const mounted: Array<() => void> = []
@@ -209,5 +214,116 @@ describe('CUX-07 right rail, auto-preview hook, tech detail fold, and side-chat 
       sideChats: SIDE_CHATS_SAMPLE,
     }))
     expect(readOnlyDrawerDom.querySelector('button[aria-label="关闭侧聊抽屉"]')).toBeNull()
+  })
+
+  it('P1-2/P1-3/P1-6: binds workspace pick, auto-opens Live Artifact Stage with mutex and dismissal memory, resolves side-chat excerpt, and retries stale CAS', async () => {
+    // P1-2: selectWorkspace binds pendingWorkspace directly
+    let pickedId: string | null = null
+    function WorkspacePickHarness(): ReactNode {
+      const pick = useComposerWorkspacePick({ sessionActive: false, setNotice: () => undefined })
+      pickedId = pick.pendingWorkspace?.workspaceId ?? null
+      return createElement('button', {
+        type: 'button',
+        'data-pick-ws': 'true',
+        onClick: () => pick.selectWorkspace({ workspaceId: 'ws-eu', title: '欧洲站', path: '/tmp/ws-eu' }),
+      }, 'pick')
+    }
+    const wsDom = mountElement(createElement(WorkspacePickHarness))
+    act(() => { wsDom.querySelector<HTMLButtonElement>('[data-pick-ws]')!.click() })
+    expect(pickedId).toBe('ws-eu')
+
+    // P1-3: auto-open on ready deliverable, close suppresses re-pop, new deliverable re-opens, closes legacy preview
+    const onArtifactClose = vi.fn()
+    let stageRef: ReturnType<typeof useArtifactStageController> | null = null
+    let suppressFlag = false
+    function StageAutoHarness({
+      execution,
+      artifacts,
+    }: {
+      readonly execution: 'idle' | 'executing'
+      readonly artifacts: DesktopArtifacts
+    }): ReactNode {
+      const stage = useArtifactStageController({ matterRef: 'matter:stage-auto' })
+      stageRef = stage
+      const candidate = resolveStageAutoOpenCandidate({ nodes: [], artifacts })
+      const { suppressLegacyAutopen } = useDeliverableStageAutoOpen({
+        stage,
+        matterRef: 'matter:stage-auto',
+        execution,
+        candidate,
+        previewState: artifacts.preview.state,
+        onArtifactClose,
+      })
+      suppressFlag = suppressLegacyAutopen
+      return createElement('div', { 'data-stage-open': String(stage.open) })
+    }
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    mounted.push(() => { act(() => root.unmount()); host.remove() })
+    const art1: DesktopArtifacts = {
+      state: 'read',
+      cards: [{ artifactId: 'a-1', name: '利润表.xlsx', kind: 'xlsx', bytes: 100, state: 'ready' }],
+      preview: { state: 'ready', artifactId: 'a-1', name: '利润表.xlsx', kind: 'xlsx', version: 'v1', expanded: false, window: false },
+    }
+    act(() => { root.render(createElement(StageAutoHarness, { execution: 'executing', artifacts: { state: 'read', cards: [], preview: { state: 'closed' } } })) })
+    expect(stageRef?.open).toBe(false)
+    act(() => { root.render(createElement(StageAutoHarness, { execution: 'executing', artifacts: art1 })) })
+    expect(stageRef?.open).toBe(true)
+    expect(suppressFlag).toBe(true)
+    expect(onArtifactClose).toHaveBeenCalledTimes(1)
+    act(() => { stageRef?.closeStage() })
+    expect(stageRef?.open).toBe(false)
+    // Next poll with the same deliverable signature must NOT re-open.
+    act(() => { root.render(createElement(StageAutoHarness, { execution: 'idle', artifacts: art1 })) })
+    expect(stageRef?.open).toBe(false)
+    // New deliverable in a later turn auto-opens.
+    act(() => {
+      root.render(createElement(StageAutoHarness, {
+        execution: 'idle',
+        artifacts: {
+          state: 'read',
+          cards: [...art1.cards, { artifactId: 'a-2', name: '复核报告.md', kind: 'markdown', bytes: 200, state: 'ready' }],
+          preview: { state: 'closed' },
+        },
+      }))
+    })
+    expect(stageRef?.open).toBe(true)
+
+    // P1-6: selection wins over assistant body; never falls back to turn status summary
+    expect(resolveSideChatQuotedExcerpt({
+      selection: '  选中片段  ',
+      messages: [{ role: 'assistant', text: '完整回复' }],
+    })).toBe('选中片段')
+    expect(resolveSideChatQuotedExcerpt({
+      selection: '',
+      messages: [{ role: 'user', text: '提问' }, { role: 'assistant', text: 'A'.repeat(200) }],
+    })).toHaveLength(160)
+    expect(resolveSideChatQuotedExcerpt({
+      selection: '',
+      messages: [{ role: 'user', text: '只有用户消息' }],
+      turns: [],
+    })).toBeNull()
+
+    // P1-6: selectMatterWithCasRetry succeeds quietly when context already switched, otherwise retries with fresh generation
+    const readAlready = async (): Promise<DesktopRead> => ({
+      kind: 'read',
+      activeContext: { state: 'active', matterId: 'matter:new', contextGeneration: 5 },
+    } as DesktopRead)
+    const fetchSpy = vi.fn(async () => Response.json({
+      state: 'selected',
+      context: { state: 'active', matterId: 'matter:other', contextGeneration: 9 },
+    }))
+    vi.stubGlobal('fetch', fetchSpy)
+    expect(await selectMatterWithCasRetry({ matterRef: 'matter:new', expectedGeneration: 2, readState: readAlready, preferReadFirst: true }))
+      .toEqual({ state: 'selected', alreadyActive: true })
+    expect(fetchSpy).not.toHaveBeenCalled()
+
+    const readFresh = async (): Promise<DesktopRead> => ({
+      kind: 'read',
+      activeContext: { state: 'active', matterId: 'matter:old', contextGeneration: 8 },
+    } as DesktopRead)
+    const res = await selectMatterWithCasRetry({ matterRef: 'matter:other', expectedGeneration: 8, readState: readFresh })
+    expect(res).toEqual({ state: 'selected', alreadyActive: false })
   })
 })

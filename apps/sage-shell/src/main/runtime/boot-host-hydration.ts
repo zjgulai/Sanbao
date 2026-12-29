@@ -12,7 +12,11 @@ import { createMainAuthorityVault } from '../authority/token-vault-persistence.j
 import { createMainSealedCredentialWiring } from '../authority/sealed-credential-store.js'
 import { registerSavedEmbeddingFallback } from '../knowledge/embedding-client.js'
 import { resolveSavedEmbeddingRuntimeConfig, setActiveEmbeddingContext } from '../knowledge/embedding-config-store.js'
-import { ensureCloudDefaultOrganizationPolicy, reconcileOrganizationPolicyGrants } from '../authority/organization-policy-reconcile.js'
+import {
+  ensureCloudDefaultOrganizationPolicy,
+  ensureLocalByokOrganizationPolicy,
+  reconcileOrganizationPolicyGrants,
+} from '../authority/organization-policy-reconcile.js'
 import type { TrialScope } from '../authority/trial-mode.js'
 import type { BridgeCaller } from './bridge-answer.js'
 import type { SagePaths } from '../../profile/paths.js'
@@ -73,7 +77,9 @@ export function prepareBootAuthorityAndCredentials(input: {
   })
   if (hydratedFromDisk && input.trialScope.mode !== 'active') {
     const s = vault.identitySession()
-    if (s !== null && s.issuer !== 'urn:sage:local-byok' && s.issuer !== 'urn:sage:trial') {
+    if (s !== null && s.issuer === 'urn:sage:local-byok') {
+      ensureLocalByokOrganizationPolicy({ policyPath: input.paths.organizationPolicyFile, now: new Date() })
+    } else if (s !== null && s.issuer !== 'urn:sage:trial') {
       ensureCloudDefaultOrganizationPolicy(input.paths.organizationPolicyFile)
     }
   }

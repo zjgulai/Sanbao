@@ -307,6 +307,21 @@ describe('ShellHostProcess bridgeStream inter-frame idle timeout', () => {
     await rejection
   })
 
+  it('D95-05: applies 30s timeout to session/workspace bridge calls instead of 10s read timeout', async () => {
+    vi.useFakeTimers()
+    const { host } = await startReady()
+    const call = host.bridgeCall('session/prompt', [{ requestId: 'r1', sessionId: 's1', mode: 'queue', text: 'hi' }])
+    let settled = false
+    const rejection = call.then(
+      () => { settled = true },
+      (error: unknown) => { settled = true; return error },
+    )
+    await vi.advanceTimersByTimeAsync(10_005)
+    expect(settled).toBe(false)
+    await vi.advanceTimersByTimeAsync(20_000)
+    await expect(rejection).resolves.toMatchObject({ code: 'bridge-result-unknown' })
+  })
+
   it('notifies unavailable listeners with stopped vs unexpected reasons', async () => {
     const first = await startReady()
     const reasons: string[] = []

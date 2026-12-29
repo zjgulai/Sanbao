@@ -11,6 +11,7 @@ import {
   type MarketInsightItemDTO,
 } from '../../src/domain/evo-contracts.js'
 import { Composer } from '../../src/product/app/desktop/composer/desktop-composer.js'
+import { isTextOnlyModel } from '../../src/product/app/desktop/composer/composer-runtime-bar.js'
 import { StoreAppealVerdictDualCard } from '../../src/product/app/desktop/extensions/store-run-closure-cards.js'
 import { AppealSupplementModal } from '../../src/product/app/desktop/session/appeal-supplement-modal.js'
 import { CommerceDiagnosticsCard } from '../../src/product/app/desktop/session/CommerceDiagnosticsCard.js'
@@ -444,15 +445,15 @@ describe('Wave D4 (ADR-0724): 5 Stage Workbenches, Voucher De-AI-Slop, 6 Multimo
     act(() => { island.dispatchEvent(dragEv) })
     expect(host.querySelector('.composer-drop-overlay')).not.toBeNull()
 
-    // Running state shows stop pill while textarea stays editable
+    // Running state shows stop pill while textarea stays editable and stop stays clickable under busy/uncertain (P1-4a)
     const runningHost = mount(createElement(Composer, {
       draft: '',
       changeDraft: () => undefined,
       notice: null,
       setNotice: () => undefined,
       navigate: () => undefined,
-      busy: false,
-      uncertain: false,
+      busy: true,
+      uncertain: true,
       hasSession: true,
       canSubmit: true,
       executing: true,
@@ -463,7 +464,17 @@ describe('Wave D4 (ADR-0724): 5 Stage Workbenches, Voucher De-AI-Slop, 6 Multimo
     }))
     const stopBtn = runningHost.querySelector<HTMLButtonElement>('.composer-stop-pill')!
     expect(stopBtn.textContent).toContain('停止')
+    expect(stopBtn.disabled).toBe(false)
     expect(runningHost.querySelector<HTMLTextAreaElement>('textarea')?.disabled).toBe(false)
+    act(() => { stopBtn.click() })
+    expect(onAction).toHaveBeenCalledWith('stop')
+
+    // P1-4a: TEXT_ONLY_MODEL_RE covers non-VL DeepSeek models while keeping deepseek-vl multimodal
+    for (const id of ['DeepSeek-V4.1-Flash', 'deepseek-chat', 'deepseek-reasoner', 'DeepSeek Chat', 'DeepSeek Reasoner', 'deepseek-v3-0324', 'deepseek-v4-mini', 'deepseek-r1-distill', 'deepseek-coder']) {
+      expect(isTextOnlyModel(id), id).toBe(true)
+    }
+    expect(isTextOnlyModel('deepseek-vl')).toBe(false)
+    expect(isTextOnlyModel('deepseek-vl2')).toBe(false)
 
     // stabilizeInFlightMarkdownStream closes unclosed fence & pads GFM table
     const stabilized = stabilizeInFlightMarkdownStream('| 列A | 列B |\n| ---\n| 值1')

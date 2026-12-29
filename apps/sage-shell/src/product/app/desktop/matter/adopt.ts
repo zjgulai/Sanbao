@@ -1,4 +1,4 @@
-import { SAGE_REQUEST_TIMEOUT_MS } from '../../../contracts.js'
+import { SAGE_SESSION_OPERATION_TIMEOUT_MS } from '../../../contracts.js'
 import { isRecord } from '../../../../base/record.js'
 import { nonEmpty } from '../../../../base/non-empty.js'
 
@@ -94,6 +94,8 @@ function classifyAdoptOutcome(input: unknown): DesktopWorkspaceAdoptOutcome {
   return { state: 'refused', code: UNRECOGNISED }
 }
 
+const SAGE_WORKSPACE_PICK_TIMEOUT_MS = 125_000
+
 /** WSX-06: request main to pick a local directory and mint a single-use candidateToken without calling Host. */
 export async function pickDesktopWorkspace(): Promise<DesktopWorkspacePickOutcome> {
   try {
@@ -102,7 +104,7 @@ export async function pickDesktopWorkspace(): Promise<DesktopWorkspacePickOutcom
       headers: { 'content-type': 'application/json' },
       body: '{}',
       cache: 'no-store',
-      signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS),
+      signal: AbortSignal.timeout(SAGE_WORKSPACE_PICK_TIMEOUT_MS),
     })
     const transportRefusal = TRANSPORT_REFUSALS[response.status]
     if (transportRefusal !== undefined) return { state: 'refused', code: transportRefusal }
@@ -122,14 +124,14 @@ export async function adoptDesktopWorkspace(options?: { readonly candidateToken?
       ? {
           method: 'POST',
           cache: 'no-store',
-          signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS),
+          signal: AbortSignal.timeout(SAGE_SESSION_OPERATION_TIMEOUT_MS),
         }
       : {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ candidateToken: token }),
           cache: 'no-store',
-          signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS),
+          signal: AbortSignal.timeout(SAGE_SESSION_OPERATION_TIMEOUT_MS),
         }
     const response = await fetch(SAGE_WORKSPACE_ADOPT_PATH, init)
     const transportRefusal = TRANSPORT_REFUSALS[response.status]

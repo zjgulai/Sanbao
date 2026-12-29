@@ -426,7 +426,10 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
         }
       }
       const cleanText = input.text.replace(/^\[\s*@(?:preset|expert):[a-z0-9-]+\]\s*/iu, '')
-      const session = await ensureSessionTracked(input.matterRef, input.workspaceRoot, alreadyBound ? undefined : requestedPreset)
+      let session: Awaited<ReturnType<typeof ensureSessionTracked>>
+      try { session = await ensureSessionTracked(input.matterRef, input.workspaceRoot, alreadyBound ? undefined : requestedPreset) } catch (error) {
+        return { state: 'refused', code: bridgeThrowCode(error) ?? 'bridge-host-not-ready' }
+      }
       if (!session.ok) {
         return session.code === 'session-binding-outcome-unknown'
           ? { state: 'unknown', code: 'session-binding-outcome-unknown' }
@@ -516,20 +519,22 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
         }
         return emptyRead('no-session', pendingState?.state === 'unreadable' ? pendingState.code : null, pendingState)
       }
+      const MAX_DURABLE_FOLLOW_FRAMES = 4096
       const frames: unknown[] = []
+      let hitFrameCap = false
       let streamBroken = false
       let code: string | null = null
       try {
-        const answer = asBridgeAnswer(await deps.streamCall('session/follow', [{ sessionId }], (frame) => { frames.push(frame); return frames.length < 512 }))
-        if (!answer.ok) {
-          streamBroken = true
-          code = answer.code
-        }
+        const answer = asBridgeAnswer(await deps.streamCall('session/follow', [{ sessionId, assistantStream: false }], (frame) => {
+          if (isRecord(frame) && frame.type === 'assistant-stream') return true
+          frames.push(frame)
+          if (frames.length >= MAX_DURABLE_FOLLOW_FRAMES) { hitFrameCap = true; return false }
+          return true
+        }))
+        if (!answer.ok) { streamBroken = true; code = answer.code }
       } catch (error) {
         streamBroken = true
-        code = error !== null && typeof error === 'object' && typeof (error as { code?: unknown }).code === 'string'
-          ? (error as { code: string }).code
-          : 'bridge-host-not-ready'
+        code = bridgeThrowCode(error) ?? 'bridge-host-not-ready'
       }
       let fold = foldSessionFrames(frames)
       let reconciled = false
@@ -550,17 +555,9 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
               ...(beforeSeq === undefined ? {} : { beforeSeq }),
             }]))
           } catch (error) {
-            page = {
-              ok: false,
-              code: error !== null && typeof error === 'object' && typeof (error as { code?: unknown }).code === 'string' && (error as { code: string }).code !== ''
-                ? (error as { code: string }).code
-                : 'bridge-host-not-ready',
-            }
+            page = { ok: false, code: bridgeThrowCode(error) || 'bridge-host-not-ready' }
           }
-          if (!page.ok) {
-            pageCode = page.code
-            break
-          }
+          if (!page.ok) { pageCode = page.code; break }
           if (!isRecord(page.result) || !Array.isArray(page.result.records) || typeof page.result.hasMore !== 'boolean') {
             pageCode = 'reconcile-unrecognised'
             break
@@ -604,8 +601,9 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
             turns: pageFold.turns,
             pendingUserParts: pageFold.pendingUserParts,
           }
+          const batchCapOnly = code === 'bridge-stream-overflow' || (hitFrameCap && code === 'bridge-stream-closed')
           reconciled = true
-          if (streamBroken && pageFold.assistantText !== null) streamBroken = false
+          if (streamBroken && (pageFold.assistantText !== null || (batchCapOnly && pageCode === null))) { streamBroken = false; if (batchCapOnly) code = null }
           if (streamBroken) code = code ?? 'reconcile-empty'
         } else if (streamBroken) {
           code = code ?? pageCode ?? 'reconcile-page-limit'

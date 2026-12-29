@@ -1713,6 +1713,38 @@ describe('the session fork endpoint (ticket 024)', () => {
       turnWindow: { minMessages: 1, minTurns: 12 },
     }])
   })
+
+  it('exempts assistant-stream deltas from MAX_BRIDGE_STREAM_FRAMES and accepts optional assistantStream boolean (P0-1)', async () => {
+    const seen: unknown[] = []
+    const followDeltas = (input: unknown) => {
+      seen.push(input)
+      return (async function* () {
+        yield { type: 'snapshot', header: {}, cursor: 1, records: [], hasMore: false, projections: {} }
+        for (let i = 0; i < 300; i += 1) {
+          yield { type: 'assistant-stream', index: i, chunk: { type: 'text-delta', text: 'a' } }
+        }
+      })()
+    }
+    const ctxDeltas = { get: (name: string) => (name === 'sessionController' ? { follow: followDeltas } : undefined) }
+    const deltaOutcome = await resolveBridgeStreamCall(ctxDeltas, 'session/follow', [{ sessionId: 'session-1' }], () => true, 10)
+    expect(deltaOutcome).toEqual({ ok: true, result: { frames: 301 } })
+
+    const explicitOff = await resolveBridgeStreamCall(ctxDeltas, 'session/follow', [{ sessionId: 'session-1', assistantStream: false }], () => true, 10)
+    expect(explicitOff).toEqual({ ok: true, result: { frames: 301 } })
+    expect(seen[1]).toMatchObject({ assistantStream: false })
+
+    const badFlag = await resolveBridgeStreamCall(ctxDeltas, 'session/follow', [{ sessionId: 'session-1', assistantStream: 'no' }], () => true, 10)
+    expect(badFlag).toEqual({ ok: false, code: 'bridge-payload-invalid' })
+
+    const followDurableOverflow = () => (async function* () {
+      for (let i = 0; i < 257; i += 1) {
+        yield { type: 'event', event: { type: 'turn/start', seq: i + 1, time: 1, data: { turn: 1 } } }
+      }
+    })()
+    const ctxOverflow = { get: (name: string) => (name === 'sessionController' ? { follow: followDurableOverflow } : undefined) }
+    expect(await resolveBridgeStreamCall(ctxOverflow, 'session/follow', [{ sessionId: 'session-1' }], () => true, 10))
+      .toEqual({ ok: false, code: 'bridge-stream-overflow' })
+  })
 })
 
 describe('CR-SB-002 session/create agentPreset binding', () => {

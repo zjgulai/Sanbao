@@ -183,8 +183,10 @@ export function renderStageAdapterContent(
     )
   }
   switch (payload.kind) {
-    case 'workbench-a08f':
-      return <DeterministicCalculatorCard card={payload.card} inStage={true} {...(payload.onSuggest === undefined ? {} : { onSuggest: payload.onSuggest })} />
+    case 'workbench-a08f': {
+      const suggest = payload.onSuggest ?? (deps.onSuggest ? (text: string) => deps.onSuggest!(text) : undefined)
+      return <DeterministicCalculatorCard card={payload.card} inStage={true} {...(suggest === undefined ? {} : { onSuggest: suggest })} />
+    }
     case 'workbench-a08e':
       return <SessionSentimentWorkflowCard card={payload.card} inStage={true} appeal={payload.appeal} {...(payload.onSuggest === undefined ? {} : { onSuggest: payload.onSuggest })} />
     case 'workbench-a08c':

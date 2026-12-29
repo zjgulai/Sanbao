@@ -442,4 +442,41 @@ describe('side chats fork the main session and stay separate (US-102~104)', () =
     }
     expect(instance.sessionIds?.()).toEqual(['child-live'])
   })
+
+  it('handles >512 assistant-stream deltas without breaking side-chat read and clears streamBroken on batch-cap reconcile (P0-1)', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'sage-side-chats-p01-'))
+    cleanups.push(() => rm(dir, { recursive: true, force: true }))
+    const file = join(dir, 'side-chats.json')
+    writeFileSync(file, JSON.stringify({
+      'matter:1': [
+        { sideChatId: 'side-many', sessionId: 'child-many', atSeq: null, createdAt: '2026-10-02T00:00:00.000Z' },
+        { sideChatId: 'side-ovf', sessionId: 'child-ovf', atSeq: null, createdAt: '2026-10-02T00:00:00.000Z' },
+      ],
+    }))
+    const instance = createSideChats({
+      callBridge: async () => ({ ok: true, result: { records: [{ type: 'event', event: { type: 'turn/start', seq: 1, time: 1, data: { turn: 1 } } }], hasMore: false } }),
+      streamCall: async (_ep, payload, onFrame) => {
+        const sid = (payload[0] as { sessionId: string }).sessionId
+        if (sid === 'child-ovf') return { ok: false, code: 'bridge-stream-overflow' }
+        onFrame({ type: 'event', event: { type: 'turn/start', seq: 1, time: 1, data: { turn: 1 } } })
+        for (let i = 0; i < 600; i += 1) {
+          if (!onFrame({ type: 'assistant-stream', index: i, chunk: { type: 'text-delta', text: 'x' } })) {
+            return { ok: false, code: 'bridge-stream-closed' }
+          }
+        }
+        return { ok: true, result: { frames: 1 } }
+      },
+      ensureMainSession: async () => ({ ok: true, sessionId: 'main-1' }),
+      sendToMain: async () => ({ state: 'accepted' }),
+      isPaused: () => false,
+      now: () => '2026-10-02T00:00:00.000Z',
+      nextId: () => 'id-1',
+      file,
+    })
+
+    const many = await instance.read({ sideChatId: 'side-many' })
+    expect(many).toMatchObject({ state: 'read', channel: { streamBroken: false, reply: { text: 'x'.repeat(600) } } })
+    const ovf = await instance.read({ sideChatId: 'side-ovf' })
+    expect(ovf).toMatchObject({ state: 'read', channel: { streamBroken: false, reconciled: true, code: null } })
+  })
 })

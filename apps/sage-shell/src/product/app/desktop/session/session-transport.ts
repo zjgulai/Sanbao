@@ -5,7 +5,7 @@
  * 响应载荷形状变，是两类不同的变化原因。类型与解析原语仍由 session.ts 持有，
  * 这里只引用，不复制。
  */
-import { SAGE_REQUEST_TIMEOUT_MS } from '../../../contracts.js'
+import { SAGE_REQUEST_TIMEOUT_MS, SAGE_SESSION_OPERATION_TIMEOUT_MS } from '../../../contracts.js'
 import {
   generation,
   reference,
@@ -29,9 +29,12 @@ const PATHS = { send: '/.sage/session/send', stop: '/.sage/session/stop', resume
 const references = (value: unknown): boolean => Array.isArray(value) && value.every(reference)
 
 export async function submitDesktopSession(session: DesktopSession | null, action: DesktopSessionAction): Promise<DesktopSessionOutcome> {
-  if (session === null || !session.canSubmit
-    || (action.kind === 'stop' && (session.context.sessionId === null || session.execution !== 'executing'))
-    || (action.kind === 'resume' && !session.paused)) return { kind: 'refused', code: 'session-context-unavailable' }
+  if (session === null
+    || (action.kind === 'stop'
+      ? session.context.sessionId === null && session.execution !== 'executing'
+      : !session.canSubmit || (action.kind === 'resume' && !session.paused))) {
+    return { kind: 'refused', code: 'session-context-unavailable' }
+  }
   if (action.kind === 'send' && (action.text.trim().length === 0 || action.text.length > 65_536)) {
     return { kind: 'refused', code: 'invalid-session-request' }
   }
@@ -54,7 +57,7 @@ export async function submitDesktopSession(session: DesktopSession | null, actio
   try {
     const response = await fetch(PATHS[action.kind], {
       method: 'POST', headers, body,
-      cache: 'no-store', signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS),
+      cache: 'no-store', signal: AbortSignal.timeout(SAGE_SESSION_OPERATION_TIMEOUT_MS),
     })
     const transportRefusal = TRANSPORT_REFUSALS[response.status]
     if (transportRefusal !== undefined) return { kind: 'refused', code: transportRefusal }
@@ -203,7 +206,7 @@ export async function queryDesktopAttemptStatus(): Promise<DesktopAttemptStatus>
   try {
     const response = await fetch(PATHS.attemptStatus, {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}',
-      cache: 'no-store', signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS),
+      cache: 'no-store', signal: AbortSignal.timeout(SAGE_SESSION_OPERATION_TIMEOUT_MS),
     })
     if (!response.ok) return { kind: 'unavailable' }
     const result: unknown = await response.json()

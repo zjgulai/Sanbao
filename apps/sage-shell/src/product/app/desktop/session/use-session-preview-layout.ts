@@ -8,6 +8,7 @@ export interface UseSessionPreviewLayoutInput {
   readonly railClosed: boolean
   readonly setRailClosed: (value: boolean | ((prev: boolean) => boolean)) => void
   readonly openRailOrchestrationTick: number
+  readonly stageOpen?: boolean | undefined
 }
 
 export interface SessionPreviewLayoutState {
@@ -23,8 +24,9 @@ export function useSessionPreviewLayout({
   railClosed,
   setRailClosed,
   openRailOrchestrationTick,
+  stageOpen = false,
 }: UseSessionPreviewLayoutInput): SessionPreviewLayoutState {
-  const previewActive = artifacts !== undefined && (artifacts.preview.state === 'opening' || artifacts.preview.state === 'ready')
+  const previewActive = !stageOpen && artifacts !== undefined && (artifacts.preview.state === 'opening' || artifacts.preview.state === 'ready')
   const previewExpanded = artifacts?.preview.state === 'ready' && artifacts.preview.expanded === true
   const previewLayout = useRef<HTMLDivElement>(null)
   const previewToolbar = useRef<HTMLDivElement>(null)

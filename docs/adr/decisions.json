@@ -29217,6 +29217,63 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0732",
+      "title": "ADR-0732 · Wave D9.5 真机 DeepSeek 实测 12 项缺陷全栈根治与三轮 8/8 闭环",
+      "status": "accepted（2026-12-29）",
+      "date": "2026-12-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "在 session/follow 免计 assistant-stream 增量帧于 MAX_BRIDGE_STREAM_FRAMES，session-channel 与 side-chats 持久帧上限升至 4096 并在批次溢出对账完整时清除 streamBroken；将 stop 动作与 !session.canSubmit/inFlight/uncertainMatters 解耦并移除停止按钮 disabled；保留 SAGE_REQUEST_TIMEOUT_MS=5000 并新增 SAGE_SESSION_OPERATION_TIMEOUT_MS=30000 与 host-process SESSION_BRIDGE_CALL_TIMEOUT_MS=30000；resolveUncertainty 在 active===null、turn-running/turn-ended 或持久指纹推进时解锁；document.hidden 期间若存在活跃运行保持轮询与流同步。",
+          "constraints": [
+            "零新增 /.sage/* 静态路由（保持 106/106，复用 /.sage/session/stop）",
+            "非增量帧 MAX_BRIDGE_STREAM_FRAMES 维持 256，session-controller.ts < 780L"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "导出 BUILTIN_DEEPSEEK_FALLBACK_MODELS 与 allowFallback 支持冷根 70b 模型回填；扩展 TEXT_ONLY_MODEL_RE 覆盖非 VL DeepSeek 模型（保留 deepseek-vl 为多模态）；导出并广播 MODEL_DEFAULT_CHANGED_EVENT='sage:model-default-changed' 实时同步默认模型；workspace-adoption.ts 对 workspace/create 后滞后的 readWorkspaces() 最多短轮询 4 次并在无冲突时凭权威返回值返回 adopted；page.tsx 通过 newTaskInWorkspace 统一绑定侧栏与 WorkspacePage 二级页新建任务工作区。",
+          "constraints": [
+            "page.tsx < 780L，add-model-credential-modal.tsx < 780L",
+            "真实工作区冲突继续返回 workspace-follow-conflict"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "由 resolveStageAutoOpenCandidate 与 useDeliverableStageAutoOpen 自动打开 840px Live Artifact Stage 并与旧 512px 预览严格互斥；installMcpToolApproval 在 readSandboxMode()==='workspace-write' 时将文件写入与可变 shell 命令（含绝对路径 /usr/bin/python3、/bin/rm、/bin/mv、/bin/cp）升级为 ask；Excel 回写或撤销经 parentWindow 与 BroadcastChannel('sage:excel-writeback-sync') 触发 'sage:excel-snapshots-changed' 刷新工作区快照；resolveSideChatQuotedExcerpt 永不读取 turnStatusSummary；selectMatterWithCasRetry 在 promote 后使用 preferReadFirst=true。",
+          "constraints": [
+            "纯只读 shell 命令与裸 installMcpToolApproval(ctx) 保持原 allow/MCP-only 行为",
+            "session-view.tsx < 780L，artifact-stage-pane.tsx < 780L，desktop-composer.tsx < 580L"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "token-vault-persistence.ts 复用 authoritySessionVault 持久化零密钥 urn:sage:local-byok 会话（cipher===null 时严拒非空 token）；acquireStartupLock 默认自愈已退出 PID 的非符号链接陈旧 root-lock.json，root-lock-recovery.ts 展示锁文件与 PID 并提供「清理陈旧锁并继续」；DEFAULT_DISPLAY_PREFERENCE_VALUES.theme 设为 'light'（保留 style='sage'）；高特异性 [data-copy-state='copied'] 规则覆盖 .md-copy-btn、.text-button、.icon-button 与 .artifact-trigger-cta 为 var(--sage-success)；ooxml.ts 导出 normalizeExcelFloatDisplay 清洗 IEEE-754 尾噪。",
+          "constraints": [
+            "零新增 $SAGE_ROOT 文件名，零明文 token 落盘",
+            "styles-session.ts、packaging-sage/product.json（0.4.0）、shell.cordis.patch.yml 与全部冻结锚点零改动"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "Round 1（2c6f97cb0）修正 host/ 导入边界、行数上限与帧计数断言并补齐 docs/adr/README.md 索引行；Round 2（dfa834113）关闭 D95-01..06：先保存凭据再提交模型列表、为人工 NSOpenPanel 设置 125_000ms 超时、对 INDETERMINATE_MISSING_INPUT 返回 ABSTAIN_FINAL_DO_NOT_RETRY 阻断重复重试、点击补充头程必填依据展开内联表单、将 8 个会话/工作区桥接写端点超时升至 30_000ms，并在 main/index.ts（+1/-2，1430L）收敛 observedTurnEndEdge ?? null 比较。",
+          "constraints": [
+            "main/index.ts <= 1432L，session-channel.ts < 1060L",
+            "所有测试导入真实生产模块，禁止伪造断言"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "Round 3（b074be515）在不改动 shell.cordis.patch.yml（保留 Ed25519 签名 runtimeDescriptorDigest）前提下，于 apps/sage-shell/src/host/composition.ts 新增 buildRootScopedHookIsolationRows(input.home) 将 hooks-claude-code 与 hooks-codex 隔离至 $DSH_HOME（$SAGE_ROOT/harness）消除 sandbox-exec 挂起（session/create 由 >30,000ms 降至 3-9ms，冷启 agt-024 23ms，零 claude-native-bootstrap.js），并完成 D95-R2-02/03/05 体验收口（保留 D95-R2-04 冻结脱敏 RULE-KNOWLEDGE-TIER），达成真实 DeepSeek 8/8 PASS（UX 9.1/10）；登记 D95-R2-02 applyFallback()、D95-R3-01 排队卡片标签与 D95-R3-02 HTTP 413 三项非阻塞跟进；最终干净 HEAD 的 Tier 2（gate:strict）留待合入压缩后实跑。",
+          "constraints": [
+            "shell.cordis.patch.yml 保持 0 B diff，contracts-pin.json 44/44 保持冻结，CSS 零 !important",
+            "desktop-bundle.js <= 3,580,000 B（实测 3,523,456 B），docs/ 下零本机绝对路径",
+            "零 Google Chrome.app 引用，不预填未运行的 gate:strict 数字"
+          ]
+        }
+      ]
     }
   ]
 }

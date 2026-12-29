@@ -1149,8 +1149,7 @@ async function main(paths: SagePaths, trialScope: TrialScope, startup: ElectronS
       const evidence = execution === 'executing'
         ? 'turn-running' as const
         : foldEdge !== undefined && foldEdge !== null
-            && attempt.observedTurnEndEdge !== undefined
-            && foldEdge !== attempt.observedTurnEndEdge
+            && foldEdge !== (attempt.observedTurnEndEdge ?? null)
           ? 'turn-ended' as const
           : 'awaiting-evidence' as const
       return {

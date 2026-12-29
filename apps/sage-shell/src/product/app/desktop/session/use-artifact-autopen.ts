@@ -13,6 +13,7 @@ export interface ArtifactAutopenOptions {
   readonly matterRef?: string | null
   readonly artifacts?: DesktopArtifacts
   readonly onAutoOpen?: (artifactId: string) => void
+  readonly suppressed?: boolean
 }
 
 export interface ArtifactAutopenResult {
@@ -38,6 +39,7 @@ export function useArtifactAutopen({
   matterRef,
   artifacts,
   onAutoOpen,
+  suppressed = false,
 }: ArtifactAutopenOptions): ArtifactAutopenResult {
   const normalizedRef = typeof matterRef === 'string' ? matterRef.trim() : ''
   const anonymousEntryRef = useRef<AutopenSessionState>({
@@ -61,13 +63,14 @@ export function useArtifactAutopen({
   const entry = readEntry()
 
   useEffect(() => {
+    if (suppressed) return
     const current = readEntry()
     if (readyId !== null && !current.manuallyClosed && current.autoOpenedArtifactId === null) {
       current.autoOpenedArtifactId = readyId
       bumpVersion((tick) => tick + 1)
       onAutoOpenRef.current?.(readyId)
     }
-  }, [normalizedRef, readyId])
+  }, [normalizedRef, readyId, suppressed])
 
   const markManuallyClosed = useCallback(() => {
     const current = readEntry()

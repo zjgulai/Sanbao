@@ -6,7 +6,47 @@ import {
   type ModelRoutesController,
 } from './model-routes.js'
 import { routeApiFor, routeSaveNotice, type DeepseekModelsRead } from './settings-models-controls.js'
-import type { ModelProviderId } from './settings-models.js'
+import { BUILTIN_DEEPSEEK_FALLBACK_MODELS, type ModelProviderId } from './settings-models.js'
+
+export { BUILTIN_DEEPSEEK_FALLBACK_MODELS }
+
+const DEEPSEEK_FLASH_ALIASES = new Set(['deepseek-chat', 'deepseek-flash', 'deepseek-v4.1-flash'])
+const DEEPSEEK_REASONER_ALIASES = new Set(['deepseek-reasoner', 'deepseek-v4-pro'])
+
+function deepseekAliasGroup(value: string): ReadonlySet<string> | null {
+  const lower = value.toLowerCase()
+  if (DEEPSEEK_FLASH_ALIASES.has(lower)) return DEEPSEEK_FLASH_ALIASES
+  if (DEEPSEEK_REASONER_ALIASES.has(lower)) return DEEPSEEK_REASONER_ALIASES
+  return null
+}
+
+/** Reconcile requested or alias DeepSeek model IDs to catalog IDs in catalog order. */
+export function reconcileDeepseekModelIds(
+  requestedIds: readonly string[] | null,
+  catalogModels: readonly { readonly id: string; readonly name?: string }[],
+): readonly string[] {
+  if (catalogModels.length === 0) return requestedIds ?? []
+  if (requestedIds === null || requestedIds.length === 0) return catalogModels.map((m) => m.id)
+  const matched: string[] = []
+  const seen = new Set<string>()
+  for (const m of catalogModels) {
+    const idLower = m.id.toLowerCase()
+    const nameLower = (m.name ?? '').toLowerCase()
+    const idGroup = deepseekAliasGroup(idLower)
+    const nameGroup = nameLower === '' ? null : deepseekAliasGroup(nameLower)
+    const hit = requestedIds.some((raw) => {
+      const req = raw.toLowerCase()
+      if (req === idLower || (nameLower !== '' && req === nameLower)) return true
+      const reqGroup = deepseekAliasGroup(req)
+      return reqGroup !== null && (reqGroup === idGroup || reqGroup === nameGroup)
+    })
+    if (hit && !seen.has(m.id)) {
+      seen.add(m.id)
+      matched.push(m.id)
+    }
+  }
+  return matched.length > 0 ? matched : catalogModels.map((m) => m.id)
+}
 
 export async function submitEditedModelRoute(params: {
   readonly modelRoutes: ModelRoutesController
@@ -163,16 +203,31 @@ export function loadDeepseekCatalogModels(
   modelRoutes: ModelRoutesController | undefined,
   setDeepseekRead: (read: DeepseekModelsRead) => void,
   setCheckedModels: (updater: (previous: readonly string[] | null) => readonly string[] | null) => void,
+  options?: { readonly allowFallback?: boolean },
 ): void {
   if (modelRoutes === undefined) return
   setDeepseekRead(null)
   void modelRoutes.catalog().then((outcome) => {
-    if (outcome.kind !== 'read') { setDeepseekRead({ kind: 'unavailable' }); return }
+    const applyFallback = (): void => {
+      const models = BUILTIN_DEEPSEEK_FALLBACK_MODELS.map(model => ({ id: model.id, name: model.name }))
+      setDeepseekRead({ kind: 'read', models })
+      setCheckedModels(previous => (previous === null || previous.length === 0 ? models.map(model => model.id) : previous))
+    }
+    if (outcome.kind !== 'read') {
+      if (options?.allowFallback === true) { applyFallback(); return }
+      setDeepseekRead({ kind: 'unavailable' })
+      return
+    }
     const group = outcome.catalog.groups.find(candidate => candidate.id === DEEPSEEK_OFFICIAL_PROVIDER)
-    if (group === undefined) { setDeepseekRead({ kind: 'unavailable' }); return }
+    if (group === undefined) {
+      if (options?.allowFallback === true) { applyFallback(); return }
+      setDeepseekRead({ kind: 'unavailable' })
+      return
+    }
     const models = group.models.flatMap(model => model.id === '' ? [] : [{ id: model.id, name: model.name ?? model.id }])
+    if (models.length === 0 && options?.allowFallback === true) { applyFallback(); return }
     setDeepseekRead({ kind: 'read', models })
-    setCheckedModels(previous => previous ?? models.map(model => model.id))
+    setCheckedModels(previous => reconcileDeepseekModelIds(previous, models))
   })
 }
 
@@ -187,21 +242,38 @@ export async function submitDeepseekProviderModels(params: {
   const { modelRoutes, checkedModels, keyDraft, setBusy, setNotice, leaveForm } = params
   setBusy(true)
   setNotice(null)
-  const models = await modelRoutes.saveProviderModels({ provider: DEEPSEEK_OFFICIAL_PROVIDER, modelIds: checkedModels ?? [] })
-  if (models.kind !== 'saved') {
-    setBusy(false)
-    setNotice(routeSaveNotice('模型范围', models))
-    return
-  }
   if (keyDraft !== '') {
     const stored = await modelRoutes.saveCredential({ name: INSTANCE_CREDENTIAL_NAME, value: keyDraft })
     if (stored.kind !== 'saved') {
       setBusy(false)
-      setNotice(`模型范围已保存；${routeSaveNotice('密钥', stored)}`)
+      setNotice(routeSaveNotice('密钥', stored))
       return
     }
   }
+  const requestedIds = checkedModels ?? []
+  let resolvedIds: readonly string[] = requestedIds
+  if (typeof modelRoutes.catalog === 'function') {
+    const outcome = await modelRoutes.catalog().catch(() => null)
+    const group = outcome !== null && outcome.kind === 'read'
+      ? outcome.catalog.groups.find(candidate => candidate.id === DEEPSEEK_OFFICIAL_PROVIDER)
+      : undefined
+    const catalogModels = group?.models.filter(model => model.id !== '') ?? []
+    if (catalogModels.length > 0) {
+      resolvedIds = reconcileDeepseekModelIds(requestedIds, catalogModels)
+    }
+  }
+  const models = await modelRoutes.saveProviderModels({ provider: DEEPSEEK_OFFICIAL_PROVIDER, modelIds: resolvedIds })
+  if (models.kind !== 'saved') {
+    setBusy(false)
+    if (keyDraft !== '' && models.kind === 'refused' && models.code === 'bridge-model-entry-unresolved') {
+      leaveForm()
+      setNotice('密钥已保存，模型目录待同步，可在对话中直接使用或稍后刷新模型列表。')
+      return
+    }
+    setNotice(keyDraft !== '' ? `密钥已保存；${routeSaveNotice('模型范围', models)}` : routeSaveNotice('模型范围', models))
+    return
+  }
   setBusy(false)
   leaveForm()
-  setNotice(`模型范围已保存（${checkedModels?.length ?? 0} 个模型）；保存不触发供应商请求。`)
+  setNotice(`模型范围已保存（${resolvedIds.length} 个模型）；保存不触发供应商请求。`)
 }

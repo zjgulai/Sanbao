@@ -1162,13 +1162,14 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
   if (options.hydratedFromDisk === true && options.trialActive !== true) {
     const hydratedSession = vault.identitySession()
     const policyTarget = options.authority?.policyPath ?? options.sagePaths?.root
-    if (
-      hydratedSession !== null
-      && hydratedSession.issuer !== 'urn:sage:local-byok'
-      && hydratedSession.issuer !== 'urn:sage:trial'
-      && policyTarget !== undefined
-    ) {
-      ensureCloudDefaultOrganizationPolicy(policyTarget)
+    if (hydratedSession !== null && policyTarget !== undefined) {
+      if (hydratedSession.issuer === 'urn:sage:local-byok') {
+        if (options.authority?.policyPath !== undefined) {
+          ensureLocalByokOrganizationPolicy({ policyPath: options.authority.policyPath, now: new Date() })
+        }
+      } else if (hydratedSession.issuer !== 'urn:sage:trial') {
+        ensureCloudDefaultOrganizationPolicy(policyTarget)
+      }
     }
   }
   const sessionCoreAssembly = createSessionCoreProtectedEffectPorts(options)
@@ -1566,6 +1567,11 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
             issuer: 'urn:sage:local-byok',
             authenticatedAt: nowDate.toISOString(),
             expiresAt,
+            verifiedClaims: {
+              issuer: 'urn:sage:local-byok',
+              subject: 'local-byok-operator',
+              audience: ['sage-desktop'],
+            },
           })
           if (applied) {
             options.onSessionStarted?.()
