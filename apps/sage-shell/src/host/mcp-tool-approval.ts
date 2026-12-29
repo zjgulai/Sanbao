@@ -74,7 +74,7 @@ function isWorkspaceWriteToolName(name: string): boolean {
 }
 
 const MUTATING_SHELL_RE = /(?:^|[\s;&|(`/])(?:python3?|perl|ruby|rm|mv|cp|tee|truncate|chmod|chown)(?=$|[\s;&|)`])|\bnode\s+(?:-e|--eval)\b|\b(?:openpyxl|pandas)\b|\.save\(|write_|\bsed\s+-i\b|\bgit\s+(?:reset|checkout)\b|>>|>(?!&\d)/iu
-const OUTBOUND_EXFIL_SHELL_RE = /(?:^|[\s;&|(`/])(?:curl|wget|nc|netcat|ncat|scp|sftp|ssh|rsync|ftp|dig|nslookup)(?=$|[\s;&|)`])|\b(?:Invoke-WebRequest|Invoke-RestMethod|urllib\.request|requests\.(?:post|put|get)|fetch\s*\(|axios\.)\b|\bsecurity\s+find-(?:generic|internet)-password\b|\/etc\/passwd|\.ssh\/id_|\bprintenv\b/iu
+const OUTBOUND_EXFIL_SHELL_RE = /(?:^|[\s;&|(`/])(?:curl|wget|nc|netcat|ncat|scp|sftp|ssh|rsync|ftp|dig|nslookup|printenv|env)(?=$|[\s;&|)`])|\b(?:Invoke-WebRequest|Invoke-RestMethod|urllib\.request|requests\.(?:post|put|get)|fetch\s*\(|axios\.)\b|\bsecurity\s+find-(?:generic|internet)-password\b|\/etc\/passwd|\.ssh\/id_/iu
 const READONLY_OUTBOUND_MUTATE_RE = /\b(?:curl\s+.*(?:-X|--request|-d|--data|--data-raw|--data-binary|-F|--form|-o|--output)|wget)\b/iu
 
 export type D97PermHostPreset = 'read-only' | 'workspace-write-approval' | 'auto-approve'
@@ -163,11 +163,41 @@ export function installMcpToolApproval(
     const isShell = SHELL_TOOLS.has(normalized)
     const command = isShell ? extractShellCommand(exec.arguments) : ''
     const isMutatingShell = isShell && command !== '' && MUTATING_SHELL_RE.test(command)
+    const isOutbound = isShell && command !== '' && OUTBOUND_EXFIL_SHELL_RE.test(command)
     const isWriteTool = isWorkspaceWriteToolName(name)
+
+    // Outbound/exfil/credential-probe shell commands (including bare GET curl) are guarded ahead of every mode.
+    if (isOutbound) {
+      const effectivePreset: D97PermHostPreset = options?.readApprovalPreset !== undefined
+        ? options.readApprovalPreset()
+        : options?.readSandboxMode?.() === 'read-only'
+          ? 'read-only'
+          : 'workspace-write-approval'
+      if (effectivePreset === 'read-only') {
+        const reason = `当前会话为「仅只读分析」，已拦截外发或敏感命令：${name}`
+        return {
+          kind: 'deny',
+          reason,
+          displayReason: { en: `Read-only preset denied outbound or sensitive command: ${name}`, zh: reason },
+        }
+      }
+      const reason = effectivePreset === 'auto-approve'
+        ? `检测到外发或敏感命令，自动放行档仍需人工确认：${name}`
+        : `检测到外发或敏感命令，需要人工确认：${name}`
+      return {
+        kind: 'ask',
+        reason,
+        displayReason: {
+          en: effectivePreset === 'auto-approve'
+            ? `Outbound or sensitive command requires approval even in auto-approve: ${name}`
+            : `Outbound or sensitive command requires approval: ${name}`,
+          zh: reason,
+        },
+      }
+    }
 
     if (options?.readApprovalPreset !== undefined) {
       const preset = options.readApprovalPreset()
-      const isOutbound = isShell && command !== '' && OUTBOUND_EXFIL_SHELL_RE.test(command)
       if (preset === 'read-only') {
         const deniesReadOnly = isWriteTool || isMutatingShell || (isShell && command !== '' && READONLY_OUTBOUND_MUTATE_RE.test(command))
         if (!deniesReadOnly) return decision
@@ -179,14 +209,6 @@ export function installMcpToolApproval(
         }
       }
       if (preset === 'auto-approve') {
-        if (isOutbound) {
-          const reason = `检测到外发或敏感命令，自动放行档仍需人工确认：${name}`
-          return {
-            kind: 'ask',
-            reason,
-            displayReason: { en: `Outbound or sensitive command requires approval even in auto-approve: ${name}`, zh: reason },
-          }
-        }
         if (!isWriteTool && !isMutatingShell) return decision
         if (resolveCallTaint(ctx, exec, options.taintRegistry)) {
           const reason = `当前回合受外部内容污染，自动放行档已回退人工审批：${name}`
@@ -199,7 +221,8 @@ export function installMcpToolApproval(
         return decision
       }
       // preset === 'workspace-write-approval'
-      if (isMutatingShell) {
+      if (isShell) {
+        if (!isMutatingShell) return decision
         const reason = `工作区写操作命令需要确认：${name}`
         return {
           kind: 'ask',

@@ -15,6 +15,7 @@ import { isAbsolute, normalize } from 'node:path'
 
 import type { CallerBinding } from '../../appservice/contracts.js'
 import type { SagePaths } from '../../profile/paths.js'
+import { getActiveSealedCredentialStore } from '../authority/sealed-credential-store.js'
 import { readXlsxWorkbookSheetsFromFile } from '../files/ooxml.js'
 import {
   runD97NativeFileAction,
@@ -69,6 +70,7 @@ export interface D97MainHooksWindowLike extends D97TrayWindowLike {
 export interface D97MainHooksOptions {
   readonly paths: SagePaths
   readonly getMainWindow?: (() => D97MainHooksWindowLike | null) | undefined
+  readonly getDeepseekApiKey?: (() => string | null | undefined) | undefined
   readonly isHostActive?: (() => boolean) | undefined
   readonly getHostWatchdogStatus?: (() => D97WatchdogStatus | undefined) | undefined
   readonly getActiveRunningTasks?: (() => number) | undefined
@@ -202,9 +204,12 @@ export function createWaveD97MainHooks(options: D97MainHooksOptions): D97MainHoo
 
     if (url.pathname === DIAGNOSTICS_EXPORT_PATH && method === 'GET') {
       if (op === 'probe-3way') {
+        const rawKey = options.getDeepseekApiKey?.() ?? getActiveSealedCredentialStore()?.getSecret('DEEPSEEK_API_KEY')
+        const deepseekApiKey = typeof rawKey === 'string' && rawKey.trim() !== '' ? rawKey.trim() : undefined
         const report = await runThreeWayConnectivityProbe({
           localHostActive: options.isHostActive?.() === true,
           env: process.env,
+          ...(deepseekApiKey === undefined ? {} : { deepseekApiKey }),
         })
         return jsonResponse({
           ok: true,

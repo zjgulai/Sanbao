@@ -18,8 +18,8 @@ ul.d7-card.d7-list{border:1px solid var(--sage-border);overflow:hidden}
 .d7-sc2c{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;min-width:0}
 .d7-mb{z-index:var(--z-modal)}
 .sg-dialog.settings-modal.d7-m70{box-sizing:border-box;width:520px;max-width:calc(100vw - 32px);padding:0;border-radius:16px;background:var(--sage-s4);border:1px solid var(--sage-s4-border);box-shadow:var(--sage-shadow);overflow:hidden;z-index:var(--z-modal)}
-.d7-m70b{box-sizing:border-box;width:100%;display:flex;flex-flow:column;gap:16px;padding:20px 24px;border-radius:16px;background:var(--sage-s4)}
-.d7-m70b form{display:flex;flex-flow:column;gap:14px}
+.d7-m70b{box-sizing:border-box;width:100%;display:flex;flex-flow:column;gap:12px;padding:16px 24px;border-radius:16px;background:var(--sage-s4)}
+.d7-m70b form{display:flex;flex-flow:column;gap:10px}
 .d7-qbar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:4px;border-radius:10px;background:var(--sage-raised)}
 .d7-qbtn{min-height:32px;padding:6px 8px;border:0;border-radius:8px;background:transparent;color:var(--sage-muted);font-size:var(--sage-fs-sm);font-weight:500;cursor:pointer}
 .d7-qbtn.is-selected{background:var(--sage-surface);color:var(--sage-ink);font-weight:600;box-shadow:var(--sage-shadow-card)}

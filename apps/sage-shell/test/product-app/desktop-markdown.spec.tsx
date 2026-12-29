@@ -88,4 +88,19 @@ describe('Markdown actionable-link circuit breaker (T-W3-01 / UI-T14)', () => {
     expect(node.querySelectorAll('button.md-link-button')).toHaveLength(2)
     expect(node.querySelectorAll('[data-action-link-blocked]')).toHaveLength(0)
   })
+
+  it('strips complete and unclosed internal <sage_*> tags while preserving normal prose, < 50, and subsequent messages (D9.8 C-06)', () => {
+    const dirty = renderMarkdown(
+      '结论：<sage_internal>secret</sage_internal> 与 <sage_context_bar>leak</sage_context_bar>，单价 < 50 元。\n\n```python\nprint("unclosed")\n<sage_internal>tail',
+    )
+    expect(dirty.textContent).not.toContain('<sage_')
+    expect(dirty.textContent).not.toContain('secret')
+    expect(dirty.textContent).not.toContain('leak')
+    expect(dirty.textContent).not.toContain('tail')
+    expect(dirty.textContent).toContain('单价 < 50 元')
+
+    const followUp = renderMarkdown('下一条正常消息已完成')
+    expect(followUp.textContent).toContain('下一条正常消息已完成')
+    expect(followUp.querySelector('pre')).toBeNull()
+  })
 })

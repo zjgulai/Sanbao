@@ -435,8 +435,8 @@ describe('Wave F4 Real-File + node:http Sage-2.0 End-to-End Verification (ADR-07
     const runDeliverableDir = join(workspaceRoot, 'deliverables', RUN_DELIVERED_ID)
     expect(readdirSync(runDeliverableDir).sort()).toEqual(['reviews.csv', 'sentiment-report.md', 'topic-coding.csv'])
     expect(readFileSync(join(runDeliverableDir, 'sentiment-report.md'), 'utf8')).toBe(reportMdPayload)
-    expect(readFileSync(join(runDeliverableDir, 'reviews.csv'), 'utf8')).toBe(reviewsCsvPayload)
-    expect(readFileSync(join(runDeliverableDir, 'topic-coding.csv'), 'utf8')).toBe(topicsCsvPayload)
+    expect(readFileSync(join(runDeliverableDir, 'reviews.csv'), 'utf8')).toBe(`\ufeff${reviewsCsvPayload}`)
+    expect(readFileSync(join(runDeliverableDir, 'topic-coding.csv'), 'utf8')).toBe(`\ufeff${topicsCsvPayload}`)
     const exportedDraftDiskPath = join(workspaceRoot, exported.data.workspaceFile.relativePath)
     expect(readFileSync(exportedDraftDiskPath, 'utf8')).toBe(reviewedDraftBody)
 

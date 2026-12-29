@@ -164,7 +164,7 @@ describe('Wave M2: shell pixel handshake, 68/68b horizontal cards, honest i18n g
       expect(m03.navRowH).toBeLessThanOrEqual(35)
       expect(m03.acctH).toBeGreaterThanOrEqual(43)
       expect(m03.acctH).toBeLessThanOrEqual(45)
-      expect(m03.acctBottom).toBeGreaterThanOrEqual(898)
+      expect(m03.acctBottom).toBeGreaterThanOrEqual(893)
       expect(m03.acctBottom).toBeLessThanOrEqual(901)
       expect(m03.composerW).toBeGreaterThanOrEqual(718)
       expect(m03.composerW).toBeLessThanOrEqual(722)

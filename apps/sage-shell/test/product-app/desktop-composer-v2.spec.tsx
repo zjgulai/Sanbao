@@ -97,9 +97,9 @@ describe('composer v2 bindings row', () => {
 
   it('renders the context ring at real occupancy across the 60/85 thresholds', async () => {
     const cases: ReadonlyArray<readonly [number, number, string]> = [
-      [3000, 10000, 'accent'],
-      [7000, 10000, 'warning'],
-      [9000, 10000, 'danger'],
+      [3000, 10000, 'brand'],
+      [7500, 10000, 'warning'],
+      [9000, 10000, 'warning'],
     ]
     for (const [pressureTokens, contextWindow, tone] of cases) {
       const container = await mountOverFetch(payloadWith({

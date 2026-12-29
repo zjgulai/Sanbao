@@ -13,7 +13,14 @@ import { parseKnowledgeSelectionIntent, type KnowledgeSelectionIntent } from '..
 import { describeReasonFamily, recordRefusal } from '../ui/reason-copy.js'
 import { useDesktopCopy } from '../ui/i18n.js'
 
-export function useQuickStart({ state, session, actOnSession, refreshNow, setNotice, pendingWorkspace, clearWorkspacePick, agentPreset, pendingKbIds, pendingKbExcludedIds, clearPendingKb }: {
+interface QuickSendTarget {
+  readonly matterRef: string
+  readonly text: string
+  readonly agentPreset?: string
+  readonly knowledgeSelection?: KnowledgeSelectionIntent
+}
+
+export function useQuickStart({ state, session, actOnSession, refreshNow, setNotice, pendingWorkspace, clearWorkspacePick, agentPreset, pendingKbIds, pendingKbExcludedIds, clearPendingKb, changeDraft, onStartedMatter }: {
   readonly state: DesktopReadState
   readonly session: DesktopSession | undefined
   readonly actOnSession: (kind: DesktopSessionAction['kind'], options?: { readonly mode?: 'queue' | 'steer'; readonly agentPreset?: string; readonly knowledgeSelection?: KnowledgeSelectionIntent }) => Promise<void>
@@ -25,33 +32,36 @@ export function useQuickStart({ state, session, actOnSession, refreshNow, setNot
   readonly pendingKbIds?: readonly string[]
   readonly pendingKbExcludedIds?: readonly string[]
   readonly clearPendingKb?: () => void
+  readonly changeDraft?: (text: string) => void
+  readonly onStartedMatter?: (matterRef: string) => void
 }): { readonly begin: (text: string) => Promise<void>, readonly view: QuickStartView | undefined } {
   const copy = useDesktopCopy()
   const [quickStart, setQuickStart] = useState<{ readonly phase: 'preparing' } | { readonly phase: 'confirm', readonly prepared: QuickStartPrepared } | { readonly phase: 'starting' } | null>(null)
   const [kickoffFields, setKickoffFields] = useState<{ readonly deliverable: string, readonly responsibility: string }>({ deliverable: QUICK_START_FIELDS.deliverable, responsibility: QUICK_START_FIELDS.responsibility })
   const [kickoffPlan, setKickoffPlan] = useState<KickoffPlanState>({ state: 'loading' })
-  const quickSendPending = useRef(false)
+  // Lock the exact newly created matterRef and send snapshot so an existing session (Task #1)
+  // can never consume Task #2's first message while refreshNow() is still in flight.
+  const quickSendTargetRef = useRef<QuickSendTarget | null>(null)
+  const pendingTextRef = useRef('')
   // 取消/重开后迟到的规划回包不得覆盖新卡片——draftId 代次就是令牌。
   const planToken = useRef(0)
   useEffect(() => {
-    if (!quickSendPending.current || session === undefined) return
-    quickSendPending.current = false
+    const target = quickSendTargetRef.current
+    if (target === null || session === undefined || session.context.matterRef !== target.matterRef) return
+    quickSendTargetRef.current = null
     setQuickStart(null)
-    const rawSelection = pendingKbIds !== undefined && pendingKbIds.length > 0
-      ? { mode: 'explicit_selected', selectedKbIds: pendingKbIds.filter((id) => id !== ''), strictFailClosed: true }
-      : pendingKbExcludedIds !== undefined && pendingKbExcludedIds.length > 0
-        ? { mode: 'explicit_none' }
-        : undefined
-    const selection: KnowledgeSelectionIntent | null = rawSelection === undefined
-      ? null
-      : parseKnowledgeSelectionIntent(rawSelection)
+    onStartedMatter?.(target.matterRef)
+    // session-controller swaps draft text to the destination matter's saved draft (empty for a new
+    // matter), so write the snapshotted prompt into the new matter synchronously before send.
+    if (target.text !== '') changeDraft?.(target.text)
     void actOnSession('send', {
-      ...(agentPreset === undefined ? {} : { agentPreset }),
-      ...(selection === null ? {} : { knowledgeSelection: selection }),
+      ...(target.agentPreset === undefined ? {} : { agentPreset: target.agentPreset }),
+      ...(target.knowledgeSelection === undefined ? {} : { knowledgeSelection: target.knowledgeSelection }),
     })
-  }, [session, actOnSession, agentPreset, pendingKbIds, pendingKbExcludedIds])
+  }, [session, actOnSession, changeDraft, onStartedMatter])
   const begin = async (text: string): Promise<void> => {
     if (quickStart !== null) return
+    pendingTextRef.current = text
     setKickoffFields({ deliverable: QUICK_START_FIELDS.deliverable, responsibility: QUICK_START_FIELDS.responsibility })
     setKickoffPlan({ state: 'loading' })
     setQuickStart({ phase: 'preparing' })
@@ -77,6 +87,18 @@ export function useQuickStart({ state, session, actOnSession, refreshNow, setNot
     const responsibility = kickoffFields.responsibility.trim()
     if (deliverable === '' || responsibility === '') { setNotice(copy.home.kickoffFieldsEmpty); return }
     const edited = deliverable !== QUICK_START_FIELDS.deliverable || responsibility !== QUICK_START_FIELDS.responsibility
+    const toSelect = pendingKbIds ?? []
+    const toExclude = pendingKbExcludedIds ?? []
+    const rawSelection = toSelect.length > 0
+      ? { mode: 'explicit_selected', selectedKbIds: toSelect.filter((id) => id !== ''), strictFailClosed: true }
+      : toExclude.length > 0
+        ? { mode: 'explicit_none' }
+        : undefined
+    const selection: KnowledgeSelectionIntent | null = rawSelection === undefined
+      ? null
+      : parseKnowledgeSelectionIntent(rawSelection)
+    const promptText = pendingTextRef.current !== '' ? pendingTextRef.current : quickStart.prepared.goal
+    const presetSnapshot = agentPreset
     setQuickStart({ phase: 'starting' })
     const started = await startQuickMatter(quickStart.prepared, gen, pendingWorkspace?.workspaceId,
       edited ? { deliverable, responsibility } : undefined)
@@ -86,11 +108,16 @@ export function useQuickStart({ state, session, actOnSession, refreshNow, setNot
       setNotice(`开工未受理：${describeReasonFamily(started.code)}。草稿已保留。`)
       return
     }
-    const toSelect = pendingKbIds ?? []
-    const toExclude = pendingKbExcludedIds ?? []
+    quickSendTargetRef.current = {
+      matterRef: started.value.matterRef,
+      text: promptText,
+      ...(presetSnapshot === undefined ? {} : { agentPreset: presetSnapshot }),
+      ...(selection === null ? {} : { knowledgeSelection: selection }),
+    }
     if (toSelect.length > 0 || toExclude.length > 0) clearPendingKb?.()
     clearWorkspacePick()
-    quickSendPending.current = true
+    // Clear the previous matter's draft slot so Task #2's prompt never lingers on Task #1.
+    if (session !== undefined) changeDraft?.('')
     refreshNow()
   }
   const view: QuickStartView | undefined = quickStart === null ? undefined

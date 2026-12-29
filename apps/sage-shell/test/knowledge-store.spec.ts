@@ -153,7 +153,13 @@ describe('document import (A06)', () => {
     writeKnowledgeBases(dir, [BASE])
     const text = Array.from({ length: 6 }, (_, i) => `第 ${String(i + 1)} 段：${'内容'.repeat(120)}`).join('\n\n')
     const result = importKnowledgeDocument(dir, { baseId: 'kb-1', fileName: '运营手册.md', text })
-    expect(result).toEqual({ state: 'saved', baseId: 'kb-1', savedAt: expect.any(String) })
+    expect(result).toEqual({
+      state: 'saved',
+      baseId: 'kb-1',
+      savedAt: expect.any(String),
+      chapterCount: 3,
+      scannedPdfSuspected: false,
+    })
 
     const entries = readKnowledgeEntries(dir, 'kb-1') ?? []
     expect(entries.length).toBeGreaterThan(1)

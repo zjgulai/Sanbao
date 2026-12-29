@@ -10,6 +10,7 @@ import {
   decimalFromBigInt, divAndQuantizeScaled, formatScaledDecimal, mulScaled,
   parseExactDecimal, quantizeScaled,
 } from '../../base/exact-decimal.js'
+import { stripNoisyDecimalString, stripNoisyIntegerValue } from './deterministic-calculator-service.js'
 
 type DecimalInput = number | string
 
@@ -97,8 +98,102 @@ const MARGIN_REQUIRED_INPUTS = [
   'adAcosRate',
 ] as const
 
+const FREIGHT_REQUIRED_INPUTS = [
+  'actualWeightKg',
+  'lengthCm',
+  'widthCm',
+  'heightCm',
+  'fxUsdToCny',
+] as const
+
+const SOURCING_REQUIRED_INPUTS = [
+  'unitPriceCny',
+  'moqUnits',
+  'fxUsdToCny',
+] as const
+
 function isMissingInput(value: unknown): boolean {
   return value === undefined || value === null || (typeof value === 'string' && value.trim() === '')
+}
+
+function sanitizeDecimalField(
+  value: unknown,
+  options: Parameters<typeof stripNoisyDecimalString>[1] = {},
+): DecimalInput | undefined {
+  return stripNoisyDecimalString(value, options) as DecimalInput | undefined
+}
+
+function omitUndefinedFields<T extends object>(
+  call: T,
+  sanitizedEntries: Readonly<Record<string, DecimalInput | undefined>>,
+): T {
+  const out = { ...call } as Record<string, unknown>
+  for (const [key, value] of Object.entries(sanitizedEntries)) {
+    if (value === undefined) delete out[key]
+    else out[key] = value
+  }
+  return out as T
+}
+
+function sanitizeNumericOperatorCall(
+  call: Exclude<CommerceOperatorCall, { operator: 'commerce_compliance_check' }>,
+): Exclude<CommerceOperatorCall, { operator: 'commerce_compliance_check' }> {
+  if (call.operator === 'commerce_margin_calc') {
+    return omitUndefinedFields(call, {
+      salePriceUsd: sanitizeDecimalField(call.salePriceUsd, { allowCurrency: true, expectedCurrency: 'USD' }),
+      unitCostCny: sanitizeDecimalField(call.unitCostCny, { allowCurrency: true, expectedCurrency: 'CNY' }),
+      firstLegFreightUsd: sanitizeDecimalField(call.firstLegFreightUsd, { allowCurrency: true, expectedCurrency: 'USD' }),
+      fbaFeeUsd: sanitizeDecimalField(call.fbaFeeUsd, { allowCurrency: true, expectedCurrency: 'USD' }),
+      platformReferralRate: sanitizeDecimalField(call.platformReferralRate),
+      adAcosRate: sanitizeDecimalField(call.adAcosRate),
+      returnAllowanceRate: sanitizeDecimalField(call.returnAllowanceRate),
+      fxUsdToCny: sanitizeDecimalField(call.fxUsdToCny),
+    })
+  }
+  if (call.operator === 'commerce_freight_calc') {
+    return omitUndefinedFields(call, {
+      actualWeightKg: sanitizeDecimalField(call.actualWeightKg, { unitKind: 'weight', allowedUnits: ['kg'] }),
+      lengthCm: sanitizeDecimalField(call.lengthCm, { unitKind: 'length', allowedUnits: ['cm'] }),
+      widthCm: sanitizeDecimalField(call.widthCm, { unitKind: 'length', allowedUnits: ['cm'] }),
+      heightCm: sanitizeDecimalField(call.heightCm, { unitKind: 'length', allowedUnits: ['cm'] }),
+      airRateCnyPerKg: sanitizeDecimalField(call.airRateCnyPerKg, {
+        allowCurrency: true,
+        expectedCurrency: 'CNY',
+        unitKind: 'rate-weight',
+        allowedUnits: ['kg'],
+      }),
+      seaRateCnyPerKg: sanitizeDecimalField(call.seaRateCnyPerKg, {
+        allowCurrency: true,
+        expectedCurrency: 'CNY',
+        unitKind: 'rate-weight',
+        allowedUnits: ['kg'],
+      }),
+      fxUsdToCny: sanitizeDecimalField(call.fxUsdToCny),
+    })
+  }
+  return omitUndefinedFields(call, {
+    unitPriceCny: sanitizeDecimalField(call.unitPriceCny, { allowCurrency: true, expectedCurrency: 'CNY' }),
+    moqUnits: stripNoisyIntegerValue(call.moqUnits) as DecimalInput | undefined,
+    domesticShippingCny: sanitizeDecimalField(call.domesticShippingCny, { allowCurrency: true, expectedCurrency: 'CNY' }),
+    packagingPerUnitCny: sanitizeDecimalField(call.packagingPerUnitCny, { allowCurrency: true, expectedCurrency: 'CNY' }),
+    fxUsdToCny: sanitizeDecimalField(call.fxUsdToCny),
+  })
+}
+
+function indeterminateOutcome(
+  operator: CommerceOperatorName,
+  missingFields: readonly string[],
+): CommerceOperatorIndeterminate {
+  return {
+    ok: true,
+    operator,
+    verdict: 'INDETERMINATE_MISSING_INPUT',
+    reason_code: 'NEED_INPUT',
+    missing_fields: missingFields,
+    outputs: null,
+    metrics: null,
+    warnings: [],
+  }
 }
 
 function decimal(value: DecimalInput | undefined, requirePositive = false): bigint {
@@ -139,36 +234,43 @@ export const COMMERCE_GOVERNED_TOOL_SCHEMAS = [
 ] as const
 
 export function executeCommerceOperatorCall(call: CommerceOperatorCall): CommerceOperatorOutcome {
-  if (call.operator === 'commerce_margin_calc') {
+  if (call.operator !== 'commerce_compliance_check') {
+    const sanitized = sanitizeNumericOperatorCall(call)
     // Validate every supplied value even when abstaining so malformed input never sneaks past as "just missing".
     try {
-      if (!isMissingInput(call.salePriceUsd)) decimal(call.salePriceUsd, true)
-      if (!isMissingInput(call.unitCostCny)) decimal(call.unitCostCny)
-      if (!isMissingInput(call.fxUsdToCny)) decimal(call.fxUsdToCny, true)
-      for (const field of ['firstLegFreightUsd', 'fbaFeeUsd', 'platformReferralRate', 'returnAllowanceRate', 'adAcosRate'] as const) {
-        if (!isMissingInput(call[field])) decimal(call[field])
+      if (!isMissingInput(sanitized.fxUsdToCny)) decimal(sanitized.fxUsdToCny, true)
+      if (sanitized.operator === 'commerce_margin_calc') {
+        if (!isMissingInput(sanitized.salePriceUsd)) decimal(sanitized.salePriceUsd, true)
+        if (!isMissingInput(sanitized.unitCostCny)) decimal(sanitized.unitCostCny)
+        for (const field of ['firstLegFreightUsd', 'fbaFeeUsd', 'platformReferralRate', 'returnAllowanceRate', 'adAcosRate'] as const) {
+          if (!isMissingInput(sanitized[field])) decimal(sanitized[field])
+        }
+        const missing = MARGIN_REQUIRED_INPUTS.filter((field) => isMissingInput(sanitized[field]))
+        if (missing.length > 0) return indeterminateOutcome(sanitized.operator, missing)
+      } else if (sanitized.operator === 'commerce_freight_calc') {
+        for (const field of ['actualWeightKg', 'lengthCm', 'widthCm', 'heightCm'] as const) {
+          if (!isMissingInput(sanitized[field])) decimal(sanitized[field], true)
+        }
+        for (const field of ['airRateCnyPerKg', 'seaRateCnyPerKg'] as const) {
+          if (!isMissingInput(sanitized[field])) decimal(sanitized[field])
+        }
+        const missing = FREIGHT_REQUIRED_INPUTS.filter((field) => isMissingInput(sanitized[field]))
+        if (missing.length > 0) return indeterminateOutcome(sanitized.operator, missing)
+      } else {
+        if (!isMissingInput(sanitized.unitPriceCny)) decimal(sanitized.unitPriceCny, true)
+        if (!isMissingInput(sanitized.moqUnits)) {
+          const qty = decimal(sanitized.moqUnits, true)
+          if (qty !== quantizeScaled(qty, 0) || qty > decimalFromBigInt(BigInt(Number.MAX_SAFE_INTEGER))) {
+            throw new RangeError('MOQ 必须为安全范围内的正整数。')
+          }
+        }
+        for (const field of ['domesticShippingCny', 'packagingPerUnitCny'] as const) {
+          if (!isMissingInput(sanitized[field])) decimal(sanitized[field])
+        }
+        const missing = SOURCING_REQUIRED_INPUTS.filter((field) => isMissingInput(sanitized[field]))
+        if (missing.length > 0) return indeterminateOutcome(sanitized.operator, missing)
       }
-    } catch (error) {
-      if (!(error instanceof RangeError)) throw error
-      return { ok: false, code: 'invalid-operator-input', message: error.message }
-    }
-    const missing = MARGIN_REQUIRED_INPUTS.filter((field) => isMissingInput(call[field]))
-    if (missing.length > 0) {
-      return {
-        ok: true,
-        operator: call.operator,
-        verdict: 'INDETERMINATE_MISSING_INPUT',
-        reason_code: 'NEED_INPUT',
-        missing_fields: missing,
-        outputs: null,
-        metrics: null,
-        warnings: [],
-      }
-    }
-  }
-  if (call.operator !== 'commerce_compliance_check') {
-    try {
-      return calculate(call, decimal(call.fxUsdToCny, true))
+      return calculate(sanitized, decimal(sanitized.fxUsdToCny, true))
     } catch (error) {
       if (!(error instanceof RangeError)) throw error
       return { ok: false, code: 'invalid-operator-input', message: error.message }

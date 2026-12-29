@@ -103,7 +103,15 @@ function buildMinimalXlsx(): Buffer {
 describe('Wave B Knowledge Multi-Format Import, Chunking, Hybrid RAG v4 & Federated Search (BC-07..BC-10)', () => {
   it('BC-07: parses PDF, DOCX, XLSX, UTF-8 text and refuses unknown binary files across the real document-import route', async () => {
     const pdfParsed = await parseDocumentBuffer('brief.pdf', buildMinimalPdf('Hello Sage PDF RAG'))
-    expect(pdfParsed).toEqual({ ok: true, format: 'pdf', text: expect.stringContaining('Hello Sage PDF RAG') })
+    expect(pdfParsed).toEqual({
+      ok: true,
+      format: 'pdf',
+      text: expect.stringContaining('Hello Sage PDF RAG'),
+      chapterCount: 1,
+      pageCount: 1,
+      scannedPdfSuspected: false,
+      validCharCount: 15,
+    })
 
     const docxParsed = await parseDocumentBuffer('sop.docx', buildMinimalDocx(['First SOP Heading', 'Return check within 24h']))
     expect(docxParsed.ok).toBe(true)

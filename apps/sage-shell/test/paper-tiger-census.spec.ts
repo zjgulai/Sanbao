@@ -180,7 +180,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
   it('Wave 121 (AUD-16 Tool Result Table Header Nowrap & AUD-17 Markdown Table Scroll Wrap and Code Copy Button): verifies markdown and table enhancements', () => {
     const repoRoot = join(desktopDir, '../../../../../..')
     const mdSrc = readFileSync(join(repoRoot, 'apps/sage-shell/src/product/app/markdown.tsx'), 'utf8')
-    expect(mdSrc).toContain('className="md-table-wrap"')
+    expect(mdSrc).toContain('className="md-table-wrap stream-table-frame"')
     expect(mdSrc).toContain('aria-label="复制代码"')
     expect(SAGE_DESKTOP_CSS).toContain('.sage-desktop .md-table-wrap {')
     expect(SAGE_DESKTOP_CSS).toContain('.sage-desktop .tool-result-table th {')
@@ -323,8 +323,11 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
   it('Wave 137 (AUD-24 Sub-800 Line Threshold for page.tsx via desktop-composer.tsx): verifies page.tsx is under 800 lines', () => {
     const pgLines = readFileSync(join(desktopDir, ['page', 'tsx'].join('.')), 'utf8').split('\n').length
     const compLines = readFileSync(join(desktopDir, 'composer/desktop-composer.tsx'), 'utf8').split('\n').length
+    const slashLines = readFileSync(join(desktopDir, 'composer/composer-slash-commands.ts'), 'utf8').split('\n').length
+      + readFileSync(join(desktopDir, 'composer/composer-slash-dispatch.ts'), 'utf8').split('\n').length
     expect(pgLines).toBeLessThan(800)
-    expect(compLines).toBeGreaterThan(500)
+    expect(compLines).toBeGreaterThan(400)
+    expect(compLines + slashLines).toBeGreaterThan(500)
   })
 
   it('Wave 138 (AUD-24 Sub-800 Line Threshold for client.ts via client-readout-parsers.ts): verifies client.ts is under 800 lines', () => {

@@ -2502,4 +2502,48 @@ describe('R1 Playbook run enablement follows the workspace read', () => {
     expect(requests.mock.calls.filter(([url]) => url === '/.sage/login?mode=local-byok')).toHaveLength(1)
     expect(readState).toHaveBeenCalledTimes(2)
   })
+
+  it('D9.8 P1: composing a new task decouples composer from an executing/paused session and shows 发送任务 instead of 停止/排队', async () => {
+    requests.mockImplementation(async () => Response.json({ state: 'unavailable' }))
+    const signedInBootstrap = async (): Promise<DesktopBootstrapRead> => ({
+      kind: 'read',
+      state: { runtime: 'ready', auth: 'signed-in', displayName: '测试卖家', theme: 'system', density: 'comfortable', trialActive: true },
+    })
+    const executingSessionRead: DesktopRead = {
+      kind: 'read',
+      runtime: { status: 'ready', message: '运行时已连接', retryable: false },
+      activeContext: { state: 'active', matterId: 'm-exec-a', contextGeneration: 3 },
+      session: {
+        context: { matterRef: 'm-exec-a', revisionRef: 'r1', workspaceRef: 'w1', workspaceRoot: '/controlled/w1', contextGeneration: 3, frameGeneration: 4, sessionId: 's-exec-a' },
+        title: '后台执行中任务 A', messages: [], execution: 'executing', lastTurnEnd: null,
+        turnProcess: { durationMs: null, endedAt: null, iterations: null, fileWrites: [], hunks: [] },
+        contextUsage: null, approvals: null, modelQueue: null, plans: null, pending: [],
+        queue: { state: 'read', occurrences: [] }, terminal: null, toolResults: null, sideChats: null,
+        paused: false, streamBroken: false, canSubmit: false, submitBlocked: 'matter-not-ready',
+      },
+    }
+    const { container } = mount(async () => executingSessionRead, signedInBootstrap)
+    await settle()
+
+    // Task A view shows executing stop button while draft is empty.
+    expect(container.querySelector('button[data-composer-action="stop"]')).not.toBeNull()
+
+    // Switching to + 新任务 (composing=true) must decouple Task B composer from Task A.
+    click(button(container, '新任务'))
+    await settle()
+
+    expect(container.querySelector('button[data-composer-action="stop"]')).toBeNull()
+    expect(container.querySelector('button[data-composer-action="queue"]')).toBeNull()
+    expect(container.querySelector('button[data-composer-action="steer"]')).toBeNull()
+    const sendEmpty = node<HTMLButtonElement>(container, 'button[data-composer-action="send"]')
+    expect(sendEmpty.getAttribute('aria-label')).toBe('发送任务')
+    expect(sendEmpty.disabled).toBe(true)
+
+    write(container, '并发新建任务 B 指令')
+    expect(container.querySelector('button[data-composer-action="queue"]')).toBeNull()
+    expect(container.querySelector('button[data-composer-action="steer"]')).toBeNull()
+    const sendReady = node<HTMLButtonElement>(container, 'button[data-composer-action="send"]')
+    expect(sendReady.getAttribute('aria-label')).toBe('发送任务')
+    expect(sendReady.disabled).toBe(false)
+  })
 })

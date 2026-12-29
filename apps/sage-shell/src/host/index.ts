@@ -45,7 +45,7 @@ import { createSessionPageSource } from './session-page.js'
 import { createUserQuestionsRelay, installUserQuestionsRelay } from './user-questions-relay.js'
 import { createApprovalRelay, installApprovalRelay } from './approval-relay.js'
 import { isRecord } from '../base/record.js'
-import { installMcpToolApproval, createApprovalTurnTaintRegistry, type McpToolApprovalHostContext } from './mcp-tool-approval.js'
+import { installMcpToolApproval, createApprovalTurnTaintRegistry, type D97PermHostPreset, type McpToolApprovalHostContext } from './mcp-tool-approval.js'
 import { installProgressiveToolDisclosure, type ProgressiveToolDisclosureHostContext } from './progressive-tool-disclosure.js'
 import { LOCAL_PATCH_FILE, SETTINGS_PATCH_FILE, assertActiveProfile, resolveSagePaths } from '../profile/paths.js'
 import { provideSageSandbox } from './sage-sandbox.js'
@@ -136,6 +136,20 @@ function readHostSandboxMode(sageRoot: string): 'workspace-write' | 'read-only' 
     return isRecord(parsed) && parsed.sandboxMode === 'read-only' ? 'read-only' : 'workspace-write'
   } catch {
     return 'workspace-write'
+  }
+}
+
+export function readHostApprovalPreset(sageRoot: string): D97PermHostPreset {
+  try {
+    // Keep as a literal: host/ may only import base, protocol, and profile (ADR-0549).
+    const parsed: unknown = JSON.parse(readFileSync(join(sageRoot, 'preferences/runtime-capabilities.json'), 'utf8'))
+    if (!isRecord(parsed)) return 'workspace-write-approval'
+    if (parsed.approvalPreset === 'read-only' || parsed.approvalPreset === 'workspace-write-approval' || parsed.approvalPreset === 'auto-approve') {
+      return parsed.approvalPreset
+    }
+    return parsed.sandboxMode === 'read-only' ? 'read-only' : 'workspace-write-approval'
+  } catch {
+    return 'workspace-write-approval'
   }
 }
 
@@ -281,6 +295,7 @@ export async function runShellHost(input: {
   installMcpToolApproval(ctx as unknown as McpToolApprovalHostContext, {
     taintRegistry: approvalTaintRegistry,
     readSandboxMode: () => readHostSandboxMode(input.sageRoot),
+    readApprovalPreset: () => readHostApprovalPreset(input.sageRoot),
   })
   // B-02 (P0): yield one check tick so any FD 5 pre-ready `credentials/hydrate` IPC frame drains,
   // then populate the in-memory credential overlay strictly BEFORE mounting MCP connectors.

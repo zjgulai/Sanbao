@@ -202,4 +202,95 @@ describe('Wave A UI Closure (BC-01, BC-03, BC-04, BC-05)', () => {
     })
     expect(callOrder.filter((entry) => entry.startsWith('select:') || entry.startsWith('clear:'))).toEqual([])
   })
+
+  it('D9.8 P1: useQuickStart waits for the exact new matterRef before sending and preserves prompt + KB snapshot across Task #1 -> Task #2', async () => {
+    let currentMatterRef = 'matter-task-1'
+    let currentKbIds: readonly string[] = ['kb-task-2']
+    let currentPreset: string | undefined = 'agt-004'
+    let draftText = '新任务 #2 首条指令'
+    let rerender!: () => void
+
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+      if (url === '/.sage/draft/create') return Response.json({ state: 'unlocked', drafts: [{ draftId: 'd-qs-2' }] })
+      if (url === '/.sage/draft/update') return Response.json({ state: 'unlocked', drafts: [{ draftId: 'd-qs-2' }] })
+      if (url === '/.sage/draft/prepare-confirm') return Response.json({ state: 'prepared', card: { confirmationId: 'c-qs-2', preview: 'ok', confirmationFingerprint: 'fp-2' } })
+      if (url === '/.sage/draft/kickoff-plan') return Response.json({ state: 'unavailable', code: 'skip' })
+      if (url === '/.sage/draft/convert') return Response.json({ state: 'converted', matterRef: 'matter-task-2' })
+      if (url === '/.sage/workspace/adopt') return Response.json({ state: 'adopted', workspaceId: 'ws-qs-2' })
+      if (url === '/.sage/matter/link') return Response.json({ state: 'read' })
+      if (url === '/.sage/context/select') return Response.json({ state: 'selected' })
+      return Response.json({ state: 'unavailable' })
+    }))
+
+    const dispatched: Array<{ readonly matterRef: string; readonly draft: string; readonly opts: unknown }> = []
+    const startedMatters: string[] = []
+    const changeDraft = vi.fn((next: string) => { draftText = next })
+    const clearPendingKb = vi.fn(() => { currentKbIds = [] })
+    const actOnSession = vi.fn(async (_kind: string, opts?: unknown) => {
+      dispatched.push({ matterRef: currentMatterRef, draft: draftText, opts })
+    })
+    let capturedView: ReturnType<typeof useQuickStart> | undefined
+
+    function Harness() {
+      capturedView = useQuickStart({
+        state: { kind: 'read', activeContext: { state: 'active', matterId: currentMatterRef, contextGeneration: 7 } } as never,
+        session: { context: { matterRef: currentMatterRef } } as never,
+        actOnSession,
+        refreshNow: () => {
+          // Intentionally re-render FIRST while session still points to Task #1.
+          rerender()
+        },
+        setNotice: () => {},
+        pendingWorkspace: null,
+        clearWorkspacePick: () => { currentPreset = undefined },
+        ...(currentPreset === undefined ? {} : { agentPreset: currentPreset }),
+        pendingKbIds: currentKbIds,
+        clearPendingKb,
+        changeDraft,
+        onStartedMatter: (ref) => { startedMatters.push(ref) },
+      })
+      return null
+    }
+
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    rerender = () => { act(() => { root.render(createElement(Harness)) }) }
+    rerender()
+    cleanups.push(() => { act(() => root.unmount()); container.remove() })
+
+    await act(async () => { await capturedView?.begin(draftText) })
+    await flushMicrotasks()
+    expect(capturedView?.view?.phase).toBe('confirm')
+
+    await act(async () => { capturedView?.view && 'onStart' in capturedView.view && capturedView.view.onStart() })
+    await flushMicrotasks()
+
+    // While Task #1 is still loaded, Task #2's first message MUST NOT be sent or consumed,
+    // and Task #1's draft slot must have been cleared.
+    expect(dispatched).toEqual([])
+    expect(draftText).toBe('')
+    expect(startedMatters).toEqual([])
+    expect(capturedView?.view?.phase).toBe('starting')
+
+    // Now the poll delivers Task #2: must restore prompt, clear composeNew, and send EXACTLY ONCE with snapshots.
+    currentMatterRef = 'matter-task-2'
+    rerender()
+    await flushMicrotasks()
+    expect(startedMatters).toEqual(['matter-task-2'])
+    expect(dispatched).toEqual([{
+      matterRef: 'matter-task-2',
+      draft: '新任务 #2 首条指令',
+      opts: {
+        agentPreset: 'agt-004',
+        knowledgeSelection: { mode: 'explicit_selected', selectedKbIds: ['kb-task-2'], strictFailClosed: true },
+      },
+    }])
+
+    // Subsequent re-renders must never double-send.
+    rerender()
+    await flushMicrotasks()
+    expect(dispatched).toHaveLength(1)
+  })
 })

@@ -1,6 +1,7 @@
 /**
- * Wave D9.7 (ADR-0734): Lightweight multi-Sheet `.xlsx` & Chromium-native `.pdf` stage preview
- * adapter plus Finder reveal / system-app open / startDrag helpers. Zero heavy PDF/XLSX deps.
+ * Wave D9.7 / D9.8 (ADR-0734 / ADR-0178): Lightweight multi-Sheet `.xlsx` & zero-subframe `.pdf`
+ * safe preview-card adapter plus Finder reveal / system-app open / startDrag helpers.
+ * Never mounts `<embed>` / `<iframe>` / `<object>` inside the privileged renderer.
  */
 import { useEffect, useState, type ReactNode } from 'react'
 
@@ -100,6 +101,8 @@ export function OfficePreviewAdapter({
   const [fetchedSheets, setFetchedSheets] = useState<readonly D97OfficeSheetData[] | null>(null)
   const [loadState, setLoadState] = useState<'idle' | 'loading' | 'error'>('idle')
   const [activeIdx, setActiveIdx] = useState(0)
+  const [pdfBusy, setPdfBusy] = useState(false)
+  const [pdfNote, setPdfNote] = useState<string | null>(null)
 
   const sheets = initialSheets ?? fetchedSheets
 
@@ -125,12 +128,53 @@ export function OfficePreviewAdapter({
 
   if (kind === 'pdf') {
     const safePdfSrc = resolveSafePdfEmbedSrc(pdfSrc)
-    if (safePdfSrc === null) {
-      return <p className="office-preview-note" role="status">PDF 预览地址无效或已被安全策略拦截。</p>
+    const hasTrustedPath = typeof filePath === 'string' && filePath.trim() !== ''
+    const hasInvalidExplicitSrc = pdfSrc !== undefined && safePdfSrc === null
+    const openPdfInSystem = (): void => {
+      if (!hasTrustedPath || pdfBusy) return
+      setPdfBusy(true)
+      setPdfNote(null)
+      void triggerD97NativeFileAction('open', filePath).then((res) => {
+        setPdfBusy(false)
+        setPdfNote(res.ok ? '已调用系统预览打开。' : (res.error ?? '未能打开系统预览。'))
+      })
     }
     return (
-      <div className="office-preview-adapter" data-office-kind="pdf">
-        <embed className="office-pdf-embed" type="application/pdf" src={safePdfSrc} aria-label={`${fileName} PDF 预览`} />
+      <div className="office-preview-adapter" data-office-kind="pdf" data-pdf-preview-mode="safe-card">
+        <div className="office-pdf-card" role="region" aria-label={`${fileName} PDF 安全预览卡`}>
+          <strong className="office-pdf-title">{fileName}</strong>
+          <p className="office-preview-note" role="status">
+            {hasInvalidExplicitSrc
+              ? 'PDF 预览地址无效或已被安全策略拦截。'
+              : '安全校验已通过（已禁用页内嵌帧以保护主窗口安全边界）。'}
+          </p>
+          {hasTrustedPath && !hasInvalidExplicitSrc ? (
+            <button
+              type="button"
+              className="primary-button office-pdf-open-btn"
+              data-action="open-pdf-system-preview"
+              aria-label="在系统预览中打开"
+              disabled={pdfBusy}
+              onClick={openPdfInSystem}
+            >
+              {pdfBusy ? '正在打开…' : '在系统预览中打开'}
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="primary-button office-pdf-open-btn"
+              data-action="open-pdf-system-preview"
+              aria-label="在系统预览中打开"
+              disabled
+            >
+              在系统预览中打开
+            </button>
+          )}
+          {!hasTrustedPath && !hasInvalidExplicitSrc ? (
+            <p className="office-pdf-hint">未提供受信本地路径，暂不可直接调用系统预览。</p>
+          ) : null}
+          {pdfNote !== null ? <p className="office-pdf-hint" role="status">{pdfNote}</p> : null}
+        </div>
       </div>
     )
   }

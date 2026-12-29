@@ -84,5 +84,75 @@ it('exposes honest INDETERMINATE_MISSING_INPUT through MCP instead of fabricatin
     verdict: 'INDETERMINATE_MISSING_INPUT',
     missing_fields: ['firstLegFreightUsd', 'fbaFeeUsd', 'platformReferralRate', 'returnAllowanceRate', 'adAcosRate'],
     outputs: null,
+    agent_instruction: "ABSTAIN_FINAL_DO_NOT_RETRY: Required user parameters are missing. Do NOT call this tool again in this turn; display '—' honestly and ask the user to provide the missing parameters.",
   })
+})
+
+it('sanitizes noisy wrappers and abstains honestly on freight and 1688 sourcing operators', async () => {
+  expect(run({
+    operator: 'commerce_freight_calc',
+    actualWeightKg: '"1.85kg"',
+    lengthCm: '30 cm',
+    widthCm: "'20cm'",
+    heightCm: '20',
+    airRateCnyPerKg: '¥19.99/kg',
+    fxUsdToCny: '"2"',
+  })).toMatchObject({ ok: true, metrics: { actualWeightKg: 1.85, volumetricKg: 2, chargeableKg: 2, airFreightUsd: 19.99 } })
+
+  expect(run({
+    operator: 'commerce_1688_sourcing_calc',
+    unitPriceCny: '"¥19.99"',
+    moqUnits: '"37件"',
+    domesticShippingCny: '0.1元',
+    packagingPerUnitCny: '0.2 CNY',
+    fxUsdToCny: '"1"',
+  })).toMatchObject({ ok: true, metrics: { moqUnits: 37, totalBatchCny: 747.13, landedUnitUsd: 20.19 } })
+
+  const freightAbstain = await handleCommerceMcpMessageAsync({
+    jsonrpc: '2.0', id: 3, method: 'tools/call',
+    params: { name: 'commerce_freight_calc', arguments: { actualWeightKg: '"1.85kg"', lengthCm: '"—"', fxUsdToCny: '7.2' } },
+  })
+  const freightPayload = JSON.parse((freightAbstain?.result as { content: Array<{ text: string }> }).content[0]!.text) as Record<string, unknown>
+  expect(freightPayload).toMatchObject({
+    ok: true,
+    operator: 'commerce_freight_calc',
+    verdict: 'INDETERMINATE_MISSING_INPUT',
+    reason_code: 'NEED_INPUT',
+    missing_fields: ['lengthCm', 'widthCm', 'heightCm'],
+    outputs: null,
+    metrics: null,
+    warnings: [],
+    agent_instruction: "ABSTAIN_FINAL_DO_NOT_RETRY: Required user parameters are missing. Do NOT call this tool again in this turn; display '—' honestly and ask the user to provide the missing parameters.",
+  })
+
+  const sourcingAbstain = await handleCommerceMcpMessageAsync({
+    jsonrpc: '2.0', id: 4, method: 'tools/call',
+    params: { name: 'commerce_1688_sourcing_calc', arguments: { unitPriceCny: '¥19.99' } },
+  })
+  const sourcingPayload = JSON.parse((sourcingAbstain?.result as { content: Array<{ text: string }> }).content[0]!.text) as Record<string, unknown>
+  expect(sourcingPayload).toMatchObject({
+    ok: true,
+    operator: 'commerce_1688_sourcing_calc',
+    verdict: 'INDETERMINATE_MISSING_INPUT',
+    reason_code: 'NEED_INPUT',
+    missing_fields: ['moqUnits', 'fxUsdToCny'],
+    outputs: null,
+    metrics: null,
+    warnings: [],
+    agent_instruction: "ABSTAIN_FINAL_DO_NOT_RETRY: Required user parameters are missing. Do NOT call this tool again in this turn; display '—' honestly and ask the user to provide the missing parameters.",
+  })
+
+  // Malformed supplied fields must still fail even when other required fields are missing.
+  expect(run({
+    operator: 'commerce_freight_calc',
+    actualWeightKg: '1.85lb',
+    lengthCm: undefined as never,
+    widthCm: undefined as never,
+    heightCm: undefined as never,
+  })).toMatchObject({ ok: false, code: 'invalid-operator-input' })
+  expect(run({
+    operator: 'commerce_1688_sourcing_calc',
+    unitPriceCny: '$19.99',
+    moqUnits: undefined as never,
+  })).toMatchObject({ ok: false, code: 'invalid-operator-input' })
 })

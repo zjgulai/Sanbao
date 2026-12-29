@@ -111,6 +111,34 @@ describe('Wave F7 canonical calculator real service and MCP boundary', () => {
     }
     expect(() => computeVolumetricShipping({ lengthCm: '40', widthCm: '30', heightCm: '20', actualWeightKg: 'NaN', divisor: '5000', ratePerKgCny: '38' })).toThrow(RangeError)
   })
+
+  it('sanitizes wrapped noise while still rejecting quoted malformed decimals and mismatched currency/units', () => {
+    const clean = invokeDeterministicCalculatorTool('gross_margin_breakeven_roas', {
+      currency: 'USD',
+      unit_declarations: { quantity_unit: 'piece' },
+      inputs: {
+        ...calculatorInputs.gross_margin_breakeven_roas,
+        selling_price: '"$19.99"',
+        landed_cogs: '7.39 USD',
+        min_target_margin_pct: '"20%"',
+      },
+    })
+    expect(clean).toMatchObject({ ok: true, invocation: { verdict: 'PASS', inputs: { selling_price: '19.99', landed_cogs: '7.39', min_target_margin_pct: '20' } } })
+
+    for (const selling_price of ['"0"', '"-1"', '"1.2e3"', '"NaN"', '€19.99', '¥19.99', '19.99cm']) {
+      const outcome = invokeDeterministicCalculatorTool('gross_margin_breakeven_roas', {
+        currency: 'USD',
+        unit_declarations: { quantity_unit: 'piece' },
+        inputs: { ...calculatorInputs.gross_margin_breakeven_roas, selling_price },
+      })
+      expect(outcome, selling_price).toMatchObject({ ok: false, code: 'INVALID_INPUT_VALUE' })
+    }
+    expect(invokeDeterministicCalculatorTool('gross_margin_breakeven_roas', {
+      currency: 'USD',
+      unit_declarations: { quantity_unit: 'piece' },
+      inputs: { ...calculatorInputs.gross_margin_breakeven_roas, selling_price: '""' },
+    })).toMatchObject({ ok: true, invocation: { verdict: 'INDETERMINATE_MISSING_INPUT', missing_fields: ['selling_price'] } })
+  })
 })
 
 

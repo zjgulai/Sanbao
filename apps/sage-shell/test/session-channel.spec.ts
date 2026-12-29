@@ -1227,6 +1227,29 @@ describe('batch C: session title, command outcomes and the web_fetch link card',
       { type: 'event', event: { type: 'session/title', seq: 5, time: 30, data: { title: '' } } },
     ])
     expect(fold.sessionTitle).toBe('用户改的名')
+
+    const sanitized = foldSessionFrames([
+      { type: 'event', event: { type: 'session/title', seq: 1, time: 10, data: { title: '帮我算利润\n<sage_context_bar>\n【EffectiveContext sha256:0123456789ab · sources:kb】\n</sage_context_bar>' } } },
+    ])
+    expect(sanitized.sessionTitle).toBe('帮我算利润')
+
+    for (const [raw, expected] of [
+      ['[devil:chaos-http-errors:hangup] test <s', '[devil:chaos-http-errors:hangup] test'],
+      ['[devil:torture-long-stream] test <sage_c', '[devil:torture-long-stream] test'],
+      ['售价 < 50 元分析', '售价 < 50 元分析'],
+    ] as const) {
+      const folded = foldSessionFrames([
+        { type: 'event', event: { type: 'session/title', seq: 1, time: 10, data: { title: raw } } },
+      ])
+      expect(folded.sessionTitle).toBe(expected)
+      expect(folded.sessionTitle).not.toContain('<sage_')
+    }
+
+    const onlyTag = foldSessionFrames([
+      { type: 'event', event: { type: 'session/title', seq: 1, time: 10, data: { title: '保留原标题' } } },
+      { type: 'event', event: { type: 'session/title', seq: 2, time: 20, data: { title: '<sage_context_bar>internal' } } },
+    ])
+    expect(onlyTag.sessionTitle).toBe('保留原标题')
   })
 
   it('folds command/done as the slash command outcome, never as a reply', () => {

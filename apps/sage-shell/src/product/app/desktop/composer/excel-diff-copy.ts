@@ -41,6 +41,8 @@ const REFUSAL_TEXT: Readonly<Record<string, string>> = {
   'excel-rollback-target-modified': '目标表格在写回后已被外部修改，请先确认是否覆盖外部改动。',
   'excel-rollback-failed': '回滚写盘没有完成；原文件保持当前状态。',
   'excel-rollback-verification-failed': '回滚后磁盘指纹核对未通过；请检查工作区文件。',
+  'excel-file-open-in-excel': '文件正被外部表格软件占用，请先关闭后再重试',
+  'excel-writeback-lock-conflict': '文件正被外部表格软件占用，请先关闭后再重试',
 }
 
 export function excelDiffRefusalText(code: string): string {

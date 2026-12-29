@@ -712,12 +712,25 @@ const MarkdownBlock = memo(function MarkdownBlock({ text, components, citeSeedKe
   >{text}</ReactMarkdown>
 })
 
+/** Strip complete and unclosed internal `<sage_*>` tags (such as `<sage_internal>`,
+ *  `<sage_context_bar>`, `<sage_output_guideline>`) before rendering assistant markdown so
+ *  internal markers never leak into visible reply text while preserving normal `< 50` prose. */
+function stripInjectedSageTagsFromMarkdown(raw: string): string {
+  if (!/<\/?sage_/iu.test(raw)) return raw
+  return raw
+    .replace(/\n?<sage_([a-z0-9_]+)(?:\s[^>]*)?>[\s\S]*?<\/sage_\1>/giu, '')
+    .replace(/\n?<sage_([a-z0-9_]+)(?:\s[^>]*)?>[\s\S]*$/giu, '')
+    .replace(/\n?<sage_[a-z0-9_]*(?:\s[^>]*)?$/giu, '')
+    .replace(/<\/?sage_[a-z0-9_]+(?:\s[^>]*)?>/giu, '')
+}
+
 export const MarkdownText = memo(function MarkdownText({ text, onOpenExternal, verifiedUrls }: {
   readonly text: string
   readonly onOpenExternal?: (url: string) => void
   readonly verifiedUrls?: ReadonlySet<string> | undefined
 }): ReactNode {
-  const footnotes = useMemo(() => extractInlineFootnotes(text), [text])
+  const sanitizedText = useMemo(() => stripInjectedSageTagsFromMarkdown(text), [text])
+  const footnotes = useMemo(() => extractInlineFootnotes(sanitizedText), [sanitizedText])
   const components = useMemo<MarkdownComponents>(() => ({
     a: ({ children, href }: { readonly children?: ReactNode; readonly href?: string }) => (
       onOpenExternal === undefined || typeof href !== 'string' || href === ''
@@ -738,9 +751,9 @@ export const MarkdownText = memo(function MarkdownText({ text, onOpenExternal, v
     pre: ({ children }: { readonly children?: ReactNode }) => <CodeBlockPre onOpenExternal={onOpenExternal}>{children}</CodeBlockPre>,
   }) as MarkdownComponents, [footnotes, onOpenExternal, verifiedUrls])
 
-  const blocks = useMemo(() => splitStableMarkdownBlocks(text), [text])
+  const blocks = useMemo(() => splitStableMarkdownBlocks(sanitizedText), [sanitizedText])
   if (blocks !== null) {
     return <>{blocks.map((block, index) => <MarkdownBlock key={index} text={block.text} citeSeedKey={block.citeSeedKey} components={components} />)}</>
   }
-  return <MarkdownBlock text={text} components={components} />
+  return <MarkdownBlock text={sanitizedText} components={components} />
 })

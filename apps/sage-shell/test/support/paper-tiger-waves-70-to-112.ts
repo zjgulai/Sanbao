@@ -47,8 +47,10 @@ export function registerPaperTigerWaves70To112(desktopDir: string, cleanups: Arr
     }
     expect(reverseOffenders).toEqual([])
     const bagSrc = readFileSync(join(desktopDir, 'session/session-window-bag.ts'), 'utf8')
-    expect(bagSrc).toContain('export function readSessionWindowBag')
-    expect(bagSrc).toContain('export function writeSessionWindowBag')
+    const draftStoreSrc = readFileSync(join(desktopDir, 'session/local-draft-store.ts'), 'utf8')
+    expect(bagSrc).toContain('export { readSessionWindowBag, writeSessionWindowBag }')
+    expect(draftStoreSrc).toContain('export function readSessionWindowBag')
+    expect(draftStoreSrc).toContain('export function writeSessionWindowBag')
   })
 
   it('Wave 71 (AUD-27 Model Route Delete Undo Recovery & AUD-30 Settings Corrupt Backup Hint): verifies settings safety rails', () => {

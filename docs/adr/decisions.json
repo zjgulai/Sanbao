@@ -29376,6 +29376,42 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0735",
+      "title": "ADR-0735 · Wave D9.8 恶魔混沌套件、Loop 06 边界收口、真机 DeepSeek 8/8 实战与预发终审封板",
+      "status": "accepted（2026-12-29）",
+      "date": "2026-12-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "Loop 06 收口：deterministic-calculator-service 噪声外壳清洗保留 number/裸非法值报错，commerce-operator 缺参诚实弃权；excel-diff-engine 55b/16c 外部占用锁探测与互斥锁返回 excel-file-open-in-excel。",
+          "constraints": [
+            "FLOAT_PRECISION_FORBIDDEN 与 INVALID_INPUT_VALUE 旧单测契约零退化"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "新增纯 Node devil-llm-sim.mjs（6 剧本，过滤 harness 合成消息与规划/标题回合）与 4 分片独立 materializeProfile 混沌套件 run-chaos-torture-c01-c09.mjs。",
+          "constraints": [
+            "零 Google Chrome.app、零 ?d97=、零 CDP Page.reload、0600 文件日志防 pipe 阻塞"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "根治混沌与真机 DeepSeek 检出的 7 处产品缺陷：P0 外发命令审批绕过与 readApprovalPreset 接线、P1 PDF 零子 frame 安全卡、P1 use-quick-start 锁定 matterRef、P1 composing 解耦旧执行态、P1 MarkdownText 剥离 <sage_*>、P1 probe-3way 读 sealedStore（ADR-0583）、P2 会话标题剥离 <sage_c。",
+          "constraints": [
+            "严禁放宽 FramePolicy，host/ 仅导入 base/protocol/profile，main/index.ts 保持 0 B diff"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "清零前置快扫 18 个失败 Vitest，同步 web-harness 上限至 3,635,000 B，单原子压缩提交后串行运行 verify-pin、typecheck && build 与 gate:strict 终审。",
+          "constraints": [
+            "desktop-bundle.js <= 3,635,000 B，全部 19+ 冻结文件 0 B diff，临时密钥物理删除且零泄露"
+          ]
+        }
+      ]
     }
   ]
 }

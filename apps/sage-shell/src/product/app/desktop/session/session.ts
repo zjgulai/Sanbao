@@ -2,6 +2,7 @@ import { parseSessionEditRecord, type DesktopSessionEditRecord } from './session
 import type { DesktopMatterList } from '../client/client.js'
 import { generation, parseReplyError, reference } from './session-parse.js'
 import { isRecord } from '../../../../base/record.js'
+import { sanitizeSessionTitle } from '../../../../base/session-title-sanitize.js'
 import { parseApprovals } from './session-approvals.js'
 import type { DesktopApprovals } from './session-approvals.js'
 import { parseContextUsage, type DesktopContextUsage } from './session-compaction.js'
@@ -671,12 +672,13 @@ export function parseDesktopSession(input: unknown, matterList: DesktopMatterLis
   if (matter === null && rosterItem === undefined) return null
   // Batch C / T11: the durable `session/title` projection (LLM-generated or user-renamed) wins
   // over the matter goal once the title service has written one — it is the session's own fact.
-  const sessionTitle = typeof channel.sessionTitle === 'string' && channel.sessionTitle.trim() !== ''
-    ? channel.sessionTitle
-    : null
-  const title = sessionTitle ?? (matter === null
+  const rawSessionTitle = typeof channel.sessionTitle === 'string' ? sanitizeSessionTitle(channel.sessionTitle) : ''
+  const sessionTitle = rawSessionTitle !== '' ? rawSessionTitle : null
+  const fallbackTitle = matter === null
     ? rosterItem?.title ?? ''
-    : (matter.matter as { readonly goal: string }).goal)
+    : (matter.matter as { readonly goal: string }).goal
+  const cleanedFallback = sanitizeSessionTitle(fallbackTitle)
+  const title = sessionTitle ?? (cleanedFallback !== '' ? cleanedFallback : fallbackTitle)
   // The renderer-local submit gate. Each fact is read from an existing state slot, and absence is
   // deliberately NOT a "false" claim: a payload shape that predates a slot says nothing, so only
   // an explicit unverified/not-ready claim blocks (pinned by session-compatibility-refusal.spec).

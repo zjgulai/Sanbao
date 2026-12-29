@@ -107,7 +107,7 @@ export function KnowledgePage({ readoutKnowledge, sessionRedactedCount = null, w
     <PageHeader
       title="知识中心"
       subtitle="集中管理本机与外部知识库，对话时按需引用。"
-      infoTooltip="本地知识库采用 FTS5 全文 + 向量 RRF 混合检索，离线可用；外部知识连接按需实时查询，未知文档数统一显示「未知」。六层归属权限不向上冒：每座知识库仅归属单一层级，Sage 知识包（官方只读）恒定只读。"
+      infoTooltip="本地知识库采用本地全文 + 向量 RRF 混合检索，离线可用；外部知识连接按需实时查询，未知文档数统一显示「未知」。六层归属权限不向上冒：每座知识库仅归属单一层级，Sage 知识包（官方只读）恒定只读。"
       infoTooltipLabel="知识检索与权限说明"
       showZone0={false}
       secondaryActions={<div className="page-tools">

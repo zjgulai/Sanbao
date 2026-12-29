@@ -14,6 +14,10 @@ import {
   installMcpToolApproval,
 } from '../../src/host/mcp-tool-approval.js'
 import {
+  createSealedCredentialStore,
+  setActiveSealedCredentialStore,
+} from '../../src/main/authority/sealed-credential-store.js'
+import {
   D97_REDACTION_OK_NOTICE,
   purgeAccountSwitchResidue,
   redactDiagnosticPayload,
@@ -416,9 +420,10 @@ describe('Wave D9.7 (ADR-0734): 9-loop depth, resilience & security closure', ()
       xlsxMount.unmount()
     }
 
-    // PDF embed safety allowlist
+    // Zero-subframe PDF safe preview card + protocol allowlist (ADR-0178 FramePolicy safety)
     expect(resolveSafePdfEmbedSrc('javascript:alert(1)')).toBeNull()
     expect(resolveSafePdfEmbedSrc('data:text/html,<script>x</script>')).toBeNull()
+    expect(resolveSafePdfEmbedSrc('file:///etc/passwd')).toBeNull()
     expect(resolveSafePdfEmbedSrc('//evil.example/a.pdf')).toBeNull()
     expect(resolveSafePdfEmbedSrc('dsh-app://app/sample.pdf')).toBe('dsh-app://app/sample.pdf')
     const pdfMount = mount(createElement(OfficePreviewAdapter, {
@@ -426,10 +431,48 @@ describe('Wave D9.7 (ADR-0734): 9-loop depth, resilience & security closure', ()
       pdfSrc: 'blob:dsh-app://preview-1',
     }))
     try {
-      const embed = pdfMount.host.querySelector('embed[type="application/pdf"]')
-      expect(embed?.getAttribute('src')).toBe('blob:dsh-app://preview-1')
+      expect(pdfMount.host.querySelector('embed, iframe, object')).toBeNull()
+      const card = pdfMount.host.querySelector('[data-office-kind="pdf"][data-pdf-preview-mode="safe-card"]')
+      expect(card?.textContent).toContain('report.pdf')
+      expect(card?.textContent).toContain('安全校验已通过')
+      const openBtn = pdfMount.host.querySelector<HTMLButtonElement>('button[data-action="open-pdf-system-preview"]')
+      expect(openBtn?.disabled).toBe(true)
     } finally {
       pdfMount.unmount()
+    }
+
+    const pdfInvalidMount = mount(createElement(OfficePreviewAdapter, {
+      fileName: 'evil.pdf',
+      pdfSrc: 'javascript:alert(1)',
+    }))
+    try {
+      expect(pdfInvalidMount.host.querySelector('embed, iframe, object')).toBeNull()
+      expect(pdfInvalidMount.host.textContent).toContain('PDF 预览地址无效或已被安全策略拦截')
+      expect(pdfInvalidMount.host.querySelector<HTMLButtonElement>('button[data-action="open-pdf-system-preview"]')?.disabled).toBe(true)
+    } finally {
+      pdfInvalidMount.unmount()
+    }
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ ok: true }), { status: 200 }))
+    const pdfTrustedMount = mount(createElement(OfficePreviewAdapter, {
+      fileName: 'trusted.pdf',
+      filePath: 'deliverables/trusted.pdf',
+      pdfSrc: 'dsh-app://app/trusted.pdf',
+    }))
+    try {
+      const openBtn = pdfTrustedMount.host.querySelector<HTMLButtonElement>('button[data-action="open-pdf-system-preview"]')!
+      expect(openBtn.disabled).toBe(false)
+      await act(async () => { openBtn.click() })
+      expect(fetchSpy).toHaveBeenCalledWith(
+        '/.sage/diagnostics/open-crash-dumps?d97=native-file-action',
+        expect.objectContaining({
+          method: 'POST',
+          body: JSON.stringify({ op: 'open', path: 'deliverables/trusted.pdf' }),
+        }),
+      )
+    } finally {
+      pdfTrustedMount.unmount()
+      fetchSpy.mockRestore()
     }
 
     // Finder / open / startDrag reject traversal, null bytes, /etc; succeed inside allowedRoots
@@ -754,5 +797,63 @@ describe('Wave D9.7 (ADR-0734): 9-loop depth, resilience & security closure', ()
     )
     expect(storageRes?.status).toBe(200)
     hooks.dispose()
+
+    // D9.8 C-10 S8: probe-3way reads DEEPSEEK_API_KEY from options callback or active sealedCredentialStore (ADR-0583)
+    const capturedAuth: Array<string | null> = []
+    const fetchSpy = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const target = String(input)
+      if (target.includes('api.deepseek.com')) {
+        const hdrs = init?.headers as Record<string, string> | undefined
+        capturedAuth.push(hdrs?.authorization ?? null)
+        return new Response('{}', { status: hdrs?.authorization ? 200 : 401 })
+      }
+      return new Response('{}', { status: 200 })
+    })
+    vi.stubGlobal('fetch', fetchSpy)
+    try {
+      const sealedHooks = createWaveD97MainHooks({
+        paths,
+        isHostActive: () => true,
+        getDeepseekApiKey: () => 'probe-test-token-placeholder',
+      })
+      const probeRes = await sealedHooks.dispatch(
+        new Request('dsh-app://app/.sage/diagnostics/export?d97=probe-3way'),
+        new URL('dsh-app://app/.sage/diagnostics/export?d97=probe-3way'),
+        { correlation: 'c-3', frameGeneration: 1 },
+      )
+      expect(probeRes?.status).toBe(200)
+      const body = await probeRes?.json() as { readonly results: ReadonlyArray<{ readonly id: string; readonly state: string }> }
+      expect(capturedAuth[0]).toBe('Bearer probe-test-token-placeholder')
+      expect(body.results.every((r) => r.state === 'ok')).toBe(true)
+      sealedHooks.dispose()
+
+      const singletonStore = createSealedCredentialStore({
+        sageRoot,
+        cipher: {
+          isEncryptionAvailable: () => true,
+          encryptString: (plain) => Buffer.from(plain, 'utf8').map((byte) => byte ^ 0x5a),
+          decryptString: (bytes) => Buffer.from(bytes.map((byte) => byte ^ 0x5a)).toString('utf8'),
+        },
+      })
+      expect(singletonStore.setSecret('DEEPSEEK_API_KEY', 'probe-singleton-token-placeholder').ok).toBe(true)
+      setActiveSealedCredentialStore(singletonStore)
+      const fallbackHooks = createWaveD97MainHooks({
+        paths,
+        isHostActive: () => true,
+      })
+      const fallbackRes = await fallbackHooks.dispatch(
+        new Request('dsh-app://app/.sage/diagnostics/export?d97=probe-3way'),
+        new URL('dsh-app://app/.sage/diagnostics/export?d97=probe-3way'),
+        { correlation: 'c-4', frameGeneration: 1 },
+      )
+      expect(fallbackRes?.status).toBe(200)
+      const fallbackBody = await fallbackRes?.json() as { readonly results: ReadonlyArray<{ readonly id: string; readonly state: string }> }
+      expect(capturedAuth[1]).toBe('Bearer probe-singleton-token-placeholder')
+      expect(fallbackBody.results.every((r) => r.state === 'ok')).toBe(true)
+      fallbackHooks.dispose()
+    } finally {
+      setActiveSealedCredentialStore(null)
+      vi.unstubAllGlobals()
+    }
   })
 })

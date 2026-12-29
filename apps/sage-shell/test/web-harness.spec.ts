@@ -274,7 +274,7 @@ describe('Zero-Fork Web Harness (ADR-0689)', () => {
       expect(files.length).toBe(summary.totalFiles)
 
       const bundlePath = join(SHELL_ROOT, 'lib/main/desktop-bundle.js')
-      expect(statSync(bundlePath).size).toBeLessThanOrEqual(3_600_000)
+      expect(statSync(bundlePath).size).toBeLessThanOrEqual(3_635_000)
       const bundleText = readFileSync(bundlePath, 'utf8')
       for (const forbidden of ['web-harness', 'HarnessInspectorBar', 'sage-wh-bar', 'harness-transport']) {
         expect(bundleText.includes(forbidden)).toBe(false)

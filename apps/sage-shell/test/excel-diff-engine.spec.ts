@@ -13,6 +13,7 @@ import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
 import { createExcelDiffWiring } from '../src/main/files/excel-diff-wiring.js'
 import { createExcelDiffReviewRunner } from '../src/main/local-system-runners.js'
 import { confirmDesktopExcelDiff, openDesktopExcelDiff, rollbackDesktopExcelSnapshot } from '../src/product/app/desktop/composer/excel-diff.js'
+import { excelDiffRefusalText } from '../src/product/app/desktop/composer/excel-diff-copy.js'
 import { normalizeExcelFloatDisplay, readXlsxWorkbook } from '../src/main/files/ooxml.js'
 import { createMatterLifecycleEvents, type MatterLifecycleEvents } from '../src/main/matter/matter-lifecycle-events.js'
 import { createBusinessMatter, enterEvidence, projectBusinessMatter, startAttempt } from '../src/domain/business-matter.js'
@@ -284,7 +285,77 @@ describe('the isolated review and its atomic writeback', () => {
       expect(engine.confirm(prepared.review.reviewId)).toEqual({ state: 'refused', code: 'excel-file-open-in-excel' })
       expect(await readFile(originalPath)).toEqual(originalBytes())
       expect(existsSync(lockPath)).toBe(false)
+      expect(excelDiffRefusalText('excel-file-open-in-excel')).toBe('文件正被外部表格软件占用，请先关闭后再重试')
+      expect(excelDiffRefusalText('excel-writeback-lock-conflict')).toBe('文件正被外部表格软件占用，请先关闭后再重试')
     } finally {
+      await fixture.cleanup()
+    }
+  })
+
+  it('refuses rollback (16c) when ~$ owner lock or writeback lock exists and releases its own lock', async () => {
+    const fixture = await workspace()
+    try {
+      await writePair(fixture.root, originalBytes(), draftBytes())
+      const originalPath = join(fixture.root, 'quote.xlsx')
+      const ownerLockPath = join(fixture.root, '~$quote.xlsx')
+      const writebackLockPath = join(fixture.root, 'quote.xlsx.sage-writeback.lock')
+      const engine = createExcelDiffEngine({ dataRoot: fixture.dataRoot })
+      const prepared = engine.prepare({ matterRef: 'matter:1', workspaceRoot: fixture.root, path: 'quote.xlsx' })
+      expect(prepared.state).toBe('opened')
+      if (prepared.state !== 'opened') return
+      expect(engine.confirm(prepared.review.reviewId, 'matter:1')).toMatchObject({ state: 'written', ledger: 'recorded' })
+
+      await writeFile(ownerLockPath, 'excel-open-lock')
+      expect(engine.rollbackWritebackSnapshot(prepared.review.reviewId)).toEqual({ state: 'refused', code: 'excel-file-open-in-excel' })
+      expect(await readFile(originalPath)).toEqual(draftBytes())
+      expect(existsSync(writebackLockPath)).toBe(false)
+      await rm(ownerLockPath)
+
+      await writeFile(writebackLockPath, 'other-writer', { mode: 0o600 })
+      expect(engine.rollbackWritebackSnapshot(prepared.review.reviewId)).toEqual({ state: 'refused', code: 'excel-writeback-lock-conflict' })
+      expect(await readFile(originalPath)).toEqual(draftBytes())
+      await rm(writebackLockPath)
+
+      expect(engine.rollbackWritebackSnapshot(prepared.review.reviewId)).toMatchObject({ state: 'undone', reviewId: prepared.review.reviewId })
+      expect(existsSync(writebackLockPath)).toBe(false)
+      expect(await readFile(originalPath)).toEqual(originalBytes())
+    } finally {
+      await fixture.cleanup()
+    }
+  })
+
+  it('refuses confirm (55b) and rollback (16c) with excel-file-open-in-excel when target file rejects O_RDWR open (EACCES)', async () => {
+    if (process.getuid?.() === 0) return
+    const fixture = await workspace()
+    const originalPath = join(fixture.root, 'quote.xlsx')
+    try {
+      await writePair(fixture.root, originalBytes(), draftBytes())
+      const engine = createExcelDiffEngine({ dataRoot: fixture.dataRoot })
+      const prepared = engine.prepare({ matterRef: 'matter:1', workspaceRoot: fixture.root, path: 'quote.xlsx' })
+      expect(prepared.state).toBe('opened')
+      if (prepared.state !== 'opened') return
+
+      await chmod(originalPath, 0o444)
+      expect(engine.confirm(prepared.review.reviewId, 'matter:1')).toEqual({ state: 'refused', code: 'excel-file-open-in-excel' })
+      expect(await readFile(originalPath)).toEqual(originalBytes())
+      expect(existsSync(join(fixture.dataRoot, 'matters/excel-writeback.json'))).toBe(false)
+      expect(readdirSync(fixture.root).filter((name) => name.endsWith('.tmp'))).toEqual([])
+      expect(existsSync(join(fixture.root, 'quote.xlsx.sage-writeback.lock'))).toBe(false)
+
+      await chmod(originalPath, 0o600)
+      const second = engine.prepare({ matterRef: 'matter:1', workspaceRoot: fixture.root, path: 'quote.xlsx' })
+      expect(second.state).toBe('opened')
+      if (second.state !== 'opened') return
+      expect(engine.confirm(second.review.reviewId, 'matter:1')).toMatchObject({ state: 'written', ledger: 'recorded' })
+
+      await chmod(originalPath, 0o444)
+      expect(engine.rollbackWritebackSnapshot(second.review.reviewId)).toEqual({ state: 'refused', code: 'excel-file-open-in-excel' })
+      expect(await readFile(originalPath)).toEqual(draftBytes())
+      expect(readdirSync(fixture.root).filter((name) => name.endsWith('.tmp'))).toEqual([])
+      expect(existsSync(join(fixture.root, 'quote.xlsx.sage-writeback.lock'))).toBe(false)
+      expect(engine.listSnapshots('matter:1')[0]?.undoState).toBe('available')
+    } finally {
+      await chmod(originalPath, 0o600).catch(() => undefined)
       await fixture.cleanup()
     }
   })

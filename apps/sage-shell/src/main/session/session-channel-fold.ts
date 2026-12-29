@@ -1,6 +1,7 @@
 /** Wave 145 (ADR-0429 D70): Pure Event Frame & Turn Process Folding Helpers for SessionChannel. */
 import type { SessionCompactionView, SessionTurnStreamView } from '../../appservice/contracts.js'
 import { isRecord } from '../../base/record.js'
+import { sanitizeSessionTitle } from '../../base/session-title-sanitize.js'
 import { sanitizeSellerOutputText } from '../domain/seller-output-guard.js'
 
 /** One durable event envelope (`{type:'event', event:{type,seq,...}}`). */
@@ -920,10 +921,10 @@ function applyEvent(fold: Fold, event: Record<string, unknown>): Fold {
   if (event.type === 'session/title') {
     // Batch C / T11: the title service's durable event — provider, fallback, or user rename all
     // land here. The newest one wins; malformed data folds like any other unhandled frame.
-    const title = isRecord(data) && typeof data.title === 'string' && data.title.trim() !== ''
-      ? data.title
-      : null
-    if (title === null) return { ...fold, cursor: seq }
+    const title = isRecord(data) && typeof data.title === 'string'
+      ? sanitizeSessionTitle(data.title)
+      : ''
+    if (title === '') return { ...fold, cursor: seq }
     return { ...fold, cursor: seq, sessionTitle: title }
   }
   if (event.type === 'command/done') {

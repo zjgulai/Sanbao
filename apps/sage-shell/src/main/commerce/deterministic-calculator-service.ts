@@ -19,7 +19,9 @@ import {
   validateUnitDeclarations,
   type DeterministicCalculatorInvocation,
   type DeterministicCalculatorKind,
+  type DeterministicCurrencyCode,
   type DeterministicRefusalCode,
+  type DeterministicUnitDeclarations,
 } from '../../domain/deterministic-calculators.js'
 import { sha256Hex } from '../../profile/digest.js'
 
@@ -165,6 +167,241 @@ export const DETERMINISTIC_CALCULATOR_MCP_TOOL_DEFINITIONS = [
 
 const DETERMINISTIC_KIND_SET = new Set<string>(DETERMINISTIC_CALCULATOR_KINDS)
 
+const STRICT_DECIMAL_CORE_RE = /^-?(?:0|[1-9]\d*)(?:\.\d+)?$/u
+const STRICT_POSITIVE_INT_CORE_RE = /^[1-9]\d*$/u
+const PAIRED_DOUBLE_QUOTE_RE = /^"([^"]*)"$/u
+const PAIRED_SINGLE_QUOTE_RE = /^'([^']*)'$/u
+const MISSING_SENTINEL_RE = /^(?:—|null|n\/a)$/iu
+
+const CURRENCY_TOKEN_MAP: Readonly<Record<string, readonly DeterministicCurrencyCode[]>> = {
+  '¥': ['CNY', 'JPY'],
+  '￥': ['CNY', 'JPY'],
+  $: ['USD'],
+  '€': ['EUR'],
+  '£': ['GBP'],
+  元: ['CNY'],
+  USD: ['USD'],
+  EUR: ['EUR'],
+  GBP: ['GBP'],
+  CNY: ['CNY'],
+  RMB: ['CNY'],
+  JPY: ['JPY'],
+  CAD: ['CAD'],
+  AUD: ['AUD'],
+}
+
+const CURRENCY_PREFIX_RE = /^(-?)(¥|￥|\$|€|£|元|USD|EUR|GBP|CNY|RMB|JPY|CAD|AUD)\s*(.+)$/iu
+const CURRENCY_SUFFIX_RE = /^(.+?)\s*(¥|￥|\$|€|£|元|USD|EUR|GBP|CNY|RMB|JPY|CAD|AUD)$/iu
+const LENGTH_UNIT_SUFFIX_RE = /^(.+?)\s*(cm|mm|in)$/iu
+const WEIGHT_UNIT_SUFFIX_RE = /^(.+?)\s*(kg|g|lb)$/iu
+const RATE_WEIGHT_UNIT_SUFFIX_RE = /^(.+?)\s*\/\s*(kg|g|lb)$/iu
+const PERCENT_SUFFIX_RE = /^(.+?)\s*%$/u
+const INT_UNIT_SUFFIX_RE = /^(.+?)\s*(?:箱|件|个|套|字符|字|pcs?|pieces?|cartons?|sets?|units?|chars?)$/iu
+
+export interface NoisyDecimalSanitizeOptions {
+  readonly allowCurrency?: boolean
+  readonly expectedCurrency?: DeterministicCurrencyCode
+  readonly unitKind?: 'length' | 'weight' | 'rate-weight' | 'percent'
+  readonly allowedUnits?: readonly string[]
+}
+
+function currencyTokenMatches(token: string, expected: DeterministicCurrencyCode | undefined): boolean {
+  const key = token.length === 1 ? token : token.toUpperCase()
+  const mapped = CURRENCY_TOKEN_MAP[key]
+  if (mapped === undefined) return false
+  return expected === undefined || mapped.includes(expected)
+}
+
+function unwrapPairedQuotes(raw: string): { readonly text: string; readonly quoted: boolean } {
+  const dq = PAIRED_DOUBLE_QUOTE_RE.exec(raw)
+  if (dq !== null) return { text: dq[1]!.trim(), quoted: true }
+  const sq = PAIRED_SINGLE_QUOTE_RE.exec(raw)
+  if (sq !== null) return { text: sq[1]!.trim(), quoted: true }
+  return { text: raw, quoted: false }
+}
+
+/**
+ * Tolerantly strips explicit LLM formatting noise (paired quotes, matching currency tokens,
+ * matching unit suffixes) while keeping JS numbers and bare malformed/leading-space strings
+ * untouched so domain-layer strict validation still rejects them.
+ */
+export function stripNoisyDecimalString(value: unknown, options: NoisyDecimalSanitizeOptions = {}): unknown {
+  if (typeof value !== 'string') return value
+  const unwrapped = unwrapPairedQuotes(value)
+  if (unwrapped.quoted) {
+    if (unwrapped.text === '' || MISSING_SENTINEL_RE.test(unwrapped.text)) return ''
+  } else if (MISSING_SENTINEL_RE.test(unwrapped.text)) {
+    return ''
+  }
+
+  let work = unwrapped.text
+  let stripped = unwrapped.quoted
+
+  if (options.unitKind === 'rate-weight') {
+    const rateMatch = RATE_WEIGHT_UNIT_SUFFIX_RE.exec(work)
+    if (rateMatch !== null) {
+      const unit = rateMatch[2]!.toLowerCase()
+      const allowed = options.allowedUnits ?? ['kg', 'g', 'lb']
+      if (!allowed.includes(unit)) return value
+      work = rateMatch[1]!
+      stripped = true
+    }
+  } else if (options.unitKind === 'length' || options.unitKind === 'weight') {
+    const re = options.unitKind === 'length' ? LENGTH_UNIT_SUFFIX_RE : WEIGHT_UNIT_SUFFIX_RE
+    const unitMatch = re.exec(work)
+    if (unitMatch !== null) {
+      const unit = unitMatch[2]!.toLowerCase()
+      const allowed = options.allowedUnits ?? (options.unitKind === 'length' ? ['cm', 'mm', 'in'] : ['kg', 'g', 'lb'])
+      if (!allowed.includes(unit)) return value
+      work = unitMatch[1]!
+      stripped = true
+    }
+  } else if (options.unitKind === 'percent') {
+    const pctMatch = PERCENT_SUFFIX_RE.exec(work)
+    if (pctMatch !== null) {
+      work = pctMatch[1]!
+      stripped = true
+    }
+  }
+
+  if (options.allowCurrency === true) {
+    const prefixMatch = CURRENCY_PREFIX_RE.exec(work)
+    if (prefixMatch !== null) {
+      if (!currencyTokenMatches(prefixMatch[2]!, options.expectedCurrency)) return value
+      const sign = prefixMatch[1]!
+      const rest = prefixMatch[3]!
+      if (sign === '-' && rest.startsWith('-')) return value
+      work = `${sign}${rest}`
+      stripped = true
+    }
+    const suffixMatch = CURRENCY_SUFFIX_RE.exec(work)
+    if (suffixMatch !== null) {
+      if (!currencyTokenMatches(suffixMatch[2]!, options.expectedCurrency)) return value
+      work = suffixMatch[1]!
+      stripped = true
+    }
+  }
+
+  if (!stripped) return value
+  const core = work.trim()
+  return STRICT_DECIMAL_CORE_RE.test(core) ? core : value
+}
+
+export function stripNoisyIntegerValue(value: unknown): unknown {
+  if (typeof value !== 'string') return value
+  const unwrapped = unwrapPairedQuotes(value)
+  if (unwrapped.quoted) {
+    if (unwrapped.text === '' || MISSING_SENTINEL_RE.test(unwrapped.text)) return ''
+  } else if (MISSING_SENTINEL_RE.test(unwrapped.text)) {
+    return ''
+  }
+  let work = unwrapped.text
+  const unitMatch = INT_UNIT_SUFFIX_RE.exec(work)
+  if (unitMatch !== null) {
+    work = unitMatch[1]!
+  }
+  const core = unwrapped.quoted || unitMatch !== null ? work.trim() : work
+  if (!STRICT_POSITIVE_INT_CORE_RE.test(core)) return value
+  const parsed = Number(core)
+  return Number.isSafeInteger(parsed) ? parsed : value
+}
+
+const LENGTH_INPUT_FIELDS = new Set([
+  'carton_length',
+  'carton_width',
+  'carton_height',
+  'package_length',
+  'package_width',
+  'package_height',
+  'max_allowed_longest_side',
+  'max_allowed_length_plus_girth',
+])
+const WEIGHT_INPUT_FIELDS = new Set([
+  'actual_weight_per_carton',
+  'package_weight',
+  'max_allowed_weight',
+])
+const CURRENCY_INPUT_FIELDS = new Set([
+  'selling_price',
+  'landed_cogs',
+  'platform_referral_fee',
+  'fulfillment_fee',
+  'return_reserve',
+  'fixed_surcharge',
+  'mold_or_setup_fee',
+  'domestic_freight_fee',
+])
+const INT_INPUT_FIELDS = new Set([
+  'carton_count',
+  'order_qty',
+  'moq',
+  'title_char_length',
+  'max_allowed_title_chars',
+])
+
+export function sanitizeNoisyCalculatorInputs(
+  kind: DeterministicCalculatorKind,
+  inputs: Readonly<Record<string, unknown>>,
+  units: DeterministicUnitDeclarations,
+  currency: DeterministicCurrencyCode,
+): Record<string, unknown> {
+  const allowedLength = units.length_unit === undefined ? ['cm', 'mm', 'in'] : [units.length_unit]
+  const allowedWeight = units.weight_unit === undefined ? ['kg', 'g', 'lb'] : [units.weight_unit]
+  const out: Record<string, unknown> = {}
+  for (const [key, val] of Object.entries(inputs)) {
+    if (LENGTH_INPUT_FIELDS.has(key)) {
+      out[key] = stripNoisyDecimalString(val, { unitKind: 'length', allowedUnits: allowedLength })
+    } else if (WEIGHT_INPUT_FIELDS.has(key)) {
+      out[key] = stripNoisyDecimalString(val, { unitKind: 'weight', allowedUnits: allowedWeight })
+    } else if (key === 'min_target_margin_pct') {
+      out[key] = stripNoisyDecimalString(val, { unitKind: 'percent' })
+    } else if (CURRENCY_INPUT_FIELDS.has(key)) {
+      out[key] = stripNoisyDecimalString(val, { allowCurrency: true, expectedCurrency: currency })
+    } else if (key === 'dimensional_divisor') {
+      out[key] = stripNoisyDecimalString(val)
+    } else if (INT_INPUT_FIELDS.has(key)) {
+      out[key] = stripNoisyIntegerValue(val)
+    } else if (kind === 'first_leg_dimensional_freight' && key === 'rate_tiers' && Array.isArray(val)) {
+      out[key] = val.map((tier) => {
+        if (!isRecord(tier)) return tier
+        const cleanTier: Record<string, unknown> = { ...tier }
+        if ('min_weight' in cleanTier) {
+          cleanTier.min_weight = stripNoisyDecimalString(cleanTier.min_weight, { unitKind: 'weight', allowedUnits: allowedWeight })
+        }
+        if ('max_weight' in cleanTier) {
+          cleanTier.max_weight = stripNoisyDecimalString(cleanTier.max_weight, { unitKind: 'weight', allowedUnits: allowedWeight })
+        }
+        if ('rate_per_unit_weight' in cleanTier) {
+          cleanTier.rate_per_unit_weight = stripNoisyDecimalString(cleanTier.rate_per_unit_weight, {
+            allowCurrency: true,
+            expectedCurrency: currency,
+            unitKind: 'rate-weight',
+            allowedUnits: allowedWeight,
+          })
+        }
+        return cleanTier
+      })
+    } else if (kind === 'tiered_1688_procurement_quote' && key === 'price_brackets' && Array.isArray(val)) {
+      out[key] = val.map((bracket) => {
+        if (!isRecord(bracket)) return bracket
+        const cleanBracket: Record<string, unknown> = { ...bracket }
+        if ('min_qty' in cleanBracket) cleanBracket.min_qty = stripNoisyIntegerValue(cleanBracket.min_qty)
+        if ('max_qty' in cleanBracket) cleanBracket.max_qty = stripNoisyIntegerValue(cleanBracket.max_qty)
+        if ('unit_price' in cleanBracket) {
+          cleanBracket.unit_price = stripNoisyDecimalString(cleanBracket.unit_price, {
+            allowCurrency: true,
+            expectedCurrency: currency,
+          })
+        }
+        return cleanBracket
+      })
+    } else {
+      out[key] = val
+    }
+  }
+  return out
+}
+
 export function isDeterministicCalculatorToolName(name: string): name is DeterministicCalculatorKind {
   return DETERMINISTIC_KIND_SET.has(name)
 }
@@ -212,10 +449,11 @@ export function invokeDeterministicCalculatorTool(
     return { ok: false, code: 'INVALID_FORMULA_VERSION', message: `formula_version must be ${expectedFormula}.` }
   }
 
-  const computed = executeDeterministicCalculator(kind, rawArgs.inputs, units, rawArgs.currency)
+  const sanitizedInputs = sanitizeNoisyCalculatorInputs(kind, rawArgs.inputs, units, rawArgs.currency)
+  const computed = executeDeterministicCalculator(kind, sanitizedInputs, units, rawArgs.currency)
   if (!computed.ok) return computed
 
-  const snapshotSha = sha256Hex(Buffer.from(canonicalJson(rawArgs.inputs), 'utf8'))
+  const snapshotSha = sha256Hex(Buffer.from(canonicalJson(sanitizedInputs), 'utf8'))
   const invocationId =
     typeof rawArgs.invocation_id === 'string' && rawArgs.invocation_id.trim() !== '' && rawArgs.invocation_id.length <= 128
       ? rawArgs.invocation_id.trim()
@@ -230,7 +468,7 @@ export function invokeDeterministicCalculatorTool(
     unit_declarations: units,
     llm_freehand_arithmetic_allowed: false,
     input_snapshot_sha256: snapshotSha,
-    inputs: rawArgs.inputs,
+    inputs: sanitizedInputs,
     verdict: computed.verdict,
     reason_code: computed.reasonCode,
     missing_fields: computed.missingFields,

@@ -562,7 +562,7 @@ describe('default desktop session submission lifecycle', () => {
     expect(toggle).not.toBeNull()
     toggle!.click()
     await act(async () => { await Promise.resolve() })
-    expect(container.querySelector('.context-ring')?.getAttribute('aria-label')).toBe('上下文用量 15%')
+    expect(container.querySelector('.context-ring')?.getAttribute('aria-label')).toBe('当前上下文 12K / 80K (15%)')
 
     // A context without the projection renders no ring (absent, never an invented number).
     const plain = await mount(async () => snapshot())

@@ -162,7 +162,7 @@ export function createRightPaneCoordinator(
 
 export function useRightPaneCoordinator(options?: {
   readonly initial?: RightPaneSlot | undefined
-  readonly onExternalClose?: (() => void) | undefined
+  readonly onExternalClose?: ((slot: RightPaneSlot) => void) | undefined
 }): {
   readonly activeSlot: RightPaneSlot
   readonly claim: (slot: RightPaneSlot) => void
@@ -188,7 +188,7 @@ export function useRightPaneCoordinator(options?: {
       const detail = (event as CustomEvent<RightPaneClaimDetail | undefined>).detail
       if (detail === undefined || detail.sourceId === sourceIdRef.current || detail.slot === 'none') return
       setActiveSlot('none')
-      onExternalCloseRef.current?.()
+      onExternalCloseRef.current?.(detail.slot)
     }
     window.addEventListener(RIGHT_PANE_CLAIM_EVENT, onClaim)
     return () => window.removeEventListener(RIGHT_PANE_CLAIM_EVENT, onClaim)

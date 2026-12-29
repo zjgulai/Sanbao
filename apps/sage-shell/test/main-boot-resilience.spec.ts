@@ -40,6 +40,7 @@ const electronMock = vi.hoisted(() => {
 vi.mock('electron', () => ({
   app: electronMock.app,
   BrowserWindow: { getAllWindows: () => [] },
+  Menu: { setApplicationMenu: () => undefined, buildFromTemplate: () => ({}) },
   crashReporter: { start: () => undefined },
   dialog: electronMock.dialog,
   nativeTheme: {},

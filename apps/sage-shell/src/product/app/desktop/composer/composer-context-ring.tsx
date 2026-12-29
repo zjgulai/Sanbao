@@ -38,7 +38,8 @@ export function ComposerContextRing({ pressureTokens, contextWindow, onCompact }
   }
   const ring = (
     <span className="context-ring" data-tone={tone} role="progressbar"
-      aria-label={label} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} title={label}>
+      aria-label={label} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}
+      title={`${label}（${String(pressureTokens)} / ${String(resolvedWindow)} tokens）`}>
       <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
         <circle className="track" cx="7" cy="7" r={radius} fill="none" strokeWidth="2" />
         <circle className="fill" cx="7" cy="7" r={radius} fill="none" stroke={strokeVar} strokeWidth="2"

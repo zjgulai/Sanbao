@@ -5,6 +5,8 @@ const native = vi.hoisted(() => ({ views: [] as Array<{ webContents: EventEmitte
 vi.mock('electron', () => ({
   session: { fromPartition: () => ({ protocol: { handle: vi.fn() }, webRequest: { onBeforeRequest: vi.fn() } }) },
   BrowserWindow: class {},
+  Menu: { setApplicationMenu: () => undefined, buildFromTemplate: () => ({}) },
+  nativeTheme: {},
   WebContentsView: class {
     webContents = Object.assign(new EventEmitter(), {
       close: vi.fn(), isDestroyed: () => false, setWindowOpenHandler: vi.fn(), loadURL: vi.fn(async () => undefined),

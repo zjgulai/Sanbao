@@ -186,6 +186,13 @@ function readOriginalWithStat(path: string): OriginalFdRead {
   }
 }
 
+const BUSY_ERRNO_CODES = new Set(['EBUSY', 'EACCES', 'EPERM'])
+
+function isFileBusyError(error: unknown): boolean {
+  const code = (error as NodeJS.ErrnoException | null | undefined)?.code
+  return typeof code === 'string' && BUSY_ERRNO_CODES.has(code)
+}
+
 function pathEntryExists(path: string): boolean {
   try {
     lstatSync(path)
@@ -622,22 +629,40 @@ export function createExcelDiffEngine(options: ExcelDiffEngineOptions): ExcelDif
     return prepared.delete(reviewId) ? { state: 'discarded' } : { state: 'refused', code: 'excel-review-unavailable' }
   }
 
-  const atomicReplace0600 = (destPath: string, allowedRoot: string, bytes: Buffer): boolean => {
+  const atomicReplace0600 = (destPath: string, allowedRoot: string, bytes: Buffer): 'ok' | 'busy' | 'failed' => {
     const tempPath = `${destPath}.${randomUUID()}.tmp`
     try {
       mkdirSync(assertSafePath(dirname(destPath), { allowedRoots: [allowedRoot] }), { recursive: true })
       const fd = openSync(tempPath, 'wx', 0o600)
       try { writeSync(fd, bytes); fsyncSync(fd) } finally { closeSync(fd) }
-      renameSync(tempPath, destPath)
     } catch {
       try { rmSync(tempPath, { force: true }) } catch { /* best-effort */ }
-      return false
+      return 'failed'
+    }
+    if (existsSync(destPath)) {
+      let probeFd: number | undefined
+      try {
+        probeFd = openSync(destPath, constants.O_RDWR | constants.O_NOFOLLOW)
+      } catch (error) {
+        try { rmSync(tempPath, { force: true }) } catch { /* best-effort */ }
+        return isFileBusyError(error) ? 'busy' : 'failed'
+      } finally {
+        if (probeFd !== undefined) {
+          try { closeSync(probeFd) } catch { /* best-effort */ }
+        }
+      }
+    }
+    try {
+      renameSync(tempPath, destPath)
+    } catch (error) {
+      try { rmSync(tempPath, { force: true }) } catch { /* best-effort */ }
+      return isFileBusyError(error) ? 'busy' : 'failed'
     }
     try {
       const dirFd = openSync(dirname(destPath), 'r')
       try { fsyncSync(dirFd) } finally { closeSync(dirFd) }
     } catch { /* platform may not allow opening a directory */ }
-    return true
+    return 'ok'
   }
 
   const confirmLocked = (
@@ -729,9 +754,13 @@ export function createExcelDiffEngine(options: ExcelDiffEngineOptions): ExcelDif
 
     // Phase 2: replace the workbook, then commit the ledger row. A commit failure restores the
     // original bytes atomically and refuses; a modified workbook without ledger proof is forbidden.
-    if (!atomicReplace0600(originalPath, review.workspaceRoot, draftBytes)) {
+    const replaceOutcome = atomicReplace0600(originalPath, review.workspaceRoot, draftBytes)
+    if (replaceOutcome !== 'ok') {
       revertPendingLedger()
-      return { state: 'refused', code: 'excel-write-failed' }
+      return {
+        state: 'refused',
+        code: replaceOutcome === 'busy' ? 'excel-file-open-in-excel' : 'excel-write-failed',
+      }
     }
 
     let mode = '0600'
@@ -739,7 +768,7 @@ export function createExcelDiffEngine(options: ExcelDiffEngineOptions): ExcelDif
 
     const ledger = writeLedgerRecords([...priorRecords, { ...recordBase, mode }])
     if (ledger !== 'recorded') {
-      const restored = atomicReplace0600(originalPath, review.workspaceRoot, backupBytes)
+      const restored = atomicReplace0600(originalPath, review.workspaceRoot, backupBytes) === 'ok'
       const restoredBytes = restored ? readBoundedFile(originalPath) : null
       const restoreVerified = restored && restoredBytes !== null && restoredBytes.equals(backupBytes)
       revertPendingLedger()
@@ -1067,62 +1096,79 @@ export function createExcelDiffEngine(options: ExcelDiffEngineOptions): ExcelDif
       targetPath = assertSafePath(join(canonicalRoot, snapshot.path), { allowedRoots: [canonicalRoot] })
     } catch { return { state: 'refused', code: 'excel-source-outside-workspace' } }
 
-    if (!existsSync(backupPath)) return { state: 'refused', code: 'backup-missing' }
-    const backupBytes = readBoundedFile(backupPath)
-    if (backupBytes === null || sha256OfBytes(backupBytes) !== snapshot.originalSha256) return { state: 'refused', code: 'backup-corrupted' }
+    // Excel keeps a `~$<basename>` companion lock while a workbook is open; refuse before locking.
+    const excelOwnerLockPath = join(dirname(targetPath), `~$${basename(targetPath)}`)
+    if (pathEntryExists(excelOwnerLockPath)) {
+      return { state: 'refused', code: 'excel-file-open-in-excel' }
+    }
 
+    const lockPath = join(dirname(targetPath), `${basename(targetPath)}.sage-writeback.lock`)
+    const lock = acquireWritebackLock(lockPath, canonicalRoot)
+    if (!lock.ok) return { state: 'refused', code: lock.code }
     try {
-      if (existsSync(targetPath) && lstatSync(targetPath).isSymbolicLink()) return { state: 'refused', code: 'excel-source-symlink' }
-    } catch { return { state: 'refused', code: 'excel-rollback-failed' } }
+      if (!existsSync(backupPath)) return { state: 'refused', code: 'backup-missing' }
+      const backupBytes = readBoundedFile(backupPath)
+      if (backupBytes === null || sha256OfBytes(backupBytes) !== snapshot.originalSha256) return { state: 'refused', code: 'backup-corrupted' }
 
-    const currentTargetBytes = existsSync(targetPath) ? readBoundedFile(targetPath) : null
-    const currentDiskSha256 = currentTargetBytes === null ? null : sha256OfBytes(currentTargetBytes)
-    let conflictBackupFileName: string | null = null
-    if (currentDiskSha256 !== snapshot.draftSha256) {
-      if (rollbackOptions?.forceOverwriteConflict !== true) {
-        return {
-          state: 'conflict', code: 'excel-rollback-target-modified',
-          snapshotId: snapshot.reviewId, path: snapshot.path,
-          expectedAfterSha256: snapshot.draftSha256, currentDiskSha256,
+      try {
+        if (existsSync(targetPath) && lstatSync(targetPath).isSymbolicLink()) return { state: 'refused', code: 'excel-source-symlink' }
+      } catch { return { state: 'refused', code: 'excel-rollback-failed' } }
+
+      const currentTargetBytes = existsSync(targetPath) ? readBoundedFile(targetPath) : null
+      const currentDiskSha256 = currentTargetBytes === null ? null : sha256OfBytes(currentTargetBytes)
+      let conflictBackupFileName: string | null = null
+      if (currentDiskSha256 !== snapshot.draftSha256) {
+        if (rollbackOptions?.forceOverwriteConflict !== true) {
+          return {
+            state: 'conflict', code: 'excel-rollback-target-modified',
+            snapshotId: snapshot.reviewId, path: snapshot.path,
+            expectedAfterSha256: snapshot.draftSha256, currentDiskSha256,
+          }
+        }
+        if (currentTargetBytes !== null) {
+          const nextConflictName = `${snapshot.reviewId}.conflict-${randomUUID()}.xlsx`
+          try {
+            mkdirSync(backupDir, { recursive: true, mode: 0o700 })
+            const conflictBackupPath = assertSafePath(join(backupDir, nextConflictName), { allowedRoots: [options.dataRoot] })
+            if (!writeAtomicBytes0600(conflictBackupPath, currentTargetBytes).ok) return { state: 'refused', code: 'excel-backup-failed' }
+            conflictBackupFileName = nextConflictName
+          } catch { return { state: 'refused', code: 'excel-backup-failed' } }
         }
       }
-      if (currentTargetBytes !== null) {
-        const nextConflictName = `${snapshot.reviewId}.conflict-${randomUUID()}.xlsx`
-        try {
-          mkdirSync(backupDir, { recursive: true, mode: 0o700 })
-          const conflictBackupPath = assertSafePath(join(backupDir, nextConflictName), { allowedRoots: [options.dataRoot] })
-          if (!writeAtomicBytes0600(conflictBackupPath, currentTargetBytes).ok) return { state: 'refused', code: 'excel-backup-failed' }
-          conflictBackupFileName = nextConflictName
-        } catch { return { state: 'refused', code: 'excel-backup-failed' } }
+
+      const lifecycleRevisionId = readLifecycleRevision(snapshot.matterRef)
+      const replaceOutcome = atomicReplace0600(targetPath, canonicalRoot, backupBytes)
+      if (replaceOutcome !== 'ok') {
+        return {
+          state: 'refused',
+          code: replaceOutcome === 'busy' ? 'excel-file-open-in-excel' : 'excel-rollback-failed',
+        }
       }
-    }
 
-    const lifecycleRevisionId = readLifecycleRevision(snapshot.matterRef)
-    if (!atomicReplace0600(targetPath, canonicalRoot, backupBytes)) {
-      return { state: 'refused', code: 'excel-rollback-failed' }
-    }
+      const restoredBytes = readBoundedFile(targetPath)
+      if (restoredBytes === null || sha256OfBytes(restoredBytes) !== snapshot.originalSha256 || !restoredBytes.equals(backupBytes)) {
+        return { state: 'refused', code: 'excel-rollback-verification-failed' }
+      }
 
-    const restoredBytes = readBoundedFile(targetPath)
-    if (restoredBytes === null || sha256OfBytes(restoredBytes) !== snapshot.originalSha256 || !restoredBytes.equals(backupBytes)) {
-      return { state: 'refused', code: 'excel-rollback-verification-failed' }
-    }
-
-    const restoredAt = now()
-    const binding = bindLifecycle(snapshot.reviewId, 'rollback', restoredAt, lifecycleRevisionId)
-    records[index] = {
-      ...record, undoState: 'restored', restoredAt,
-      ...(binding === undefined ? {} : { lifecycle: { ...(isRecord(record.lifecycle) ? record.lifecycle : {}), rollback: binding } }),
-      ...(conflictBackupFileName === null ? {} : { conflictBackupFileName, overwrittenDiskSha256: currentDiskSha256 }),
-    }
-    const ledger = writeLedgerRecords(records)
-    const ledgerOutcome: 'recorded' | 'unavailable' = ledger === 'recorded' ? 'recorded' : 'unavailable'
-    return {
-      state: 'undone', reviewId: snapshot.reviewId, snapshotId: snapshot.reviewId, path: snapshot.path,
-      restoredSha256: snapshot.originalSha256, receiptRef: `xlsx-undo-${randomUUID()}`, restoredAt,
-      ...(conflictBackupFileName === null ? {} : { conflictBackupFileName }),
-      ...(ledgerOutcome === 'unavailable' || options.lifecycle !== undefined ? { ledger: ledgerOutcome } : {}),
-      ...(options.lifecycle === undefined ? {} : { canonical: ledgerOutcome === 'recorded' && binding?.revisionId !== undefined
-        ? retryLifecycle(snapshot.reviewId, 'rollback', snapshot.matterRef) : { kind: 'pending' as const } }),
+      const restoredAt = now()
+      const binding = bindLifecycle(snapshot.reviewId, 'rollback', restoredAt, lifecycleRevisionId)
+      records[index] = {
+        ...record, undoState: 'restored', restoredAt,
+        ...(binding === undefined ? {} : { lifecycle: { ...(isRecord(record.lifecycle) ? record.lifecycle : {}), rollback: binding } }),
+        ...(conflictBackupFileName === null ? {} : { conflictBackupFileName, overwrittenDiskSha256: currentDiskSha256 }),
+      }
+      const ledger = writeLedgerRecords(records)
+      const ledgerOutcome: 'recorded' | 'unavailable' = ledger === 'recorded' ? 'recorded' : 'unavailable'
+      return {
+        state: 'undone', reviewId: snapshot.reviewId, snapshotId: snapshot.reviewId, path: snapshot.path,
+        restoredSha256: snapshot.originalSha256, receiptRef: `xlsx-undo-${randomUUID()}`, restoredAt,
+        ...(conflictBackupFileName === null ? {} : { conflictBackupFileName }),
+        ...(ledgerOutcome === 'unavailable' || options.lifecycle !== undefined ? { ledger: ledgerOutcome } : {}),
+        ...(options.lifecycle === undefined ? {} : { canonical: ledgerOutcome === 'recorded' && binding?.revisionId !== undefined
+          ? retryLifecycle(snapshot.reviewId, 'rollback', snapshot.matterRef) : { kind: 'pending' as const } }),
+      }
+    } finally {
+      lock.release()
     }
   }
 

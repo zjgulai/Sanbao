@@ -140,6 +140,9 @@ export const COMMERCE_MCP_TOOL_DEFINITIONS = [
   ...DETERMINISTIC_CALCULATOR_MCP_TOOL_DEFINITIONS,
 ] as const
 
+const ABSTAIN_FINAL_INSTRUCTION =
+  "ABSTAIN_FINAL_DO_NOT_RETRY: Required user parameters are missing. Do NOT call this tool again in this turn; display '—' honestly and ask the user to provide the missing parameters."
+
 const VALID_OPERATORS = new Set<CommerceOperatorName>([
   'commerce_margin_calc',
   'commerce_freight_calc',
@@ -243,7 +246,7 @@ export function handleCommerceMcpMessage(raw: unknown): JsonRpcResponse | null {
         ? (calcOutcome.invocation.verdict === 'INDETERMINATE_MISSING_INPUT'
           ? {
             ...calcOutcome,
-            agent_instruction: "ABSTAIN_FINAL_DO_NOT_RETRY: Required user parameters are missing. Do NOT call this tool again in this turn; display '—' honestly and ask the user to provide the missing parameters.",
+            agent_instruction: ABSTAIN_FINAL_INSTRUCTION,
           }
           : calcOutcome)
         : {
@@ -271,7 +274,9 @@ export function handleCommerceMcpMessage(raw: unknown): JsonRpcResponse | null {
     const modelOutcome = outcome.ok && outcome.metrics !== null && outcome.operator === 'commerce_margin_calc'
       && outcome.metrics.hasFeasibleBreakEvenRoas === false
       ? { ...outcome, metrics: { ...outcome.metrics, breakEvenRoas: '无可行保本 ROAS' } }
-      : outcome
+      : outcome.ok && 'verdict' in outcome && outcome.verdict === 'INDETERMINATE_MISSING_INPUT'
+        ? { ...outcome, agent_instruction: ABSTAIN_FINAL_INSTRUCTION }
+        : outcome
     return {
       jsonrpc: '2.0',
       id,

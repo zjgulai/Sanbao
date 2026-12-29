@@ -271,6 +271,7 @@ export function NotificationsPane({ settings }: { readonly settings?: SettingsCo
             data-pending={trayPending ? 'true' : undefined}
             aria-busy={trayPending || undefined}
             checked={trayEnabled}
+            disabled={!canSave || trayPending}
             onChange={(event) => toggleMacosTray(event.currentTarget.checked)}
           />
         </label>

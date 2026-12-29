@@ -220,16 +220,17 @@ export function DesktopPage({
   const [initialExpertId, setInitialExpertId] = useState<string | null>(null)
   const [pendingPlaybookDraft, setPendingPlaybookDraft] = useState<PlaybookDraft | null>(null)
   const composing = composeNew && page === '新任务'
-  sessionRailShortcutRef.current = page === '新任务' && session !== undefined && !composing
+  const activeSessionBound = session !== undefined && !composing
+  sessionRailShortcutRef.current = page === '新任务' && activeSessionBound
   const canQuickStart = state.kind === 'read' && (state.activeContext?.state === 'inactive' || composing)
     && accountRead.kind === 'read' && accountRead.state.auth === 'signed-in'
   // C1: a directory picked via 资料→添加文件夹 becomes the next matter's default workspace
   // at kickoff — the session's cwd is fixed at creation, so the choice only counts pre-session.
   const selectedPresetId = activeExpert === null ? undefined : (EXPERT_PRESET_BUNDLES[activeExpert.id]?.presetId ?? activeExpert.id)
-  const expertLocked = session !== undefined && !composing && session.context.sessionId !== null
-  const workspacePick = useComposerWorkspacePick({ sessionActive: session !== undefined && !composing, setNotice })
+  const expertLocked = activeSessionBound && session.context.sessionId !== null
+  const workspacePick = useComposerWorkspacePick({ sessionActive: activeSessionBound, setNotice })
   const { begin: beginQuickStart, view: quickStartView } = useQuickStart({
-    state, session, actOnSession, refreshNow, setNotice,
+    state, session, actOnSession, refreshNow, setNotice, changeDraft, onStartedMatter: () => setComposeNew(false),
     pendingWorkspace: workspacePick.pendingWorkspace, clearWorkspacePick: workspacePick.clearWorkspacePick,
     pendingKbIds, pendingKbExcludedIds, clearPendingKb,
     ...(selectedPresetId === undefined ? {} : { agentPreset: selectedPresetId }),
@@ -423,7 +424,7 @@ export function DesktopPage({
       onFinished={() => { setOnboardingFinished(true); setOnboardingGate('hide') }} onConfigureModels={() => navigate('账号与设置', 'models')} /></DesktopLocaleProvider>
   }
   const readOnlyOffline = !online || staleOffline
-  const sessionActiveView = taskSurface && session !== undefined && !composing
+  const sessionActiveView = taskSurface && activeSessionBound
   const isMacElectron = typeof navigator !== 'undefined'
     && /Electron/i.test(navigator.userAgent)
     && /Mac/i.test(navigator.platform || navigator.userAgent)
@@ -653,11 +654,11 @@ export function DesktopPage({
             }),
           })}</PageHeaderZone0Context.Provider>}
         {composerSurface ? <SessionComposerSlot draft={draft} changeDraft={changeDraft} notice={notice} setNotice={setNotice} navigate={navigate}
-          busy={busy} uncertain={uncertain} hasSession={session !== undefined && !composing}
-          {...(session === undefined ? {} : { canSubmit: session.canSubmit && !readOnlyOffline, submitBlocked: readOnlyOffline ? 'stream-broken' : (session.submitBlocked ?? null) })}
-          executing={session?.execution === 'executing'} paused={session?.paused === true} contextUsage={session?.contextUsage ?? null} {...(state.kind === 'read' && state.localTokenLimits !== undefined ? { localTokenLimits: state.localTokenLimits } : {})} workspaceRoot={session?.context.workspaceRoot}
-          approvals={session?.approvals ?? null} clarifications={session?.clarifications ?? null} {...(state.kind === 'read' && state.usage !== undefined ? { usage: state.usage } : {})} onOpenBilling={() => navigate('用量与账单')} onDockSettled={() => refreshNow()}
-          {...(session === undefined ? {} : { onAnswerApproval: (requestId, outcome, grantScopes, capabilityLease) => runSessionControl(() => answerDesktopApproval(session.context.matterRef, requestId, outcome, grantScopes, capabilityLease)), onWithdrawApproval: (requestId) => runSessionControl(() => withdrawDesktopApproval(session.context.matterRef, requestId)), onAnswerClarification: (requestId, answers: readonly DesktopClarificationAnswer[]) => runSessionControl(() => answerDesktopClarification(session.context.matterRef, requestId, answers)), onExpandKnowledgeScope: (connectorId) => expandConnectorKnowledgeScope(connectorId, readoutKnowledge) })}
+          busy={busy} uncertain={uncertain} hasSession={activeSessionBound}
+          {...(activeSessionBound ? { canSubmit: session.canSubmit && !readOnlyOffline, submitBlocked: readOnlyOffline ? 'stream-broken' : (session.submitBlocked ?? null) } : {})}
+          executing={activeSessionBound && session.execution === 'executing'} paused={activeSessionBound && session.paused === true} contextUsage={activeSessionBound ? session.contextUsage : null} {...(state.kind === 'read' && state.localTokenLimits !== undefined ? { localTokenLimits: state.localTokenLimits } : {})} workspaceRoot={activeSessionBound ? session.context.workspaceRoot : undefined}
+          approvals={activeSessionBound ? session.approvals : null} clarifications={activeSessionBound ? session.clarifications : null} {...(state.kind === 'read' && state.usage !== undefined ? { usage: state.usage } : {})} onOpenBilling={() => navigate('用量与账单')} onDockSettled={() => refreshNow()}
+          {...(activeSessionBound ? { onAnswerApproval: (requestId, outcome, grantScopes, capabilityLease) => runSessionControl(() => answerDesktopApproval(session.context.matterRef, requestId, outcome, grantScopes, capabilityLease)), onWithdrawApproval: (requestId) => runSessionControl(() => withdrawDesktopApproval(session.context.matterRef, requestId)), onAnswerClarification: (requestId, answers: readonly DesktopClarificationAnswer[]) => runSessionControl(() => answerDesktopClarification(session.context.matterRef, requestId, answers)), onExpandKnowledgeScope: (connectorId) => expandConnectorKnowledgeScope(connectorId, readoutKnowledge) } : {})}
           onAction={(kind, actionOpts) => {
             if (kind === 'send' && isDraftHintNotice(notice)) setNotice('')
             return kind === 'send' && taskSurface && (session === undefined || composing) && canQuickStart
@@ -670,14 +671,14 @@ export function DesktopPage({
           {...(state.kind === 'read' && state.sessionPlanMode !== undefined ? { sessionPlanMode: state.sessionPlanMode } : {})}
           {...(state.kind === 'read' && state.attachments !== undefined ? { attachments: state.attachments } : {})}
           {...(state.kind === 'read' && state.artifacts !== undefined ? { observedArtifactCount: state.artifacts.cards.length } : {})}
-          {...(session?.plans?.state === 'read' ? { acceptedPlanStepCount: session.plans.plans.filter((p) => p.state === 'accepted').reduce((acc, p) => acc + p.steps.length, 0) } : {})}
-          {...(session === undefined ? {} : { matterRef: session.context.matterRef, queue: session.queue, sessionCommands: session.commands, sessionGoal: session.goal })} sessionColumn={taskSurface && session !== undefined && !composing}
+          {...(activeSessionBound && session.plans?.state === 'read' ? { acceptedPlanStepCount: session.plans.plans.filter((p) => p.state === 'accepted').reduce((acc, p) => acc + p.steps.length, 0) } : {})}
+          {...(activeSessionBound ? { matterRef: session.context.matterRef, queue: session.queue, sessionCommands: session.commands, sessionGoal: session.goal } : {})} sessionColumn={taskSurface && activeSessionBound}
           onAddWorkspace={workspacePick.addWorkspaceFolder} pendingWorkspace={workspacePick.pendingWorkspace} onClearWorkspacePick={workspacePick.clearWorkspacePick}
           activeExpert={activeExpert} {...(expertRoster === undefined ? {} : { expertRoster })} {...(readoutKnowledge === undefined ? {} : { readoutKnowledge })} pendingKnowledgeBaseIds={pendingKbIds} pendingKnowledgeExcludedBaseIds={pendingKbExcludedIds} onTogglePendingKnowledgeBase={togglePendingKb} onClearPendingKnowledgeBaseIds={clearPendingKb}
           onClearExpert={() => setActiveExpert(null)} onPickExpert={(expert) => setActiveExpert(expert)} onRefreshState={() => refreshNow()}
           {...(state.kind === 'read' && state.runtimeCapabilities?.state === 'read' ? { sandboxMode: state.runtimeCapabilities.sandboxMode } : {})}
           onOpenConnectors={() => { setExtensionsInitialTab('连接器'); setPage('扩展') }}
-          {...(session !== undefined && !composing ? { onForkWithSummary: () => { const summary = `【承接任务：${session.title}】\n${draft.trim()}`; setActiveExpert(null); setComposeNew(true); setPage('新任务'); changeDraft(summary); setNotice('已带摘要新建任务，可重新选择专家与工作区。'); setFocusTaskInput((n) => n + 1) } } : {})} /> : null}
+          {...(activeSessionBound ? { onForkWithSummary: () => { const summary = `【承接任务：${session.title}】\n${draft.trim()}`; setActiveExpert(null); setComposeNew(true); setPage('新任务'); changeDraft(summary); setNotice('已带摘要新建任务，可重新选择专家与工作区。'); setFocusTaskInput((n) => n + 1) } } : {})} /> : null}
       </div>
       <DesktopShellOverlays
         state={state}

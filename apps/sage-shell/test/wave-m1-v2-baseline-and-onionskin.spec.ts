@@ -329,8 +329,11 @@ describe('Wave M1: Stitch V2 (11167952065278097692) Baseline, CSS Slimming, Mono
     expect(countLines(join(DESKTOP_ROOT, 'settings/settings-models-pane.tsx'))).toBeLessThanOrEqual(460)
 
     const composerLines = countLines(join(DESKTOP_ROOT, 'composer/desktop-composer.tsx'))
-    expect(composerLines).toBeGreaterThan(500)
+    const composerSlashLines = countLines(join(DESKTOP_ROOT, 'composer/composer-slash-commands.ts'))
+      + countLines(join(DESKTOP_ROOT, 'composer/composer-slash-dispatch.ts'))
+    expect(composerLines).toBeGreaterThan(400)
     expect(composerLines).toBeLessThanOrEqual(580)
+    expect(composerLines + composerSlashLines).toBeGreaterThan(500)
 
     expect(countLines(join(DESKTOP_ROOT, 'client/client.ts'))).toBeLessThanOrEqual(540)
     const parserLines = countLines(join(DESKTOP_ROOT, 'client/client-readout-parsers.ts'))

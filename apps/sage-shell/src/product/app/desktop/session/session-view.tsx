@@ -227,7 +227,7 @@ export function DesktopSessionView({
   const sideChatLocal = useSideChatLocalState(matterRef)
   const sideChatOpener = useRef<{ node: HTMLElement | null; matterRef: string | undefined } | null>(null)
   const stage = useArtifactStageController({ matterRef, defaultArtifactTitle: artifacts?.state === 'read' ? artifacts.cards[0]?.name : undefined })
-  const rightPane = useRightPaneCoordinator({ onExternalClose: () => { setSideChatDrawerOpen(false); if (stage.open) stage.closeStage(); onArtifactClose?.() } })
+  const rightPane = useRightPaneCoordinator({ onExternalClose: (slot) => { setSideChatDrawerOpen(false); if (stage.open) stage.closeStage(); if (slot !== 'legacy-preview') onArtifactClose?.() } })
   const openSideChat = (opener?: HTMLElement, explicitSelection?: string) => {
     if (!sideChatLocal.isCurrent()) return
     preserveScrollBeforeLayout()

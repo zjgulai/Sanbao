@@ -270,6 +270,139 @@ describe('W2-2a deterministic calculators engine, honest abstention & Host MCP w
     }
   })
 
+  it('sanitizes noisy LLM-formatted strings, stamps canonical snapshot over sanitized inputs, and rejects conflicting currencies/units', () => {
+    const noisyFreight = invokeDeterministicCalculatorTool('first_leg_dimensional_freight', {
+      currency: 'CNY',
+      unit_declarations: { length_unit: 'cm', weight_unit: 'kg' },
+      inputs: {
+        carton_length: '"60cm"',
+        carton_width: '40 cm',
+        carton_height: "'35'",
+        actual_weight_per_carton: '1.85kg',
+        carton_count: '"10箱"',
+        dimensional_divisor: '"5000"',
+        fixed_surcharge: '¥20.00',
+        rate_tiers: [{ min_weight: '0kg', max_weight: null, rate_per_unit_weight: '"¥38/kg"' }],
+      },
+    })
+    expect(noisyFreight.ok).toBe(true)
+    if (!noisyFreight.ok) return
+    expect(noisyFreight.invocation.verdict).toBe('PASS')
+    expect(noisyFreight.invocation.inputs).toEqual({
+      carton_length: '60',
+      carton_width: '40',
+      carton_height: '35',
+      actual_weight_per_carton: '1.85',
+      carton_count: 10,
+      dimensional_divisor: '5000',
+      fixed_surcharge: '20.00',
+      rate_tiers: [{ min_weight: '0', max_weight: null, rate_per_unit_weight: '38' }],
+    })
+    expect(validateDeterministicCalculatorInvocation(noisyFreight.invocation)).toMatchObject({ ok: true })
+
+    // Missing sentinels inside quotes trigger honest INDETERMINATE_MISSING_INPUT without failing validation.
+    const missingSentinel = invokeDeterministicCalculatorTool('first_leg_dimensional_freight', {
+      currency: 'CNY',
+      unit_declarations: { length_unit: 'cm', weight_unit: 'kg' },
+      inputs: {
+        carton_length: '"—"',
+        carton_width: '"null"',
+        carton_height: '"N/A"',
+        actual_weight_per_carton: '1.85kg',
+        carton_count: '10',
+        dimensional_divisor: '"5000"',
+        rate_tiers: [{ min_weight: '0', max_weight: null, rate_per_unit_weight: '38/kg' }],
+      },
+    })
+    expect(missingSentinel.ok).toBe(true)
+    if (missingSentinel.ok) {
+      expect(missingSentinel.invocation.verdict).toBe('INDETERMINATE_MISSING_INPUT')
+      expect(missingSentinel.missing_inputs).toEqual(['carton_length', 'carton_width', 'carton_height'])
+      expect(missingSentinel.invocation.outputs).toBeNull()
+    }
+
+    // Noisy 1688 procurement quote with integer unit suffixes and currency prefix.
+    const noisyQuote = invokeDeterministicCalculatorTool('tiered_1688_procurement_quote', {
+      currency: 'CNY',
+      unit_declarations: { quantity_unit: 'piece' },
+      inputs: {
+        order_qty: '500件',
+        moq: '500pcs',
+        mold_or_setup_fee: '100元',
+        domestic_freight_fee: '¥50.00',
+        price_brackets: [{ min_qty: '1件', max_qty: '1000pcs', unit_price: '"¥19.99"' }],
+      },
+    })
+    expect(noisyQuote.ok).toBe(true)
+    if (noisyQuote.ok) {
+      expect(noisyQuote.invocation.verdict).toBe('PASS')
+      expect(noisyQuote.invocation.inputs.order_qty).toBe(500)
+      expect(noisyQuote.invocation.inputs.moq).toBe(500)
+      expect(validateDeterministicCalculatorInvocation(noisyQuote.invocation)).toMatchObject({ ok: true })
+    }
+
+    // Noisy percentage suffix on min_target_margin_pct and matching USD prefix/suffix.
+    const noisyMargin = invokeDeterministicCalculatorTool('gross_margin_breakeven_roas', {
+      currency: 'USD',
+      unit_declarations: { quantity_unit: 'piece' },
+      inputs: {
+        selling_price: '$49.90',
+        landed_cogs: '14.50 USD',
+        platform_referral_fee: '"7.49"',
+        fulfillment_fee: 'USD 5.41',
+        return_reserve: '2.50',
+        min_target_margin_pct: '35%',
+      },
+    })
+    expect(noisyMargin.ok).toBe(true)
+    if (noisyMargin.ok) expect(noisyMargin.invocation.verdict).toBe('PASS')
+
+    // Conflicting currency and conflicting unit must stay unstripped and fail closed.
+    const currencyConflict = invokeDeterministicCalculatorTool('gross_margin_breakeven_roas', {
+      currency: 'USD',
+      unit_declarations: { quantity_unit: 'piece' },
+      inputs: {
+        selling_price: '¥49.90',
+        landed_cogs: '14.50',
+        platform_referral_fee: '7.49',
+        fulfillment_fee: '5.41',
+        return_reserve: '2.50',
+        min_target_margin_pct: '35',
+      },
+    })
+    expect(currencyConflict).toMatchObject({ ok: false, code: 'INVALID_INPUT_VALUE' })
+
+    const unitConflict = invokeDeterministicCalculatorTool('first_leg_dimensional_freight', {
+      currency: 'CNY',
+      unit_declarations: { length_unit: 'cm', weight_unit: 'kg' },
+      inputs: {
+        carton_length: '60mm',
+        carton_width: '40',
+        carton_height: '35',
+        actual_weight_per_carton: '1.85',
+        carton_count: 10,
+        dimensional_divisor: '5000',
+        rate_tiers: [{ min_weight: '0', max_weight: null, rate_per_unit_weight: '38' }],
+      },
+    })
+    expect(unitConflict).toMatchObject({ ok: false, code: 'INVALID_INPUT_VALUE' })
+
+    const weightRateUnitConflict = invokeDeterministicCalculatorTool('first_leg_dimensional_freight', {
+      currency: 'CNY',
+      unit_declarations: { length_unit: 'cm', weight_unit: 'kg' },
+      inputs: {
+        carton_length: '60',
+        carton_width: '40',
+        carton_height: '35',
+        actual_weight_per_carton: '1.85',
+        carton_count: 10,
+        dimensional_divisor: '5000',
+        rate_tiers: [{ min_weight: '0', max_weight: null, rate_per_unit_weight: '38/lb' }],
+      },
+    })
+    expect(weightRateUnitConflict).toMatchObject({ ok: false, code: 'INVALID_INPUT_VALUE' })
+  })
+
   describe.skipIf(!soulAvailable)('sage-deterministic-calculators-v1 shared golden fixtures (7 positive + 7 negative, Epoch v1.2)', () => {
     const schema = JSON.parse(readFileSync(SCHEMA_PATH, 'utf8')) as {
       readonly contract_version: string
