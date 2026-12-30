@@ -471,7 +471,7 @@ export function DesktopPage({
       onNewInWorkspace={newTaskInWorkspace}
       onMatterAction={createSidebarMatterAction(refreshNow)} onMatterBatch={createSidebarMatterBatch(refreshNow)} />
     <main className="product-surface" aria-label="Sage 桌面">
-      <div className="home-page">
+      <div className="home-page" data-home-welcome={homeGuideVisible ? 'true' : undefined}>
         {showHomeUpdaterFloat
           ? <div className="home-updater-float"><ToplineUpdaterPill updater={activeUpdater} onOpenAbout={() => { setSettingsInitialPane('about'); setPage('账号与设置') }} /></div>
           : null}

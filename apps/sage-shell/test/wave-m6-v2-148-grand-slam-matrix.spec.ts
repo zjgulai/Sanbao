@@ -952,7 +952,10 @@ describe('Wave M6 (ADR-0697): 148/148 Stitch V2 grand slam coverage, 120-combo m
       } else if (screen.code === '55b') {
         readinessPredicates.push('document.querySelector("[data-surface=\\"55b\\"]") !== null')
       } else {
-        readinessPredicates.push('document.querySelector(".product-sidebar") !== null')
+        readinessPredicates.push(
+          'document.querySelector(".product-sidebar") !== null',
+          'document.querySelector(\'.sage-desktop[data-desktop-read]:not([data-desktop-read="loading"])\') !== null',
+        )
       }
       if (DRAWER_CODES.has(screen.code)) {
         readinessPredicates.push(

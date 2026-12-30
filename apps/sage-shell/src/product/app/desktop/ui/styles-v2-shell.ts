@@ -19,7 +19,7 @@ export const SAGE_V2_SHELL_CSS: string = `
 .product-sidebar .sidebar-badge { margin-left: auto; background: transparent; border: 0; padding: 0; min-width: 0; height: auto; color: var(--sage-faint); font-size: var(--sage-fs-sm); font-weight: 500; font-variant-numeric: tabular-nums; }
 .sidebar-group-label, .sidebar-label { font-size: 11.5px; letter-spacing: 0.04em; }
 .home-page { flex: 1 1 auto; min-height: 0; height: 100%; overflow-y: auto; position: relative; }
-.home-page:has(.welcome-content.sg-home) { height: 100dvh; max-height: 100dvh; overflow-y: auto; justify-content: safe center; gap: 8px; padding: 48px 0 24px; box-sizing: border-box; }
+.home-page[data-home-welcome="true"] { height: 100dvh; max-height: 100dvh; overflow-y: auto; justify-content: safe center; gap: 8px; padding: 48px 0 24px; box-sizing: border-box; }
 .home-page:has(.welcome-content.sg-home) .welcome-content.sg-home > .welcome-suggestions { margin-top: 4px; }
 .home-page:has(.welcome-content.sg-home) .welcome-heading { margin-bottom: 4px; }
 .home-updater-float { position: absolute; top: 12px; right: 16px; z-index: 10; display: inline-flex; align-items: center; -webkit-app-region: no-drag; }
