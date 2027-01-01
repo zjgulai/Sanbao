@@ -2,6 +2,14 @@
 
 本项目遵循语义化版本，版本号 = git tag = 打包版本（1.x 序列；历史 v0.1.0 视为早期实验）。
 
+## [0.4.3] - 2027-01-01
+
+Sage 0.4.3 是面向 macOS Apple Silicon（`arm64`）的正式双公证发布版本。安装包为 `Sage-0.4.3-arm64.dmg`，自动更新包为 `Sage-0.4.3-mac.zip` 与 `latest-mac.json`。
+
+- **根治 D-72 并发多请求撤销透传竞态**：引入按 `RootEligibility` 与 `TokenVault` 隔离的有界 8 代撤销账本，封堵 `readStoreWorkflows` 与 `readAccountBoundCommerce` 内层 `401` 漏口，确保并发多请求撤销时始终透传 `desktop-token-revoked`，不再降级为 `cloud-generation-stale`、`cloud-session-stale`、`cloud-unreachable` 或 `token_expired`，且零自动 `401` 重试。
+- **修复 `#sage-account-menu` 展开自动刷新与 `[重新登录 Sage 账号]` 即时呈现**：统一跨页失效事件同步并保留已登录外壳（避免清空凭证后误跳回登录页），在菜单展开时启用登录态、失效零重试风暴、在途防重叠与 `1500ms` 节流四重防 `401` 风暴护栏。
+- **延续 Epoch 1.6 契约与双公证分发基线**：保持三仓 Contract Epoch `1.6`（`51/51`）锁步校验、Developer ID（`KUCMBTLGS8`）签名与 Apple 官方双公证装订。
+
 ## [0.4.2] - 2027-01-01
 
 Sage 0.4.2 是面向 macOS Apple Silicon（`arm64`）的正式双公证发布版本。安装包为 `Sage-0.4.2-arm64.dmg`，自动更新包为 `Sage-0.4.2-mac.zip` 与 `latest-mac.json`。
