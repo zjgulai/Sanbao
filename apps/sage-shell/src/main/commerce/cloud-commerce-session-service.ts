@@ -58,6 +58,146 @@ function projectRunReadOutcome(outcome: { readonly state: 'read'; readonly data:
 
 export const cloudRefusal = (code: string): Response => Response.json({ state: 'refused', code })
 
+const MAX_REVOKED_CLOUD_ENTRIES = 8
+type RevokedCloudReason = 'desktop-token-revoked'
+
+interface CloudRevocationLedger {
+  readonly revokedGenerationReasons: Map<number, RevokedCloudReason>
+  readonly revokedSessionReasons: Map<string, RevokedCloudReason>
+  stickyPostRevocation: boolean
+}
+
+const rootRevocationLedgers = new WeakMap<RootEligibility, CloudRevocationLedger>()
+const vaultRevocationLedgers = new WeakMap<TokenVault, CloudRevocationLedger>()
+
+function setBoundedRevocationEntry<K>(map: Map<K, RevokedCloudReason>, key: K): void {
+  if (map.has(key)) map.delete(key)
+  map.set(key, 'desktop-token-revoked')
+  while (map.size > MAX_REVOKED_CLOUD_ENTRIES) {
+    const oldest = map.keys().next()
+    if (oldest.done) break
+    map.delete(oldest.value)
+  }
+}
+
+function getRevocationLedger(
+  rootEligibility: RootEligibility | undefined,
+  vault: TokenVault | undefined,
+): CloudRevocationLedger | null {
+  if (rootEligibility !== undefined) {
+    const byRoot = rootRevocationLedgers.get(rootEligibility)
+    if (byRoot !== undefined) return byRoot
+  }
+  if (vault !== undefined) {
+    const byVault = vaultRevocationLedgers.get(vault)
+    if (byVault !== undefined) return byVault
+  }
+  return null
+}
+
+function getOrCreateRevocationLedger(
+  rootEligibility: RootEligibility | undefined,
+  vault: TokenVault | undefined,
+): CloudRevocationLedger | null {
+  if (rootEligibility !== undefined) {
+    const existing = rootRevocationLedgers.get(rootEligibility)
+    if (existing !== undefined) {
+      if (vault !== undefined && !vaultRevocationLedgers.has(vault)) {
+        vaultRevocationLedgers.set(vault, existing)
+      }
+      return existing
+    }
+  }
+  if (vault !== undefined) {
+    const existing = vaultRevocationLedgers.get(vault)
+    if (existing !== undefined) {
+      if (rootEligibility !== undefined && !rootRevocationLedgers.has(rootEligibility)) {
+        rootRevocationLedgers.set(rootEligibility, existing)
+      }
+      return existing
+    }
+  }
+  if (rootEligibility === undefined && vault === undefined) return null
+  const created: CloudRevocationLedger = {
+    revokedGenerationReasons: new Map<number, RevokedCloudReason>(),
+    revokedSessionReasons: new Map<string, RevokedCloudReason>(),
+    stickyPostRevocation: false,
+  }
+  if (rootEligibility !== undefined) rootRevocationLedgers.set(rootEligibility, created)
+  if (vault !== undefined) vaultRevocationLedgers.set(vault, created)
+  return created
+}
+
+export function recordRevokedCloudGeneration(
+  rootEligibility: RootEligibility | undefined,
+  vault: TokenVault | undefined,
+  outgoingGeneration: number | null,
+  sessionRef?: string | null,
+): void {
+  const ledger = getOrCreateRevocationLedger(rootEligibility, vault)
+  if (ledger === null) return
+  if (outgoingGeneration !== null) {
+    setBoundedRevocationEntry(ledger.revokedGenerationReasons, outgoingGeneration)
+  }
+  const currentLease = typeof vault?.sessionLease === 'function' ? vault.sessionLease() : null
+  const effectiveSessionRef = typeof sessionRef === 'string' && sessionRef !== ''
+    ? sessionRef
+    : (sessionRef === undefined ? (currentLease?.sessionRef ?? null) : null)
+  if (effectiveSessionRef !== null && effectiveSessionRef !== '') {
+    setBoundedRevocationEntry(ledger.revokedSessionReasons, effectiveSessionRef)
+    if (currentLease !== null && currentLease.sessionRef === effectiveSessionRef) {
+      setBoundedRevocationEntry(ledger.revokedSessionReasons, `${String(currentLease.epoch)}:${effectiveSessionRef}`)
+    }
+  }
+  ledger.stickyPostRevocation = true
+}
+
+export function clearRevokedCloudReasonIfNewSession(
+  rootEligibility: RootEligibility | undefined,
+  vault: TokenVault | undefined,
+): void {
+  const ledger = getRevocationLedger(rootEligibility, vault)
+  if (ledger === null) return
+  const currentLease = typeof vault?.sessionLease === 'function' ? vault.sessionLease() : null
+  if (currentLease === null) return
+  const leaseKey = `${String(currentLease.epoch)}:${currentLease.sessionRef}`
+  if (
+    ledger.revokedSessionReasons.has(currentLease.sessionRef)
+    || ledger.revokedSessionReasons.has(leaseKey)
+  ) {
+    return
+  }
+  ledger.revokedGenerationReasons.clear()
+  ledger.revokedSessionReasons.clear()
+  ledger.stickyPostRevocation = false
+}
+
+export function lookupRevokedCloudReason(
+  rootEligibility: RootEligibility | undefined,
+  vault: TokenVault | undefined,
+  observedGeneration?: number | null,
+  sessionRef?: string | null,
+): RevokedCloudReason | null {
+  const ledger = getRevocationLedger(rootEligibility, vault)
+  if (ledger === null) return null
+  const currentLease = typeof vault?.sessionLease === 'function' ? vault.sessionLease() : null
+  if (typeof sessionRef === 'string' && sessionRef !== '') {
+    if (ledger.revokedSessionReasons.has(sessionRef)) return 'desktop-token-revoked'
+    if (currentLease !== null && currentLease.sessionRef === sessionRef) {
+      if (ledger.revokedSessionReasons.has(`${String(currentLease.epoch)}:${sessionRef}`)) {
+        return 'desktop-token-revoked'
+      }
+    }
+  }
+  if (observedGeneration !== undefined && observedGeneration !== null && ledger.revokedGenerationReasons.has(observedGeneration)) {
+    return 'desktop-token-revoked'
+  }
+  if (ledger.stickyPostRevocation && currentLease === null) {
+    return 'desktop-token-revoked'
+  }
+  return null
+}
+
 const WEBSITE_SECTION_PATHS: Readonly<Record<CloudCommerceWebsiteSection, string>> = {
   'account-activate': '/pages/auth.html?return=%2Fstore%2F',
   'billing-credits': '/pages/billing.html#credits',
@@ -164,8 +304,44 @@ interface BootstrapGateState {
 
 export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps) {
   const pending = new Set<AbortController>()
+  const revokedGenerationReasons = new Map<number, RevokedCloudReason>()
+  const revokedLeaseKeys = new Map<string, RevokedCloudReason>()
   let bootstrapGate: BootstrapGateState | null = null
   const leaseKeyOf = (lease: VaultLease): string => `${String(lease.epoch)}:${lease.sessionRef}`
+  const recordRevocation = (generation: number, lease: VaultLease): void => {
+    setBoundedRevocationEntry(revokedGenerationReasons, generation)
+    setBoundedRevocationEntry(revokedLeaseKeys, leaseKeyOf(lease))
+    recordRevokedCloudGeneration(deps.rootEligibility, deps.vault, generation, lease.sessionRef)
+  }
+  const clearLocalRevocationsIfNewSession = (lease: VaultLease | null): void => {
+    if (lease === null) return
+    const leaseKey = leaseKeyOf(lease)
+    const ledger = getRevocationLedger(deps.rootEligibility, deps.vault)
+    const revokedInLedger = ledger !== null && (
+      ledger.revokedSessionReasons.has(lease.sessionRef)
+      || ledger.revokedSessionReasons.has(leaseKey)
+    )
+    if (revokedLeaseKeys.has(leaseKey) || revokedInLedger) return
+    if (revokedGenerationReasons.size > 0 || revokedLeaseKeys.size > 0) {
+      revokedGenerationReasons.clear()
+      revokedLeaseKeys.clear()
+    }
+    clearRevokedCloudReasonIfNewSession(deps.rootEligibility, deps.vault)
+  }
+  const revokedReasonFor = (generation: number, lease: VaultLease): RevokedCloudReason | null =>
+    revokedGenerationReasons.get(generation)
+    ?? revokedLeaseKeys.get(leaseKeyOf(lease))
+    ?? lookupRevokedCloudReason(deps.rootEligibility, deps.vault, generation, lease.sessionRef)
+  const catchFreshnessRefusal = (
+    generation: number,
+    lease: VaultLease,
+    signal: AbortSignal,
+  ): 'cloud-generation-stale' | 'cloud-session-stale' | null => {
+    if (deps.rootEligibility.admit(generation).state !== 'admitted') return 'cloud-generation-stale'
+    const stillCurrent = sameLease(lease)
+    if (!stillCurrent || signal.aborted) return 'cloud-session-stale'
+    return null
+  }
   const ensureBootstrapGate = (lease: VaultLease): BootstrapGateState => {
     const key = leaseKeyOf(lease)
     if (bootstrapGate === null || bootstrapGate.key !== key) {
@@ -309,6 +485,21 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
       : Response.json({ state: 'refused', code: fallbackCode, cacheState: 'empty-unreachable' })
   }
 
+  const revokedResponseForRead = (resource: CloudCommerceRequest['resource']): Response => {
+    if (resource === 'billing-accounts' && billingStore !== undefined) {
+      return Response.json({
+        state: 'read',
+        code: 'desktop-token-revoked',
+        data: billingStore.readProjection({
+          includeEmpty: true,
+          syncState: 'auth_error',
+          syncErrorKind: 'desktop-token-revoked',
+        }),
+      })
+    }
+    return cloudRefusal('desktop-token-revoked')
+  }
+
   return {
     cancelPending() {
       abortPending()
@@ -318,6 +509,7 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
       return purgeResidueNow(reason)
     },
     async read(request: CloudCommerceRequest): Promise<Response> {
+      clearLocalRevocationsIfNewSession(deps.vault.sessionLease())
       if (request.resource === 'store-access-plan-pending') {
         if (deps.accessPlanHandlers === undefined) return cloudRefusal('cloud-not-configured')
         if (deps.rootEligibility.current() === null) return cloudRefusal('cloud-root-closed')
@@ -352,12 +544,22 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
         return cloudRefusal(config.code)
       }
       const root = deps.rootEligibility.current()
-      if (root === null) return cloudRefusal('cloud-root-closed')
+      if (root === null) {
+        if (lookupRevokedCloudReason(deps.rootEligibility, deps.vault, null, null) === 'desktop-token-revoked'
+          && request.resource !== 'store-workflows') {
+          return revokedResponseForRead(request.resource)
+        }
+        return cloudRefusal('cloud-root-closed')
+      }
       const lease = deps.vault.sessionLease()
       const identitySession = deps.vault.identitySession()
       const identity = identitySession?.identityHandle
       const material = deps.vault.refreshMaterial()
       if (lease === null || identity === undefined || identitySession?.issuer === 'urn:sage:local-byok' || !material?.accessToken) {
+        if (lease === null && request.resource !== 'store-workflows'
+          && lookupRevokedCloudReason(deps.rootEligibility, deps.vault, null, null) === 'desktop-token-revoked') {
+          return revokedResponseForRead(request.resource)
+        }
         if (request.resource === 'store-workflows') {
           return readPublicWorkflowsFallback(config.baseUrl, 'cloud-signed-out')
         }
@@ -368,9 +570,13 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
         return cloudRefusal('cloud-signed-out')
       }
       const controller = new AbortController(); pending.add(controller)
+      let bootstrapOutcome: CloudResult<CloudAccount> | null = null
       try {
         const fresh = await deps.identitySessions.ensureFresh()
         if (fresh.state !== 'fresh') {
+          if (revokedReasonFor(root.generation, lease) !== null) {
+            return revokedResponseForRead(request.resource)
+          }
           const staleCode = fresh.code ?? 'cloud-signed-out'
           if (request.resource === 'store-workflows') {
             return readPublicWorkflowsFallback(config.baseUrl, staleCode)
@@ -381,8 +587,16 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
           }
           return cloudRefusal(staleCode)
         }
-        if (deps.rootEligibility.admit(root.generation).state !== 'admitted') return cloudRefusal('cloud-generation-stale')
-        if (!sameLease(lease) || deps.vault.identitySession()?.identityHandle !== identity || controller.signal.aborted) return cloudRefusal('cloud-session-stale')
+        if (deps.rootEligibility.admit(root.generation).state !== 'admitted') {
+          return revokedReasonFor(root.generation, lease) !== null
+            ? revokedResponseForRead(request.resource)
+            : cloudRefusal('cloud-generation-stale')
+        }
+        if (!sameLease(lease) || deps.vault.identitySession()?.identityHandle !== identity || controller.signal.aborted) {
+          return revokedReasonFor(root.generation, lease) !== null
+            ? revokedResponseForRead(request.resource)
+            : cloudRefusal('cloud-session-stale')
+        }
         const sharedDeps = clientDeps(config.baseUrl, controller.signal, lease)
         const client = createCloudCommerceClient(sharedDeps)
         const store = createDesktopStoreClient(sharedDeps)
@@ -407,7 +621,6 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
           })
         }
 
-        let bootstrapOutcome: CloudResult<CloudAccount> | null = null
         const existingProj = billingStore?.readProjection() ?? null
         const isUnhydrated = existingProj === null || existingProj.syncErrorKind === 'website_unlinked'
         if (
@@ -437,6 +650,8 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
                   }
                   gate.lastActivationUrl = outcome.activationUrl
                   billingStore?.recordWebsiteUnlinked?.(outcome.activationUrl)
+                } else if (outcome.code === 'desktop-token-revoked') {
+                  recordRevocation(root.generation, lease)
                 }
               }
               return outcome
@@ -448,8 +663,16 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
           }
           bootstrapOutcome = await gate.inflight
           const bootstrapGeneration = root.generation
-          if (deps.rootEligibility.admit(bootstrapGeneration).state !== 'admitted') return cloudRefusal('cloud-generation-stale')
-          if (controller.signal.aborted || !sameLease(lease)) return cloudRefusal('cloud-session-stale')
+          if (deps.rootEligibility.admit(bootstrapGeneration).state !== 'admitted') {
+            return revokedReasonFor(bootstrapGeneration, lease) !== null
+              ? revokedResponseForRead(request.resource)
+              : cloudRefusal('cloud-generation-stale')
+          }
+          if (controller.signal.aborted || !sameLease(lease)) {
+            return revokedReasonFor(bootstrapGeneration, lease) !== null
+              ? revokedResponseForRead(request.resource)
+              : cloudRefusal('cloud-session-stale')
+          }
           if (bootstrapOutcome.state === 'refused' && bootstrapOutcome.code === 'desktop-account-not-linked') {
             if (request.resource === 'account') return Response.json(bootstrapOutcome)
             const unlinked: BootstrapUnlinkedState = {
@@ -459,10 +682,15 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
             return shortCircuitUnlinked(unlinked)
           }
           if (bootstrapOutcome.state === 'refused' && isDesktopSessionAuthRefusal(bootstrapOutcome.code)) {
+            if (bootstrapOutcome.code === 'desktop-token-revoked') {
+              recordRevocation(bootstrapGeneration, lease)
+              invalidateCloudSession(lease, 'token-revoked')
+              return revokedResponseForRead(request.resource)
+            }
             const honest = request.resource === 'billing-accounts' && billingStore !== undefined
               ? { state: 'read' as const, data: billingStore.readProjection({ syncState: 'auth_error', syncErrorKind: 'token_expired' }) }
               : bootstrapOutcome
-            invalidateCloudSession(lease, bootstrapOutcome.code === 'desktop-token-revoked' ? 'token-revoked' : undefined)
+            invalidateCloudSession(lease)
             return Response.json(honest)
           }
         }
@@ -523,14 +751,27 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
         } else {
           result = await readAccountBoundCommerce(client, store, billingStore, request)
         }
-        if (deps.rootEligibility.admit(root.generation).state !== 'admitted') return cloudRefusal('cloud-generation-stale')
-        if (!sameLease(lease) || controller.signal.aborted) return cloudRefusal('cloud-session-stale')
+        if (deps.rootEligibility.admit(root.generation).state !== 'admitted') {
+          return revokedReasonFor(root.generation, lease) !== null
+            ? revokedResponseForRead(request.resource)
+            : cloudRefusal('cloud-generation-stale')
+        }
+        if (!sameLease(lease) || controller.signal.aborted) {
+          return revokedReasonFor(root.generation, lease) !== null
+            ? revokedResponseForRead(request.resource)
+            : cloudRefusal('cloud-session-stale')
+        }
         const refusal = refusalCodeOfOutcome(result)
         if (refusal !== null && isDesktopSessionAuthRefusal(refusal)) {
+          if (refusal === 'desktop-token-revoked') {
+            recordRevocation(root.generation, lease)
+            invalidateCloudSession(lease, 'token-revoked')
+            return revokedResponseForRead(request.resource)
+          }
           const honest = request.resource === 'billing-accounts' && billingStore !== undefined
             ? { state: 'read' as const, data: billingStore.readProjection({ syncState: 'auth_error', syncErrorKind: 'token_expired' }) }
             : result
-          invalidateCloudSession(lease, refusal === 'desktop-token-revoked' ? 'token-revoked' : undefined)
+          invalidateCloudSession(lease)
           return Response.json(honest)
         }
         if (refusal !== null && isUpgradeRequiredRefusal(refusal) && request.resource === 'billing-accounts' && billingStore !== undefined) {
@@ -538,6 +779,19 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
         }
         return Response.json(result)
       } catch {
+        if (revokedReasonFor(root.generation, lease) !== null) {
+          return revokedResponseForRead(request.resource)
+        }
+        if (bootstrapOutcome !== null && bootstrapOutcome.state === 'refused' && isDesktopSessionAuthRefusal(bootstrapOutcome.code)) {
+          if (bootstrapOutcome.code === 'desktop-token-revoked') {
+            recordRevocation(root.generation, lease)
+            invalidateCloudSession(lease, 'token-revoked')
+            return revokedResponseForRead(request.resource)
+          }
+          return cloudRefusal(bootstrapOutcome.code)
+        }
+        const catchRefusal = catchFreshnessRefusal(root.generation, lease, controller.signal)
+        if (catchRefusal !== null) return cloudRefusal(catchRefusal)
         if (request.resource === 'store-workflows') {
           const cached = catalogStore?.readCachedCatalog('cloud-unreachable') ?? null
           return cached !== null
@@ -549,6 +803,7 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
       finally { pending.delete(controller) }
     },
     async action(action: CloudCommerceAction): Promise<Response> {
+      clearLocalRevocationsIfNewSession(deps.vault.sessionLease())
       if ((action.action === 'operation-retry' || action.action === 'operation-reconcile')
         && deps.localOperationRecovery?.handles(action.operationId)) {
         const localOutcome = action.action === 'operation-retry'
@@ -593,7 +848,12 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
         return Response.json({ state: 'read', data: projection })
       }
       const root = deps.rootEligibility.current()
-      if (root === null) return cloudRefusal('cloud-root-closed')
+      if (root === null) {
+        if (lookupRevokedCloudReason(deps.rootEligibility, deps.vault, null, null) === 'desktop-token-revoked') {
+          return cloudRefusal('desktop-token-revoked')
+        }
+        return cloudRefusal('cloud-root-closed')
+      }
       const config = resolveApiConfig()
       const lease = deps.vault.sessionLease()
       const identitySession = deps.vault.identitySession()
@@ -604,6 +864,10 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
         || identitySession?.issuer === 'urn:sage:local-byok'
         || !material?.accessToken
       if (!config.ok || signedOutOrLocal) {
+        if (config.ok && lease === null && action.action !== 'store-signup'
+          && lookupRevokedCloudReason(deps.rootEligibility, deps.vault, null, null) === 'desktop-token-revoked') {
+          return cloudRefusal('desktop-token-revoked')
+        }
         if (action.action === 'store-signup' && catalogStore !== undefined) {
           const queued = catalogStore.queueLocalSignup({
             workflow: action.workflow,
@@ -617,6 +881,9 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
       try {
         const fresh = await deps.identitySessions.ensureFresh()
         if (fresh.state !== 'fresh') {
+          if (revokedReasonFor(root.generation, lease) !== null) {
+            return cloudRefusal('desktop-token-revoked')
+          }
           if (action.action === 'store-signup' && catalogStore !== undefined) {
             const queued = catalogStore.queueLocalSignup({
               workflow: action.workflow,
@@ -626,8 +893,12 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
           }
           return cloudRefusal(fresh.code ?? 'cloud-signed-out')
         }
-        if (deps.rootEligibility.admit(root.generation).state !== 'admitted') return cloudRefusal('cloud-generation-stale')
-        if (!sameLease(lease) || deps.vault.identitySession()?.identityHandle !== identity || controller.signal.aborted) return cloudRefusal('cloud-session-stale')
+        if (deps.rootEligibility.admit(root.generation).state !== 'admitted') {
+          return cloudRefusal(revokedReasonFor(root.generation, lease) ?? 'cloud-generation-stale')
+        }
+        if (!sameLease(lease) || deps.vault.identitySession()?.identityHandle !== identity || controller.signal.aborted) {
+          return cloudRefusal(revokedReasonFor(root.generation, lease) ?? 'cloud-session-stale')
+        }
         const depsForCloud = clientDeps(config.baseUrl, controller.signal, lease)
         const store = createDesktopStoreClient(depsForCloud)
         const refreshCreditsAfterMutation = async (): Promise<void> => {
@@ -661,14 +932,28 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
         } else {
           result = await performCustomOrStoreAction(store, billingStore, storeFilesHelper, action, controller.signal, refreshCreditsAfterMutation)
         }
-        if (deps.rootEligibility.admit(root.generation).state !== 'admitted') return cloudRefusal('cloud-generation-stale')
-        if (!sameLease(lease) || controller.signal.aborted) return cloudRefusal('cloud-session-stale')
+        if (deps.rootEligibility.admit(root.generation).state !== 'admitted') {
+          return cloudRefusal(revokedReasonFor(root.generation, lease) ?? 'cloud-generation-stale')
+        }
+        if (!sameLease(lease) || controller.signal.aborted) {
+          return cloudRefusal(revokedReasonFor(root.generation, lease) ?? 'cloud-session-stale')
+        }
         const refusal = refusalCodeOfOutcome(result)
         if (refusal !== null && isDesktopSessionAuthRefusal(refusal)) {
-          invalidateCloudSession(lease, refusal === 'desktop-token-revoked' ? 'token-revoked' : undefined)
+          if (refusal === 'desktop-token-revoked') {
+            recordRevocation(root.generation, lease)
+            invalidateCloudSession(lease, 'token-revoked')
+            return cloudRefusal('desktop-token-revoked')
+          }
+          invalidateCloudSession(lease)
         }
         return Response.json(result)
       } catch {
+        if (revokedReasonFor(root.generation, lease) !== null) {
+          return cloudRefusal('desktop-token-revoked')
+        }
+        const catchRefusal = catchFreshnessRefusal(root.generation, lease, controller.signal)
+        if (catchRefusal !== null) return cloudRefusal(catchRefusal)
         if (action.action === 'store-signup' && catalogStore !== undefined) {
           const queued = catalogStore.queueLocalSignup({
             workflow: action.workflow,
@@ -822,6 +1107,7 @@ async function readStoreWorkflows(
       },
     }
   }
+  if (isDesktopSessionAuthRefusal(outcome.code)) return outcome
   const cached = catalogStore?.readCachedCatalog(outcome.code) ?? null
   if (cached !== null) return { state: 'read' as const, data: cached }
   return { state: 'refused' as const, code: outcome.code, cacheState: 'empty-unreachable' as const }
@@ -842,6 +1128,8 @@ async function readAccountBoundCommerce(
     const accountsRes = await store.accounts()
     if (accountsRes.state === 'read') {
       billingStore.reconcileRemoteAccounts(accountsRes.data)
+    } else if (isDesktopSessionAuthRefusal(accountsRes.code)) {
+      return accountsRes
     }
   }
   const attemptedAccountId = billingStore?.activeAccountId() ?? null

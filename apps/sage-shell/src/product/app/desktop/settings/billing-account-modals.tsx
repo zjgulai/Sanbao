@@ -374,13 +374,16 @@ export function BillingAccountStatusView({
   if (projection.syncState === 'auth_error') {
     const needsUpgrade = projection.syncErrorKind === 'upgrade_required'
     const needsWebsiteActivation = projection.syncErrorKind === 'website_unlinked'
+    const isRevoked = projection.syncErrorKind === 'desktop-token-revoked'
     const title = projection.syncErrorKind === 'signed_out'
       ? '尚未登录 Sage 云端账号'
       : needsWebsiteActivation
         ? '当前账号尚未关联官网计费账户'
         : needsUpgrade
           ? '当前桌面端版本需要升级'
-          : '云端登录已过期'
+          : isRevoked
+            ? '当前登录已在其他设备撤销，请重新登录 Sage 账号'
+            : '云端登录已过期'
     const detail = needsUpgrade
       ? '本机任务、草稿与已下载成果均不受影响；安装最新版本桌面端后即可恢复云端同步。'
       : needsWebsiteActivation

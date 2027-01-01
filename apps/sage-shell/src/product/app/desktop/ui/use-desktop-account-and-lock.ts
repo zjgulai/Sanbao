@@ -8,6 +8,12 @@ import { SAGE_REQUEST_TIMEOUT_MS } from '../../../contracts.js'
 const KNOWLEDGE_BASES_PATH = '/.sage/knowledge/bases'
 import type { DesktopBootstrapRead } from '../client/client.js'
 import { runDesktopAccountAction } from '../login-page.js'
+import {
+  CLOUD_AUTH_INVALIDATED_EVENT,
+  dispatchCloudAuthInvalidated,
+  isAuthInvalidationCode,
+  resolveProjectionAuthInvalidationCode,
+} from '../settings/cloud-account-section.js'
 
 export interface WorkspaceUnlockResult {
   readonly ok: boolean
@@ -71,11 +77,11 @@ export interface ProjectedWorkspaceLock {
   readonly hasPassphrase: boolean
 }
 
-export function isAuthInvalidationCode(code: string | null | undefined): code is string {
-  if (typeof code !== 'string' || code === '') return false
-  if (code === 'desktop-token-revoked' || code === 'desktop-bearer-required') return true
-  if (code.startsWith('desktop-token-') && code !== 'desktop-token-scope-denied') return true
-  return code.startsWith('identity-refresh-')
+export {
+  CLOUD_AUTH_INVALIDATED_EVENT,
+  dispatchCloudAuthInvalidated,
+  isAuthInvalidationCode,
+  resolveProjectionAuthInvalidationCode,
 }
 
 export function useDesktopAccountAndLock({
@@ -106,7 +112,28 @@ export function useDesktopAccountAndLock({
     if (!opts?.silent) setAccountRead({ kind: 'loading' })
     const next = await readBootstrap().catch((): DesktopBootstrapRead => ({ kind: 'unavailable', code: null }))
     if (seq !== accountReadSeqRef.current) return
-    setAccountRead(next)
+    setAccountRead((prev) => {
+      if (
+        opts?.preserveStale === true
+        && prev.kind === 'read'
+        && prev.state.auth === 'signed-in'
+        && next.kind === 'read'
+        && next.state.auth === 'signed-out'
+      ) {
+        return {
+          kind: 'read',
+          state: {
+            ...prev.state,
+            runtime: next.state.runtime,
+            theme: next.state.theme,
+            density: next.state.density,
+            identityFailure: next.state.identityFailure,
+            trialActive: next.state.trialActive,
+          },
+        }
+      }
+      return next
+    })
     if (
       !opts?.preserveStale
       && next.kind === 'read'
@@ -130,8 +157,8 @@ export function useDesktopAccountAndLock({
       setEventStaleCode(code)
       void refreshAccountRef.current({ silent: true, preserveStale: true })
     }
-    window.addEventListener('sage:cloud-auth-invalidated', onCloudAuthInvalidated)
-    return () => window.removeEventListener('sage:cloud-auth-invalidated', onCloudAuthInvalidated)
+    window.addEventListener(CLOUD_AUTH_INVALIDATED_EVENT, onCloudAuthInvalidated)
+    return () => window.removeEventListener(CLOUD_AUTH_INVALIDATED_EVENT, onCloudAuthInvalidated)
   }, [])
 
   useEffect(() => {
@@ -195,7 +222,7 @@ export function useDesktopAccountAndLock({
 
   const actOnAccount = async (action: 'login' | 'logout' | 'local-byok' | 'trial') => {
     if (accountBusy) return
-    if (action === 'login' || action === 'logout') setEventStaleCode(null)
+    if (action === 'logout' || action === 'local-byok') setEventStaleCode(null)
     await runDesktopAccountAction({ action, setAccountBusy, setLoginConverging, setNotice, withdraw, refreshAccount })
   }
 

@@ -26,7 +26,14 @@ import { Icon, SageBrandMark } from './icons.js'
 import { PortalFloatingLayer } from './portal-layer.js'
 import { explainRefusal } from './reason-copy.js'
 import type { DesktopMonitorSummary } from './sidebar-usage-entry.js'
-import { isAuthInvalidationCode } from './use-desktop-account-and-lock.js'
+import {
+  CLOUD_AUTH_INVALIDATED_EVENT,
+  dispatchCloudAuthInvalidated,
+  isAuthInvalidationCode,
+  resolveProjectionAuthInvalidationCode,
+} from './use-desktop-account-and-lock.js'
+
+export const ACCOUNT_MENU_REFRESH_THROTTLE_MS = 1_500
 
 export interface DesktopAccountState {
   readonly read: DesktopBootstrapRead | { readonly kind: 'loading' }
@@ -98,9 +105,44 @@ export function AccountEntry({
     if (nextBilling !== null) {
       setLiveBilling(nextBilling)
       setLocalByokMode(false)
-      setCloudAuthRevokedCode(null)
     }
   }, [cloudBilling, monitor?.cloudBilling])
+
+  const prevAuthStaleCodeRef = useRef<string | null | undefined>(account.authStaleCode)
+  const menuRefreshInflightRef = useRef<AbortController | null>(null)
+  const lastMenuBillingRefreshAtRef = useRef(-Infinity)
+  const reloginPendingProbeRef = useRef(false)
+  const isAuthInvalidatedRef = useRef(false)
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined
+    const onInvalidated = (event: Event): void => {
+      const rawCode = (event as CustomEvent<{ readonly code?: unknown }>).detail?.code
+      const trimmed = typeof rawCode === 'string' ? rawCode.trim() : ''
+      const code = isAuthInvalidationCode(trimmed) ? trimmed : 'desktop-token-revoked'
+      isAuthInvalidatedRef.current = true
+      setLocalByokMode(false)
+      setCloudAuthRevokedCode(code)
+    }
+    window.addEventListener(CLOUD_AUTH_INVALIDATED_EVENT, onInvalidated)
+    return () => window.removeEventListener(CLOUD_AUTH_INVALIDATED_EVENT, onInvalidated)
+  }, [])
+
+  useEffect(() => {
+    const prev = prevAuthStaleCodeRef.current
+    prevAuthStaleCodeRef.current = account.authStaleCode
+    if (isAuthInvalidationCode(account.authStaleCode)) {
+      isAuthInvalidatedRef.current = true
+      setLocalByokMode(false)
+      setCloudAuthRevokedCode(account.authStaleCode)
+    } else if (prev !== null && prev !== undefined && account.authStaleCode === null) {
+      setCloudAuthRevokedCode(null)
+      lastMenuBillingRefreshAtRef.current = -Infinity
+      reloginPendingProbeRef.current = false
+    }
+  }, [account.authStaleCode])
+
+  useEffect(() => () => { menuRefreshInflightRef.current?.abort() }, [])
 
   const authState = account.read.kind === 'read' ? account.read.state.auth : null
   const hasStaticBilling = cloudBilling !== undefined && cloudBilling !== null
@@ -131,11 +173,10 @@ export function AccountEntry({
           onRefreshStateRef.current?.()
         }
       } else if (billRes.kind === 'refused' && isAuthInvalidationCode(billRes.code)) {
+        isAuthInvalidatedRef.current = true
         setLocalByokMode(false)
         setCloudAuthRevokedCode(billRes.code)
-        if (typeof window !== 'undefined') {
-          window.dispatchEvent(new CustomEvent('sage:cloud-auth-invalidated', { detail: { code: billRes.code } }))
-        }
+        dispatchCloudAuthInvalidated(billRes.code)
       } else if (billRes.kind === 'read') {
         setLiveBilling(billRes.snapshot)
         setLocalByokMode(false)
@@ -151,24 +192,33 @@ export function AccountEntry({
       fetchDesktopCloudBilling(signal),
     ])
     if (signal?.aborted) return
-    let revokedCode: string | null = null
-    if (acctRes.kind === 'read') setLiveProjection(acctRes.projection)
-    else if (acctRes.kind === 'rate-limited' && acctRes.cachedProjection !== null) setLiveProjection(acctRes.cachedProjection)
-    else if (acctRes.kind === 'refused' && isAuthInvalidationCode(acctRes.code)) revokedCode = acctRes.code
+    let acctRevokedCode: string | null = null
+    if (acctRes.kind === 'read') {
+      setLiveProjection(acctRes.projection)
+      acctRevokedCode = resolveProjectionAuthInvalidationCode(acctRes.projection)
+    } else if (acctRes.kind === 'rate-limited' && acctRes.cachedProjection !== null) {
+      setLiveProjection(acctRes.cachedProjection)
+    } else if (acctRes.kind === 'refused' && isAuthInvalidationCode(acctRes.code)) {
+      acctRevokedCode = acctRes.code
+    }
+    let billRevokedCode: string | null = null
     if (billRes.kind === 'read') {
       setLiveBilling(billRes.snapshot)
-      setCloudAuthRevokedCode(null)
     } else if (billRes.kind === 'rate-limited' && billRes.cachedSnapshot !== null) {
       setLiveBilling(billRes.cachedSnapshot)
     } else if (billRes.kind === 'refused' && isAuthInvalidationCode(billRes.code)) {
-      revokedCode = billRes.code
+      billRevokedCode = billRes.code
     }
+    const revokedCode = acctRevokedCode === 'desktop-token-revoked' || billRevokedCode === 'desktop-token-revoked'
+      ? 'desktop-token-revoked'
+      : acctRevokedCode ?? billRevokedCode
     if (revokedCode !== null) {
+      isAuthInvalidatedRef.current = true
       setLocalByokMode(false)
       setCloudAuthRevokedCode(revokedCode)
-      if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('sage:cloud-auth-invalidated', { detail: { code: revokedCode } }))
-      }
+      dispatchCloudAuthInvalidated(revokedCode)
+    } else if (billRes.kind === 'read') {
+      setCloudAuthRevokedCode(null)
     }
   }, [])
 
@@ -295,10 +345,24 @@ export function AccountEntry({
     ?? account.authStaleCode
     ?? (identityFailure === 'identity-refresh-unavailable' || identityFailure === 'identity-refresh-rejected'
       ? identityFailure
-      : (effectiveProjection?.syncState === 'auth_error' && effectiveProjection?.syncErrorKind === 'token_expired')
-        ? 'desktop-token-revoked'
-        : null)
+      : resolveProjectionAuthInvalidationCode(effectiveProjection))
   const isAuthInvalidated = effectiveStaleCode !== null
+  isAuthInvalidatedRef.current = isAuthInvalidated
+
+  useEffect(() => {
+    if (!open || authState !== 'signed-in' || isLocalByok || account.busy) return
+    if (isAuthInvalidatedRef.current && !reloginPendingProbeRef.current) return
+    if (menuRefreshInflightRef.current !== null && !menuRefreshInflightRef.current.signal.aborted) return
+    const now = Date.now()
+    if (now - lastMenuBillingRefreshAtRef.current < ACCOUNT_MENU_REFRESH_THROTTLE_MS) return
+    lastMenuBillingRefreshAtRef.current = now
+    reloginPendingProbeRef.current = false
+    const controller = new AbortController()
+    menuRefreshInflightRef.current = controller
+    void loadMenuBilling(controller.signal).finally(() => {
+      if (menuRefreshInflightRef.current === controller) menuRefreshInflightRef.current = null
+    })
+  }, [open, authState, isLocalByok, account.busy, loadMenuBilling])
   const personalAccountName = effectiveProjection?.accounts.find((a) => a.kind === 'personal')?.displayName?.trim() || null
   const derivedPersonalFirst = personalAccountName ? (personalAccountName.split(/[·\s(（]/)[0]?.trim() || null) : null
   const profileName = rawDisplayName ?? derivedPersonalFirst
@@ -523,7 +587,12 @@ export function AccountEntry({
             disabled={account.busy} onClick={() => { close(); void account.onAction('login') }}><Icon name="user" size={18} />登录 Sage 账号</button>
         : isAuthInvalidated
           ? <button type="button" role="menuitem" className="sg-menu-item" data-account-action="relogin-sage" aria-label="重新登录 Sage 账号"
-              disabled={account.busy} onClick={() => { close(); void account.onAction('login') }}><Icon name="user" size={18} />重新登录 Sage 账号</button>
+              disabled={account.busy} onClick={() => {
+                reloginPendingProbeRef.current = true
+                lastMenuBillingRefreshAtRef.current = -Infinity
+                close()
+                void account.onAction('login')
+              }}><Icon name="user" size={18} />重新登录 Sage 账号</button>
           : account.read.kind === 'read' && account.read.state.auth === 'signed-out'
             ? <button type="button" role="menuitem" className="sg-menu-item" aria-label="登录"
                 disabled={account.busy} onClick={() => { void account.onAction('login') }}><Icon name="user" size={18} />登录</button>

@@ -29524,6 +29524,38 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0739",
+      "title": "ADR-0739 · Wave v0.4.3-Prep D-72 并发撤销收敛与侧栏账号菜单同步",
+      "status": "accepted（2027-01-01）",
+      "date": "2027-01-01",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "通过按 RootEligibility 与 TokenVault 隔离的有界（max 8）WeakMap 撤销账本、billing-account-state/store 的 desktop-token-revoked syncErrorKind 枚举以及 readStoreWorkflows/readAccountBoundCommerce 内层 401 早返回，确保并发 401 desktop-token-revoked 不降级为 cloud-generation-stale/cloud-session-stale/cloud-unreachable/token_expired 且零自动 401 重试。",
+          "constraints": [
+            "cloud-commerce-runner.ts 必须保留 callerAndFrameAdmission() 优先与两处 return admission() ?? response 锚点",
+            "非撤销态正常切根必须继续返回 cloud-generation-stale，常规 vault.signOut() 保留公开目录回退"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "在 #sage-account-menu 展开时实施 4 道守卫（登录态、失效零重试风暴、在途防重叠、1500ms 节流），跨页统一派发 sage:cloud-auth-invalidated，并在 preserveStale 刷新时保留 signed-in 外壳以即时展示 [重新登录 Sage 账号]。",
+          "constraints": [
+            "apps/sage-shell/src/product/app/desktop/ 下所有 .ts/.tsx 文件必须严格 < 800L",
+            "磁盘缓存 prop 同步不得无条件清除 active desktop-token-revoked 状态"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "新增 wave-v043-d72-concurrent-revocation.spec.tsx（6/6）并以 Tier 1 快速校验 + 13 份定向 Vitest（156/156）+ 15 项官方门禁验收，维持 product.json 0.4.2 与全部热点/冻结锚点 0 B diff，单原子提交后错峰推送 main 与快进 fix/stage2-audit-20261223。",
+          "constraints": [
+            "不升版 0.4.2、不签发 v0.4.3 标签、不运行本地 gate:strict 或 gate:full",
+            "desktop-bundle.js <= 3,635,000 B 且零 git push --force"
+          ]
+        }
+      ]
     }
   ]
 }

@@ -289,7 +289,7 @@ describe('Wave S2-Desktop protocol negotiation, revocation, voc_dataset & matter
     const revokedBody = await revokedResponse.json() as { state: string; data: { syncState: string; syncErrorKind: string } }
     expect(revokedBody.state).toBe('read')
     expect(revokedBody.data.syncState).toBe('auth_error')
-    expect(revokedBody.data.syncErrorKind).toBe('token_expired')
+    expect(revokedBody.data.syncErrorKind).toBe('desktop-token-revoked')
     expect(revoked.vault.identitySession()).toBeNull()
     expect(invalidated).toEqual(['identity-lost'])
 

@@ -21,7 +21,12 @@ import { FeatureGateNotice } from '../ui/feature-gate-banner.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 import { resolveDocumentDisplayVersion } from '../../../shipped-version.js'
 import { BILLING_ROLE_LABEL, BILLING_STATUS_LABEL } from './billing-account-modals.js'
-import { CloudAccountSection } from './cloud-account-section.js'
+import {
+  CloudAccountSection,
+  dispatchCloudAuthInvalidated,
+  isAuthInvalidationCode,
+  resolveProjectionAuthInvalidationCode,
+} from './cloud-account-section.js'
 import type { SettingsController } from './settings-controller.js'
 
 export interface SettingsProfileAccountProps {
@@ -130,6 +135,7 @@ export function ProfilePane({
   const [liveProjection, setLiveProjection] = useState<BillingAccountProjection | null>(null)
   const [liveBilling, setLiveBilling] = useState<DesktopCloudBillingSnapshot | null>(() => cloudBilling ?? null)
   const [rateLimitHint, setRateLimitHint] = useState<string | null>(null)
+  const [revokedNote, setRevokedNote] = useState<string | null>(null)
   const [switchingAccountId, setSwitchingAccountId] = useState<string | null>(null)
   const [accountSwitchNote, setAccountSwitchNote] = useState<{ readonly text: string; readonly reason?: string } | null>(null)
 
@@ -138,7 +144,11 @@ export function ProfilePane({
   }, [cloudBilling])
 
   useEffect(() => {
-    if (account?.auth !== 'signed-in' || account.busy) return
+    if (account?.auth !== 'signed-in') {
+      setRevokedNote(null)
+      return
+    }
+    if (account.busy) return
     const controller = new AbortController()
     void (async () => {
       const [acctRes, billRes] = await Promise.all([
@@ -147,6 +157,17 @@ export function ProfilePane({
       ])
       if (controller.signal.aborted) return
       let rlHint: string | null = null
+      const acctInvalidCode = acctRes.kind === 'refused' && isAuthInvalidationCode(acctRes.code)
+        ? acctRes.code
+        : acctRes.kind === 'read'
+          ? resolveProjectionAuthInvalidationCode(acctRes.projection)
+          : null
+      const billInvalidCode = billRes.kind === 'refused' && isAuthInvalidationCode(billRes.code)
+        ? billRes.code
+        : null
+      const invalidCode = acctInvalidCode === 'desktop-token-revoked' || billInvalidCode === 'desktop-token-revoked'
+        ? 'desktop-token-revoked'
+        : acctInvalidCode ?? billInvalidCode
       if (acctRes.kind === 'read') {
         setLiveProjection(acctRes.projection)
         if (acctRes.rateLimited) {
@@ -156,8 +177,15 @@ export function ProfilePane({
         if (acctRes.cachedProjection !== null) setLiveProjection(acctRes.cachedProjection)
         rlHint = acctRes.retryAfterSeconds !== null ? `请求频繁，请 ${String(acctRes.retryAfterSeconds)} 秒后重试` : '请求频繁，请稍后重试'
       }
-      if (billRes.kind === 'read') {
+      if (invalidCode !== null) {
+        dispatchCloudAuthInvalidated(invalidCode)
+        setLiveBilling(null)
+        if (invalidCode === 'desktop-token-revoked') {
+          setRevokedNote('当前登录已在其他设备撤销，请重新登录 Sage 账号。')
+        }
+      } else if (billRes.kind === 'read') {
         setLiveBilling(billRes.snapshot)
+        setRevokedNote(null)
       } else if (billRes.kind === 'rate-limited') {
         if (billRes.cachedSnapshot !== null) setLiveBilling(billRes.cachedSnapshot)
         rlHint = billRes.retryAfterSeconds !== null ? `请求频繁，请 ${String(billRes.retryAfterSeconds)} 秒后重试` : '请求频繁，请稍后重试'
@@ -466,6 +494,11 @@ export function ProfilePane({
       <div className="settings-group-block">
         <h3 className="settings-group-eyebrow">当前计费主体摘要</h3>
         <section className="settings-grouped-card" aria-label="订阅">
+          {revokedNote !== null ? (
+            <div className="settings-grouped-row">
+              <p className="settings-observed-note" role="status" data-reason="desktop-token-revoked">{revokedNote}</p>
+            </div>
+          ) : null}
           {activeAccount !== null || matchedBilling !== null
             ? <>
               <div className="settings-grouped-row settings-profile-row">

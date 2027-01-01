@@ -2,6 +2,29 @@ import { isRecord } from '../../../../base/record.js'
 import { explainRefusal, recordRefusal } from '../ui/reason-copy.js'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
+export const CLOUD_AUTH_INVALIDATED_EVENT = 'sage:cloud-auth-invalidated' as const
+
+export function isAuthInvalidationCode(code: string | null | undefined): code is string {
+  if (typeof code !== 'string' || code === '') return false
+  if (code === 'desktop-token-revoked' || code === 'desktop-bearer-required') return true
+  if (code.startsWith('desktop-token-') && code !== 'desktop-token-scope-denied') return true
+  return code.startsWith('identity-refresh-')
+}
+
+export function dispatchCloudAuthInvalidated(code: string): void {
+  if (typeof window === 'undefined' || !isAuthInvalidationCode(code)) return
+  window.dispatchEvent(new CustomEvent(CLOUD_AUTH_INVALIDATED_EVENT, { detail: { code } }))
+}
+
+export function resolveProjectionAuthInvalidationCode(
+  projection: { readonly syncState?: string; readonly syncErrorKind?: string } | null | undefined,
+): string | null {
+  if (projection?.syncState !== 'auth_error') return null
+  if (projection.syncErrorKind === 'desktop-token-revoked') return 'desktop-token-revoked'
+  if (projection.syncErrorKind === 'token_expired') return 'desktop-token-expired'
+  return null
+}
+
 type AccountRead =
   | { readonly state: 'read'; readonly data: { readonly displayName: string; readonly email: string } }
   | { readonly state: 'refused'; readonly code: string }
@@ -63,11 +86,10 @@ export function CloudAccountSection({ auth, busy }: {
     })()
     return () => { controller.abort() }
   }, [auth, busy, canRead, revision])
-  const isRevoked = canRead && read?.state === 'refused' && read.code === 'desktop-token-revoked'
+  const invalidatedCode = canRead && read?.state === 'refused' && isAuthInvalidationCode(read.code) ? read.code : null
   useEffect(() => {
-    if (!isRevoked || typeof window === 'undefined') return
-    window.dispatchEvent(new CustomEvent('sage:cloud-auth-invalidated', { detail: { code: 'desktop-token-revoked' } }))
-  }, [isRevoked])
+    if (invalidatedCode !== null) dispatchCloudAuthInvalidated(invalidatedCode)
+  }, [invalidatedCode])
   const isUnlinked = canRead && read?.state === 'refused' && read.code === 'desktop-account-not-linked'
   useEffect(() => {
     if (!isUnlinked || typeof window === 'undefined' || typeof document === 'undefined') return

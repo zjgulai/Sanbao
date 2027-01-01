@@ -23,6 +23,7 @@ import type { SettingsController, SettingsControllerSnapshot } from './settings-
 import { useDesktopCopy } from '../ui/i18n.js'
 import { PageHeader } from '../ui/page-header.js'
 import { explainRefusal } from '../ui/reason-copy.js'
+import { dispatchCloudAuthInvalidated, isAuthInvalidationCode, resolveProjectionAuthInvalidationCode } from './cloud-account-section.js'
 import { decideUsageAlert, usageAlertSentence } from './usage-alert.js'
 import { UsageCompactStatus } from './usage-compact-status.js'
 import { TopupConfirmModal } from './topup-confirm-modal.js'
@@ -292,6 +293,8 @@ export function UsageBillingPage({ usage, tokens, localTokenLimits, routeMetrics
   const [liveProjection, setLiveProjection] = useState<BillingAccountProjection | null>(null)
   const [cachedBilling, setCachedBilling] = useState<DesktopCloudBillingSnapshot | null>(() => cloudBilling ?? null)
   const cachedBillingRef = useRef<DesktopCloudBillingSnapshot | null>(cloudBilling ?? null)
+  const billingAccountsRef = useRef<BillingAccountProjection | null | undefined>(billingAccounts)
+  billingAccountsRef.current = billingAccounts
   const [rateLimitNotice, setRateLimitNotice] = useState<{ readonly code: string; readonly retryAfterSeconds: number | null } | null>(null)
   const [actionNotice, setActionNotice] = useState<{ readonly text: string; readonly reason?: string; readonly tone: 'warning' | 'info' } | null>(null)
   const [pendingSwitchId, setPendingSwitchId] = useState<string | null>(() => (
@@ -323,6 +326,19 @@ export function UsageBillingPage({ usage, tokens, localTokenLimits, routeMetrics
     if (signal?.aborted) return
 
     let nextRateLimit: { readonly code: string; readonly retryAfterSeconds: number | null } | null = null
+    const acctInvalid = accountsOutcome.kind === 'refused' && isAuthInvalidationCode(accountsOutcome.code)
+      ? accountsOutcome.code
+      : accountsOutcome.kind === 'read' ? resolveProjectionAuthInvalidationCode(accountsOutcome.projection) : null
+    const billInvalid = billingOutcome.kind === 'refused' && isAuthInvalidationCode(billingOutcome.code) ? billingOutcome.code : null
+    const inv = acctInvalid === 'desktop-token-revoked' || billInvalid === 'desktop-token-revoked' ? 'desktop-token-revoked' : (acctInvalid ?? billInvalid)
+    if (inv !== null) dispatchCloudAuthInvalidated(inv)
+    if (accountsOutcome.kind === 'refused' && inv === 'desktop-token-revoked') {
+      setLiveProjection((prev) => ({
+        ...(prev ?? billingAccountsRef.current ?? { accounts: [], activeBillingAccountId: null, initialAccountConfirmed: false, accountState: 'none_available', needsInitialSelection: false, fallbackNotice: null }),
+        syncState: 'auth_error',
+        syncErrorKind: 'desktop-token-revoked',
+      }))
+    }
 
     if (accountsOutcome.kind === 'read') {
       setLiveProjection(accountsOutcome.projection)
