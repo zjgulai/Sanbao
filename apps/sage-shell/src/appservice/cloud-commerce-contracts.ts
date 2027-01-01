@@ -38,6 +38,7 @@ export type CloudCommerceRequest =
   | { readonly resource: 'billing-accounts' }
   | { readonly resource: 'subscriptions' }
   | { readonly resource: 'store-workflows' }
+  | { readonly resource: 'store-workflow-detail'; readonly slug: string }
   | { readonly resource: 'usage-ledger'; readonly offset?: number }
   | { readonly resource: 'orders'; readonly offset: number }
   | { readonly resource: 'usage'; readonly offset: number }
@@ -81,6 +82,7 @@ export type CloudCommerceStoreQuoteAction = {
   readonly platform?: string
   readonly categoryScope?: string
   readonly competitorRefs?: readonly string[]
+  readonly inputs?: Readonly<Record<string, unknown>>
 }
 
 export type CloudCommerceAction =
@@ -113,7 +115,7 @@ export type CloudCommerceAction =
     readonly action: 'store-upload-file'
     readonly filename: string
     readonly base64Data: string
-    readonly purpose?: 'input' | 'appeal' | 'voc_dataset'
+    readonly purpose?: 'input' | 'appeal' | 'voc_dataset' | 'wf_table'
   }
   | {
     readonly action: 'store-upload-chunk'
@@ -122,12 +124,12 @@ export type CloudCommerceAction =
     readonly chunkIndex: number
     readonly totalChunks: number
     readonly base64Chunk: string
-    readonly purpose?: 'input' | 'appeal' | 'sample' | 'voc_dataset'
+    readonly purpose?: 'input' | 'appeal' | 'sample' | 'voc_dataset' | 'wf_table'
   }
   | {
     readonly action: 'store-upload-files'
     readonly filePaths: readonly string[]
-    readonly purpose?: 'input' | 'appeal' | 'voc_dataset'
+    readonly purpose?: 'input' | 'appeal' | 'voc_dataset' | 'wf_table'
   }
   | {
     readonly action: 'store-parse-review-sample'
@@ -195,6 +197,22 @@ const MAX_QUERY = 400
 const MAX_CONTAINER_REFS = 32
 const MAX_STORE_UNITS = 20
 const MAX_DIAGNOSIS_JSON_BYTES = 32 * 1024
+const MAX_QUOTE_INPUTS_JSON_BYTES = 3072
+const MAX_QUOTE_INPUTS_DEPTH = 6
+const FORBIDDEN_INPUT_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
+
+function hasValidInputsTree(node: unknown, depth: number): boolean {
+  if (depth > MAX_QUOTE_INPUTS_DEPTH) return false
+  if (Array.isArray(node)) {
+    return node.every((item) => hasValidInputsTree(item, depth + 1))
+  }
+  if (!isRecord(node)) return true
+  for (const key of Object.getOwnPropertyNames(node)) {
+    if (FORBIDDEN_INPUT_KEYS.has(key)) return false
+    if (!hasValidInputsTree(node[key], depth + 1)) return false
+  }
+  return true
+}
 
 const STORE_QUOTE_ALLOWED_KEYS = new Set([
   'action',
@@ -212,6 +230,7 @@ const STORE_QUOTE_ALLOWED_KEYS = new Set([
   'platform',
   'categoryScope',
   'competitorRefs',
+  'inputs',
 ])
 
 function containerRef(value: unknown): CloudCommerceContainerRef | undefined {
@@ -238,7 +257,9 @@ export function parseCloudCommerceRequest(params: URLSearchParams): CloudCommerc
           ? ['resource', 'connectionId']
           : resource === 'store-access-plan-preview'
             ? ['resource', 'code']
-            : ['resource']
+            : resource === 'store-workflow-detail'
+              ? ['resource', 'slug']
+              : ['resource']
   for (const key of params.keys()) {
     if (!allowed.includes(key) || params.getAll(key).length !== 1) return undefined
   }
@@ -254,6 +275,11 @@ export function parseCloudCommerceRequest(params: URLSearchParams): CloudCommerc
     if (raw === null) return { resource }
     if (!/^(0|[1-9][0-9]{0,8})$/u.test(raw)) return undefined
     return { resource, offset: Number(raw) }
+  }
+  if (resource === 'store-workflow-detail') {
+    const slug = params.get('slug')
+    if (slug === null || !WORKFLOW_SLUG.test(slug)) return undefined
+    return { resource, slug }
   }
   if (resource === 'store-runs') return { resource }
   if (resource === 'store-access-plan-pending' || resource === 'store-access-plan-receipts') return { resource }
@@ -401,6 +427,15 @@ function parseGeneralizedStoreQuote(record: Record<string, unknown>, keys: reado
     competitorRefs = refs
   }
 
+  let inputs: Readonly<Record<string, unknown>> | undefined
+  if (record.inputs !== undefined) {
+    if (!isRecord(record.inputs) || !hasValidInputsTree(record.inputs, 0)) return undefined
+    let serialized: string
+    try { serialized = JSON.stringify(record.inputs) } catch { return undefined }
+    if (Buffer.byteLength(serialized, 'utf8') > MAX_QUOTE_INPUTS_JSON_BYTES) return undefined
+    inputs = record.inputs
+  }
+
   if (workflow === undefined && productRef === undefined) return undefined
   if (workflow === undefined && days === undefined) return undefined
 
@@ -420,6 +455,7 @@ function parseGeneralizedStoreQuote(record: Record<string, unknown>, keys: reado
     ...(platform === undefined ? {} : { platform }),
     ...(categoryScope === undefined ? {} : { categoryScope }),
     ...(competitorRefs === undefined ? {} : { competitorRefs }),
+    ...(inputs === undefined ? {} : { inputs }),
   }
 }
 
@@ -574,7 +610,7 @@ export function parseCloudCommerceAction(body: string): CloudCommerceAction | un
     if (!keys.every((k) => k === 'action' || k === 'filename' || k === 'base64Data' || k === 'purpose')) return undefined
     if (typeof record.filename !== 'string' || record.filename.trim() === '' || record.filename.length > 120) return undefined
     if (typeof record.base64Data !== 'string' || record.base64Data === '' || !/^[A-Za-z0-9+/=]+$/u.test(record.base64Data)) return undefined
-    if (record.purpose !== undefined && record.purpose !== 'input' && record.purpose !== 'appeal' && record.purpose !== 'voc_dataset') return undefined
+    if (record.purpose !== undefined && record.purpose !== 'input' && record.purpose !== 'appeal' && record.purpose !== 'voc_dataset' && record.purpose !== 'wf_table') return undefined
     return {
       action: 'store-upload-file',
       filename: record.filename.trim(),
@@ -591,7 +627,7 @@ export function parseCloudCommerceAction(body: string): CloudCommerceAction | un
     if (typeof record.totalChunks !== 'number' || !Number.isSafeInteger(record.totalChunks) || record.totalChunks < 1 || record.totalChunks > 12_000) return undefined
     if (typeof record.chunkIndex !== 'number' || !Number.isSafeInteger(record.chunkIndex) || record.chunkIndex < 0 || record.chunkIndex >= record.totalChunks) return undefined
     if (typeof record.base64Chunk !== 'string' || record.base64Chunk === '' || record.base64Chunk.length > 3600 || !/^[A-Za-z0-9+/=]+$/u.test(record.base64Chunk)) return undefined
-    if (record.purpose !== undefined && record.purpose !== 'input' && record.purpose !== 'appeal' && record.purpose !== 'sample' && record.purpose !== 'voc_dataset') return undefined
+    if (record.purpose !== undefined && record.purpose !== 'input' && record.purpose !== 'appeal' && record.purpose !== 'sample' && record.purpose !== 'voc_dataset' && record.purpose !== 'wf_table') return undefined
     return {
       action: 'store-upload-chunk',
       transferId: record.transferId,
@@ -610,7 +646,7 @@ export function parseCloudCommerceAction(body: string): CloudCommerceAction | un
       if (typeof entry !== 'string' || entry.trim() === '' || entry.length > 512 || entry.includes('\u0000')) return undefined
       paths.push(entry.trim())
     }
-    if (record.purpose !== undefined && record.purpose !== 'input' && record.purpose !== 'appeal' && record.purpose !== 'voc_dataset') return undefined
+    if (record.purpose !== undefined && record.purpose !== 'input' && record.purpose !== 'appeal' && record.purpose !== 'voc_dataset' && record.purpose !== 'wf_table') return undefined
     return {
       action: 'store-upload-files',
       filePaths: paths,

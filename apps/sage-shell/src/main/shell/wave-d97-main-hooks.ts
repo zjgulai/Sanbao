@@ -18,6 +18,7 @@ import type { SagePaths } from '../../profile/paths.js'
 import { getActiveSealedCredentialStore } from '../authority/sealed-credential-store.js'
 import { readXlsxWorkbookSheetsFromFile } from '../files/ooxml.js'
 import {
+  isBlockedExecutablePath,
   runD97NativeFileAction,
   type D97OfficeDragWebContents,
 } from '../files/native-file-actions.js'
@@ -254,6 +255,10 @@ export function createWaveD97MainHooks(options: D97MainHooksOptions): D97MainHoo
         return jsonResponse(seeded)
       }
       if (op === 'native-file-action') {
+        const candidatePath = typeof body.path === 'string' ? body.path : (typeof body.filePath === 'string' ? body.filePath : '')
+        if (isBlockedExecutablePath(candidatePath)) {
+          return jsonResponse({ ok: false, code: 'blocked-executable-extension', error: '拒绝操作可执行或安装类文件' }, 400)
+        }
         const wc = options.getMainWindow?.()?.webContents
         const dragTarget: D97OfficeDragWebContents | null = wc !== undefined && typeof wc.startDrag === 'function'
           ? (wc as unknown as D97OfficeDragWebContents)

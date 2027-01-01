@@ -142,9 +142,11 @@ export function resolveStageAutoOpenCandidate(input: {
   readonly nodes: readonly ConversationNode[]
   readonly artifacts?: DesktopArtifacts | undefined
 }): StageAutoOpenCandidate | null {
+  const dvReq = (view: Extract<ConversationNode, { kind: 'deliverable-view' }>['view']) => ({ kind: 'workbench-deliverable' as const, title: view.title, subtitle: '只读交付', payload: { kind: 'workbench-deliverable' as const, view } })
   if (input.toolResults?.state === 'read') {
     for (let i = input.toolResults.results.length - 1; i >= 0; i -= 1) {
       const result = input.toolResults.results[i]!
+      if (result.state === 'read' && result.businessCard?.kind === 'deliverable-view') return { signature: `deliverable:${result.resultId}`, request: dvReq(result.businessCard.view) }
       if (result.state === 'read' && result.businessCard?.kind === 'deterministic-calculator') {
         return {
           signature: `calc:${result.resultId}`,
@@ -160,6 +162,7 @@ export function resolveStageAutoOpenCandidate(input: {
   }
   for (let i = input.nodes.length - 1; i >= 0; i -= 1) {
     const node = input.nodes[i]!
+    if (node.kind === 'deliverable-view') return { signature: `node:${node.key}`, request: dvReq(node.view) }
     if (node.kind === 'deterministic-calculator') {
       return {
         signature: `node:${node.key}`,

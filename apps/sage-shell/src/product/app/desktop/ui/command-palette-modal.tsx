@@ -6,7 +6,12 @@ import type { DesktopMatterList, DesktopMatterListItem } from '../client/client.
 import { readCommandRecents, recordCommandPick } from '../composer/command-recents.js'
 import { COMMAND_CANDIDATES, rankCommands, type CommandCandidate } from '../composer/command-score.js'
 import type { Page } from '../desktop-home-content.js'
-import { STORE_CANONICAL_WORKFLOWS } from '../extensions/store-workflow-catalog.js'
+import { readStoreWorkflows } from '../extensions/store-run-client.js'
+import {
+  STORE_CANONICAL_WORKFLOWS,
+  getDynamicWorkflowCatalogItems,
+  mergeDynamicWorkflowCatalog,
+} from '../extensions/store-workflow-catalog.js'
 import { searchDesktop, SEARCH_MATCHED_FIELD_LABELS, type DesktopSearchMatterHit } from '../knowledge/search.js'
 import { SETTINGS_V2_VISIBLE_NAV, type SettingsV2NavItemId } from '../settings/settings-nav-schema.js'
 import type { SettingsPane } from '../settings/settings-view.js'
@@ -57,6 +62,7 @@ export interface CommandPaletteModalProps {
   readonly onOpenSettingsPane: (pane: SettingsPane) => void
   readonly onInvokeCalculator: (prompt: string, expertId: string) => void
   readonly onOpenFullSearch?: () => void
+  readonly onSelectWorkflow?: (slug: string) => void
 }
 
 const hit = (q: string, parts: readonly (string | null | undefined)[]): boolean => {
@@ -66,12 +72,13 @@ const hit = (q: string, parts: readonly (string | null | undefined)[]): boolean 
 }
 
 export function CommandPaletteModal({
-  searchTrigger, matterList, navigate, onClose, onOpenExpert, onOpenMatter, onOpenSettingsPane, onInvokeCalculator, onOpenFullSearch,
+  searchTrigger, matterList, navigate, onClose, onOpenExpert, onOpenMatter, onOpenSettingsPane, onInvokeCalculator, onOpenFullSearch, onSelectWorkflow,
 }: CommandPaletteModalProps): ReactNode {
   const [query, setQuery] = useState('')
   const [cat, setCat] = useState<CmdkCategory>('all')
   const [idx, setIdx] = useState(0)
   const [remote, setRemote] = useState<readonly DesktopSearchMatterHit[]>([])
+  const [dynWfs, setDynWfs] = useState(getDynamicWorkflowCatalogItems)
   const [recents] = useState(readCommandRecents)
 
   const dlgRef = useRef<HTMLDivElement | null>(null)
@@ -111,6 +118,15 @@ export function CommandPaletteModal({
   const q = trimmed.toLowerCase()
 
   useEffect(() => {
+    if (cat !== 'workflows' || dynWfs !== null || typeof fetch !== 'function') return undefined
+    let cancelled = false
+    void readStoreWorkflows().then((res) => {
+      if (!cancelled && res.state === 'read') setDynWfs(res.data.items)
+    }).catch(() => undefined)
+    return () => { cancelled = true }
+  }, [cat, dynWfs])
+
+  useEffect(() => {
     if (trimmed.length < 2 || (cat !== 'all' && cat !== 'tasks') || st.current.ime || typeof fetch !== 'function') {
       setRemote([]); return undefined
     }
@@ -133,11 +149,12 @@ export function CommandPaletteModal({
 
   if (cat === 'all' || cat === 'workflows') {
     const calcs = blank ? CALCS : CALCS.filter((c) => hit(q, [...c, EXPERTS.get(c[3])?.alias]))
-    const wfs = blank ? (cat === 'all' ? STORE_CANONICAL_WORKFLOWS.slice(0, 2) : STORE_CANONICAL_WORKFLOWS)
-      : STORE_CANONICAL_WORKFLOWS.filter((w) => hit(q, [w.title, w.summary, w.scenario, w.slug, w.badgeLabel]))
+    const catalog = mergeDynamicWorkflowCatalog(STORE_CANONICAL_WORKFLOWS, dynWfs, new Map())
+    const wfs = blank ? (cat === 'all' ? catalog.slice(0, 2) : catalog)
+      : catalog.filter((w) => hit(q, [w.title, w.summary, w.scenario, w.slug, w.backendSlug, w.badgeLabel]))
     add('w', '核算与工作流', [
       ...calcs.map((c): Row => [`c:${c[0]}`, 'calculator', c[1], c[2], '核算器', pick(() => onInvokeCalculator(`请调用${c[1]}，核算${c[2]}。`, c[3])), c[3]]),
-      ...(cat === 'all' ? wfs.slice(0, 4) : wfs).map((w): Row => [`w:${w.slug}`, 'workflow', w.title, w.summary, w.badgeLabel, pick(() => navigate('工作流')), w.leadExpertId, 'bolt']),
+      ...(cat === 'all' ? wfs.slice(0, 4) : wfs).map((w): Row => [`w:${w.slug}`, 'workflow', w.title, w.summary, w.badgeLabel, pick(() => (onSelectWorkflow ? onSelectWorkflow(w.backendSlug ?? w.slug) : navigate('工作流'))), w.leadExpertId, 'bolt']),
     ])
   }
 

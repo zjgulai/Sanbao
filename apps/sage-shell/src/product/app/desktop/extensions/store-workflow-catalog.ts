@@ -166,6 +166,14 @@ export function buildStoreWorkflowCatalog(actorRole: StoreActorRole = 'seller'):
 
 export const STORE_CANONICAL_WORKFLOWS: readonly WorkflowCatalogItem[] = buildStoreWorkflowCatalog('seller')
 
+let dynamicWorkflowCatalogCache: readonly StoreDynamicWorkflowEntry[] | null = null
+export function setDynamicWorkflowCatalogCache(items: readonly StoreDynamicWorkflowEntry[] | null): void {
+  dynamicWorkflowCatalogCache = items
+}
+export function getDynamicWorkflowCatalogItems(): readonly StoreDynamicWorkflowEntry[] | null {
+  return dynamicWorkflowCatalogCache
+}
+
 export interface StoreWorkflowRunnableOption {
   readonly slug: string
   readonly title: string
@@ -262,6 +270,7 @@ export function mergeDynamicWorkflowCatalog(
       backendSlug: dyn.slug,
       status: nextStatus,
       badgeLabel: nextBadgeLabel,
+      ...(dyn.summary ? { summary: dyn.summary } : {}),
       priceLabel: nextPriceLabel,
       priceBadge: nextPriceBadge,
       unitPrice: dyn.unitPrice,
@@ -287,7 +296,7 @@ export function mergeDynamicWorkflowCatalog(
         scenario: '新品机会与老品改良',
         status: isListed ? 'live' : 'coming-soon',
         badgeLabel: isListed ? '可试跑' : '筹备中',
-        summary: isListed ? '已开放云端标准工作流调用，先确认报价再开始执行。' : '云端标准工作流筹备中，可先登记需求并在开放时收到通知。',
+        summary: dyn.summary ?? (isListed ? '已开放云端标准工作流调用，先确认报价再开始执行。' : '云端标准工作流筹备中，可先登记需求并在开放时收到通知。'),
         description: isListed ? '云端标准工作流已开放报价与交付验收。' : '云端标准工作流正在筹备中，暂未开放调用。',
         priceLabel: formatStoreUnitPrice(canonical, dyn.unitPrice, dyn) ?? OPEN_PRICE,
         priceBadge: dyn.trialAvailable === true ? '首次免费试用' : isListed ? '按报价结算' : '筹备中',

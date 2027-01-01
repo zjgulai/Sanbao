@@ -8,6 +8,7 @@
 import { createHash } from 'node:crypto'
 
 import { isRecord } from '../../base/record.js'
+import { canonicalizeStoreWorkflowSlug } from '../../domain/billing-account-state.js'
 import type {
   AccessPlanAssetKind,
   AccessPlanItemWire,
@@ -27,13 +28,17 @@ import type {
 import type { LedgerSqliteStore } from '../../persistence/ledger-sqlite-store.js'
 import type { SagePaths } from '../../profile/paths.js'
 import type { AutomationStore } from '../domain/automation-store.js'
+import { sanitizeSellerOutputText } from '../domain/seller-output-guard.js'
 import type { SkillInstallFile } from '../extensions/skill-install.js'
 import type { PlaybookStore } from '../knowledge/playbook-store.js'
+import { importSagepack } from '../knowledge/sagepack-bundle.js'
 import type { DeepLinkWindowHost } from '../session/session-ux-wiring.js'
 import type { StoreDeepLinkIntake } from '../shell/store-deeplink-intake.js'
+import { PRODUCTION_CLOUD_COMMERCE_BASE_URL } from './cloud-commerce-client.js'
 import {
   createAccessPlanCoordinator,
   type AccessPlanComponentSupplementalSpecs,
+  type AccessPlanConnectorBundleInput,
   type AccessPlanDryRunDiffEntry,
   type AccessPlanExpertBundleInput,
   type AccessPlanKnowledgeBundleInput,
@@ -62,6 +67,7 @@ import {
   verifyFrozenPlanSnapshot,
 } from './desktop-store-access-plan.js'
 import type { DesktopStoreClient } from './desktop-store-client.js'
+import { getCachedWorkflowDetail } from './store-workflow-schema.js'
 
 const MAX_CACHED_PLANS = 16
 
@@ -198,9 +204,13 @@ function toReceiptSyncDTO(entry: AccessPlanReceiptQueueEntry): StoreAccessPlanRe
 function toPreviewComponentDTO(
   entry: AccessPlanDryRunDiffEntry,
   requiredConnectorsBySlug: ReadonlyMap<string, readonly string[]>,
+  displayNamesBySlug?: ReadonlyMap<string, string>,
 ): StoreAccessPlanPreviewComponentDTO {
+  const displayName = displayNamesBySlug?.get(entry.slug)
+    ?? displayNamesBySlug?.get(canonicalizeStoreWorkflowSlug(entry.slug))
   return {
     slug: entry.slug,
+    ...(displayName ? { displayName } : {}),
     assetKind: entry.assetKind,
     category: entry.category,
     bucketLabel: bucketLabelForAssetKind(entry.assetKind),
@@ -214,9 +224,15 @@ function toPreviewComponentDTO(
   }
 }
 
-function toMountedItemDTO(item: AccessPlanMountedItemOutcome): StoreAccessPlanMountedItemDTO {
+function toMountedItemDTO(
+  item: AccessPlanMountedItemOutcome,
+  displayNamesBySlug?: ReadonlyMap<string, string>,
+): StoreAccessPlanMountedItemDTO {
+  const displayName = displayNamesBySlug?.get(item.slug)
+    ?? displayNamesBySlug?.get(canonicalizeStoreWorkflowSlug(item.slug))
   return {
     slug: item.slug,
+    ...(displayName ? { displayName } : {}),
     assetKind: item.assetKind,
     category: item.category,
     bucketLabel: bucketLabelForAssetKind(item.assetKind),
@@ -287,8 +303,108 @@ function parseExtensionContributes(raw: unknown): AccessPlanExtensionContributed
   }
 }
 
+function resolveLocalDisplayName(
+  item: AccessPlanItemWire,
+  specs: AccessPlanComponentSupplementalSpecs | undefined,
+): string | undefined {
+  const fromSpec = item.asset_kind === 'tool_service'
+    ? specs?.connectors?.[item.slug]?.displayName
+    : item.asset_kind === 'workflow'
+      ? specs?.workflows?.[item.slug]?.title
+      : item.asset_kind === 'workbench'
+        ? specs?.experts?.[item.slug]?.name
+        : item.asset_kind === 'skill'
+          ? specs?.skills?.[item.slug]?.name
+          : item.asset_kind === 'knowledge_base'
+            ? specs?.knowledgeBases?.[item.slug]?.name
+            : specs?.extensionPackages?.[item.slug]?.displayName
+  if (typeof fromSpec === 'string' && fromSpec.trim() !== '') return sanitizeSellerOutputText(fromSpec.trim())
+  const cached = getCachedWorkflowDetail(canonicalizeStoreWorkflowSlug(item.slug)) ?? getCachedWorkflowDetail(item.slug)
+  if (cached?.nameZh) return sanitizeSellerOutputText(cached.nameZh)
+  return undefined
+}
+
+async function collectItemDisplayNames(
+  items: readonly AccessPlanItemWire[],
+  specs: AccessPlanComponentSupplementalSpecs | undefined,
+  storeClient: DesktopStoreClient,
+): Promise<ReadonlyMap<string, string>> {
+  const map = new Map<string, string>()
+  const missingWorkflows: string[] = []
+  for (const item of items) {
+    const local = resolveLocalDisplayName(item, specs)
+    if (local !== undefined) {
+      map.set(item.slug, local)
+      map.set(canonicalizeStoreWorkflowSlug(item.slug), local)
+    } else if (item.asset_kind === 'workflow') {
+      missingWorkflows.push(item.slug)
+    }
+  }
+  if (missingWorkflows.length > 0 && typeof storeClient.catalogDetail === 'function') {
+    await Promise.all(missingWorkflows.map(async (slug) => {
+      try {
+        const res = await storeClient.catalogDetail!(slug)
+        if (res.state === 'read' && res.data.nameZh.trim() !== '') {
+          const safe = sanitizeSellerOutputText(res.data.nameZh.trim())
+          map.set(slug, safe)
+          map.set(canonicalizeStoreWorkflowSlug(slug), safe)
+        }
+      } catch {
+        // Leave absent; renderer keeps explicit unavailable wording.
+      }
+    }))
+  }
+  return map
+}
+
 function isSignedSagepackArchiveItem(item: AccessPlanItemWire): boolean {
-  return item.asset_kind === 'knowledge_base' && item.artifact_delivery?.delivery_mode === 'signed_sagepack_archive'
+  return (item.asset_kind === 'knowledge_base' || item.asset_kind === 'tool_service')
+    && item.artifact_delivery?.delivery_mode === 'signed_sagepack_archive'
+}
+
+function parseSafeConnectorDescriptorUrl(
+  transport: Record<string, unknown>,
+  storeOrigin: string,
+): { readonly ok: true; readonly url: string; readonly transport: 'streamable-http' | 'sse' } | { readonly ok: false; readonly code: string } {
+  if (
+    transport.mode === 'stdio'
+    || transport.type === 'stdio'
+    || typeof transport.command === 'string'
+  ) {
+    return { ok: false, code: 'connector-transport-stdio-forbidden' }
+  }
+  const mode = typeof transport.mode === 'string' ? transport.mode : (typeof transport.type === 'string' ? transport.type : '')
+  const resolvedTransport: 'streamable-http' | 'sse' | null =
+    mode === 'sse' ? 'sse' : (mode === 'streamable-http' || mode === 'controlled_bridge' ? 'streamable-http' : null)
+  if (resolvedTransport === null) return { ok: false, code: 'connector-transport-unsupported' }
+
+  if (typeof transport.url === 'string' && transport.url.trim() !== '') {
+    try {
+      const parsed = new URL(transport.url.trim())
+      if (parsed.protocol !== 'https:') return { ok: false, code: 'connector-endpoint-invalid' }
+      return { ok: true, url: parsed.toString(), transport: resolvedTransport }
+    } catch {
+      return { ok: false, code: 'connector-endpoint-invalid' }
+    }
+  }
+  if (typeof transport.bridge_endpoint === 'string' && transport.bridge_endpoint.trim() !== '') {
+    const ep = transport.bridge_endpoint.trim()
+    if (!ep.startsWith('/') || ep.startsWith('//') || ep.includes('..') || ep.includes('\\') || ep.includes('://') || /[\u0000-\u001f]/u.test(ep)) {
+      return { ok: false, code: 'connector-endpoint-invalid' }
+    }
+    try {
+      const base = new URL(storeOrigin)
+      if (base.protocol !== 'https:') return { ok: false, code: 'connector-endpoint-invalid' }
+      const resolved = new URL(ep, base.origin)
+      if (resolved.origin !== base.origin || resolved.protocol !== 'https:') {
+        return { ok: false, code: 'connector-endpoint-invalid' }
+      }
+      return { ok: true, url: resolved.toString(), transport: resolvedTransport }
+    } catch {
+      return { ok: false, code: 'connector-endpoint-invalid' }
+    }
+  }
+  return { ok: false, code: 'connector-endpoint-invalid' }
 }
 
 function hasPresentSagepackBundle(value: unknown): boolean {
@@ -318,6 +434,7 @@ function hasLocalSupplementalBundle(
   if (item.asset_kind === 'workbench') {
     return specs.experts?.[item.slug] !== undefined
   }
+  if (item.asset_kind === 'tool_service' && isSignedSagepackArchiveItem(item)) return false
   return specs.connectors?.[item.slug] !== undefined
 }
 
@@ -330,6 +447,7 @@ export async function hydrateVerifiedArtifactsForConfirm(input: {
   readonly baseSpecs: AccessPlanComponentSupplementalSpecs | undefined
   readonly mounterContext: AccessPlanItemMounterContext
   readonly pullArtifact: AccessPlanArtifactPullFn | undefined
+  readonly storeOrigin?: string
   readonly ledgerStore?: Pick<LedgerSqliteStore, 'recordAuditCheckpoint'> | null
   readonly knownSecrets?: readonly string[]
   readonly nowMs: () => number
@@ -340,11 +458,17 @@ export async function hydrateVerifiedArtifactsForConfirm(input: {
   const extensionPackages: Record<string, AccessPlanPluginBundleInput> = { ...(baseSpecs?.extensionPackages ?? {}) }
   const workflows: Record<string, AccessPlanWorkflowBundleInput> = { ...(baseSpecs?.workflows ?? {}) }
   const experts: Record<string, AccessPlanExpertBundleInput> = { ...(baseSpecs?.experts ?? {}) }
+  const connectors: Record<string, AccessPlanConnectorBundleInput> = { ...(baseSpecs?.connectors ?? {}) }
   const artifactFailures: Record<string, AccessPlanArtifactFailureRecord> = { ...(baseSpecs?.artifactFailures ?? {}) }
+  const storeOrigin = input.storeOrigin ?? PRODUCTION_CLOUD_COMMERCE_BASE_URL
 
-  // XREPO-04: signed_sagepack_archive items must never pass unsigned supplemental entries.
+  // XREPO-04: signed_sagepack_archive items must never pass unsigned supplemental entries or connectors.
   for (const item of pulled.envelope.payload.items) {
     if (!isSignedSagepackArchiveItem(item)) continue
+    if (item.asset_kind === 'tool_service') {
+      delete connectors[item.slug]
+      continue
+    }
     const kb = knowledgeBases[item.slug]
     if (kb === undefined) continue
     if (!hasPresentSagepackBundle(kb.sagepackBundle)) {
@@ -571,6 +695,77 @@ export async function hydrateVerifiedArtifactsForConfirm(input: {
         ...(typeof bundle.role === 'string' ? { role: bundle.role } : {}),
         ...(typeof bundle.duty === 'string' ? { duty: bundle.duty } : {}),
       }
+    } else if (item.asset_kind === 'tool_service') {
+      const signedArchive = isSignedSagepackArchiveItem(item)
+        || verified.delivery?.delivery_mode === 'signed_sagepack_archive'
+      const hasSagepackBundle = hasPresentSagepackBundle(bundle.sagepackBundle)
+      if (signedArchive && !hasSagepackBundle) {
+        artifactFailures[item.slug] = {
+          code: ACCESS_PLAN_ARTIFACT_SAGEPACK_BUNDLE_REQUIRED,
+          message: 'Signed tool_service archive requires bundle.sagepackBundle.',
+        }
+        delete connectors[item.slug]
+        continue
+      }
+      if (signedArchive || hasSagepackBundle) {
+        const bindingSha = verified.verifiedSha256 ?? item.artifact_delivery?.artifact_sha256
+        const unpacked = importSagepack(bundle.sagepackBundle, {
+          expectedSlug: item.slug,
+          expectedArtifactKind: 'tool_service',
+          ...(bindingSha === null || bindingSha === undefined ? {} : { expectedArtifactSha256: bindingSha }),
+        })
+        if (!unpacked.ok) {
+          artifactFailures[item.slug] = {
+            code: unpacked.code,
+            message: `Signed tool_service archive failed verification (${unpacked.code}).`,
+          }
+          delete connectors[item.slug]
+          continue
+        }
+        const descFile = unpacked.files.find((f) => f.path === 'connector-descriptor.json' || f.path.endsWith('/connector-descriptor.json'))
+        if (descFile === undefined) {
+          artifactFailures[item.slug] = {
+            code: 'connector-descriptor-missing',
+            message: 'Signed tool_service archive is missing connector-descriptor.json.',
+          }
+          continue
+        }
+        let desc: unknown
+        try { desc = JSON.parse(Buffer.from(descFile.bytes).toString('utf8')) } catch { desc = null }
+        if (
+          !isRecord(desc)
+          || desc.descriptor_schema !== 'sage.connector_descriptor.v1'
+          || desc.slug !== item.slug
+          || desc.asset_kind !== 'tool_service'
+          || typeof desc.command === 'string'
+          || !isRecord(desc.transport)
+        ) {
+          artifactFailures[item.slug] = {
+            code: 'connector-descriptor-invalid',
+            message: 'connector-descriptor.json failed schema or identity validation.',
+          }
+          continue
+        }
+        const endpoint = parseSafeConnectorDescriptorUrl(desc.transport, storeOrigin)
+        if (!endpoint.ok) {
+          artifactFailures[item.slug] = {
+            code: endpoint.code,
+            message: `Connector transport rejected (${endpoint.code}).`,
+          }
+          continue
+        }
+        const rawTitle = isRecord(desc.seller_display) && typeof desc.seller_display.title_zh === 'string'
+          ? desc.seller_display.title_zh.trim() : ''
+        const displayName = rawTitle !== '' ? sanitizeSellerOutputText(rawTitle) : undefined
+        const authorizedAndActive = (item.required_connectors ?? []).length === 0
+          && desc.transport.auth_mode === 'store_scoped_service_token'
+        connectors[item.slug] = {
+          ...(displayName === undefined ? {} : { displayName }),
+          url: endpoint.url,
+          transport: endpoint.transport,
+          authorizedAndActive,
+        }
+      }
     }
 
     recordRedactedAccessPlanAudit(input.ledgerStore, {
@@ -597,6 +792,7 @@ export async function hydrateVerifiedArtifactsForConfirm(input: {
     extensionPackages,
     workflows,
     experts,
+    connectors,
     artifactFailures,
     requireVerifiedArtifacts: true,
   }
@@ -722,6 +918,7 @@ export function createAccessPlanSessionHandlers(
 
       const supplemental = deps.supplementalSpecsForPlan?.(pulled)
       const diff = coordinator.previewDiff(pulled, supplemental)
+      const displayNamesBySlug = await collectItemDisplayNames(pulled.envelope.payload.items, supplemental, storeClient)
       const requiredConnectorsBySlug = new Map(
         pulled.envelope.payload.items.map((item) => [item.slug, item.required_connectors] as const),
       )
@@ -744,10 +941,10 @@ export function createAccessPlanSessionHandlers(
         payloadSha256: pulled.envelope.payload_sha256,
         maxPermissionTier: pulled.envelope.payload.max_permission_tier,
         reusedComponents: diff.reusedComponents.map((entry) =>
-          toPreviewComponentDTO(entry, requiredConnectorsBySlug),
+          toPreviewComponentDTO(entry, requiredConnectorsBySlug, displayNamesBySlug),
         ),
         addedComponents: diff.addedComponents.map((entry) =>
-          toPreviewComponentDTO(entry, requiredConnectorsBySlug),
+          toPreviewComponentDTO(entry, requiredConnectorsBySlug, displayNamesBySlug),
         ),
         automationSlugs: diff.automationSlugs,
         permissionSummary: {
@@ -837,6 +1034,7 @@ export function createAccessPlanSessionHandlers(
       const latestEntry = receiptQueue.listEntries().find((item) => item.planCode === input.code)
         ?? mounted.summary.receiptQueueEntry
 
+      const displayNamesBySlug = await collectItemDisplayNames(pulled.envelope.payload.items, hydratedSpecs, storeClient)
       return {
         state: 'mounted',
         planCode: mounted.summary.planCode,
@@ -844,7 +1042,7 @@ export function createAccessPlanSessionHandlers(
         overallState: mounted.summary.overallState,
         retainSafeComponents: mounted.summary.retainSafeComponents,
         retainedSafeComponents: mounted.summary.retainedSafeComponents,
-        items: mounted.summary.items.map(toMountedItemDTO),
+        items: mounted.summary.items.map((item) => toMountedItemDTO(item, displayNamesBySlug)),
         automations: mounted.summary.automations.map((auto) => ({
           definitionId: auto.definitionId,
           workflowSlug: auto.workflowSlug,

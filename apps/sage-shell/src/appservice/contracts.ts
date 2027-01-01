@@ -7,6 +7,7 @@ import type { SageMatterViewState } from '../product/view-state.js'
 import type { SageActionIntentV2, SageDispatchIntent } from './command-contracts.js'
 import type { ActionConfirmationCard, ActionCostEstimate } from './action-confirmations.js'
 export type { ActionCostEstimate } from './action-confirmations.js'
+import type { DeliverableViewNormalizedV1 } from '../domain/deliverable-view-types.js'
 import type {
   CommerceDiagnosticsDTO,
   ConnectorSystemCategory,
@@ -3897,6 +3898,7 @@ export type SessionEditVerifyOutcome =
  *  with the next send — never an enablement write, never a capability claim. */
 export interface InputSkillView {
   readonly name: string
+  readonly displayName?: string | null
   readonly description: string | null
   readonly source: string | null
   readonly provider: string | null
@@ -4672,6 +4674,7 @@ export type ToolResultBusinessCard =
   | { readonly kind: 'knowledge-coverage', readonly coverage: KnowledgeCoverageSummaryDTO }
   | { readonly kind: 'deterministic-calculator', readonly card: DeterministicCalculatorCardDTO }
   | { readonly kind: 'store-sentiment', readonly card: StoreSentimentSessionCardDTO }
+  | { readonly kind: 'deliverable-view', readonly view: DeliverableViewNormalizedV1 }
 
 /** T-W6-01: a business action prepared for the controlled approval flow. The intent stays the
  *  backend whitelist enum; the payload never crosses to the card surface. */

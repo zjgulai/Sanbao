@@ -125,9 +125,18 @@ export const MAX_STREAM_PARTS = 48
 export const MAX_PENDING_USER_PARTS = 4
 // Characters (UTF-16 units), matching the kernel's own text bound — not bytes.
 export const MAX_TOOL_RESULT_TEXT = 8192
+export const MAX_DELIVERABLE_VIEW_TEXT = 131_072
+export const DELIVERABLE_VIEW_TOO_LARGE_SENTINEL = JSON.stringify({
+  schema: 'sage.deliverable_view.v1',
+  error: 'deliverable-view-too-large',
+  maxChars: MAX_DELIVERABLE_VIEW_TEXT,
+})
 export const TOOL_TEXT_CUT = '\n…（已截断）'
 export function boundToolText(text: string): string {
   return text.length <= MAX_TOOL_RESULT_TEXT ? text : text.slice(0, MAX_TOOL_RESULT_TEXT - TOOL_TEXT_CUT.length) + TOOL_TEXT_CUT
+}
+function boundDeliverableToolText(text: string): string {
+  return text.length <= MAX_DELIVERABLE_VIEW_TEXT ? text : DELIVERABLE_VIEW_TOO_LARGE_SENTINEL
 }
 
 export interface FoldedToolResult {
@@ -161,10 +170,21 @@ export function declaredToolResultType(message: unknown, meta: unknown, text: st
   }
   const trimmed = text.trim()
   if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
+    if (trimmed.length > MAX_DELIVERABLE_VIEW_TEXT && /"schema(?:_version)?"\s*:\s*"sage\.deliverable_view\.v1"/u.test(trimmed.slice(0, 4096))) {
+      return 'deliverable-view'
+    }
     try {
       const parsed: unknown = JSON.parse(trimmed)
-      if (isRecord(parsed) && parsed.schema === 'sage.tool-result.v1' && typeof parsed.type === 'string' && parsed.type.trim() !== '') {
-        return parsed.type.trim()
+      if (isRecord(parsed)) {
+        if (parsed.schema === 'sage.deliverable_view.v1' || parsed.schema_version === 'sage.deliverable_view.v1') {
+          return 'deliverable-view'
+        }
+        if (isRecord(parsed.view_template) && (parsed.view_template.schema === 'sage.deliverable_view.v1' || parsed.view_template.schema_version === 'sage.deliverable_view.v1')) {
+          return 'deliverable-view'
+        }
+        if (parsed.schema === 'sage.tool-result.v1' && typeof parsed.type === 'string' && parsed.type.trim() !== '') {
+          return parsed.type.trim()
+        }
       }
     } catch {
       // Not JSON — keep default text type.
@@ -799,7 +819,8 @@ function applyEvent(fold: Fold, event: Record<string, unknown>): Fold {
         // the fetched body beside it, instead of an anonymous text blob.
         const fetchLink = toolName === 'web_fetch' ? webFetchLinkOf(meta) : undefined
         const declaredType = fetchLink === undefined ? resultType : 'link'
-        const appended = [...toolResults, { resultId: callId, tool: toolName, at: eventTime(event), turn: fold.executingTurn, type: declaredType, text: boundToolText(text), ...(fetchLink === undefined ? {} : { link: fetchLink }) }]
+        const boundedText = declaredType === 'deliverable-view' ? boundDeliverableToolText(text) : boundToolText(text)
+        const appended = [...toolResults, { resultId: callId, tool: toolName, at: eventTime(event), turn: fold.executingTurn, type: declaredType, text: boundedText, ...(fetchLink === undefined ? {} : { link: fetchLink }) }]
         toolResults = appended.length > MAX_TOOL_RESULTS ? appended.slice(appended.length - MAX_TOOL_RESULTS) : appended
       }
     }

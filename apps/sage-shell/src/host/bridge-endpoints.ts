@@ -1851,13 +1851,15 @@ export async function resolveBridgeCall(ctx: BridgeContext, endpoint: string, pa
       return { ok: false, code: 'bridge-provider-failed' }
     }
     if (!isRecord(value) || !Array.isArray(value.skills)) return { ok: false, code: 'bridge-result-not-plain-data' }
-    const rows = value.skills.slice(0, 100).map((entry) => {
+    const rows = value.skills.slice(0, 500).map((entry) => {
       if (!isRecord(entry)) return null
       const name = boundedLabel(entry.name, 128)
       if (name === null) return null
+      const displayName = boundedLabel(entry.displayName, 128)
       const invocation = isRecord(entry.invocation) ? entry.invocation : {}
       return {
         name,
+        ...(displayName === null ? {} : { displayName }),
         description: boundedLabel(entry.description, 200),
         source: boundedLabel(entry.source, 64),
         provider: boundedLabel(entry.provider, 64),

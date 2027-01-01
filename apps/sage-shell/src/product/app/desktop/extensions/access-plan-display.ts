@@ -15,7 +15,8 @@ import type {
   StoreAccessPlanPreviewComponentDTO,
 } from '../../../../domain/access-plan-contracts.js'
 import { EXPERT_REGISTRY } from '../../../expert-registry.generated.js'
-import { STORE_WORKFLOW_ADMISSIONS } from './store-workflow-catalog.js'
+import { canonicalStoreWorkflowSlug } from './store-run-contract.js'
+import { STORE_WORKFLOW_ADMISSIONS, getDynamicWorkflowCatalogItems } from './store-workflow-catalog.js'
 
 export const ACCESS_PLAN_NAME_UNAVAILABLE = '未提供中文名称'
 export const ACCESS_PLAN_VERSION_UNAVAILABLE = '版本信息未提供'
@@ -54,8 +55,17 @@ const EXPERT_LABEL_BY_ID: ReadonlyMap<string, string> = new Map(
 )
 
 const STORE_WORKFLOW_TITLE_BY_SLUG: ReadonlyMap<string, string> = new Map(
-  STORE_WORKFLOW_ADMISSIONS.map((spec) => [spec.slug, spec.title] as const),
+  STORE_WORKFLOW_ADMISSIONS.flatMap((s) => [[s.slug, s.title] as const, [canonicalStoreWorkflowSlug(s.slug), s.title] as const]),
 )
+const dynamicTitles = new Map<string, string>()
+
+export function registerDynamicStoreWorkflowTitles(items: readonly { readonly slug: string; readonly uiSlug?: string; readonly nameZh: string }[]): void {
+  for (const it of items) {
+    const t = it.nameZh.trim()
+    if (!t) continue
+    for (const k of [it.slug, canonicalStoreWorkflowSlug(it.slug), it.uiSlug]) if (k) dynamicTitles.set(k, t)
+  }
+}
 
 function readNonEmptyString(value: unknown): string | null {
   if (typeof value !== 'string') return null
@@ -81,12 +91,8 @@ function pickExplicitDisplayName(source: AccessPlanDisplaySource | undefined): s
 }
 
 function resolveCatalogChineseName(slug: string): string | null {
-  const trimmed = slug.trim()
-  if (trimmed === '') return null
-  return EXPERT_LABEL_BY_ID.get(trimmed.toUpperCase())
-    ?? EXPERT_LABEL_BY_ID.get(trimmed)
-    ?? STORE_WORKFLOW_TITLE_BY_SLUG.get(trimmed)
-    ?? null
+  const s = slug.trim(), c = canonicalStoreWorkflowSlug(s)
+  return s ? ((EXPERT_LABEL_BY_ID.get(s.toUpperCase()) ?? EXPERT_LABEL_BY_ID.get(s) ?? STORE_WORKFLOW_TITLE_BY_SLUG.get(s) ?? STORE_WORKFLOW_TITLE_BY_SLUG.get(c) ?? dynamicTitles.get(s) ?? dynamicTitles.get(c) ?? getDynamicWorkflowCatalogItems()?.find((e) => e.slug === s || e.uiSlug === s || canonicalStoreWorkflowSlug(e.slug) === c)?.nameZh.trim()) || null) : null
 }
 
 function resolveFallbackBucketLabel(source: AccessPlanDisplaySource): string {

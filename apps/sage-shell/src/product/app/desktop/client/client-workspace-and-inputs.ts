@@ -8,6 +8,7 @@ import { parseOperationStepReceipts } from '../knowledge/operation-receipts.js'
  *  per-request reference, never an enablement write. */
 export interface DesktopInputSkill {
   readonly name: string
+  readonly displayName?: string | null
   readonly description: string | null
   readonly source: string | null
   readonly provider: string | null
@@ -255,13 +256,18 @@ export function parseActiveContext(value: unknown): DesktopActiveContext | null 
 
 function parseInputSkill(value: unknown): DesktopInputSkill | null {
   if (!isRecord(value)) return null
-  const { name, description, source, provider, userInvocable, modelInvocable } = value
+  const { name, displayName, description, source, provider, userInvocable, modelInvocable } = value
+  if (displayName !== undefined && displayName !== null && typeof displayName !== 'string') return null
   return typeof name === 'string' && name !== ''
     && (description === null || typeof description === 'string')
     && (source === null || typeof source === 'string')
     && (provider === null || typeof provider === 'string')
     && typeof userInvocable === 'boolean' && typeof modelInvocable === 'boolean'
-    ? { name, description, source, provider, userInvocable, modelInvocable }
+    ? {
+      name,
+      ...(displayName === undefined ? {} : { displayName }),
+      description, source, provider, userInvocable, modelInvocable,
+    }
     : null
 }
 

@@ -29,6 +29,7 @@ import { foldLinks, type MatterLinkRecord } from '../matter/matter-workspace-lin
 import { readBoundedCloudBody } from './cloud-commerce-client.js'
 import { containsForbiddenArtifactTrustField } from './desktop-store-access-plan.js'
 import type { DesktopStoreClient, DesktopStoreDeliverable, DesktopStoreDraftExport, DesktopStoreResult, DesktopStoreRunSummary } from './desktop-store-client.js'
+import { WF_TABLE_MAX_BYTES, WF_TABLE_MIME_TYPES, validateWfTableUploadFile, type WfTableMimeType } from './store-wf-table-upload.js'
 
 export const STORE_UPLOAD_MIN_FILES = 1
 export const STORE_UPLOAD_MAX_FILES = 20
@@ -55,8 +56,8 @@ const RUN_ID_RE = /^R[0-9A-Z]{9}$/u
 let atomicFileSeq = 0
 
 export type StoreImageMimeType = 'image/png' | 'image/jpeg' | 'image/webp'
-export type StoreUploadedFileType = StoreImageMimeType | VocDatasetMimeType
-export type StoreUploadPurpose = 'input' | 'appeal' | 'voc_dataset'
+export type StoreUploadedFileType = StoreImageMimeType | VocDatasetMimeType | WfTableMimeType
+export type StoreUploadPurpose = 'input' | 'appeal' | 'voc_dataset' | 'wf_table'
 
 export interface DesktopStoreUploadedFile {
   readonly id: string; readonly filename: string; readonly size: number
@@ -304,15 +305,22 @@ export function validateStoreUploadFile(input: DesktopStoreUploadFileInput):
   | { readonly ok: true; readonly filename: string; readonly purpose: StoreUploadPurpose; readonly contentType: StoreUploadedFileType; readonly bytes: Uint8Array }
   | { readonly ok: false; readonly code: 'INPUT_INVALID' } {
   const purpose: StoreUploadPurpose = input.purpose ?? 'input'
-  if (purpose !== 'input' && purpose !== 'appeal' && purpose !== 'voc_dataset') {
+  if (purpose !== 'input' && purpose !== 'appeal' && purpose !== 'voc_dataset' && purpose !== 'wf_table') {
     return { ok: false, code: 'INPUT_INVALID' }
   }
-  const maxBytes = purpose === 'voc_dataset'
-    ? VOC_DATASET_MAX_BYTES
-    : (purpose === 'appeal' ? STORE_APPEAL_MAX_FILE_BYTES : STORE_UPLOAD_MAX_FILE_BYTES)
+  const maxBytes = purpose === 'wf_table'
+    ? WF_TABLE_MAX_BYTES
+    : (purpose === 'voc_dataset'
+      ? VOC_DATASET_MAX_BYTES
+      : (purpose === 'appeal' ? STORE_APPEAL_MAX_FILE_BYTES : STORE_UPLOAD_MAX_FILE_BYTES))
   const filename = cleanStoreUploadFilename(input.filename)
   if (filename === null || !(input.bytes instanceof Uint8Array) || input.bytes.byteLength <= 0 || input.bytes.byteLength > maxBytes) {
     return { ok: false, code: 'INPUT_INVALID' }
+  }
+  if (purpose === 'wf_table') {
+    const result = validateWfTableUploadFile(filename, input.bytes)
+    if (!result.ok) return result
+    return { ok: true, filename, purpose, contentType: result.contentType, bytes: input.bytes }
   }
   if (purpose === 'voc_dataset') {
     const result = validateVocDatasetFile(filename, input.bytes)
@@ -357,7 +365,7 @@ export function parseUploadedStoreFile(body: unknown): DesktopStoreUploadedFile 
   const f = body.file
   if (!isNonEmptyString(f.id) || !isNonEmptyString(f.filename) || !isSafeCount(f.size) || f.size <= 0 || !isNonEmptyString(f.expires_at)) return null
   const allowedMimeTypes: readonly StoreUploadedFileType[] = [
-    'image/png', 'image/jpeg', 'image/webp', ...VOC_DATASET_MIME_TYPES,
+    'image/png', 'image/jpeg', 'image/webp', ...VOC_DATASET_MIME_TYPES, ...WF_TABLE_MIME_TYPES,
   ]
   if (typeof f.content_type !== 'string' || !(allowedMimeTypes as readonly string[]).includes(f.content_type)) return null
   return {
@@ -635,9 +643,11 @@ export function readLocalImagesForUpload(
   filePaths: readonly string[], purpose: StoreUploadPurpose = 'input',
 ): { readonly ok: true; readonly files: readonly DesktopStoreUploadFileInput[] } | { readonly ok: false; readonly code: 'INPUT_INVALID' } {
   if (!Array.isArray(filePaths) || filePaths.length < STORE_UPLOAD_MIN_FILES || filePaths.length > STORE_UPLOAD_MAX_FILES) return { ok: false, code: 'INPUT_INVALID' }
-  const maxBytes = purpose === 'voc_dataset'
-    ? VOC_DATASET_MAX_BYTES
-    : (purpose === 'appeal' ? STORE_APPEAL_MAX_FILE_BYTES : STORE_UPLOAD_MAX_FILE_BYTES)
+  const maxBytes = purpose === 'wf_table'
+    ? WF_TABLE_MAX_BYTES
+    : (purpose === 'voc_dataset'
+      ? VOC_DATASET_MAX_BYTES
+      : (purpose === 'appeal' ? STORE_APPEAL_MAX_FILE_BYTES : STORE_UPLOAD_MAX_FILE_BYTES))
   const files: DesktopStoreUploadFileInput[] = []
   for (const rawPath of filePaths) {
     if (typeof rawPath !== 'string' || rawPath.trim() === '') return { ok: false, code: 'INPUT_INVALID' }
@@ -871,9 +881,11 @@ export function createStoreFilesAndDeliverablesRuntime(deps: StoreFilesAndDelive
       try { chunkBuf = Buffer.from(action.base64Chunk, 'base64') } catch { return { state: 'refused', code: 'INPUT_INVALID' } }
       if (chunkBuf.byteLength === 0) return { state: 'refused', code: 'INPUT_INVALID' }
       const purpose = action.purpose ?? 'input'
-      const maxBytes = purpose === 'voc_dataset'
-        ? VOC_DATASET_MAX_BYTES
-        : (purpose === 'appeal' ? STORE_APPEAL_MAX_FILE_BYTES : STORE_UPLOAD_MAX_FILE_BYTES)
+      const maxBytes = purpose === 'wf_table'
+        ? WF_TABLE_MAX_BYTES
+        : (purpose === 'voc_dataset'
+          ? VOC_DATASET_MAX_BYTES
+          : (purpose === 'appeal' ? STORE_APPEAL_MAX_FILE_BYTES : STORE_UPLOAD_MAX_FILE_BYTES))
       let transfer = stagedTransfers.get(action.transferId)
       if (action.chunkIndex === 0) {
         if (stagedTransfers.size >= MAX_STAGED_TRANSFERS && !stagedTransfers.has(action.transferId)) return { state: 'refused', code: 'RATE_LIMITED' }

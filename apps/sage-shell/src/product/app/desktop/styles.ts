@@ -15,6 +15,7 @@ import { SAGE_DOWNLOADS_PILL_CSS } from './composer/styles-downloads-pill.js'
 import { SAGE_SESSION_CSS } from './session/styles-session.js'
 import { SAGE_SESSION_EDITORIAL_CSS } from './session/styles-session-editorial.js'
 import { SAGE_ATELIER_STAGE_CSS } from './session/styles-atelier-stage.js'
+import { SAGE_DELIVERABLE_VIEW_CSS } from './session/styles-deliverable-view.js'
 import { SAGE_WAVE_D6_CSS } from './ui/styles-wave-d6.js'
 import { SAGE_WAVE_D6_PANELS_CSS } from './ui/styles-wave-d6-panels.js'
 import { SAGE_WAVE_D7_EXPERTS_CSS } from './experts/styles-wave-d7-experts.js'
@@ -436,6 +437,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 + `\n` + SAGE_V2_SHELL_CSS
 + `\n` + SAGE_V2_DS1_CSS
 + `\n` + SAGE_ATELIER_STAGE_CSS
++ `\n` + SAGE_DELIVERABLE_VIEW_CSS
 + `\n` + SAGE_WAVE_D6_CSS
 + `\n` + SAGE_WAVE_D6_PANELS_CSS
 + `\n` + SAGE_WAVE_D7_EXPERTS_CSS

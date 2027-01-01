@@ -55,6 +55,14 @@ export function businessCardNodesOf(result: DesktopToolResult, turn: number | nu
       card: card.card,
     }]
   }
+  if (card.kind === 'deliverable-view') {
+    return [{
+      kind: 'deliverable-view',
+      key: `deliverable-view:tool:${result.resultId}`,
+      turn,
+      view: card.view,
+    }]
+  }
   // The knowledge-coverage summary renders as the flat process section
   // (`KnowledgeCoverageSection`), not as a conversation card; `session-view` reads the same slot.
   return []

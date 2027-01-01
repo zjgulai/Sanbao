@@ -29596,6 +29596,46 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0741",
+      "title": "ADR-0741 · Wave WF-8B v0.4.4 原生工作流 UI、交付视图舞台、技能池扩容与中文斜杠检索",
+      "status": "accepted（2027-01-02）",
+      "date": "2027-01-02",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "在 src/main/commerce/** 新增 store-workflow-schema.ts 与 store-wf-table-upload.ts，扩展 store-workflow-detail、inputs 报价透传、displayName 注入与 tool_service Ed25519 .sagepack 连接器水合，并新建零新增 CSS 类的 store-dynamic-form.tsx 对接非特化商店工作流与 Cmd+K 按需检索。",
+          "constraints": [
+            "STORE_CANONICAL_WORKFLOWS.length === 8 且 3 条特化 UI 与 voc_dataset 零回归",
+            "cloud-commerce-session-service.ts 中 deps.rootEligibility.admit(root.generation) 与 if (!sameLease(lease) 计数均严格 === 4"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "新增纯类型 deliverable-view-types.ts 与主进程 deliverable-view-normalizer.ts（兼容直出态与云端 view_template + data RFC 6901 指针态），在 session-channel-fold.ts / tool-results.ts 放行 <= 131_072 B 交付视图并落地 8 积木零渐变右侧舞台、INV-01 不可隐藏证据护照与可执行扩展名拒止。",
+          "constraints": [
+            "超 131_072 B 返回固定哨兵且禁 .slice 切碎 JSON，streamToolPart.resultText 仍保 8192",
+            "styles-deliverable-view.ts 零孤儿/死 CSS 类、零渐变、零裸 px 字号且零本机用户目录路径泄漏"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "将技能快照上限扩至 MAX_SKILLS=500 与 MAX_LOCAL_SKILLS=1200 并回填中文 displayName，在 composer-slash-and-preview.tsx 与 composer-inputs-entry.tsx 实现复用既有词典的中文分级检索与 40 / 60 封顶，并在 desktop-composer.tsx:242 保留紧凑 SLASH_COMMAND_REGISTRY.filter。",
+          "constraints": [
+            "零新增词典与 CSS 类且不修改 test/support/paper-tiger-waves-01-to-68.ts",
+            "paper-tiger-census.spec.ts（94/94）与 wave-v044-skills-pool-and-slash-zh.spec.tsx（5/5）全绿"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "保持 packaging-sage/product.json 0.4.3、全部冻结锚点与四大热点（1432/1054/223/780）0 B diff，守住 desktop-bundle.js = 3,634,024 B <= 3,635,000 B（余 976 B）与 verify-pin 51/51，修复误嵌套 vendor/vendor/ 后以干净原子 Commit 提交并仅推送 origin/feat/v044-native-workflow-ui。",
+          "constraints": [
+            "严禁修改 ../Sage-Native-soul 与 ../Sage-2.0，严禁唤起 Google Chrome.app",
+            "前序 main CI Run 53180167902 失败状态诚实留痕且不补推 fix/stage2-audit-20261223"
+          ]
+        }
+      ]
     }
   ]
 }

@@ -6,7 +6,7 @@ import { MARKET_SKILL_INSTALL_PAYLOADS } from '../product/market-install-payload
 import { EXPERT_REGISTRY } from '../product/expert-registry.generated.js'
 import { addDiscussion, addIssue, addProject, addWorkItem, moveDiscussion, moveIssue, moveProject } from '../persistence/collaboration-store.js'
 import type { SagePaths } from '../profile/paths.js'
-import { EXPERT_PRESET_BUNDLES, SKILL_SOP_BRIEFS } from '../product/experts/expert-skill-bundles.js'
+import { EXPERT_PRESET_BUNDLES, SKILL_DISPLAY_TITLES, SKILL_SOP_BRIEFS } from '../product/experts/expert-skill-bundles.js'
 import { readExtensionsUserLayer, removeExtensionsCategoryEntry, writeExtensionsCategoryLayer } from './extensions/extensions.js'
 import { readExpertDirectory, mutateExpertDirectory } from './extensions/expert-directory-store.js'
 import { existsSync, readFileSync } from 'node:fs'
@@ -549,7 +549,7 @@ export function buildLocalSkillsRoster(paths: SagePaths) {
   const userSkillRows = extSkills.state === 'read'
     ? extSkills.items
       .filter((s) => skillBodyExists(paths.harnessHome, s.id))
-      .map((s) => ({ name: s.id, description: s.displayName, source: 'user' as const, provider: 'local', userInvocable: true, modelInvocable: true }))
+      .map((s) => ({ name: s.id, displayName: s.displayName, description: s.displayName, source: 'user' as const, provider: 'local', userInvocable: true, modelInvocable: true }))
     : []
   const bundleSkillNames = [
     ...new Set([
@@ -557,7 +557,19 @@ export function buildLocalSkillsRoster(paths: SagePaths) {
       ...Object.values(EXPERT_PRESET_BUNDLES).flatMap((b) => b.coreSkills),
     ]),
   ]
-  const bundleRows = bundleSkillNames.map((name) => ({ name, description: SKILL_SOP_BRIEFS[name]?.summary ?? '垂类跨境电商专家核心技能', source: 'preset' as const, provider: 'sage-overseas', userInvocable: true, modelInvocable: true }))
+  const bundleRows = bundleSkillNames.map((name) => {
+    const brief = SKILL_SOP_BRIEFS[name]
+    const displayName = brief?.title ?? SKILL_DISPLAY_TITLES[name] ?? null
+    return {
+      name,
+      ...(displayName === null ? {} : { displayName }),
+      description: brief?.summary ?? '垂类跨境电商专家核心技能',
+      source: 'preset' as const,
+      provider: 'sage-overseas',
+      userInvocable: true,
+      modelInvocable: true,
+    }
+  })
   const seen = new Set(userSkillRows.map((r) => r.name))
   return [...userSkillRows, ...bundleRows.filter((b) => !seen.has(b.name))]
 }

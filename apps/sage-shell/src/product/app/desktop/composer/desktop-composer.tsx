@@ -239,7 +239,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
   const slashPrefix = draft.trimStart().startsWith('/') && !draft.includes('\n') ? draft.trimStart().split(/\s+/u)[0]!.toLowerCase() : null
   const slashSuggestions = slashPrefix !== null && slashDismissedFor !== draft
     ? buildComposerSlashSuggestions({
-      slashPrefix, sessionCommands, registry: SLASH_COMMAND_REGISTRY.filter((item) => item.command.startsWith(slashPrefix)),
+      slashPrefix, sessionCommands, registry: SLASH_COMMAND_REGISTRY.filter((i) => { const q = slashPrefix.replace(/^\/+/u, ''); return i.command.includes(q) || i.summary.toLowerCase().includes(q) }),
       inputSelections, readoutKnowledge, activeSkillName: skill?.name ?? null,
     })
     : []

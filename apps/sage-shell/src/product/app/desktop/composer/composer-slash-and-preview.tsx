@@ -6,21 +6,42 @@
  */
 import type { ReactNode } from 'react'
 import { EXPERT_REGISTRY, type ExpertRecord } from '../../../expert-registry.generated.js'
-import type { DesktopInputSelections, DesktopReadoutKnowledge } from '../client/client.js'
+import { SKILL_DISPLAY_TITLES, SKILL_SOP_BRIEFS } from '../../../experts/expert-skill-bundles.js'
+import type { DesktopInputSelections, DesktopInputSkill, DesktopReadoutKnowledge } from '../client/client.js'
 import { ExpertPortrait } from '../ui/expert-avatar.js'
+
+export const MAX_SLASH_VISIBLE = 40
+const HAN_RE = /[\u4e00-\u9fff]/u
+
+export function resolveSkillDisplayTitle(skill: Pick<DesktopInputSkill, 'name' | 'displayName'>): string {
+  const own = skill.displayName?.trim() || ''
+  const dict = SKILL_SOP_BRIEFS[skill.name]?.title ?? SKILL_DISPLAY_TITLES[skill.name]
+  return own && (HAN_RE.test(own) || !dict) ? own : dict ?? (own || skill.name)
+}
+
+export function slashMatchRank(q: string, slug: string, title: string, desc: string): number {
+  if (!q) return 0
+  const s = slug.toLowerCase()
+  const t = title.toLowerCase()
+  return s.startsWith(q) ? (s === q ? 0 : 1)
+    : t.startsWith(q) ? 2
+      : t.includes(q) ? 3
+        : (s.includes(q) || desc.toLowerCase().includes(q)) ? 4
+          : -1
+}
 
 const EXPERT_BY_ID: ReadonlyMap<string, ExpertRecord> = new Map(
   EXPERT_REGISTRY.experts.map((expert) => [expert.id, expert]),
 )
 
 function resolveSlashLeadExpert(item: SlashMenuItem): ExpertRecord {
-  const hay = `${item.command} ${item.summary}`.toLowerCase()
+  const hay = `${item.command} ${item.displayTitle ?? ''} ${item.summary}`.toLowerCase()
   const targetId = /margin|roas|毛利|财务|账/u.test(hay) ? 'AGT-041'
     : /合规|法务|epr|专利|侵权|隐私/u.test(hay) ? 'AGT-043'
       : /物流|运费|freight|补货|库存|fob/u.test(hay) ? 'AGT-019'
         : /竞品|差评|voc|选品|市场/u.test(hay) ? 'AGT-007'
           : /listing|文案|本地化|翻译|广告|达人/u.test(hay) ? 'AGT-028'
-            : item.session === true || item.kind === 'session' ? 'AGT-049'
+            : item.session || item.kind === 'session' ? 'AGT-049'
               : item.kind === 'skill' || item.kind === 'workflow' ? 'AGT-048'
                 : 'AGT-002'
   return EXPERT_BY_ID.get(targetId) ?? EXPERT_REGISTRY.experts[0]!
@@ -35,6 +56,7 @@ export interface SlashMenuItem {
   readonly selected?: boolean
   readonly warningBadge?: string
   readonly skillName?: string
+  readonly displayTitle?: string
 }
 
 export function buildComposerSlashSuggestions(input: {
@@ -45,61 +67,56 @@ export function buildComposerSlashSuggestions(input: {
   readonly readoutKnowledge?: DesktopReadoutKnowledge | undefined
   readonly activeSkillName?: string | null | undefined
 }): readonly SlashMenuItem[] {
-  const sessionSlash: SlashMenuItem[] = (input.sessionCommands ?? []).map((item) => ({
-    command: `/${item.name}`,
-    syntax: item.hint === undefined || item.hint === '' ? `/${item.name}` : `/${item.name} ${item.hint}`,
-    summary: item.description,
-    session: true as const,
-    kind: 'session',
-  }))
-  const seenCommands = new Set(sessionSlash.map((item) => item.command.toLowerCase()))
-  const templateItems: SlashMenuItem[] = input.registry
-    .filter((item) => {
-      const cmd = item.command.toLowerCase()
-      if (seenCommands.has(cmd) || !cmd.startsWith(input.slashPrefix)) return false
-      seenCommands.add(cmd)
-      return true
+  const q = input.slashPrefix.replace(/^\/+/u, '').trim().toLowerCase()
+  const seen = new Set<string>()
+  const sess: [number, SlashMenuItem][] = []
+  const skills: [number, SlashMenuItem][] = []
+  const tmpl: [number, SlashMenuItem][] = []
+  const add = (list: [number, SlashMenuItem][], rank: number, item: SlashMenuItem) => {
+    const key = item.command.toLowerCase()
+    if (rank >= 0 && !seen.has(key)) { seen.add(key); list.push([rank, item]) }
+  }
+  for (const c of input.sessionCommands ?? []) {
+    const command = `/${c.name}`
+    add(sess, slashMatchRank(q, c.name, c.name, c.description), {
+      command, syntax: c.hint ? `${command} ${c.hint}` : command, summary: c.description, session: true, kind: 'session',
     })
-    .map((item) => ({ ...item, kind: 'template' as const }))
-
-  const disconnectedBases = input.readoutKnowledge?.state === 'read'
-    ? input.readoutKnowledge.bases.filter((b) => b.kind === 'mcp' && b.mcpBinding?.connectorRemoved === true)
+  }
+  for (const t of input.registry) add(tmpl, slashMatchRank(q, t.command.slice(1), '', t.summary), { ...t, kind: 'template' })
+  const broken = input.readoutKnowledge?.state === 'read'
+    ? input.readoutKnowledge.bases.filter((b) => b.kind === 'mcp' && b.mcpBinding?.connectorRemoved)
     : []
-  const selectedRefs = new Set(
+  const sel = new Set(
     input.inputSelections?.state === 'read'
       ? input.inputSelections.selected.filter((s) => s.kind === 'skill').map((s) => s.ref)
       : [],
   )
-  const skillItems: SlashMenuItem[] = input.inputSelections?.state === 'read'
-    ? input.inputSelections.skills
-      .filter((skill) => skill.userInvocable !== false)
-      .flatMap((skill): SlashMenuItem[] => {
-        const command = `/${skill.name}`
-        if (!command.toLowerCase().startsWith(input.slashPrefix) || seenCommands.has(command.toLowerCase())) return []
-        seenCommands.add(command.toLowerCase())
-        const brokenBase = disconnectedBases.find((b) => {
-          const key = (b.mcpBinding?.mcpServerName ?? '').toLowerCase()
-          const hay = `${skill.name} ${skill.description ?? ''}`.toLowerCase()
-          return key !== '' && hay.includes(key)
-        })
-        const isSelected = input.activeSkillName === skill.name || selectedRefs.has(skill.name)
-        return [{
-          command,
-          syntax: command,
-          summary: `技能 · ${skill.description ?? '选择后在启动时按需加载'}`,
-          kind: 'skill',
-          skillName: skill.name,
-          selected: isSelected,
-          ...(brokenBase === undefined ? {} : { warningBadge: `${brokenBase.name} · 需重新授权` }),
-        }]
-      })
-    : []
-
-  return [
-    ...sessionSlash.filter((item) => item.command.toLowerCase().startsWith(input.slashPrefix)),
-    ...skillItems,
-    ...templateItems,
-  ]
+  for (const s of input.inputSelections?.state === 'read' ? input.inputSelections.skills : []) {
+    if (s.userInvocable === false) continue
+    const displayTitle = resolveSkillDisplayTitle(s)
+    const desc = s.description ?? ''
+    const rank = slashMatchRank(q, s.name, displayTitle, desc)
+    if (rank < 0) continue
+    const command = `/${s.name}`
+    const bad = broken.find((b) => {
+      const k = (b.mcpBinding?.mcpServerName ?? '').toLowerCase()
+      return k !== '' && `${s.name} ${desc}`.toLowerCase().includes(k)
+    })
+    add(skills, rank, {
+      command,
+      syntax: command,
+      displayTitle,
+      summary: `技能 · ${desc || '选择后在启动时按需加载'}`,
+      kind: 'skill',
+      skillName: s.name,
+      selected: input.activeSkillName === s.name || sel.has(s.name),
+      ...(bad ? { warningBadge: `${bad.name} · 需重新授权` } : {}),
+    })
+  }
+  const merged = !q
+    ? [...sess, ...skills.slice(0, Math.max(0, MAX_SLASH_VISIBLE - sess.length - tmpl.length)), ...tmpl]
+    : [...sess, ...skills, ...tmpl].sort((a, b) => a[0] - b[0])
+  return merged.slice(0, MAX_SLASH_VISIBLE).map((x) => x[1])
 }
 
 export function formatWorkspaceFileReference(draft: string, fileName: string, fileText: string): string {
@@ -123,68 +140,54 @@ export function ComposerSlashMenu({
   readonly activeIndex: number
   readonly onPick: (item: SlashMenuItem) => void
 }): ReactNode {
-  if (items.length === 0) return null
-  const sessionItems = items.filter((i) => i.session === true || i.kind === 'session')
-  const skillItems = items.filter((i) => i.kind === 'skill' || i.kind === 'workflow')
-  const templateItems = items.filter((i) => i.session !== true && i.kind !== 'session' && i.kind !== 'skill' && i.kind !== 'workflow')
-  let runningIdx = 0
-
-  const renderRow = (item: SlashMenuItem) => {
-    const idx = runningIdx
-    runningIdx += 1
-    const args = item.syntax.slice(item.command.length).trim()
-    const lead = resolveSlashLeadExpert(item)
-    return (
-      <button
-        key={item.command}
-        id={`slash-opt-${item.command.slice(1)}`}
-        type="button"
-        role="option"
-        aria-selected={idx === activeIndex}
-        className="composer-slash-option"
-        aria-label={`选用斜杠指令 ${item.command}`}
-        title={item.summary}
-        onClick={() => onPick(item)}>
-        <ExpertPortrait expertId={lead.id} alias={lead.alias} fallbackUrl={lead.avatar} size={24} />
-        <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, flex: 1 }}>
-          <span className="composer-slash-head">
-            <strong>{item.command}</strong>
-            {args === '' ? null : <small>{args}</small>}
-            {item.warningBadge !== undefined
-              ? <span className="composer-slash-warning">{item.warningBadge}</span>
-              : null}
-            {item.selected !== undefined
-              ? <span className={item.selected ? 'composer-slash-badge is-selected' : 'composer-slash-badge'}>
-                {item.selected ? '已选择' : '设为已选择'}
-              </span>
-              : null}
-          </span>
-          <span className="composer-slash-summary">{item.summary}</span>
-        </span>
-      </button>
-    )
-  }
-
+  if (!items.length) return null
+  const vis = items.slice(0, MAX_SLASH_VISIBLE)
+  const groups: readonly [string, string, SlashMenuItem[]][] = [
+    ['会话命令', '会话命令（发送后直接执行）', vis.filter((i) => i.session || i.kind === 'session')],
+    ['技能与工作流', '技能与工作流', vis.filter((i) => i.kind === 'skill' || i.kind === 'workflow')],
+    ['快捷模板', '快捷模板（展开到输入框草稿）', vis.filter((i) => !i.session && i.kind !== 'session' && i.kind !== 'skill' && i.kind !== 'workflow')],
+  ]
+  let idx = 0
   return (
     <>
-      {sessionItems.length > 0 ? (
-        <div role="group" aria-label="会话命令">
-          <small className="page-note composer-slash-group-label">会话命令（发送后直接执行）</small>
-          {sessionItems.map(renderRow)}
+      {groups.filter((g) => g[2].length > 0).map(([label, heading, list]) => (
+        <div key={label} role="group" aria-label={label}>
+          <small className="page-note composer-slash-group-label">{heading}</small>
+          {list.map((item) => {
+            const cur = idx++
+            const args = item.syntax.slice(item.command.length).trim()
+            const show = item.kind === 'skill' && !!item.displayTitle && item.displayTitle !== item.command.slice(1)
+            const lead = resolveSlashLeadExpert(item)
+            return (
+              <button
+                key={item.command}
+                id={`slash-opt-${item.command.slice(1)}`}
+                type="button"
+                role="option"
+                aria-selected={cur === activeIndex}
+                className="composer-slash-option"
+                aria-label={`选用斜杠指令 ${item.command}`}
+                title={item.summary}
+                onClick={() => onPick(item)}>
+                <ExpertPortrait expertId={lead.id} alias={lead.alias} fallbackUrl={lead.avatar} size={24} />
+                <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, flex: 1 }}>
+                  <span className="composer-slash-head">
+                    <strong>{show ? item.displayTitle : item.command}</strong>
+                    {show ? <small>{item.command}</small> : args ? <small>{args}</small> : null}
+                    {item.warningBadge ? <span className="composer-slash-warning">{item.warningBadge}</span> : null}
+                    {item.selected !== undefined
+                      ? <span className={item.selected ? 'composer-slash-badge is-selected' : 'composer-slash-badge'}>
+                        {item.selected ? '已选择' : '设为已选择'}
+                      </span>
+                      : null}
+                  </span>
+                  <span className="composer-slash-summary">{item.summary}</span>
+                </span>
+              </button>
+            )
+          })}
         </div>
-      ) : null}
-      {skillItems.length > 0 ? (
-        <div role="group" aria-label="技能与工作流">
-          <small className="page-note composer-slash-group-label">技能与工作流</small>
-          {skillItems.map(renderRow)}
-        </div>
-      ) : null}
-      {templateItems.length > 0 ? (
-        <div role="group" aria-label="快捷模板">
-          <small className="page-note composer-slash-group-label">快捷模板（展开到输入框草稿）</small>
-          {templateItems.map(renderRow)}
-        </div>
-      ) : null}
+      ))}
     </>
   )
 }

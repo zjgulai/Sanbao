@@ -1,4 +1,5 @@
 import type { DesktopArtifactCard, DesktopReviewFinding, DesktopReviewReport } from '../client/client.js'
+import type { DeliverableViewNormalizedV1 } from '../../../../domain/deliverable-view-types.js'
 import type { CommerceDiagnosticsDTO, ContentReviewReportDTO, DeterministicCalculatorCardDTO, DiagnosticAction, MarketInsightItemDTO, StoreSentimentSessionCardDTO } from '../../../../domain/evo-contracts.js'
 import type { DesktopSubRuns } from '../lifecycle-actions.js'
 import type { DesktopTurnStream } from './session-turns.js'
@@ -143,6 +144,13 @@ export type StoreSentimentNode = {
   readonly card: StoreSentimentSessionCardDTO
 }
 
+export type DeliverableViewNode = {
+  readonly kind: 'deliverable-view'
+  readonly key: string
+  readonly turn: number | null
+  readonly view: DeliverableViewNormalizedV1
+}
+
 export type ConversationNode =
   | { readonly kind: 'user'; readonly key: string; readonly requestId: string | null; readonly text: string; readonly attachments: readonly { readonly attachmentId: string; readonly name: string; readonly bytes: number }[]; readonly version: number | null; readonly flatIndex?: number }
   | { readonly kind: 'turn-status'; readonly key: string; readonly turn: number | null; readonly status: NodeStatus; readonly headline: string; readonly stats: TurnStats; readonly steps: readonly StepItem[]; readonly reasoning?: readonly SessionStreamReasoningBlock[] }
@@ -162,6 +170,7 @@ export type ConversationNode =
   | ContentReviewNode
   | DeterministicCalculatorNode
   | StoreSentimentNode
+  | DeliverableViewNode
   | { readonly kind: 'history-gap'; readonly key: string; readonly beforeSeq: number; readonly hiddenCount?: number }
 
 export interface AssemblyInput {

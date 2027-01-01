@@ -5,7 +5,7 @@ import type {
   CloudCommerceWebsiteSection,
 } from '../../appservice/cloud-commerce-contracts.js'
 import type { RootEligibility } from '../../base/root-eligibility.js'
-import { sanitizeActivationUrl } from '../../domain/billing-account-state.js'
+import { sanitizeActivationUrl, canonicalizeStoreWorkflowSlug } from '../../domain/billing-account-state.js'
 import type { IdentitySessionManager } from '../authority/identity-session-manager.js'
 import type { TokenVault, VaultLease } from '../authority/token-vault.js'
 import type { LocalOperationRecovery } from '../extensions/operation-receipt-store.js'
@@ -39,6 +39,7 @@ import {
   type StoreWorkflowCatalogStore,
 } from './store-catalog-and-signups.js'
 import { createStoreFilesAndDeliverablesRuntime } from './store-files-and-deliverables.js'
+import { clearWorkflowSchemaCache } from './store-workflow-schema.js'
 import { ownerIdentityFromVault } from './owner-envelope.js'
 import { purgeCommerceSessionResidue } from './session-residue.js'
 import { readCloudUsageLedger } from './usage-ledger-projection.js'
@@ -412,6 +413,7 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
   }
   const clearSessionMemory = (): boolean => {
     abortPending()
+    clearWorkflowSchemaCache()
     billingStore?.clearWebsiteUnlinked?.()
     storeFilesHelper.clearEphemeralState()
     return true
@@ -441,6 +443,47 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
     rootGeneration: () => deps.rootEligibility.current()?.generation ?? null,
   })
 
+  const attachWorkflowSummaries = <T extends { readonly items: readonly { readonly slug: string }[] }>(
+    projected: T,
+    rawItems: readonly { readonly slug: string; readonly summary?: string | null }[],
+  ): T => {
+    const bySlug = new Map<string, string>()
+    for (const raw of rawItems) {
+      if (typeof raw.summary === 'string' && raw.summary.trim() !== '') {
+        bySlug.set(canonicalizeStoreWorkflowSlug(raw.slug), sanitizeSellerOutputText(raw.summary))
+      }
+    }
+    if (bySlug.size === 0) return projected
+    return {
+      ...projected,
+      items: projected.items.map((item) => {
+        const summary = bySlug.get(canonicalizeStoreWorkflowSlug(item.slug))
+        return summary === undefined ? item : { ...item, summary }
+      }),
+    }
+  }
+
+  const readPublicWorkflowDetail = async (baseUrl: string, slug: string): Promise<Response> => {
+    const controller = new AbortController(); pending.add(controller)
+    try {
+      const store = createDesktopStoreClient({
+        baseUrl,
+        isPackaged: deps.isPackaged,
+        ...(deps.desktopVersion === undefined ? {} : { desktopVersion: deps.desktopVersion }),
+        ...(deps.fetchImpl === undefined ? {} : { fetchImpl: deps.fetchImpl }),
+        signal: controller.signal,
+        accessToken: () => null,
+        rootGeneration: () => deps.rootEligibility.current()?.generation ?? null,
+      })
+      const outcome = await store.catalogDetail!(slug)
+      return Response.json(outcome)
+    } catch {
+      return cloudRefusal('cloud-unreachable')
+    } finally {
+      pending.delete(controller)
+    }
+  }
+
   const readPublicWorkflowsFallback = async (baseUrl: string, fallbackCode: string): Promise<Response> => {
     const controller = new AbortController(); pending.add(controller)
     try {
@@ -455,7 +498,9 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
       })
       const publicOutcome = await store.publicCatalog()
       if (publicOutcome.state === 'read') {
-        if (catalogStore !== undefined) return Response.json({ state: 'read', data: catalogStore.recordRemoteCatalog(publicOutcome.data) })
+        if (catalogStore !== undefined) {
+          return Response.json({ state: 'read', data: attachWorkflowSummaries(catalogStore.recordRemoteCatalog(publicOutcome.data), publicOutcome.data.items) })
+        }
         return Response.json({
           state: 'read',
           data: {
@@ -468,6 +513,7 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
               ...item,
               name_zh: sanitizeSellerOutputText(item.name_zh),
               name_en: sanitizeSellerOutputText(item.name_en),
+              ...(item.summary ? { summary: sanitizeSellerOutputText(item.summary) } : {}),
               ...(item.display_text ? { display_text: sanitizeSellerOutputText(item.display_text) } : {}),
               ...(item.unit_label ? { unit_label: sanitizeSellerOutputText(item.unit_label) } : {}),
             })),
@@ -556,9 +602,12 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
       const identity = identitySession?.identityHandle
       const material = deps.vault.refreshMaterial()
       if (lease === null || identity === undefined || identitySession?.issuer === 'urn:sage:local-byok' || !material?.accessToken) {
-        if (lease === null && request.resource !== 'store-workflows'
+        if (lease === null && request.resource !== 'store-workflows' && request.resource !== 'store-workflow-detail'
           && lookupRevokedCloudReason(deps.rootEligibility, deps.vault, null, null) === 'desktop-token-revoked') {
           return revokedResponseForRead(request.resource)
+        }
+        if (request.resource === 'store-workflow-detail') {
+          return readPublicWorkflowDetail(config.baseUrl, request.slug)
         }
         if (request.resource === 'store-workflows') {
           return readPublicWorkflowsFallback(config.baseUrl, 'cloud-signed-out')
@@ -715,6 +764,8 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
           })
         } else if (request.resource === 'store-workflows') {
           result = await readStoreWorkflows(store, billingStore, catalogStore)
+        } else if (request.resource === 'store-workflow-detail') {
+          result = await store.catalogDetail!(request.slug)
         } else if (request.resource === 'store-runs') {
           result = projectRunReadOutcome(await storeFilesHelper.autoSyncRunReadOutcome(
             await readStore(store, billingStore, request) as Awaited<ReturnType<DesktopStoreClient['runs']>>,
@@ -1080,7 +1131,23 @@ async function readStoreWorkflows(
   }
   if (outcome.state === 'read') {
     if (catalogStore !== undefined) {
-      return { state: 'read' as const, data: catalogStore.recordRemoteCatalog(outcome.data) }
+      const projected = catalogStore.recordRemoteCatalog(outcome.data)
+      const bySlug = new Map<string, string>()
+      for (const raw of outcome.data.items) {
+        if (typeof raw.summary === 'string' && raw.summary.trim() !== '') {
+          bySlug.set(canonicalizeStoreWorkflowSlug(raw.slug), sanitizeSellerOutputText(raw.summary))
+        }
+      }
+      return {
+        state: 'read' as const,
+        data: bySlug.size === 0 ? projected : {
+          ...projected,
+          items: projected.items.map((item) => {
+            const summary = bySlug.get(canonicalizeStoreWorkflowSlug(item.slug))
+            return summary === undefined ? item : { ...item, summary }
+          }),
+        },
+      }
     }
     return {
       state: 'read' as const,
@@ -1094,6 +1161,7 @@ async function readStoreWorkflows(
           ...item,
           name_zh: sanitizeSellerOutputText(item.name_zh),
           name_en: sanitizeSellerOutputText(item.name_en),
+          ...(item.summary ? { summary: sanitizeSellerOutputText(item.summary) } : {}),
           ...(item.display_text ? { display_text: sanitizeSellerOutputText(item.display_text) } : {}),
           ...(item.unit_label ? { unit_label: sanitizeSellerOutputText(item.unit_label) } : {}),
           signup: item.signup === null

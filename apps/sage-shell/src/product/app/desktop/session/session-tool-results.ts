@@ -12,6 +12,7 @@ import { isRecord } from '../../../../base/record.js'
 import { reference } from './session-parse.js'
 import type { DesktopToolResult, DesktopToolResultField, DesktopToolResults } from './session.js'
 import type { ToolResultBusinessCard } from '../../../../appservice/contracts.js'
+import type { DeliverableViewNormalizedV1 } from '../../../../domain/deliverable-view-types.js'
 import {
   parseCommerceDiagnosticsDTO,
   parseContentReviewReport,
@@ -123,6 +124,13 @@ function parseBusinessCard(input: unknown): ToolResultBusinessCard | null {
   if (input.kind === 'store-sentiment') {
     const card = parseStoreSentimentSessionCard(input.card)
     return card === null ? null : { kind: 'store-sentiment', card }
+  }
+  if (input.kind === 'deliverable-view') {
+    const v = input.view
+    if (!isRecord(v) || v.schema !== 'sage.deliverable_view.v1' || typeof v.title !== 'string'
+      || !Array.isArray(v.blocks) || v.blocks.length === 0 || v.blocks.length > 25
+      || v.externalWriteAuthorized !== false) return null
+    return { kind: 'deliverable-view', view: v as unknown as DeliverableViewNormalizedV1 }
   }
   return null
 }

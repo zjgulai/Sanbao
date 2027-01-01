@@ -62,6 +62,12 @@ import {
 } from './store-files-and-deliverables.js'
 
 import { OIDC_ID_TOKEN_HEADER, classifyDesktopHttpRefusalCode, protocolNegotiationHeaders } from './desktop-protocol.js'
+import {
+  fetchWorkflowDetailSingleFlight,
+  getCachedWorkflowDetail,
+  normalizeWorkflowDetailPayload,
+  type NormalizedWorkflowDetail,
+} from './store-workflow-schema.js'
 
 export type {
   DesktopStoreReviewItem,
@@ -73,6 +79,7 @@ export type {
 
 export const DESKTOP_STORE_TIMEOUT_MS = 10_000
 export const DESKTOP_STORE_MAX_BODY_BYTES = 256 * 1024
+export const DESKTOP_STORE_CATALOG_MAX_BODY_BYTES = 512 * 1024
 const DESKTOP_STORE_MAX_ARTIFACT_BYTES = 4 * 1024 * 1024
 /** 55 成果 needs deliverable links; the list route has none, so at most this many recent
  *  delivered runs are re-read one by one. A bound keeps one page from becoming a fan-out. */
@@ -204,7 +211,7 @@ export interface DesktopStoreMatterEnvelope {
 
 export interface DesktopStoreWorkflowCatalogWireItem {
   readonly slug: string; readonly uiSlug: string; readonly status: 'listed' | 'preparing'
-  readonly name_zh: string; readonly name_en: string; readonly runnable: boolean
+  readonly name_zh: string; readonly name_en: string; readonly summary?: string | null; readonly runnable: boolean
   readonly unit_price: number | null; readonly trial_available?: boolean
   readonly display_text?: string | null; readonly unit_label?: string | null; readonly price_placeholder?: boolean
   readonly signup: { readonly notify: boolean; readonly created_at: string } | null
@@ -267,6 +274,7 @@ export interface DesktopStoreClient {
   readonly accounts: () => Promise<DesktopStoreResult<DesktopStoreAccounts>>
   readonly workflows: () => Promise<DesktopStoreResult<DesktopStoreWorkflowCatalog>>
   readonly publicCatalog: () => Promise<DesktopStoreResult<DesktopStoreWorkflowCatalog>>
+  readonly catalogDetail?: (slug: string) => Promise<DesktopStoreResult<NormalizedWorkflowDetail>>
   readonly signup: (input: { readonly workflow: string; readonly notify?: boolean }) => Promise<DesktopStoreResult<DesktopStoreSignupWireReceipt>>
   readonly runs: () => Promise<DesktopStoreResult<readonly DesktopStoreRunSummary[]>>
   readonly run: (runId: string) => Promise<DesktopStoreResult<DesktopStoreRunSummary>>
@@ -664,9 +672,12 @@ function parseWorkflowCatalog(value: unknown): DesktopStoreWorkflowCatalog | nul
     if (rawDisplay !== undefined && !textOrNull(rawDisplay)) return null
     if (rawUnitLabel !== undefined && !textOrNull(rawUnitLabel)) return null
     if (rawPlaceholder !== undefined && typeof rawPlaceholder !== 'boolean') return null
+    const rawSummary = typeof raw.summary_zh === 'string' ? raw.summary_zh : (typeof raw.summary === 'string' ? raw.summary : undefined)
     items.push({
       slug: raw.slug, uiSlug: toDesktopCatalogWorkflowSlug(raw.slug), status: raw.status,
-      name_zh: raw.name_zh, name_en: raw.name_en, runnable: raw.runnable,
+      name_zh: raw.name_zh, name_en: raw.name_en,
+      ...(rawSummary === undefined || rawSummary.trim() === '' ? {} : { summary: sanitizeSellerOutputText(rawSummary.trim().slice(0, MAX_TEXT)) }),
+      runnable: raw.runnable,
       unit_price: raw.unit_price as number | null,
       ...(raw.trial_available === undefined ? {} : { trial_available: raw.trial_available }),
       ...(rawDisplay === undefined ? {} : { display_text: rawDisplay as string | null }),
@@ -698,9 +709,11 @@ function parsePublicCatalog(value: unknown): DesktopStoreWorkflowCatalog | null 
     const unitLabel = pricing !== null && textOrNull(pricing.unit_label) ? pricing.unit_label : undefined
     const pricePlaceholder = pricing !== null && typeof pricing.price_placeholder === 'boolean' ? pricing.price_placeholder : undefined
     const trialAvailable = pricing !== null && typeof pricing.trial_available === 'boolean' ? pricing.trial_available : undefined
+    const rawSummary = typeof raw.summary_zh === 'string' ? raw.summary_zh : (typeof raw.summary === 'string' ? raw.summary : undefined)
     items.push({
       slug, uiSlug: toDesktopCatalogWorkflowSlug(slug), status,
       name_zh: raw.name_zh, name_en: raw.name_en,
+      ...(rawSummary === undefined || rawSummary.trim() === '' ? {} : { summary: sanitizeSellerOutputText(rawSummary.trim().slice(0, MAX_TEXT)) }),
       runnable: status === 'listed' && raw.executor_wired === true,
       unit_price: unitPrice,
       ...(trialAvailable === undefined ? {} : { trial_available: trialAvailable }),
@@ -798,7 +811,7 @@ export function createDesktopStoreClient(deps: DesktopStoreClientDeps): DesktopS
 
   async function call<T>(
     path: string,
-    init: { readonly method: 'GET' | 'POST'; readonly body?: unknown; readonly includeIdToken?: boolean },
+    init: { readonly method: 'GET' | 'POST'; readonly body?: unknown; readonly includeIdToken?: boolean; readonly maxBodyBytes?: number },
     parse: (body: unknown) => T | null,
     accountMode: 'none' | 'optional' | 'required',
   ): Promise<DesktopStoreResult<T>> {
@@ -922,7 +935,7 @@ export function createDesktopStoreClient(deps: DesktopStoreClientDeps): DesktopS
 
   return {
     accounts: () => call('/api/desktop/store/accounts', { method: 'GET', includeIdToken: true }, parseDesktopStoreAccounts, 'none'),
-    workflows: () => call('/api/desktop/store/workflows', { method: 'GET' }, parseWorkflowCatalog, 'optional'),
+    workflows: () => call('/api/desktop/store/workflows', { method: 'GET', maxBodyBytes: DESKTOP_STORE_CATALOG_MAX_BODY_BYTES }, parseWorkflowCatalog, 'optional'),
     publicCatalog: async () => {
       const generation = deps.rootGeneration()
       if (generation === null) return refused('cloud-root-closed')
@@ -934,7 +947,7 @@ export function createDesktopStoreClient(deps: DesktopStoreClientDeps): DesktopS
           method: 'GET', redirect: 'manual', credentials: 'omit',
           headers: { ...negotiationHeaders, accept: 'application/json' }, signal,
         })
-        raw = await readBoundedCloudBody(response, DESKTOP_STORE_MAX_BODY_BYTES)
+        raw = await readBoundedCloudBody(response, DESKTOP_STORE_CATALOG_MAX_BODY_BYTES)
       } catch { return refused('cloud-unreachable') }
       if (deps.rootGeneration() !== generation) return refused('cloud-generation-stale')
       if (raw === 'too-large') return refused('cloud-response-too-large')
@@ -945,6 +958,43 @@ export function createDesktopStoreClient(deps: DesktopStoreClientDeps): DesktopS
       if (!response.ok) return refused(classifyDesktopHttpRefusalCode(response.status, body, { allowBareCode: false }))
       const data = parsePublicCatalog(body)
       return data === null ? refused('cloud-response-invalid') : { state: 'read', data }
+    },
+    catalogDetail: async (rawSlug) => {
+      const canonical = canonicalizeStoreWorkflowSlug(rawSlug)
+      if (!WORKFLOW_SLUG.test(canonical)) return refused('cloud-request-invalid')
+      const generation = deps.rootGeneration()
+      if (generation === null) return refused('cloud-root-closed')
+      const cached = getCachedWorkflowDetail(canonical)
+      if (cached !== null) return { state: 'read', data: cached }
+      let failureCode = 'cloud-response-invalid'
+      const detail = await fetchWorkflowDetailSingleFlight(canonical, async () => {
+        let response: Response
+        let raw: string | 'too-large'
+        try {
+          const signal = deps.signal === undefined ? AbortSignal.timeout(timeoutMs) : AbortSignal.any([deps.signal, AbortSignal.timeout(timeoutMs)])
+          response = await fetchImpl(`${base}/api/store/v1/catalog/${encodeURIComponent(canonical)}`, {
+            method: 'GET', redirect: 'manual', credentials: 'omit',
+            headers: { ...negotiationHeaders, accept: 'application/json' }, signal,
+          })
+          raw = await readBoundedCloudBody(response, DESKTOP_STORE_MAX_BODY_BYTES)
+        } catch { failureCode = 'cloud-unreachable'; return null }
+        if (deps.rootGeneration() !== generation) { failureCode = 'cloud-generation-stale'; return null }
+        if (raw === 'too-large') { failureCode = 'cloud-response-too-large'; return null }
+        let body: unknown
+        try { body = JSON.parse(raw) } catch {
+          failureCode = response.status >= 500 || response.status === 429 ? `store-http-${String(response.status)}` : 'cloud-response-invalid'
+          return null
+        }
+        if (!response.ok) {
+          failureCode = classifyDesktopHttpRefusalCode(response.status, body, { allowBareCode: false })
+          return null
+        }
+        const normalized = normalizeWorkflowDetailPayload(canonical, body)
+        if (normalized === null) { failureCode = 'cloud-response-invalid'; return null }
+        return normalized
+      })
+      if (deps.rootGeneration() !== generation) return refused('cloud-generation-stale')
+      return detail === null ? refused(failureCode) : { state: 'read', data: detail }
     },
     signup: (input) => {
       const canonical = canonicalizeStoreWorkflowSlug(input.workflow)
@@ -1139,6 +1189,10 @@ function buildQuoteWirePayload(action: CloudCommerceStoreQuoteAction): Record<st
   if (action.competitorRefs !== undefined) {
     if (action.competitorRefs.length > 5) return null
     wire.competitor_refs = action.competitorRefs.map((ref) => ref.trim())
+  }
+  if (action.inputs !== undefined) {
+    if (!isRecord(action.inputs)) return null
+    wire.inputs = action.inputs
   }
   return wire
 }

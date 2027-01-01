@@ -305,6 +305,7 @@ export interface StoreAccessPlanPendingRead {
 
 export interface StoreAccessPlanPreviewComponentDTO {
   readonly slug: string
+  readonly displayName?: string
   readonly assetKind: AccessPlanAssetKind
   readonly category: AccessPlanResourceCategory
   readonly bucketLabel: AccessPlanSanbaoBucketLabel
@@ -358,6 +359,7 @@ export interface StoreAccessPlanReceiptSyncDTO {
 
 export interface StoreAccessPlanMountedItemDTO {
   readonly slug: string
+  readonly displayName?: string
   readonly assetKind: AccessPlanAssetKind
   readonly category: AccessPlanResourceCategory
   readonly bucketLabel: AccessPlanSanbaoBucketLabel

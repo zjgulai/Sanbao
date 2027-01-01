@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 
+import type { DeliverableViewNormalizedV1 } from '../../../../../domain/deliverable-view-types.js'
 import type {
   CommerceDiagnosticsDTO,
   ContentReviewReportDTO,
@@ -21,6 +22,7 @@ import { ContentReviewCard, type ContentReviewComplianceGate } from '../content-
 import { DeterministicCalculatorCard } from '../DeterministicCalculatorCard.js'
 import { MarketInsightsCard } from '../MarketInsightsCard.js'
 import { SessionSentimentWorkflowCard } from '../session-sentiment-workflow-card.js'
+import { DeliverableStageView } from '../deliverable/deliverable-cards.js'
 
 export type WorkbenchStageKind =
   | 'workbench-a08f'
@@ -28,6 +30,7 @@ export type WorkbenchStageKind =
   | 'workbench-a08c'
   | 'workbench-a08d'
   | 'workbench-s23'
+  | 'workbench-deliverable'
   | 'multimodal-stage'
 
 export type WorkbenchStagePayload =
@@ -63,6 +66,11 @@ export type WorkbenchStagePayload =
       readonly onApplyAll?: ((report: ContentReviewReportDTO) => Promise<ContentReviewReportDTO | null>) | undefined
       readonly title?: string | undefined
     }
+  | {
+      readonly kind: 'workbench-deliverable'
+      readonly view: DeliverableViewNormalizedV1
+      readonly onSuggest?: ((text: string) => void) | undefined
+    }
 
 export interface StageAdapterHeader {
   readonly title: string
@@ -76,6 +84,7 @@ export function isWorkbenchStageKind(kind: ArtifactStageKind): kind is Workbench
     || kind === 'workbench-a08c'
     || kind === 'workbench-a08d'
     || kind === 'workbench-s23'
+    || kind === 'workbench-deliverable'
     || kind === 'multimodal-stage'
 }
 
@@ -94,6 +103,8 @@ export function resolveStageAdapterHeader(
       return { title: '市场洞察证据板', subtitle: '四级证据隔离 · 原文联动', tabLabel: '洞察' }
     case 'workbench-s23':
       return { title: '内容审核报告', subtitle: '合规差异对照 · 定位替换', tabLabel: '审核' }
+    case 'workbench-deliverable':
+      return { title: fallbackTitle ?? '只读交付视图', subtitle: '只读交付视图 · 证据护照', tabLabel: '交付视图' }
     case 'multimodal-stage':
       return { title: fallbackTitle ?? '多模态分析舞台', subtitle: '全宽图表、表格与标注视图', tabLabel: '视图' }
     case 'companion-browser':
@@ -131,6 +142,7 @@ const CARD_KIND_BY_STAGE: Partial<Readonly<Record<ArtifactStageKind, string>>> =
   'workbench-a08c': 'commerce-diagnostics',
   'workbench-a08d': 'market-insights',
   'workbench-s23': 'content-review',
+  'workbench-deliverable': 'deliverable-view',
 }
 
 function resolvePayloadFromDeps(
@@ -159,6 +171,8 @@ function resolvePayloadFromDeps(
         && report.proposals.some((p) => /律衡|uwg|医疗|禁词|绝对化|零细菌|合规/iu.test(p.ruleCitation))
       return { kind, report, ...(gate ? { complianceGate: { reviewedByLvheng: false } } : {}), onApplyAll: deps.onApplyContentReview }
     }
+    case 'workbench-deliverable':
+      return found.view ? { kind, view: found.view as DeliverableViewNormalizedV1, onSuggest } : undefined
     default:
       return undefined
   }
@@ -195,5 +209,9 @@ export function renderStageAdapterContent(
       return <MarketInsightsCard items={payload.items} inStage={true} {...(payload.title === undefined ? {} : { title: payload.title })} {...(payload.visibleDocIds === undefined ? {} : { visibleDocIds: payload.visibleDocIds })} {...(payload.onOpenDocument === undefined ? {} : { onOpenDocument: payload.onOpenDocument })} {...(payload.onOpenDocumentRef === undefined ? {} : { onOpenDocumentRef: payload.onOpenDocumentRef })} />
     case 'workbench-s23':
       return <ContentReviewCard report={payload.report} inStage={true} {...(payload.title === undefined ? {} : { title: payload.title })} {...(payload.complianceGate === undefined ? {} : { complianceGate: payload.complianceGate })} {...(payload.onApplyAll === undefined ? {} : { onApplyAll: payload.onApplyAll })} />
+    case 'workbench-deliverable': {
+      const suggest = payload.onSuggest ?? (deps.onSuggest ? (text: string) => deps.onSuggest!(text) : undefined)
+      return <DeliverableStageView view={payload.view} {...(suggest === undefined ? {} : { onSuggest: suggest })} />
+    }
   }
 }

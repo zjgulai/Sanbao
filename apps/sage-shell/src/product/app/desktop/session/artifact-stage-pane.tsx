@@ -50,6 +50,7 @@ export type ArtifactStageKind =
   | 'workbench-a08c'
   | 'workbench-a08d'
   | 'workbench-s23'
+  | 'workbench-deliverable'
   | 'multimodal-stage'
 
 export interface ArtifactStageRequest {

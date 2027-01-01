@@ -27,12 +27,11 @@ import type {
 import { isRecord } from '../../base/record.js'
 import type { SessionContextBindingsStore } from './context-bindings-store.js'
 
-const MAX_SKILLS = 100
-/** WP15.9: the host snapshot stays bounded at `MAX_SKILLS`, but the repository-authored preset
- *  roster is a different catalog with 250+ names. The old single cap sliced the merged list at
- *  100, so every expert's first core skill fell off the catalog and `select` refused it as
- *  `selection-skill-not-listed`. The local/preset share therefore has its own ceiling. */
-const MAX_LOCAL_SKILLS = 400
+const MAX_SKILLS = 500
+/** WP15.9 / v0.4.4: the host snapshot stays bounded at `MAX_SKILLS`, while the repository-authored
+ *  preset and installed local roster has its own ceiling so neither preset nor user skills clip. */
+const MAX_LOCAL_SKILLS = 1200
+const HAN_RE = /[\u4e00-\u9fff]/u
 const MAX_PLUGINS = 32
 const MAX_SELECTED = 4
 const MAX_REF_CHARS = 128
@@ -101,10 +100,22 @@ export function createInputSelections(deps: InputSelectionsDeps): InputSelection
   const mergedSkills = (): readonly InputSkillView[] => {
     const locals = deps.localSkills?.() ?? []
     if (locals.length === 0) return skills
+    const localByName = new Map<string, InputSkillView>()
+    for (const local of locals) {
+      if (!localByName.has(local.name)) localByName.set(local.name, local)
+    }
+    const hostMerged = skills.map((host) => {
+      const localDisplay = boundedText(localByName.get(host.name)?.displayName, MAX_REF_CHARS)
+      const hostDisplay = boundedText(host.displayName, MAX_REF_CHARS)
+      if (localDisplay === null || (hostDisplay !== null && (HAN_RE.test(hostDisplay) || !HAN_RE.test(localDisplay)))) {
+        return host
+      }
+      return { ...host, displayName: localDisplay }
+    })
     const seen = new Set(skills.map((s) => s.name))
-    // Host rows keep their own 100-row bound; the preset/local roster is appended without
-    // borrowing that bound (WP15.9). Each side is bounded, so the wire stays finite.
-    return [...skills, ...locals.filter((l) => !seen.has(l.name)).slice(0, MAX_LOCAL_SKILLS)]
+    // Host rows keep their own 500-row bound; the preset/local roster is appended without
+    // borrowing that bound (WP15.9 / v0.4.4). Each side is bounded, so the wire stays finite.
+    return [...hostMerged, ...locals.filter((l) => !seen.has(l.name)).slice(0, MAX_LOCAL_SKILLS)]
   }
 
   const snapshotOf = (matterRef: string, pluginView: ReturnType<InputSelectionsDeps['plugins']>): InputSelectionsStatus => {
@@ -143,8 +154,10 @@ export function createInputSelections(deps: InputSelectionsDeps): InputSelection
             if (!isRecord(entry)) continue
             const name = boundedText(entry.name, MAX_REF_CHARS)
             if (name === null) continue
+            const displayName = boundedText(entry.displayName, MAX_REF_CHARS)
             rows.push({
               name,
+              ...(displayName === null ? {} : { displayName }),
               description: boundedText(entry.description, 200),
               source: boundedText(entry.source, 64),
               provider: boundedText(entry.provider, 64),

@@ -50,6 +50,7 @@ import { StoreRunPanel, type StoreRunnableWorkflowOption } from './store-run-pan
 import {
   STORE_CANONICAL_WORKFLOWS,
   deriveStoreRunnableWorkflows,
+  getDynamicWorkflowCatalogItems,
 } from './store-workflow-catalog.js'
 import { explainRefusal, recordRefusal } from '../ui/reason-copy.js'
 import { StatePanel } from '../ui/state-panel.js'
@@ -413,7 +414,10 @@ export function StoreWorkflowSection({
   const selectedCatalogItem = STORE_CANONICAL_WORKFLOWS.find(
     (item) => canonicalStoreWorkflowSlug(item.backendSlug ?? item.slug) === selectedWorkflow,
   )
-  const sectionLabel = activeOption?.title ?? selectedCatalogItem?.title ?? '工作流'
+  const dynamicTitle = getDynamicWorkflowCatalogItems()?.find(
+    (item) => canonicalStoreWorkflowSlug(item.slug) === selectedWorkflow,
+  )?.nameZh
+  const sectionLabel = activeOption?.title ?? selectedCatalogItem?.title ?? dynamicTitle ?? '工作流'
 
   if (probe === 'loading') {
     return <section className="usage-card sage-store-section" aria-label={sectionLabel}>

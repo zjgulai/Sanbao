@@ -23,6 +23,7 @@ import {
   type StoreQuoteView,
   type StoreRunView,
 } from './store-run-contract.js'
+import { StoreDynamicForm, type StoreDynamicFormState } from './store-dynamic-form.js'
 import {
   StoreQuoteBillingSwitcher,
   StoreQuoteConfirmCard,
@@ -134,7 +135,7 @@ function resolveHeaderMeta(workflowSlug: string, workflowTitle?: string): {
     return {
       title: workflowTitle ?? canonical,
       lead: '听澜',
-      subtitle: '三步确认：填写目标商品或品类范围 → 选择分析时间窗 → 报价确认。',
+      subtitle: '按工作流声明参数填写并上传表格后生成报价，确认后再执行。',
     }
   }
   return {
@@ -177,6 +178,7 @@ export function StoreRunQuoteSteps(props: StoreRunPanelProps): ReactNode {
   const [platform, setPlatform] = useState<string>('amazon')
   const [queryText, setQueryText] = useState('')
   const [maxRecords, setMaxRecords] = useState<number>(50)
+  const [dynForm, setDynForm] = useState<StoreDynamicFormState>({ inputs: {}, fileIds: [], valid: false })
 
   const handleSelectImageFiles = async (fileList: FileList | null): Promise<void> => {
     if (fileList === null || fileList.length === 0) {
@@ -208,6 +210,7 @@ export function StoreRunQuoteSteps(props: StoreRunPanelProps): ReactNode {
   const sentimentMode = isSentimentWorkflow(workflowSlug)
   const contentReviewMode = isContentReviewWorkflow(workflowSlug)
   const dataCollectMode = canonical === 'data-collect'
+  const dynamicMode = !sentimentMode && !contentReviewMode && !dataCollectMode
   const header = resolveHeaderMeta(workflowSlug, workflowTitle)
   const reminder = sentimentMode ? estimateReminder(estimate) : null
   const parsedFileIds = parseFileIdsText(fileIdsText)
@@ -217,7 +220,9 @@ export function StoreRunQuoteSteps(props: StoreRunPanelProps): ReactNode {
       ? category.trim() !== '' && (parsedFileIds.length > 0 || (imageCount >= 1 && imageCount <= 20))
       : dataCollectMode
         ? queryText.trim() !== '' && maxRecords >= 1 && maxRecords <= 500
-        : productRef.trim() !== ''
+        : dynamicMode
+          ? dynForm.valid
+          : productRef.trim() !== ''
   )
 
   const buildCurrentQuoteInput = (): StoreQuoteFormInput => {
@@ -235,6 +240,13 @@ export function StoreRunQuoteSteps(props: StoreRunPanelProps): ReactNode {
         platform,
         query: queryText.trim(),
         maxRecords,
+      }
+    }
+    if (dynamicMode) {
+      return {
+        workflow: canonical,
+        inputs: dynForm.inputs,
+        ...(dynForm.fileIds.length > 0 ? { fileIds: dynForm.fileIds } : {}),
       }
     }
     return {
@@ -395,6 +407,8 @@ export function StoreRunQuoteSteps(props: StoreRunPanelProps): ReactNode {
               </label>
             </li>
           </>
+        ) : dynamicMode ? (
+          <StoreDynamicForm slug={canonical} busy={busy} onStateChange={setDynForm} />
         ) : (
           <>
             <li data-step="product" data-complete={productRef.trim() === '' ? 'false' : 'true'}>

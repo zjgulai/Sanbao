@@ -24,6 +24,7 @@ import { isRecord } from '../../base/record.js'
 import { scrubSensitiveText } from './approval-summary.js'
 import { sanitizeSellerOutputText } from '../domain/seller-output-guard.js'
 import { isDeterministicCalculatorToolName } from '../commerce/deterministic-calculator-service.js'
+import { MAX_DELIVERABLE_VIEW_TEXT, normalizeDeliverableView } from './deliverable-view-normalizer.js'
 import {
   parseCommerceDiagnosticsDTO,
   parseContentReviewReport,
@@ -149,6 +150,21 @@ function structuredBusinessOf(raw: Record<string, unknown>): StructuredBusiness 
       ? { reason: '情绪分析卡片缺少可核验字段' }
       : { card: { kind: 'store-sentiment', card } }
   }
+  if (raw.type === 'deliverable-view') {
+    let payload: unknown = raw.view ?? raw.deliverableView ?? raw
+    if (typeof raw.text === 'string') {
+      if (raw.text.length > MAX_DELIVERABLE_VIEW_TEXT) return { reason: '交付视图结构未通过契约校验' }
+      try {
+        payload = JSON.parse(raw.text)
+      } catch {
+        return { reason: '交付视图结构未通过契约校验' }
+      }
+    }
+    const view = normalizeDeliverableView(payload)
+    return view === null
+      ? { reason: '交付视图结构未通过契约校验' }
+      : { card: { kind: 'deliverable-view', view } }
+  }
   if (raw.type === 'text' && typeof raw.text === 'string' && raw.text.trimStart().startsWith('{')) {
     const normalizedTool = typeof raw.tool === 'string'
       ? raw.tool.replace(/^mcp__sage(?:_commerce_operators|-commerce-operators)__/u, '')
@@ -170,6 +186,11 @@ function structuredBusinessOf(raw: Record<string, unknown>): StructuredBusiness 
     try {
       const parsed: unknown = JSON.parse(raw.text)
       if (isRecord(parsed)) {
+        if (parsed.schema === 'sage.deliverable_view.v1' || parsed.schema_version === 'sage.deliverable_view.v1' || isRecord(parsed.view_template)) {
+          if (raw.text.length > MAX_DELIVERABLE_VIEW_TEXT) return { reason: '交付视图结构未通过契约校验' }
+          const view = normalizeDeliverableView(parsed)
+          if (view !== null) return { card: { kind: 'deliverable-view', view } }
+        }
         if (parsed.type === 'store-sentiment' || parsed.kind === 'store-sentiment') {
           const card = parseStoreSentimentSessionCard(parsed.card ?? parsed)
           if (card !== null) return { card: { kind: 'store-sentiment', card } }
@@ -245,6 +266,7 @@ function sellerBusinessCard(card: ToolResultBusinessCard): ToolResultBusinessCar
       } }
     case 'content-review':
     case 'store-sentiment':
+    case 'deliverable-view':
       return card
   }
 }

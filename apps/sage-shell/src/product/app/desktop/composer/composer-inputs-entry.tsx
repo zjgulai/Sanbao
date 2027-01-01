@@ -3,6 +3,7 @@ import type { DesktopInputPlugin, DesktopInputSelections, DesktopInputSkill } fr
 import type { Page } from '../desktop-home-content.js'
 import { Icon } from '../ui/icons.js'
 import { readSessionWindowBag } from '../settings/settings-view.js'
+import { resolveSkillDisplayTitle, slashMatchRank } from './composer-slash-and-preview.js'
 
 /**
  * Figma composer entry 「技能」: one chip owning the inputSelections projection —
@@ -103,18 +104,29 @@ export function ComposerInputsEntry({ open, onOpenChange, inputSelections, navig
             const bag = readSessionWindowBag() as { sageLocalExtensions?: { 技能?: readonly { readonly id: string; readonly displayName: string }[] } }
             const extraSkills: readonly DesktopInputSkill[] = (bag.sageLocalExtensions?.技能 ?? [])
               .filter((s) => !inputSelections.skills.some((b) => b.name === s.id))
-              .map((s): DesktopInputSkill => ({ name: s.id, description: s.displayName, source: 'user', provider: 'local', userInvocable: true, modelInvocable: true }))
+              .map((s): DesktopInputSkill => ({ name: s.id, displayName: s.displayName, description: s.displayName, source: 'user', provider: 'local', userInvocable: true, modelInvocable: true }))
             const allSkills = [...extraSkills, ...inputSelections.skills]
             const query = skillsQuery.trim().toLowerCase()
-            const rows = query === '' ? allSkills : allSkills.filter((entry) => entry.name.toLowerCase().includes(query))
+            const rows = (query === ''
+              ? allSkills
+              : allSkills
+                .map((entry) => ({ entry, rank: slashMatchRank(query, entry.name, `${entry.displayName ?? ''} ${resolveSkillDisplayTitle(entry)}`, entry.description ?? '') }))
+                .filter((x) => x.rank >= 0)
+                .sort((a, b) => a.rank - b.rank)
+                .map((x) => x.entry)
+            ).slice(0, 60)
             return rows.length === 0
               ? <p className="context-files-note" role="status">{allSkills.length === 0 ? '当前尚未安装可调用技能（没有匹配的技能）' : '没有匹配的技能'}</p>
-              : rows.map((entry) => <button type="button" role="menuitem" key={entry.name} aria-label={`选择技能 ${entry.name}`}
-                disabled={!entry.userInvocable}
-                onClick={() => { close(); onPickSkill(entry) }}>
-                <span className="composer-context-item"><Icon name="bolt" size={16} />{entry.name}</span>
-                {entry.userInvocable ? null : <small>仅模型可调用</small>}
-              </button>)
+              : rows.map((entry) => {
+                const label = resolveSkillDisplayTitle(entry)
+                return <button type="button" role="menuitem" key={entry.name} aria-label={`选择技能 ${entry.name}`}
+                  title={label === entry.name ? entry.name : `${label} (/${entry.name})`}
+                  disabled={!entry.userInvocable}
+                  onClick={() => { close(); onPickSkill(entry) }}>
+                  <span className="composer-context-item"><Icon name="bolt" size={16} />{label}</span>
+                  {entry.userInvocable ? null : <small>仅模型可调用</small>}
+                </button>
+              })
           })() : null}
           {inputSelections?.state === 'read' && inputSelections.skillsNote !== null
             ? <p className="context-files-note" role="status">{inputSelections.skillsNote}</p>

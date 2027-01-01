@@ -37,6 +37,16 @@ const SENSITIVE_ABS_PREFIXES = [
 ] as const
 
 const SENSITIVE_SEGMENTS = new Set(['.ssh', '.gnupg', '.aws', '.kube', 'Keychains'])
+const BLOCKED_EXECUTABLE_EXTENSIONS = new Set(['.app', '.sh', '.command', '.dmg', '.pkg', '.scpt', '.exe', '.bat', '.cmd', '.msi'])
+
+export function isBlockedExecutablePath(filePath: string): boolean {
+  const posix = filePath.replaceAll('\\', '/').trim().toLowerCase()
+  const base = posix.split('/').filter(Boolean).pop() ?? ''
+  for (const ext of BLOCKED_EXECUTABLE_EXTENSIONS) {
+    if (base.endsWith(ext) || posix.includes(`${ext}/`)) return true
+  }
+  return false
+}
 
 export interface D97OfficeNativeShellApi {
   readonly showItemInFolder: (fullPath: string) => void
@@ -120,6 +130,9 @@ function validateSafeNativeFilePath(
     return { ok: false, code: 'path-not-absolute', error: '仅允许绝对路径' }
   }
   const normalized = normalize(trimmed)
+  if (isBlockedExecutablePath(trimmed) || isBlockedExecutablePath(normalized)) {
+    return { ok: false, code: 'blocked-executable-extension', error: '拒绝操作可执行或安装类文件' }
+  }
   if (isSensitiveSystemPath(trimmed) || isSensitiveSystemPath(normalized)) {
     return { ok: false, code: 'path-sensitive-root', error: '拒绝访问系统敏感路径' }
   }
@@ -131,6 +144,9 @@ function validateSafeNativeFilePath(
       allowedRoots,
       realpath: opts?.realpath ?? realpathSync,
     })
+    if (isBlockedExecutablePath(canonical)) {
+      return { ok: false, code: 'blocked-executable-extension', error: '拒绝操作可执行或安装类文件' }
+    }
     if (isSensitiveSystemPath(canonical)) {
       return { ok: false, code: 'path-sensitive-root', error: '拒绝访问系统敏感路径' }
     }

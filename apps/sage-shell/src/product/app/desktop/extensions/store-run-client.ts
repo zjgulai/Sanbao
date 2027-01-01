@@ -42,6 +42,7 @@ import {
   type StoreSignupReceiptView,
   type StoreWorkspaceMaterializedFileView,
 } from './store-run-contract.js'
+import { setDynamicWorkflowCatalogCache } from './store-workflow-catalog.js'
 
 const ROUTE = '/.sage/cloud-commerce'
 
@@ -86,8 +87,22 @@ export interface StoreUploadedFileReceipt {
   readonly id: string
   readonly filename: string
   readonly size: number
-  readonly contentType: 'image/png' | 'image/jpeg' | 'image/webp' | 'text/csv' | 'application/x-ndjson'
+  readonly contentType: 'image/png' | 'image/jpeg' | 'image/webp' | 'text/csv' | 'application/x-ndjson' | 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
   readonly expiresAt: string
+}
+
+export interface StoreWorkflowDetailField {
+  readonly key: string; readonly title: string; readonly description?: string; readonly required: boolean
+  readonly widget: 'wf_table' | 'select' | 'checkbox' | 'number' | 'date' | 'textarea' | 'text' | 'file_array' | 'enum_multi' | 'scalar_array' | 'json_array'
+  readonly valueShape?: 'slot_object' | 'file_id'; readonly requiredColumns?: readonly string[]
+  readonly options?: readonly { readonly value: string; readonly label: string }[]
+  readonly pattern?: string; readonly min?: number; readonly max?: number; readonly step?: number
+  readonly minItems?: number; readonly maxItems?: number; readonly defaultValue?: unknown
+}
+
+export interface StoreWorkflowDetailView {
+  readonly slug: string; readonly nameZh: string; readonly summaryZh?: string; readonly descriptionZh?: string
+  readonly unitPrice?: number | null; readonly fields: readonly StoreWorkflowDetailField[]; readonly schemaValid: boolean
 }
 
 export interface StoreDraftExportView {
@@ -203,11 +218,16 @@ export async function readStoreWorkflows(): Promise<StoreWorkflowsCall> {
     if (!res.ok || !isRecord(body) || body.state !== 'read') return res.status === 404 ? unwired('cloud-env-unwired') : fail('cloud-response-invalid')
     if (body.data === null) return unwired('cloud-env-unwired')
     const parsed = parseStoreWorkflowsSnapshot(body.data)
+    if (parsed) setDynamicWorkflowCatalogCache(parsed.items)
     return parsed ? { state: 'read', data: parsed } : fail('cloud-response-invalid')
   } catch (err) {
     return isRelativeUrlEnvError(err) ? unwired('cloud-env-unwired') : fail('cloud-unreachable')
   }
 }
+
+export const readStoreWorkflowDetail = (slug: string): Promise<StoreCall<StoreWorkflowDetailView>> =>
+  read(`${ROUTE}?resource=store-workflow-detail&slug=${encodeURIComponent(canonicalStoreWorkflowSlug(slug))}`, (d) =>
+    isRecord(d) && Array.isArray(d.fields) && d.schemaValid !== undefined ? d as unknown as StoreWorkflowDetailView : null)
 
 export function signupStoreWorkflow(workflow: string, notify = true): Promise<StoreCall<StoreSignupReceiptView>> {
   const canonical = canonicalStoreWorkflowSlug(workflow)
@@ -238,6 +258,7 @@ export function quoteStoreWorkflow(input: StoreQuoteFormInput): Promise<StoreCal
     if (isSafeCount(input[k]) && input[k]! > 0) payload[k] = input[k]
   }
   if (isSafeCount(input.estimatedReviews)) payload.estimatedReviews = input.estimatedReviews
+  if (isRecord(input.inputs)) payload.inputs = input.inputs
   return action(payload, parseQuote)
 }
 
@@ -324,12 +345,13 @@ function parseUploadedReceipt(input: unknown): StoreUploadedFileReceipt | null {
   if (
     f.content_type !== 'image/png' && f.content_type !== 'image/jpeg' && f.content_type !== 'image/webp'
     && f.content_type !== 'text/csv' && f.content_type !== 'application/x-ndjson'
+    && f.content_type !== 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
   ) return null
   if (!isNonEmptyString(f.expires_at)) return null
   return { id: f.id, filename: f.filename, size: f.size, contentType: f.content_type, expiresAt: f.expires_at }
 }
 
-async function stageChunks(prefix: string, filename: string, bytes: Uint8Array, purpose: 'input' | 'appeal' | 'voc_dataset' | 'sample', parseLast: (d: unknown) => unknown): Promise<StoreCall<{ readonly transferId: string; readonly last: unknown }>> {
+async function stageChunks(prefix: string, filename: string, bytes: Uint8Array, purpose: 'input' | 'appeal' | 'voc_dataset' | 'wf_table' | 'sample', parseLast: (d: unknown) => unknown): Promise<StoreCall<{ readonly transferId: string; readonly last: unknown }>> {
   const transferId = `${prefix}-${Date.now()}-${++clientTransferSeq}`
   const totalChunks = Math.ceil(bytes.byteLength / CHUNK_RAW_BYTES)
   let last: unknown = null
@@ -343,7 +365,7 @@ async function stageChunks(prefix: string, filename: string, bytes: Uint8Array, 
   return { state: 'read', data: { transferId, last } }
 }
 
-async function uploadSingleChunkedFile(prefix: string, filename: string, bytes: Uint8Array, purpose: 'input' | 'appeal' | 'voc_dataset'): Promise<StoreCall<StoreUploadedFileReceipt>> {
+async function uploadSingleChunkedFile(prefix: string, filename: string, bytes: Uint8Array, purpose: 'input' | 'appeal' | 'voc_dataset' | 'wf_table'): Promise<StoreCall<StoreUploadedFileReceipt>> {
   if (bytes.byteLength <= CHUNK_RAW_BYTES) {
     return action({ action: 'store-upload-file', filename, base64Data: encodeBytesBase64(bytes), purpose }, parseUploadedReceipt)
   }
@@ -435,6 +457,11 @@ export async function uploadStoreVocDatasetFile(
   const bytes = new Uint8Array(await file.arrayBuffer())
   return uploadSingleChunkedFile('voc', file.name, bytes, 'voc_dataset')
 }
+
+export const uploadStoreWorkflowTableFile = async (file: StoreUploadableImageBlob): Promise<StoreCall<StoreUploadedFileReceipt>> =>
+  /\.(csv|xlsx)$/i.test(file.name) && file.size > 0 && file.size <= VOC_DATASET_MAX_BYTES
+    ? uploadSingleChunkedFile('wft', file.name, new Uint8Array(await file.arrayBuffer()), 'wf_table')
+    : { state: 'refused', code: 'INPUT_INVALID' }
 
 export async function parseLocalSentimentReviewSample(
   file: StoreUploadableImageBlob,

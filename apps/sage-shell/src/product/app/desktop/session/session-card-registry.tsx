@@ -25,6 +25,7 @@ import { SessionReceiptLine } from './session-receipt-line.js'
 import { SessionSuggestions } from './session-suggestions.js'
 import { SessionTurnStatus } from './session-turn-status.js'
 import { WorkbenchThreadEntry } from './artifact-stage-pane.js'
+import { DeliverableSummaryCard } from './deliverable/deliverable-cards.js'
 
 /**
  * X-C06 + CUX-04 (ADR-0546 §4.4 / ADR-0585 §5): unified 13-kind card registry.
@@ -286,6 +287,19 @@ export function renderNode(node: ConversationNode, ctx: RenderNodeContext = {}):
         >
           <SessionSentimentWorkflowCard card={node.card}
             {...(ctx.onSelectSuggestion === undefined ? {} : { onSuggest: ctx.onSelectSuggestion })} />
+        </WorkbenchThreadEntry>
+      )
+    case 'deliverable-view':
+      return (
+        <WorkbenchThreadEntry
+          kind="workbench-deliverable"
+          title={node.view.title}
+          subtitle="只读交付视图 · 证据护照"
+          summary={node.view.summary ?? `共 ${String(node.view.blocks.length)} 个交付积木`}
+          tone={node.view.tone}
+          payload={{ kind: 'workbench-deliverable', view: node.view, onSuggest: ctx.onSelectSuggestion }}
+        >
+          <DeliverableSummaryCard view={node.view} />
         </WorkbenchThreadEntry>
       )
     case 'user':

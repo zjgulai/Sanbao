@@ -131,6 +131,7 @@ export interface StoreQuoteFormInput {
   readonly platform?: string
   readonly categoryScope?: string
   readonly competitorRefs?: readonly string[]
+  readonly inputs?: Readonly<Record<string, unknown>>
 }
 
 export interface StoreQuoteView {
@@ -256,7 +257,7 @@ export interface StoreSignupReceiptView {
 
 export interface StoreDynamicWorkflowEntry {
   readonly slug: string; readonly uiSlug: string; readonly status: 'listed' | 'preparing'
-  readonly nameZh: string; readonly nameEn: string; readonly runnable: boolean
+  readonly nameZh: string; readonly nameEn: string; readonly summary?: string; readonly runnable: boolean
   readonly unitPrice: number | null; readonly trialAvailable?: boolean
   readonly displayText?: string | null; readonly unitLabel?: string | null; readonly pricePlaceholder?: boolean
   readonly signup: StoreSignupReceiptView | null
@@ -756,6 +757,7 @@ export function parseStoreWorkflowsSnapshot(input: unknown): StoreCatalogSnapsho
     items.push({
       slug, uiSlug, status, nameZh, nameEn, runnable: raw.runnable === true, unitPrice, signup,
       ...compactObj({
+        summary: pickStr(raw.summary) ?? pickStr(raw.summary_zh),
         trialAvailable: pickBool(raw.trial_available),
         displayText: pickStr(rawDisplay),
         unitLabel: pickStr(rawUnitLabel),

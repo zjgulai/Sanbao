@@ -29,6 +29,7 @@ const STAGE_KINDS: ReadonlySet<string> = new Set<ArtifactStageKind>([
   'workbench-a08c',
   'workbench-a08d',
   'workbench-s23',
+  'workbench-deliverable',
   'multimodal-stage',
 ])
 
@@ -268,6 +269,7 @@ const WORKBENCH_CARD_MAP: Readonly<Record<string, ArtifactStageKind>> = {
   'commerce-diagnostics': 'workbench-a08c',
   'market-insights': 'workbench-a08d',
   'content-review': 'workbench-s23',
+  'deliverable-view': 'workbench-deliverable',
 }
 
 export function discoverStageArtifactTabs(
