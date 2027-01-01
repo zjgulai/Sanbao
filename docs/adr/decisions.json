@@ -29484,6 +29484,46 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0738",
+      "title": "ADR-0738 · Sage v0.4.2 Tri-Repo Contract Epoch 1.6（`51/51`）与认证/体验精抛正式双公证 GA 发布",
+      "status": "accepted（2027-01-01）",
+      "date": "2027-01-01",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "在 main 上仅修改 packaging-sage/product.json、apps/sage-shell/package.json、README.md、CHANGELOG.md 升版至 0.4.2 并提交干净 Commit 1 3d21e1ad99f4e31d0e335a9e16e771d35f01bae4。",
+          "constraints": [
+            "desktop-bundle.js = 3,613,748 B <= 3,635,000 B 且 **/src/** 与其余冻结文件 0 B diff",
+            "verify-pin.mjs 51/51 通过且 product.json SHA-256 为 3369bb503f64c45a751189de2555ae7f9cb59030c9414a9092b9461c0e87eec0"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "在干净 Commit 1 3d21e1ad99f4e31d0e335a9e16e771d35f01bae4 上完成 Developer ID（KUCMBTLGS8）签名与 Sage.app / Sage-0.4.2-arm64.dmg Apple 官方双公证装订（768641be-14f0-43e2-9020-7e67afe4ecda 与 f7f7e362-086a-4d75-a11f-4cc0d90f10cf），装订后生成 Sage-0.4.2-mac.zip 与双制品 latest-mac.json 并通过 Draft 2020-12 Schema 0 errors 校验。",
+          "constraints": [
+            "source.commit 等于 3d21e1ad99f4e31d0e335a9e16e771d35f01bae4 且 relevantTrackedWorktreeClean=true",
+            "latest-mac.json 在 DMG stapler staple 之后生成且 ZIP/DMG SHA-256 一致"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "在装订成品上严格串行通过五大公证真包终验（零新启 Chrome，全部 exit 0）：accept-dmg + 独立 baseline + 商务 sage/14px 探针与 oidc-runtime.js 中文回调、无 mock root-ownership-matrix（诚实记录 summary 5/17/0 与 releaseVerified=false）、sage:// 冷热深链 [AP-20270101-COLD01, AP-20270101-COLD02]（早期 FIFO unobservable）与非法深链 ledger-v1.sqlite3 拒止留痕、组件级 0.4.1->0.4.2 324,868,294 B 环回 302+SHA-256 及双态 SSR、DMG 提取成品 agent-desktop 1.4.1 48/48 PASS。",
+          "constraints": [
+            "五项终验严格串行、零并发 Sage.app、零仓库改动；Drill 2 使用真实系统钥匙串",
+            "全部局限与边界（initialMode=null、FIFO unobservable、组件级演练、重试记录）诚实留痕"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "晋级 17 份真实验收证据至 current-release-manifest.json，同步 wave-m5 product.json SHA-256 锚点与发布文档，归档 --lock-offline 众测包 sanbao-v2-crowdtest-0.4.2.tar.gz 与 14 行 ga-handoff-manifest.json 至 /private/tmp/sage-ga-0.4.2-handoff/，清场并独立提交 Commit 2，在 CI=1 SAGE_REQUIRE_CONTRACTS=1 gate:strict 全绿后快进同步、推送并签发 v0.4.2 与 GitHub Release。",
+          "constraints": [
+            "离线众测包零 .map / __stitch_v2_png / ._* / 本机用户绝对路径，index.html 零外链 https?://",
+            "Commit 2 独立提交，不 amend 或重写已公证 Commit 1，严禁删除 handoff 与 release 目录"
+          ]
+        }
+      ]
     }
   ]
 }

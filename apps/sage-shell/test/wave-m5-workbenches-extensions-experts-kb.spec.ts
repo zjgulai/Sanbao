@@ -18,7 +18,7 @@ const FORBIDDEN_JARGON_RE = /(?:FTS5|RRF|BM25|Repo Wiki|techDetail|occurrenceRef
 const FROZEN_SHA256: ReadonlyArray<readonly [string, string]> = [
   ['docs/specs/2026-11-26-billing-accounts-asset-admission.json', 'aeb7428a1dbc9390919f0edb6479c59e013612e93948d266d7d6a6e0e96dcb01'],
   ['docs/specs/2026-11-26-billing-accounts-desktop-surface-map.json', '8ae9ab7087cf052d93be5233a1b849ade2b89a913f26e909ac8e543e370f744c'],
-  ['packaging-sage/product.json', '5af208567363c50527c838c1b702f258b0cf0222130cf9077db4c48734ed44e5'],
+  ['packaging-sage/product.json', '3369bb503f64c45a751189de2555ae7f9cb59030c9414a9092b9461c0e87eec0'],
   ['apps/sage-shell/DESIGN.md', 'd8e365695b791dc9fa8f4a2069b386978fe075279d53326ae0ab74b6638265c3'],
 ]
 
