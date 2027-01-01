@@ -40,18 +40,18 @@ afterEach(() => {
 
 const currencies = ['EUR', 'USD', 'GBP', 'JPY', 'CNY'] as const
 
-describe('Epoch 1.4 pin and deterministic commerce', () => {
-  it('validates the 44-entry consumer pin and all available Soul contract bytes', () => {
+describe('Epoch 1.6 pin and deterministic commerce', () => {
+  it('validates the 51-entry consumer pin and all available Soul contract bytes', () => {
     const pin = JSON.parse(readFileSync(join(root, 'contracts-pin.json'), 'utf8')) as {
       contract_epoch: string; soul_commit: string; soul_pin_sha256: string; pin_state: string
       contracts: { file: string; contract_version: string; sha256: string }[]
     }
-    expect(pin.contract_epoch).toBe('1.4')
-    expect(pin.soul_commit).toBe('c2233e45eb30f9ef6b41bb80fa38682ffac521c7')
-    expect(pin.soul_pin_sha256).toBe('ea160fd2f01018bff0dd93427e8aecd073d62dc0d8270598b2524e65d5ed9f4c')
+    expect(pin.contract_epoch).toBe('1.6')
+    expect(pin.soul_commit).toBe('028c592d33ce38a5acac14a30cf54d27b2302c96')
+    expect(pin.soul_pin_sha256).toBe('35424efddcb97ceb1bd9668a1c50cd0902b08e2c0da9f3112403bca766dab50d')
     expect(pin.pin_state).toBe('pinned')
-    expect(pin.contracts).toHaveLength(44)
-    expect(new Set(pin.contracts.map(entry => entry.file)).size).toBe(44)
+    expect(pin.contracts).toHaveLength(51)
+    expect(new Set(pin.contracts.map(entry => entry.file)).size).toBe(51)
     for (const entry of pin.contracts) {
       expect(entry.file).toMatch(/^docs\/contracts\//u)
       expect(entry.file.split('/')).not.toContain('..')

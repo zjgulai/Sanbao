@@ -7,6 +7,7 @@ type AccountRead =
   | { readonly state: 'refused'; readonly code: string }
 
 const ROUTE = '/.sage/cloud-commerce'
+export const ACCOUNT_FOCUS_RECHECK_THROTTLE_MS = 1_500
 const refused = (code: string): AccountRead => ({ state: 'refused', code })
 function refusalCode(body: unknown): string | null {
   return isRecord(body) && typeof body.code === 'string'
@@ -24,6 +25,7 @@ function parseRead(body: unknown, ok: boolean): AccountRead {
 }
 function refusalText(code: string): string {
   recordRefusal('云账号读取失败', code)
+  if (code === 'desktop-token-revoked') return '当前登录已在其他设备撤销，请重新登录 Sage 账号。'
   if (code === 'desktop-account-not-linked') return '请先在浏览器完成一次网站登录，再返回 Sage 重试。请使用同一个账号。'
   if (code === 'cloud-session-stale') return '登录状态已更新，请重新读取云账号。'
   if (code === 'cloud-generation-stale') return '数据根状态已变更，请重新读取云账号。'
@@ -61,12 +63,21 @@ export function CloudAccountSection({ auth, busy }: {
     })()
     return () => { controller.abort() }
   }, [auth, busy, canRead, revision])
+  const isRevoked = canRead && read?.state === 'refused' && read.code === 'desktop-token-revoked'
+  useEffect(() => {
+    if (!isRevoked || typeof window === 'undefined') return
+    window.dispatchEvent(new CustomEvent('sage:cloud-auth-invalidated', { detail: { code: 'desktop-token-revoked' } }))
+  }, [isRevoked])
   const isUnlinked = canRead && read?.state === 'refused' && read.code === 'desktop-account-not-linked'
   useEffect(() => {
     if (!isUnlinked || typeof window === 'undefined' || typeof document === 'undefined') return
     let active: AbortController | null = null
+    let lastRecheckAt = -Infinity
     const recheck = () => {
       if (active !== null && !active.signal.aborted) return
+      const now = Date.now()
+      if (now - lastRecheckAt < ACCOUNT_FOCUS_RECHECK_THROTTLE_MS) return
+      lastRecheckAt = now
       const controller = new AbortController()
       active = controller
       void (async () => {

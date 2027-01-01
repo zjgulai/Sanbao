@@ -76,6 +76,14 @@ export function failStateRead(seq: number): DesktopRead {
   return { kind: 'unavailable' }
 }
 
+export function abortActiveStateRead(): void {
+  latestReadSeq += 1
+  if (activeAbort !== null) {
+    try { activeAbort.abort() } catch { /* ignore */ }
+    activeAbort = null
+  }
+}
+
 export function resetStateReadGuard(): void {
   if (activeAbort !== null) {
     try { activeAbort.abort() } catch { /* ignore */ }

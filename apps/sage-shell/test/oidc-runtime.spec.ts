@@ -1,6 +1,12 @@
 import type { IncomingMessage, Server } from 'node:http'
 import { afterEach, describe, expect, it } from 'vitest'
-import { createLoopbackTransport, createProductionAdapter, guardOpenExternalCloseListen } from '../src/main/authority/oidc-runtime.js'
+import {
+  createLoopbackTransport,
+  createProductionAdapter,
+  escapeOidcCallbackHtml,
+  guardOpenExternalCloseListen,
+  renderOidcCallbackHtml,
+} from '../src/main/authority/oidc-runtime.js'
 import { TEST_OIDC_CONFIG } from './fixtures/oidc-config.js'
 import { createTokenVault } from '../src/main/authority/token-vault.js'
 
@@ -19,7 +25,7 @@ describe('loopback transport (real http.Server)', () => {
     }
   })
 
-  it('delivers the callback query exactly once and closes (one-shot)', async () => {
+  it('delivers the callback query exactly once and closes (one-shot) with Chinese HTML landing page', async () => {
     const transport = createLoopbackTransport((server) => { servers.push(server) })
     const queries: Array<Record<string, string>> = []
     await transport.listen(0, (req: IncomingMessage) => {
@@ -32,12 +38,49 @@ describe('loopback transport (real http.Server)', () => {
 
     const response = await fetch(`http://127.0.0.1:${transport.port}/callback?state=s&code=c`)
     expect(response.status).toBe(200)
-    await response.text()
+    expect(response.headers.get('content-type')).toBe('text/html; charset=utf-8')
+    expect(response.headers.get('cache-control')).toBe('no-store')
+    expect(response.headers.get('x-content-type-options')).toBe('nosniff')
+    const html = await response.text()
+    expect(html).toContain('登录已回传 · 正在返回 Sage，可直接关闭此标签页')
+    expect(html).not.toMatch(/https?:\/\//i)
+    expect(html).not.toContain('<script')
 
     // One-shot: the server closed itself on the first request, before any closeListen.
     await expect(fetch(`http://127.0.0.1:${transport.port}/callback?state=s2`)).rejects.toThrow()
     expect(queries).toEqual([{ state: 's', code: 'c' }])
     await transport.closeListen()
+  })
+
+  it('renders error HTML with XSS escaping and zero external links on error callbacks', async () => {
+    const transport = createLoopbackTransport((server) => { servers.push(server) })
+    await transport.listen(0, () => undefined)
+    const response = await fetch(`http://127.0.0.1:${transport.port}/callback?error=access_denied`)
+    expect(response.status).toBe(200)
+    expect(response.headers.get('content-type')).toBe('text/html; charset=utf-8')
+    const deniedHtml = await response.text()
+    expect(deniedHtml).toContain('登录未完成或已取消 · 请切回 Sage 重试')
+    expect(deniedHtml).toContain('access_denied')
+    expect(deniedHtml).not.toMatch(/https?:\/\//i)
+    expect(deniedHtml).not.toContain('<script')
+    await transport.closeListen()
+
+    const xssTransport = createLoopbackTransport((server) => { servers.push(server) })
+    await xssTransport.listen(0, () => undefined)
+    const xssResponse = await fetch(`http://127.0.0.1:${xssTransport.port}/callback?error=${encodeURIComponent('<script>alert(1)</script>')}`)
+    expect(xssResponse.status).toBe(200)
+    expect(xssResponse.headers.get('content-type')).toBe('text/html; charset=utf-8')
+    const xssHtml = await xssResponse.text()
+    expect(xssHtml).toContain('登录未完成或已取消 · 请切回 Sage 重试')
+    expect(xssHtml).toContain('&lt;script&gt;alert(1)&lt;/script&gt;')
+    expect(xssHtml).not.toContain('<script>alert(1)</script>')
+    expect(xssHtml).not.toMatch(/https?:\/\//i)
+    await xssTransport.closeListen()
+
+    const missingCodeHtml = renderOidcCallbackHtml(new URLSearchParams('state=only'))
+    expect(missingCodeHtml).toContain('登录未完成或已取消 · 请切回 Sage 重试')
+    expect(missingCodeHtml).not.toContain('data-oidc-error="true"')
+    expect(escapeOidcCallbackHtml(`&<>"'`)).toBe('&amp;&lt;&gt;&quot;&#39;')
   })
 
   it('closeListen is idempotent', async () => {

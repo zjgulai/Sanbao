@@ -114,6 +114,8 @@ export interface DesktopShellOverlaysProps {
 
 export { WorkspaceLockModal }
 
+export const ACCOUNT_FOCUS_RECHECK_THROTTLE_MS = 1_500
+
 export function DesktopShellOverlays(props: DesktopShellOverlaysProps): ReactNode {
   const {
     state,
@@ -159,7 +161,11 @@ export function DesktopShellOverlays(props: DesktopShellOverlaysProps): ReactNod
   useEffect(() => {
     if (!accountUnlinked || typeof window === 'undefined' || typeof fetch !== 'function') return
     let active: AbortController | null = null
+    let lastRecheckAt = -Infinity
     const recheck = () => {
+      const now = Date.now()
+      if (now - lastRecheckAt < ACCOUNT_FOCUS_RECHECK_THROTTLE_MS) return
+      lastRecheckAt = now
       active?.abort()
       const controller = new AbortController()
       active = controller

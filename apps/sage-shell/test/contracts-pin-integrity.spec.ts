@@ -44,12 +44,12 @@ if (!soulAvailable) {
   )
 }
 
-const EXPECTED_SOUL_COMMIT = 'c2233e45eb30f9ef6b41bb80fa38682ffac521c7'
-const EXPECTED_SOUL_PIN_SHA256 = 'ea160fd2f01018bff0dd93427e8aecd073d62dc0d8270598b2524e65d5ed9f4c'
-const EXPECTED_CONTRACT_EPOCH = '1.4'
+const EXPECTED_SOUL_COMMIT = '028c592d33ce38a5acac14a30cf54d27b2302c96'
+const EXPECTED_SOUL_PIN_SHA256 = '35424efddcb97ceb1bd9668a1c50cd0902b08e2c0da9f3112403bca766dab50d'
+const EXPECTED_CONTRACT_EPOCH = '1.6'
 const HEX_64_RE = /^[0-9a-f]{64}$/u
 
-const EXPECTED_44_CONTRACT_FILES = [
+const EXPECTED_51_CONTRACT_FILES = [
   'docs/contracts/sage-store-registration-access-v1.schema.json',
   'docs/contracts/sage-store-registration-access-v1.examples.json',
   'docs/contracts/sage-store-registration-access-v1.validation.json',
@@ -94,6 +94,13 @@ const EXPECTED_44_CONTRACT_FILES = [
   'docs/contracts/schemas/sage-desktop-update-feed-v1.schema.json',
   'docs/contracts/schemas/sage-ingress-routing-contract-v1.schema.json',
   'docs/contracts/schemas/sage-mcp-tools-v1.schema.json',
+  'docs/contracts/schemas/sage-data-resolve-or-collect-v1.schema.json',
+  'docs/contracts/schemas/sage-gold-dataset-slice-v1.schema.json',
+  'docs/contracts/schemas/sage-inbound-signal-envelope-v1.schema.json',
+  'docs/contracts/schemas/sage-outcome-feedback-v1.schema.json',
+  'docs/contracts/schemas/sage-identity-provisioning-v2.schema.json',
+  'docs/contracts/fixtures/identity-provisioning/contract-v2.fixtures.json',
+  'docs/contracts/desktop-identity-provisioning-v2.md',
 ] as const
 
 const EXPECTED_CONTRACT_VERSIONS: Readonly<Record<string, string>> = {
@@ -141,6 +148,13 @@ const EXPECTED_CONTRACT_VERSIONS: Readonly<Record<string, string>> = {
   'docs/contracts/schemas/sage-desktop-update-feed-v1.schema.json': '1.4',
   'docs/contracts/schemas/sage-ingress-routing-contract-v1.schema.json': '1.4',
   'docs/contracts/schemas/sage-mcp-tools-v1.schema.json': '1.4',
+  'docs/contracts/schemas/sage-data-resolve-or-collect-v1.schema.json': '1.5',
+  'docs/contracts/schemas/sage-gold-dataset-slice-v1.schema.json': '1.5',
+  'docs/contracts/schemas/sage-inbound-signal-envelope-v1.schema.json': '1.5',
+  'docs/contracts/schemas/sage-outcome-feedback-v1.schema.json': '1.5',
+  'docs/contracts/schemas/sage-identity-provisioning-v2.schema.json': '2.0',
+  'docs/contracts/fixtures/identity-provisioning/contract-v2.fixtures.json': '2.0',
+  'docs/contracts/desktop-identity-provisioning-v2.md': '2.0',
 }
 
 const EXPECTED_FOUR_CALCULATOR_KINDS = [
@@ -191,10 +205,10 @@ function verifyPinEntriesAgainstDisk(
   return failures
 }
 
-describe('contracts-pin.json 44-contract Epoch v1.4 lock & calculator/sanitization/registry gate', () => {
+describe('contracts-pin.json 51-contract Epoch v1.6 lock & calculator/sanitization/registry gate', () => {
   const pin = JSON.parse(readFileSync(SAGE_PIN_PATH, 'utf8')) as ConsumerPinDoc
 
-  it('pins Sage-Native-soul Epoch v1.4 with all 44 locked contracts including registries, catalogs, calculators & 24-rule sanitization', () => {
+  it('pins Sage-Native-soul Epoch v1.6 with all 51 locked contracts including registries, catalogs, calculators & 24-rule sanitization', () => {
     expect(Object.keys(pin)).toEqual([
       'pin_format',
       'contract_epoch',
@@ -213,12 +227,12 @@ describe('contracts-pin.json 44-contract Epoch v1.4 lock & calculator/sanitizati
     expect(pin.soul_commit).toBe(EXPECTED_SOUL_COMMIT)
     expect(pin.soul_pin_sha256).toBe(EXPECTED_SOUL_PIN_SHA256)
     expect(pin.pin_state).toBe('pinned')
-    expect(pin.contracts).toHaveLength(44)
+    expect(pin.contracts).toHaveLength(51)
 
     const files = pin.contracts.map((c) => c.file)
-    expect(new Set(files).size).toBe(44)
-    expect(files).toEqual([...EXPECTED_44_CONTRACT_FILES])
-    expect(Object.keys(EXPECTED_CONTRACT_VERSIONS)).toEqual([...EXPECTED_44_CONTRACT_FILES])
+    expect(new Set(files).size).toBe(51)
+    expect(files).toEqual([...EXPECTED_51_CONTRACT_FILES])
+    expect(Object.keys(EXPECTED_CONTRACT_VERSIONS)).toEqual([...EXPECTED_51_CONTRACT_FILES])
 
     for (const entry of pin.contracts) {
       expect(Object.keys(entry).sort(), `${entry.file} keys`).toEqual([
@@ -233,7 +247,15 @@ describe('contracts-pin.json 44-contract Epoch v1.4 lock & calculator/sanitizati
     }
 
     const byFile = new Map(pin.contracts.map((c) => [c.file, c]))
-    // Epoch 1.4 bumps and unchanged legacy pins, matching the upstream 44-entry pin exactly.
+    // Epoch 1.6 additions (4 Epoch 1.5 schemas + 3 v2.0 identity-provisioning-v2 contracts)
+    // plus Epoch 1.4 bumps and unchanged legacy pins, matching the upstream 51-entry pin exactly.
+    expect(byFile.get('docs/contracts/schemas/sage-data-resolve-or-collect-v1.schema.json')?.contract_version).toBe('1.5')
+    expect(byFile.get('docs/contracts/schemas/sage-gold-dataset-slice-v1.schema.json')?.contract_version).toBe('1.5')
+    expect(byFile.get('docs/contracts/schemas/sage-inbound-signal-envelope-v1.schema.json')?.contract_version).toBe('1.5')
+    expect(byFile.get('docs/contracts/schemas/sage-outcome-feedback-v1.schema.json')?.contract_version).toBe('1.5')
+    expect(byFile.get('docs/contracts/schemas/sage-identity-provisioning-v2.schema.json')?.contract_version).toBe('2.0')
+    expect(byFile.get('docs/contracts/fixtures/identity-provisioning/contract-v2.fixtures.json')?.contract_version).toBe('2.0')
+    expect(byFile.get('docs/contracts/desktop-identity-provisioning-v2.md')?.contract_version).toBe('2.0')
     expect(byFile.get('docs/contracts/sage-access-plan-v1.schema.json')?.contract_version).toBe('1.4')
     expect(byFile.get('docs/contracts/fixtures/access-plan/contract.fixtures.json')?.contract_version).toBe('1.4')
     expect(byFile.get('docs/contracts/sage-access-receipt-v1.schema.json')?.contract_version).toBe('1.4')
@@ -268,7 +290,7 @@ describe('contracts-pin.json 44-contract Epoch v1.4 lock & calculator/sanitizati
   })
 
   describe.skipIf(allowMissingSoulSkip)('live SHA-256 verification against shared contract home', () => {
-    it('matches upstream docs/contracts/contracts-pin.json SHA-256 and all 44 contract file digests (with tamper self-test)', () => {
+    it('matches upstream docs/contracts/contracts-pin.json SHA-256 and all 51 contract file digests (with tamper self-test)', () => {
       const soulPinBytes = readFileSync(SOUL_PIN_PATH)
       expect(sha256Hex(soulPinBytes)).toBe(EXPECTED_SOUL_PIN_SHA256)
       const soulPin = JSON.parse(soulPinBytes.toString('utf8')) as {
@@ -300,7 +322,7 @@ describe('contracts-pin.json 44-contract Epoch v1.4 lock & calculator/sanitizati
       const diskFiles = walk(CONTRACTS_DIR).filter(
         (relPath) => relPath !== 'docs/contracts/README.md' && relPath !== 'docs/contracts/contracts-pin.json',
       )
-      expect([...diskFiles].sort()).toEqual([...EXPECTED_44_CONTRACT_FILES].sort())
+      expect([...diskFiles].sort()).toEqual([...EXPECTED_51_CONTRACT_FILES].sort())
 
       // Negative tamper probe (P-02): mutating a pinned digest must fail verification.
       const tampered = pin.contracts.map((row, idx) =>
@@ -400,7 +422,7 @@ describe('contracts-pin.json 44-contract Epoch v1.4 lock & calculator/sanitizati
       const compatMatrix = JSON.parse(
         readFileSync(join(CONTRACTS_DIR, 'registries/sage-compatibility-matrix-v1.json'), 'utf8'),
       ) as { readonly contract_epoch: string; readonly engine_interface_registry: readonly unknown[] }
-      expect(compatMatrix.contract_epoch).toBe(EXPECTED_CONTRACT_EPOCH)
+      expect(compatMatrix.contract_epoch).toBe('1.4')
       expect(compatMatrix.engine_interface_registry.length).toBeGreaterThanOrEqual(14)
 
       const errRegistry = JSON.parse(

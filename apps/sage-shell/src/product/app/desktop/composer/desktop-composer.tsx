@@ -18,6 +18,7 @@ import { expandCommerceSlash, SLASH_COMMAND_REGISTRY } from '../../../commerce/o
 import { dispatchComposerSlashCommand } from './composer-slash-dispatch.js'
 import { CONTEXT_COMPACT_EVENT, interceptKernelSlashCommand, isKernelStopInput } from './composer-slash-commands.js'
 import { selectDesktopInput } from '../session/session-family.js'
+import { SESSION_STOP_SETTLED_EVENT } from '../session/session-transport.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 import type { DesktopAttachmentStatus } from './attachments.js'
 import type { DesktopInputSelections, DesktopLocalTokenLimits, DesktopReadoutKnowledge, DesktopSessionPlanMode } from '../client/client.js'
@@ -98,6 +99,19 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
   const [focused, setFocused] = useState(false); const [imeActive, setImeActive] = useState(false)
   const { permissionPreset, changePermissionPreset } = useComposerDshPermission({ sandboxMode, setNotice, onRefreshState })
   const [multimodalModelLabel, setMultimodalModelLabel] = useState<string | null>(null)
+  const [stopAcked, setStopAcked] = useState(false)
+  useEffect(() => { if (!executing || paused) setStopAcked(false) }, [executing, paused, matterRef])
+  useEffect(() => {
+    if (typeof window === 'undefined' || !executing) return undefined
+    const onStopSettled = (event: Event): void => {
+      const detail = (event as CustomEvent<{ readonly matterRef?: string } | undefined>).detail
+      if (detail?.matterRef === undefined || matterRef === undefined || detail.matterRef === matterRef) {
+        setStopAcked(true)
+      }
+    }
+    window.addEventListener(SESSION_STOP_SETTLED_EVENT, onStopSettled)
+    return () => { window.removeEventListener(SESSION_STOP_SETTLED_EVENT, onStopSettled) }
+  }, [executing, matterRef])
   useEffect(() => { setMultimodalModelLabel(null) }, [catalogDefault])
   useEffect(() => {
     if (typeof window === 'undefined') return undefined
@@ -407,7 +421,8 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
           ? <span className="composer-queue-badge" title="排队中的消息">队列 {queue.occurrences.length}</span>
           : null}
         {(() => {
-          const kind = pendingKernelStop ? 'stop' : paused ? 'resume' : executing ? (!hasPayload ? 'stop' : 'queue') : 'send'
+          const effectiveExecuting = executing && !stopAcked
+          const kind = pendingKernelStop ? 'stop' : paused ? 'resume' : effectiveExecuting ? (!hasPayload ? 'stop' : 'queue') : 'send'
           if (kind === 'resume') {
             return <button type="button" className="send-button composer-send-circle" data-composer-action="resume"
               aria-label="继续会话" title="继续会话" disabled={busy || uncertain}

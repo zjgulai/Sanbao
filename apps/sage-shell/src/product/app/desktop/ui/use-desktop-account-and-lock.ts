@@ -71,35 +71,72 @@ export interface ProjectedWorkspaceLock {
   readonly hasPassphrase: boolean
 }
 
+export function isAuthInvalidationCode(code: string | null | undefined): code is string {
+  if (typeof code !== 'string' || code === '') return false
+  if (code === 'desktop-token-revoked' || code === 'desktop-bearer-required') return true
+  if (code.startsWith('desktop-token-') && code !== 'desktop-token-scope-denied') return true
+  return code.startsWith('identity-refresh-')
+}
+
 export function useDesktopAccountAndLock({
   readBootstrap,
   withdraw,
   refreshNow,
   setNotice,
+  desktopBlockedCode,
   projectedWorkspaceLock,
 }: {
   readonly readBootstrap: () => Promise<DesktopBootstrapRead>
   readonly withdraw: () => void
   readonly refreshNow: () => void
   readonly setNotice: (text: string) => void
+  readonly desktopBlockedCode?: string | null | undefined
   readonly projectedWorkspaceLock?: ProjectedWorkspaceLock | undefined
 }) {
   const [accountRead, setAccountRead] = useState<DesktopBootstrapRead | { readonly kind: 'loading' }>({ kind: 'loading' })
   const [accountBusy, setAccountBusy] = useState(false)
   const [loginConverging, setLoginConverging] = useState(false)
+  const [eventStaleCode, setEventStaleCode] = useState<string | null>(null)
   const [workspaceLocked, setWorkspaceLocked] = useState(projectedWorkspaceLock?.locked === true)
   const [workspaceLockReason, setWorkspaceLockReason] = useState<string | null>(projectedWorkspaceLock?.locked === true ? projectedWorkspaceLock.reason : null)
   const accountReadSeqRef = useRef(0)
 
-  const refreshAccount = async () => {
+  const refreshAccount = async (opts?: { readonly silent?: boolean; readonly preserveStale?: boolean }) => {
     const seq = ++accountReadSeqRef.current
-    setAccountRead({ kind: 'loading' })
+    if (!opts?.silent) setAccountRead({ kind: 'loading' })
     const next = await readBootstrap().catch((): DesktopBootstrapRead => ({ kind: 'unavailable', code: null }))
     if (seq !== accountReadSeqRef.current) return
     setAccountRead(next)
+    if (
+      !opts?.preserveStale
+      && next.kind === 'read'
+      && next.state.auth === 'signed-in'
+      && !next.state.identityFailure
+      && (next.state as { readonly displayName?: string | null }).displayName !== '本机密钥模式'
+    ) {
+      setEventStaleCode(null)
+    }
   }
+  const refreshAccountRef = useRef(refreshAccount)
+  refreshAccountRef.current = refreshAccount
 
-  useEffect(() => { void refreshAccount() }, [readBootstrap])
+  useEffect(() => { void refreshAccountRef.current() }, [readBootstrap])
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined
+    const onCloudAuthInvalidated = (event: Event): void => {
+      const rawCode = (event as CustomEvent<{ readonly code?: unknown }>).detail?.code
+      const code = typeof rawCode === 'string' && rawCode.trim() !== '' ? rawCode.trim() : 'desktop-token-revoked'
+      setEventStaleCode(code)
+      void refreshAccountRef.current({ silent: true, preserveStale: true })
+    }
+    window.addEventListener('sage:cloud-auth-invalidated', onCloudAuthInvalidated)
+    return () => window.removeEventListener('sage:cloud-auth-invalidated', onCloudAuthInvalidated)
+  }, [])
+
+  useEffect(() => {
+    if (isAuthInvalidationCode(desktopBlockedCode)) void refreshAccountRef.current({ silent: true })
+  }, [desktopBlockedCode])
 
   // Wave D8.5 (69b): hydrate persisted workspace lock state directly from `/.sage/state`
   // (`runtimeCapabilities.workspaceLock`) with zero extra mount fetch calls.
@@ -126,9 +163,13 @@ export function useDesktopAccountAndLock({
           if (pollSeq !== accountReadSeqRef.current) return
           if (next.kind === 'read') {
             setAccountRead(next)
-            if (next.state.auth === 'signed-in') {
+            if (
+              next.state.auth === 'signed-in'
+              && (next.state as { readonly displayName?: string | null }).displayName !== '本机密钥模式'
+            ) {
               clearInterval(timer)
               setLoginConverging(false)
+              setEventStaleCode(null)
               refreshNow()
             }
           }
@@ -154,6 +195,7 @@ export function useDesktopAccountAndLock({
 
   const actOnAccount = async (action: 'login' | 'logout' | 'local-byok' | 'trial') => {
     if (accountBusy) return
+    if (action === 'login' || action === 'logout') setEventStaleCode(null)
     await runDesktopAccountAction({ action, setAccountBusy, setLoginConverging, setNotice, withdraw, refreshAccount })
   }
 
@@ -191,9 +233,12 @@ export function useDesktopAccountAndLock({
     return { ok: false, code: 'workspace-lock-unavailable', message: '安全锁服务暂不可用，无法验证口令，工作区保持锁定。' }
   }
 
+  const authStaleCode = isAuthInvalidationCode(desktopBlockedCode) ? desktopBlockedCode : eventStaleCode
+
   return {
     accountRead,
     accountBusy,
+    authStaleCode,
     loginConverging,
     refreshAccount,
     actOnAccount,

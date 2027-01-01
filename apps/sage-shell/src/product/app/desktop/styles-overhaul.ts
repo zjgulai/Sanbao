@@ -428,7 +428,7 @@ button.process-source{padding:4px 8px;border-radius:6px}
 .home-more-scenarios-btn:hover:not(:disabled){background:var(--sage-raised);color:var(--sage-ink)}
 .sg-toast-timer-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--sage-brand); transform-origin: left center; animation: sageToastCountdown linear forwards; }
 .cmdk-backdrop{background:var(--sage-scrim);backdrop-filter:blur(10px)}
-.sg-dialog.search-dialog.cmdk-palette{width:min(580px,calc(100vw - 32px));max-height:min(520px,calc(100dvh - 64px));padding:0;border-radius:16px;background:var(--sage-s4);border:1px solid var(--sage-s4-border);box-shadow:var(--sage-shadow);overflow:hidden;display:flex;flex-direction:column;gap:0}
+.sg-dialog.search-dialog.cmdk-palette,.sg-dialog[data-cmdk-palette="true"]{width:min(580px,calc(100vw - 32px));max-height:min(520px,calc(100dvh - 64px));padding:0;border-radius:16px;background:var(--sage-s4);border:1px solid var(--sage-s4-border);box-shadow:var(--sage-shadow);overflow:hidden;display:flex;flex-direction:column;gap:0}
 .cmdk-top{height:50px;min-height:50px;padding:0 14px;gap:10px}
 .cmdk-input{flex:1;min-width:0;height:100%;border:0;background:transparent;color:var(--sage-ink);font-size:var(--sage-fs-body);outline:none}
 .cmdk-input:focus-visible{outline:none;box-shadow:none}
@@ -460,7 +460,7 @@ html:root .sage-desktop.sage-desktop .sage-drawer-scrim { position: fixed; inset
 html[data-sage-theme-effective="dark"]:root .sage-desktop.sage-desktop .sage-drawer-scrim { background: var(--sage-scrim-drawer); backdrop-filter: none; -webkit-backdrop-filter: none; }
 :is(html:root, html:root[data-sage-style]) .sage-desktop.sage-desktop :is(.plugin-drawer, .connector-drawer, .wf-drawer, .wf-detail-drawer, .inbox-channels-drawer, .sage-side-chat-drawer) { z-index: var(--z-drawer); }
 html:root .sage-desktop.sage-desktop :is(.sg-dialog-backdrop, .settings-modal-backdrop, .ds1-modal-backdrop, .u3-modal-scrim, .sage-modal-frosted-backdrop, .sage-excel-diff-backdrop, .cmdk-backdrop) { z-index: var(--z-modal); background: var(--sage-scrim); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
-html:root .sage-desktop.sage-desktop :is(.sg-dialog, .cmdk-palette) { z-index: var(--z-modal); }
+html:root .sage-desktop.sage-desktop :is(.sg-dialog, .cmdk-palette, [data-cmdk-palette="true"]) { z-index: var(--z-modal); }
 html:root .sage-desktop.sage-desktop .sg-dialog.sg-confirm-dialog { width: min(460px, calc(100vw - 32px)); max-width: 460px; }
 html:root .sage-desktop.sage-desktop .sg-dialog.sg-confirm-dialog button[data-role="confirm"].danger-button { background: var(--sage-danger); color: var(--sage-seal-ink); border-color: var(--sage-danger); }
 html:root .sage-desktop.sage-desktop .sg-dialog.sg-confirm-dialog button[data-role="confirm"].danger-button:hover:not(:disabled) { background: color-mix(in oklab, var(--sage-danger) 88%, var(--sage-seal-ink)); color: var(--sage-seal-ink); border-color: var(--sage-danger); }

@@ -26,10 +26,12 @@ import { Icon, SageBrandMark } from './icons.js'
 import { PortalFloatingLayer } from './portal-layer.js'
 import { explainRefusal } from './reason-copy.js'
 import type { DesktopMonitorSummary } from './sidebar-usage-entry.js'
+import { isAuthInvalidationCode } from './use-desktop-account-and-lock.js'
 
 export interface DesktopAccountState {
   readonly read: DesktopBootstrapRead | { readonly kind: 'loading' }
   readonly busy: boolean
+  readonly authStaleCode?: string | null | undefined
   readonly onAction: (action: 'login' | 'logout') => Promise<void>
   readonly onRefresh: () => Promise<void>
 }
@@ -86,6 +88,7 @@ export function AccountEntry({
   const [liveProjection, setLiveProjection] = useState<BillingAccountProjection | null>(null)
   const [liveBilling, setLiveBilling] = useState<DesktopCloudBillingSnapshot | null>(() => cloudBilling ?? monitor?.cloudBilling ?? null)
   const [localByokMode, setLocalByokMode] = useState(false)
+  const [cloudAuthRevokedCode, setCloudAuthRevokedCode] = useState<string | null>(null)
   const [switchingAccountId, setSwitchingAccountId] = useState<string | null>(null)
   const [accountSwitchNote, setAccountSwitchNote] = useState<{ readonly text: string; readonly reason?: string } | null>(null)
   const [preferenceState, setPreferenceState] = useState(() => preferences.snapshot())
@@ -95,6 +98,7 @@ export function AccountEntry({
     if (nextBilling !== null) {
       setLiveBilling(nextBilling)
       setLocalByokMode(false)
+      setCloudAuthRevokedCode(null)
     }
   }, [cloudBilling, monitor?.cloudBilling])
 
@@ -111,6 +115,7 @@ export function AccountEntry({
     if (authState !== 'signed-in') {
       unlinkedRefreshSentRef.current = false
       setLocalByokMode(false)
+      setCloudAuthRevokedCode(null)
       return undefined
     }
     if (hasStaticBilling) return undefined
@@ -125,9 +130,16 @@ export function AccountEntry({
           unlinkedRefreshSentRef.current = true
           onRefreshStateRef.current?.()
         }
+      } else if (billRes.kind === 'refused' && isAuthInvalidationCode(billRes.code)) {
+        setLocalByokMode(false)
+        setCloudAuthRevokedCode(billRes.code)
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('sage:cloud-auth-invalidated', { detail: { code: billRes.code } }))
+        }
       } else if (billRes.kind === 'read') {
         setLiveBilling(billRes.snapshot)
         setLocalByokMode(false)
+        setCloudAuthRevokedCode(null)
       }
     }).catch(() => undefined)
     return () => { controller.abort() }
@@ -139,10 +151,25 @@ export function AccountEntry({
       fetchDesktopCloudBilling(signal),
     ])
     if (signal?.aborted) return
+    let revokedCode: string | null = null
     if (acctRes.kind === 'read') setLiveProjection(acctRes.projection)
     else if (acctRes.kind === 'rate-limited' && acctRes.cachedProjection !== null) setLiveProjection(acctRes.cachedProjection)
-    if (billRes.kind === 'read') setLiveBilling(billRes.snapshot)
-    else if (billRes.kind === 'rate-limited' && billRes.cachedSnapshot !== null) setLiveBilling(billRes.cachedSnapshot)
+    else if (acctRes.kind === 'refused' && isAuthInvalidationCode(acctRes.code)) revokedCode = acctRes.code
+    if (billRes.kind === 'read') {
+      setLiveBilling(billRes.snapshot)
+      setCloudAuthRevokedCode(null)
+    } else if (billRes.kind === 'rate-limited' && billRes.cachedSnapshot !== null) {
+      setLiveBilling(billRes.cachedSnapshot)
+    } else if (billRes.kind === 'refused' && isAuthInvalidationCode(billRes.code)) {
+      revokedCode = billRes.code
+    }
+    if (revokedCode !== null) {
+      setLocalByokMode(false)
+      setCloudAuthRevokedCode(revokedCode)
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('sage:cloud-auth-invalidated', { detail: { code: revokedCode } }))
+      }
+    }
   }, [])
 
   const handleSelectBillingAccount = async (targetAccountId: string): Promise<void> => {
@@ -258,11 +285,20 @@ export function AccountEntry({
   const matchedBilling = liveBilling !== null && (activeBillingAccount === null || liveBilling.accountId === activeBillingAccount.accountId)
     ? liveBilling
     : null
-  const isLocalByok = account.read.kind === 'read' && account.read.state.auth === 'signed-in' && localByokMode && matchedBilling === null && activeBillingAccount === null
-  const isSignedInAccount = account.read.kind === 'read' && account.read.state.auth === 'signed-in' && !isLocalByok
   const rawDisplayName = account.read.kind === 'read'
     ? ((account.read.state as { readonly displayName?: string | null }).displayName?.trim() || null)
     : null
+  const isLocalByok = account.read.kind === 'read' && account.read.state.auth === 'signed-in' && (localByokMode || rawDisplayName === '本机密钥模式') && matchedBilling === null && activeBillingAccount === null
+  const isSignedInAccount = account.read.kind === 'read' && account.read.state.auth === 'signed-in' && !isLocalByok
+  const identityFailure = account.read.kind === 'read' ? account.read.state.identityFailure : null
+  const effectiveStaleCode = cloudAuthRevokedCode
+    ?? account.authStaleCode
+    ?? (identityFailure === 'identity-refresh-unavailable' || identityFailure === 'identity-refresh-rejected'
+      ? identityFailure
+      : (effectiveProjection?.syncState === 'auth_error' && effectiveProjection?.syncErrorKind === 'token_expired')
+        ? 'desktop-token-revoked'
+        : null)
+  const isAuthInvalidated = effectiveStaleCode !== null
   const personalAccountName = effectiveProjection?.accounts.find((a) => a.kind === 'personal')?.displayName?.trim() || null
   const derivedPersonalFirst = personalAccountName ? (personalAccountName.split(/[·\s(（]/)[0]?.trim() || null) : null
   const profileName = rawDisplayName ?? derivedPersonalFirst
@@ -475,14 +511,23 @@ export function AccountEntry({
           {accountSwitchNote.text}
         </p>
       ) : null}
-      {account.read.kind === 'read' && (account.read.state.identityFailure === 'identity-refresh-unavailable'
-        || account.read.state.identityFailure === 'identity-refresh-rejected')
-        ? <p className="account-menu-status" role="status">会话自动续期失败，请重新登录。</p>
-        : null}
+      {effectiveStaleCode === 'desktop-token-revoked'
+        ? <p className="account-menu-status" role="status" data-reason="desktop-token-revoked">当前登录已在其他设备撤销，请重新登录 Sage 账号。</p>
+        : isAuthInvalidated
+          ? <p className="account-menu-status" role="status" data-reason={effectiveStaleCode ?? undefined}>会话自动续期失败，请重新登录。</p>
+          : null}
       <button type="button" role="menuitem" className="sg-menu-item" aria-label="实时用量与上下文"
         onClick={(event) => { event.stopPropagation(); setOpen(false); setAppearanceOpen(false); setUsageOpen(true) }}><Icon name="chart" size={18} />实时用量与上下文</button>
-      {account.read.kind === 'read' && account.read.state.auth === 'signed-out' && <button type="button" role="menuitem" className="sg-menu-item" aria-label="登录"
-        disabled={account.busy} onClick={() => { void account.onAction('login') }}><Icon name="user" size={18} />登录</button>}
+      {isLocalByok
+        ? <button type="button" role="menuitem" className="sg-menu-item" data-account-action="login-sage" aria-label="登录 Sage 账号"
+            disabled={account.busy} onClick={() => { close(); void account.onAction('login') }}><Icon name="user" size={18} />登录 Sage 账号</button>
+        : isAuthInvalidated
+          ? <button type="button" role="menuitem" className="sg-menu-item" data-account-action="relogin-sage" aria-label="重新登录 Sage 账号"
+              disabled={account.busy} onClick={() => { close(); void account.onAction('login') }}><Icon name="user" size={18} />重新登录 Sage 账号</button>
+          : account.read.kind === 'read' && account.read.state.auth === 'signed-out'
+            ? <button type="button" role="menuitem" className="sg-menu-item" aria-label="登录"
+                disabled={account.busy} onClick={() => { void account.onAction('login') }}><Icon name="user" size={18} />登录</button>
+            : null}
       {account.read.kind === 'read' && account.read.state.auth === 'signed-in' && <button type="button" role="menuitem" className="sg-menu-item" data-danger="true" aria-label="退出登录"
         disabled={account.busy} onClick={() => { void account.onAction('logout') }}><Icon name="logout" size={18} />退出登录</button>}
       {account.read.kind !== 'read' && <button type="button" role="menuitem" className="sg-menu-item" aria-label="重新读取账号状态"

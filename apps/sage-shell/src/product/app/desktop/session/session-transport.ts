@@ -26,6 +26,7 @@ const TRANSPORT_REFUSALS: Readonly<Record<number, string>> = {
   413: 'request-too-large', 415: 'content-type-rejected',
 }
 const PATHS = { send: '/.sage/session/send', stop: '/.sage/session/stop', resume: '/.sage/session/resume', attemptStatus: '/.sage/session/attempt-status', stream: '/.sage/session/stream', suggestions: '/.sage/session/suggestions' } as const
+export const SESSION_STOP_SETTLED_EVENT = 'sage:session-stop-settled' as const
 const references = (value: unknown): boolean => Array.isArray(value) && value.every(reference)
 
 export async function submitDesktopSession(session: DesktopSession | null, action: DesktopSessionAction): Promise<DesktopSessionOutcome> {
@@ -55,10 +56,12 @@ export async function submitDesktopSession(session: DesktopSession | null, actio
     headers['x-sage-client-request-id'] = action.clientRequestId
   }
   try {
-    const response = await fetch(PATHS[action.kind], {
+    const requestInit: RequestInit = {
       method: 'POST', headers, body,
       cache: 'no-store', signal: AbortSignal.timeout(SAGE_SESSION_OPERATION_TIMEOUT_MS),
-    })
+      ...(action.kind === 'stop' ? { priority: 'high' } : {}),
+    } as RequestInit
+    const response = await fetch(PATHS[action.kind], requestInit)
     const transportRefusal = TRANSPORT_REFUSALS[response.status]
     if (transportRefusal !== undefined) return { kind: 'refused', code: transportRefusal }
     if (!response.ok) return { kind: 'unknown' }
@@ -89,6 +92,9 @@ export async function submitDesktopSession(session: DesktopSession | null, actio
       || (result.revision !== undefined && !generation(result.revision))) return { kind: 'unknown' }
     const settled = action.kind === 'stop' ? result.state === 'stopped' && result.paused === true
       : (result.state === 'resumed' && result.paused === false) || (result.state === 'interrupted' && result.paused === true)
+    if (settled && action.kind === 'stop' && typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+      window.dispatchEvent(new CustomEvent(SESSION_STOP_SETTLED_EVENT, { detail: { matterRef: session.context.matterRef } }))
+    }
     return settled ? { kind: 'settled', action: action.kind, interrupted: result.state === 'interrupted' } : { kind: 'unknown' }
   } catch {
     return { kind: 'unknown' }

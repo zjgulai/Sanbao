@@ -3,6 +3,7 @@ import { explainRefusal } from '../ui/reason-copy.js'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { DesktopRead } from '../client/client.js'
 import { useNetworkStatus } from '../client/network-status.js'
+import { abortActiveStateRead } from '../client/read-guard.js'
 import { SUBMIT_GATE_SENTENCE, type DesktopSession, type DesktopSessionContext, type DesktopSessionAction } from './session.js'
 import { consumeSessionStream, queryDesktopAttemptStatus, submitDesktopSession, type SessionStreamReasoningBlock } from './session-transport.js'
 import { consumeDraftRecoveryBag, consumeQueueScopeRecoveryBag, schedulePersistDraftsToUiSession, writeDraftRecoveryBag, writeQueueScopeRecoveryBag } from './session-window-bag.js'
@@ -540,7 +541,23 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
       }
       stopInFlight.current = true
       const startedEpoch = epoch.current
-      streamingAbort.current?.abort()
+      if (hintTimerRef.current !== null) {
+        clearTimeout(hintTimerRef.current)
+        hintTimerRef.current = null
+      }
+      const activeStream = streamingAbort.current
+      streamingAbort.current = null
+      activeStream?.abort()
+      bufferRef.current?.enterSettling(
+        () => { if (mounted.current) void refresh('background') },
+        (retained) => {
+          if (!mounted.current || retained.matterRef === null) return
+          const text = retained.text ?? ''
+          if (text === '' && retained.reasoning.length === 0) return
+          setSettlingStale({ matterRef: retained.matterRef, text, reasoning: retained.reasoning })
+        },
+      )
+      abortActiveStateRead()
       try {
         const outcome = await submitDesktopSession(current, { kind: 'stop' })
         if (!mounted.current || startedEpoch !== epoch.current) return

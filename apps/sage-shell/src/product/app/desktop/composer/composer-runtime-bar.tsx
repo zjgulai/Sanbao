@@ -8,6 +8,8 @@ import { AUTO_APPROVE_MODAL_EVENT } from './composer-slash-commands.js'
 
 export type DshPermissionPreset = 'read-only' | 'workspace-write-approval' | 'auto-approve'
 
+export const LOCAL_DIRECT_BILLING_MICRO_BADGE = '本机模型 · 0 credits' as const
+
 const RUNTIME_TELEMETRY_EVENT = 'sage:composer-runtime-telemetry'
 const QUOTE_CREDITS_EVENT = 'sage:active-quote-credits'
 
@@ -204,8 +206,12 @@ export function ComposerRuntimeBar({
       <span className="dsh-runtime-summary" data-dsh-runtime-summary="true">
         {`主责：${expertAlias} · 模型：${normalizedModel}`}
       </span>
-      <span className="dsh-billing-track" data-dsh-billing-track={hasPaidQuote ? 'store' : 'local'}>
-        {hasPaidQuote ? `按合格扣费 · 预计 ${String(activeCredits)} credits` : '本机模型 · 0 credits'}
+      <span
+        className="dsh-billing-track"
+        data-dsh-billing-track={hasPaidQuote ? 'store' : 'local'}
+        title={hasPaidQuote ? undefined : LOCAL_DIRECT_BILLING_MICRO_BADGE}
+      >
+        {hasPaidQuote ? `按合格扣费 · 预计 ${String(activeCredits)} credits` : LOCAL_DIRECT_BILLING_MICRO_BADGE}
       </span>
       <span className="dsh-permission-wrap" ref={wrapRef}>
         <button

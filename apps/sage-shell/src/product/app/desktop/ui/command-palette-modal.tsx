@@ -17,6 +17,8 @@ import { Icon, type DesktopIconName } from './icons.js'
 import { isImeComposing } from './keyboard-guards.js'
 
 export type CmdkCategory = 'all' | 'experts' | 'workflows' | 'tasks' | 'settings'
+export const CMDK_PALETTE_ATTR = 'data-cmdk-palette' as const
+export const CMDK_PALETTE_SELECTOR = '[data-cmdk-palette="true"]' as const
 
 const CATS: readonly SegmentedOption<CmdkCategory>[] = [
   { value: 'all', label: '全部' },

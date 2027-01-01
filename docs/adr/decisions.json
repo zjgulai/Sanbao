@@ -29452,6 +29452,38 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0737",
+      "title": "ADR-0737 · Wave v0.4.2-Prep Contract Epoch 1.6（51/51）对齐与 7 项桌面精细化体验收口",
+      "status": "accepted（2027-01-01）",
+      "date": "2027-01-01",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "将 contracts-pin.json 锁步升级至 Sage-Native-soul Contract Epoch 1.6（51/51，soul_commit 028c592d33ce38a5acac14a30cf54d27b2302c96，新增 4 份 Epoch 1.5 SDP-01 schema 与 3 份 2.0 identity-provisioning-v2 契约），并同步更新 contracts-pin-integrity 与 wave-f7 单测。",
+          "constraints": [
+            "verify-pin.mjs --consumer-role desktop 必须输出 51/51 PASS 且 .github/workflows/gate.yml 保持 0 B diff",
+            "packaging-sage/product.json 维持 version 0.4.1 且本波不签发 v0.4.2 标签"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "闭合 4 项认证与交互收口：cloud-commerce-runner 拆分 callerAndFrameAdmission 与自失效认证透传使 401 desktop-token-revoked 原样到达界面；oidc-runtime 返回纯内联零外链商务中文 HTML5 并转义 XSS；local-byok 与 401/identity-refresh 失效态在侧栏提供直达登录/重登 CTA；DesktopShellOverlays 与 CloudAccountSection 统一实施 1500ms focus/visibilitychange 冷却节流。",
+          "constraints": [
+            "401 desktop-token-revoked 绝不被覆写为 cloud-generation-stale 且仍维持污染 frame 强拒止",
+            "OIDC 回调页面零外部 URL、零未转义标签且响应头强制 text/html; charset=utf-8 与 no-store"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "闭合 Wave D9.8 4 项 P3 观察项（本机模型 · 0 credits 统一微标、styles-atelier-stage 7 处样式严格 4px 栅格且 styles-session.ts 保持 223L、abortActiveStateRead + priority high + SESSION_STOP_SETTLED_EVENT 使停止按钮 <900ms 清除且 paused 徽标仍以权威 readState 为准、CommandPaletteModal [data-cmdk-palette=true] 常量与样式对齐），并新增 wave-v042-prep-polish-and-epoch16.spec.tsx 随单原子提交经 Tier 1 与云端 GitHub Actions gate 验收。",
+          "constraints": [
+            "4 处热点与全部冻结锚点 0 B diff，desktop/ 所有 ts/tsx 文件严格 < 800L，desktop-bundle.js <= 3,635,000 B",
+            "本地仅跑 Tier 1 快速门禁，完整回归由云端 GitHub Actions gate 完成且禁止 git push --force"
+          ]
+        }
+      ]
     }
   ]
 }
